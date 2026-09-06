@@ -1,0 +1,424 @@
+import React, { useState } from 'react';
+import { 
+  Volume2, 
+  VolumeX, 
+  Music, 
+  Settings as SettingsIcon, 
+  MessageSquare, 
+  Hand, 
+  Gamepad2, 
+  X, 
+  LogOut, 
+  Globe, 
+  Shield, 
+  Sliders, 
+  Zap, 
+  Copy, 
+  Check, 
+  Trash2, 
+  Bell, 
+  Sparkles,
+  Info,
+  Radio
+} from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
+import { getLanguage, setLanguage, translations } from '../../../lib/i18n';
+import { playDiceRollSound, playNotificationSound, playMenuClickSound } from '../../../services/audio';
+import { safeStorage } from '../../../services/storage';
+
+interface SettingsProps {
+  showSettings: boolean;
+  muted: boolean;
+  setMuted: (val: boolean) => void;
+  setLocalMuted: (val: boolean) => void;
+  volumeLevel: number;
+  setVolume: (val: number) => void;
+  setLocalVolumeLevel: (val: number) => void;
+  soundSettings: { music: boolean; game: boolean; sticker: boolean; ui: boolean };
+  updateSoundConfig: (key: 'music' | 'game' | 'sticker' | 'ui', val: boolean) => void;
+  userId: string | null;
+  isAdmin?: boolean;
+  showForceDicePanel?: boolean;
+  setShowForceDicePanel?: (val: boolean) => void;
+  onClose?: () => void;
+  onLogout?: () => void;
+}
+
+export function Settings({
+  showSettings,
+  muted,
+  setMuted,
+  setLocalMuted,
+  volumeLevel,
+  setVolume,
+  setLocalVolumeLevel,
+  soundSettings,
+  updateSoundConfig,
+  userId,
+  isAdmin,
+  onClose,
+  onLogout
+}: SettingsProps) {
+  const [activeTab, setActiveTab] = useState<'audio' | 'gameplay' | 'language' | 'account'>('audio');
+  const [copiedUid, setCopiedUid] = useState(false);
+  const [clearedCache, setClearedCache] = useState(false);
+  const currentLang = getLanguage();
+  const t = translations[currentLang] || translations.en;
+
+  const LANGUAGES = [
+    { code: 'en', label: 'English', flag: '🇬🇧' },
+    { code: 'ar', label: 'العربية', flag: '🇸🇦' },
+    { code: 'es', label: 'Español', flag: '🇪🇸' },
+    { code: 'fr', label: 'Français', flag: '🇫🇷' },
+    { code: 'de', label: 'Deutsch', flag: '🇩🇪' },
+    { code: 'tr', label: 'Türkçe', flag: '🇹🇷' },
+    { code: 'hi', label: 'हिन्दी', flag: '🇮🇳' },
+  ];
+
+  const handleTestSound = () => {
+    playDiceRollSound();
+  };
+
+  const handleClearLocalCache = () => {
+    try {
+      window.sessionStorage.clear();
+      setClearedCache(true);
+      setTimeout(() => setClearedCache(false), 2500);
+    } catch (e) {}
+  };
+
+  if (!showSettings) return null;
+
+  return (
+    <div className="fixed inset-0 z-[50000] flex items-center justify-center p-2 sm:p-6 bg-slate-950/90 backdrop-blur-2xl overflow-y-auto">
+      {/* Background click to dismiss */}
+      <div onClick={onClose} className="fixed inset-0 pointer-events-auto" />
+
+      {/* FULL-PAGE IMMERSIVE SETTINGS CENTER CARD */}
+      <motion.div
+        initial={{ opacity: 0, scale: 0.96, y: 15 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.96, y: 15 }}
+        transition={{ duration: 0.25, ease: "easeOut" }}
+        className="relative w-full max-w-3xl bg-slate-900/95 border border-indigo-500/30 rounded-[2.5rem] shadow-[0_25px_60px_-15px_rgba(0,0,0,0.9)] overflow-hidden text-white font-sans z-10 max-h-[92vh] flex flex-col pointer-events-auto"
+      >
+        {/* HEADER BAR */}
+        <div className="relative p-6 sm:p-8 bg-gradient-to-r from-slate-950 via-indigo-950 to-purple-950 border-b border-indigo-500/20 flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-3.5">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-indigo-600 to-purple-600 border border-indigo-400 p-0.5 flex items-center justify-center shadow-lg shadow-indigo-950/50">
+              <SettingsIcon className="w-6 h-6 text-white animate-spin-slow" />
+            </div>
+            <div>
+              <span className="text-[10px] font-black uppercase tracking-widest text-indigo-400 font-mono flex items-center gap-1">
+                <Radio className="w-2.5 h-2.5 text-indigo-400 animate-pulse" /> PREFERENCES
+              </span>
+              <h2 className="text-xl sm:text-2xl font-black text-white uppercase tracking-wider font-display">
+                {t.settings || 'Arcade Settings'}
+              </h2>
+            </div>
+          </div>
+
+          {onClose && (
+            <button
+              onClick={onClose}
+              className="p-2 rounded-2xl bg-slate-950/60 border border-slate-700 hover:border-slate-500 text-slate-300 hover:text-white transition-all cursor-pointer active:scale-90"
+              title="Close Settings"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          )}
+        </div>
+
+        {/* CATEGORY TABS */}
+        <div className="flex items-center gap-2 p-3 sm:p-4 bg-slate-950/60 border-b border-slate-800/80 overflow-x-auto scrollbar-thin shrink-0">
+          {[
+            { id: 'audio', label: 'Sound FX & Music', icon: Volume2 },
+            { id: 'gameplay', label: 'Gameplay', icon: Gamepad2 },
+            { id: 'language', label: 'Language', icon: Globe },
+            { id: 'account', label: 'Account & Device', icon: Shield },
+          ].map((tab) => {
+            const isActive = activeTab === tab.id;
+            const Icon = tab.icon;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => {
+                  playMenuClickSound();
+                  setActiveTab(tab.id as any);
+                }}
+                className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-black uppercase tracking-wider transition-all duration-300 cursor-pointer whitespace-nowrap ${
+                  isActive
+                    ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-md border border-indigo-400/40'
+                    : 'bg-slate-900/60 text-slate-400 hover:text-white hover:bg-slate-800 border border-slate-800/60'
+                }`}
+              >
+                <Icon className={`w-4 h-4 ${isActive ? 'text-amber-300' : 'text-slate-400'}`} />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* SCROLLABLE CONTENT BODY */}
+        <div className="flex-1 overflow-y-auto p-6 sm:p-8 space-y-6 scrollbar-thin">
+          
+          {/* TAB 1: AUDIO & SOUND FX */}
+          {activeTab === 'audio' && (
+            <div className="space-y-6 max-w-xl">
+              {/* MASTER VOLUME CONTROLLER */}
+              <div className="bg-slate-950/80 border border-slate-800 p-5 rounded-3xl space-y-4 shadow-xl">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-black uppercase tracking-wider text-indigo-300 flex items-center gap-2">
+                    <Volume2 className="w-4 h-4" /> Master Volume
+                  </span>
+                  <span className="text-xs font-mono font-black text-amber-400">
+                    {muted ? 'MUTED' : `${Math.round(volumeLevel * 100)}%`}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-4">
+                  <button
+                    onClick={() => {
+                      const nextMute = !muted;
+                      setMuted(nextMute);
+                      setLocalMuted(nextMute);
+                    }}
+                    className={`p-3 rounded-2xl border transition-all cursor-pointer hover:scale-105 active:scale-95 flex items-center justify-center shrink-0 ${
+                      muted 
+                        ? 'bg-rose-950/60 text-rose-400 border-rose-900/60' 
+                        : 'bg-indigo-950/60 text-indigo-400 border-indigo-900/60'
+                    }`}
+                    title={muted ? 'Unmute' : 'Mute'}
+                  >
+                    {muted ? <VolumeX className="w-5 h-5 text-rose-400" /> : <Volume2 className="w-5 h-5 text-indigo-400" />}
+                  </button>
+
+                  <input
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.05"
+                    value={muted ? 0 : volumeLevel}
+                    onChange={(e) => {
+                      const newVol = parseFloat(e.target.value);
+                      setVolume(newVol);
+                      setLocalVolumeLevel(newVol);
+                      if (newVol > 0 && muted) {
+                        setMuted(false);
+                        setLocalMuted(false);
+                      }
+                    }}
+                    className="w-full h-2.5 bg-slate-900 rounded-lg appearance-none cursor-pointer accent-indigo-500"
+                    style={{ accentColor: '#6366f1' }}
+                  />
+                </div>
+
+                <div className="pt-2 flex justify-end">
+                  <button
+                    onClick={handleTestSound}
+                    className="px-4 py-2 bg-indigo-600/20 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/30 rounded-xl text-xs font-bold uppercase transition flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                    <span>Test Sound FX</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* INDIVIDUAL SOUND CHANNELS */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {/* Background Music */}
+                <button
+                  onClick={() => updateSoundConfig('music', !soundSettings.music)}
+                  className={`flex items-center justify-between p-4 rounded-2xl border transition-all cursor-pointer ${
+                    soundSettings.music 
+                      ? 'bg-emerald-950/30 border-emerald-500/40 text-emerald-400' 
+                      : 'bg-slate-950/60 border-slate-850 text-slate-500'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <Music className="w-5 h-5" />
+                    <div className="text-left">
+                      <span className="text-xs font-black uppercase tracking-wider block">{t.music || 'Music'}</span>
+                      <span className="text-[10px] text-slate-400">Background tunes</span>
+                    </div>
+                  </div>
+                  <div className={`w-3.5 h-3.5 rounded-full ${soundSettings.music ? 'bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.8)]' : 'bg-slate-700'}`} />
+                </button>
+
+                {/* Game SFX */}
+                <button
+                  onClick={() => updateSoundConfig('game', !soundSettings.game)}
+                  className={`flex items-center justify-between p-4 rounded-2xl border transition-all cursor-pointer ${
+                    soundSettings.game 
+                      ? 'bg-indigo-950/30 border-indigo-500/40 text-indigo-400' 
+                      : 'bg-slate-950/60 border-slate-850 text-slate-500'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <Gamepad2 className="w-5 h-5" />
+                    <div className="text-left">
+                      <span className="text-xs font-black uppercase tracking-wider block">{t.gameSfx || 'Game SFX'}</span>
+                      <span className="text-[10px] text-slate-400">Rolls, moves & captures</span>
+                    </div>
+                  </div>
+                  <div className={`w-3.5 h-3.5 rounded-full ${soundSettings.game ? 'bg-indigo-400 shadow-[0_0_10px_rgba(99,102,241,0.8)]' : 'bg-slate-700'}`} />
+                </button>
+
+                {/* Reactions */}
+                <button
+                  onClick={() => updateSoundConfig('sticker', !soundSettings.sticker)}
+                  className={`flex items-center justify-between p-4 rounded-2xl border transition-all cursor-pointer ${
+                    soundSettings.sticker 
+                      ? 'bg-amber-950/30 border-amber-500/40 text-amber-400' 
+                      : 'bg-slate-950/60 border-slate-850 text-slate-500'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <MessageSquare className="w-5 h-5" />
+                    <div className="text-left">
+                      <span className="text-xs font-black uppercase tracking-wider block">{t.reactions || 'Reactions'}</span>
+                      <span className="text-[10px] text-slate-400">Voice & sticker emotes</span>
+                    </div>
+                  </div>
+                  <div className={`w-3.5 h-3.5 rounded-full ${soundSettings.sticker ? 'bg-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.8)]' : 'bg-slate-700'}`} />
+                </button>
+
+                {/* UI Click FX */}
+                <button
+                  onClick={() => updateSoundConfig('ui', !soundSettings.ui)}
+                  className={`flex items-center justify-between p-4 rounded-2xl border transition-all cursor-pointer ${
+                    soundSettings.ui 
+                      ? 'bg-cyan-950/30 border-cyan-500/40 text-cyan-400' 
+                      : 'bg-slate-950/60 border-slate-850 text-slate-500'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <Hand className="w-5 h-5" />
+                    <div className="text-left">
+                      <span className="text-xs font-black uppercase tracking-wider block">{t.touchUi || 'Touch UI'}</span>
+                      <span className="text-[10px] text-slate-400">Buttons & tab clicks</span>
+                    </div>
+                  </div>
+                  <div className={`w-3.5 h-3.5 rounded-full ${soundSettings.ui ? 'bg-cyan-400 shadow-[0_0_10px_rgba(34,211,238,0.8)]' : 'bg-slate-700'}`} />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2: GAMEPLAY PREFERENCES */}
+          {activeTab === 'gameplay' && (
+            <div className="space-y-4 max-w-xl">
+              <div className="bg-slate-950/80 border border-slate-800 p-5 rounded-3xl space-y-3">
+                <h4 className="text-xs font-black uppercase tracking-wider text-indigo-300">
+                  Performance & Animation Speed
+                </h4>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  NJ Play is optimized with hardware accelerated CSS transforms and 60FPS animations.
+                </p>
+                <div className="pt-2">
+                  <span className="text-[10px] font-black uppercase text-emerald-400 bg-emerald-950/60 border border-emerald-800/80 px-3 py-1 rounded-full">
+                    ✓ High-Precision 60FPS Enabled
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3: LANGUAGE SELECTOR */}
+          {activeTab === 'language' && (
+            <div className="space-y-4 max-w-xl">
+              <h4 className="text-xs font-black uppercase tracking-wider text-indigo-300">
+                Choose Interface Language
+              </h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {LANGUAGES.map((lang) => {
+                  const isSelected = currentLang === lang.code;
+                  return (
+                    <button
+                      key={lang.code}
+                      onClick={() => {
+                        setLanguage(lang.code as any);
+                        window.location.reload();
+                      }}
+                      className={`p-4 rounded-2xl border transition-all flex items-center justify-between cursor-pointer ${
+                        isSelected 
+                          ? 'bg-indigo-600/20 border-indigo-500 text-white shadow-lg' 
+                          : 'bg-slate-950/60 border-slate-850 hover:border-slate-700 text-slate-300'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <span className="text-2xl">{lang.flag}</span>
+                        <span className="text-xs font-black">{lang.label}</span>
+                      </div>
+                      {isSelected && <Check className="w-4 h-4 text-emerald-400" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 4: ACCOUNT & DEVICE */}
+          {activeTab === 'account' && (
+            <div className="space-y-4 max-w-xl">
+              {/* UID Capsule */}
+              {userId && (
+                <div className="bg-slate-950/80 border border-slate-800 p-5 rounded-3xl space-y-2">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Account Identity UID</span>
+                  <div className="flex items-center justify-between bg-slate-900 p-3 rounded-2xl border border-slate-800">
+                    <span className="text-xs font-mono font-bold text-slate-300 truncate max-w-xs">{userId}</span>
+                    <button
+                      onClick={() => {
+                        navigator.clipboard.writeText(userId);
+                        setCopiedUid(true);
+                        setTimeout(() => setCopiedUid(false), 1500);
+                      }}
+                      className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition cursor-pointer"
+                      title="Copy UID"
+                    >
+                      {copiedUid ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Local Storage Flush */}
+              <div className="bg-slate-950/80 border border-slate-800 p-5 rounded-3xl flex items-center justify-between">
+                <div>
+                  <span className="text-xs font-black uppercase tracking-wider text-slate-200 block">Session Cache</span>
+                  <span className="text-[10px] text-slate-400">Clear temporary tab cache</span>
+                </div>
+                <button
+                  onClick={handleClearLocalCache}
+                  className="px-4 py-2 bg-slate-900 hover:bg-slate-800 border border-slate-750 text-slate-300 text-xs font-bold rounded-xl uppercase transition cursor-pointer"
+                >
+                  {clearedCache ? 'Cleared!' : 'Flush Cache'}
+                </button>
+              </div>
+
+              {/* Logout Action */}
+              {onLogout && (
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (onClose) onClose();
+                      onLogout();
+                    }}
+                    className="w-full py-3.5 px-4 bg-rose-500/10 hover:bg-rose-600 hover:text-white border border-rose-500/30 text-rose-400 font-black text-xs uppercase tracking-wider rounded-2xl transition flex items-center justify-center gap-2 cursor-pointer shadow-lg active:scale-95"
+                  >
+                    <LogOut className="w-4 h-4" />
+                    <span>{t.logOut || 'Logout Account'}</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
+export default Settings;

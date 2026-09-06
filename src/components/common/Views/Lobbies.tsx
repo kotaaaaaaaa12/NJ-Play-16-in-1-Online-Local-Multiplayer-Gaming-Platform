@@ -1,0 +1,6206 @@
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { ProfileModal } from '../Modals/ProfileModal';
+import { LevelUpModal } from '../Modals/LevelUpModal';
+import { getLanguage, translations, Language } from '../../../lib/i18n';
+import { motion, AnimatePresence } from 'motion/react';
+import { 
+  Award, 
+  User, 
+  Flame, 
+  Users, 
+  Lock, 
+  CheckCircle2, 
+  X, 
+  LogOut, 
+  LogIn, 
+  UserPlus, 
+  Plus, 
+  Trash2, 
+  Mail, 
+  Key, 
+  UserCheck, 
+  Share2,
+  Sparkles,
+  Edit2,
+  Shield,
+  Search,
+  Check,
+  RefreshCw,
+  Eye,
+  EyeOff,
+  UserCheck2,
+  UserX,
+  Copy,
+  LayoutDashboard,
+  Bell,
+  Gift,
+  ArrowLeftRight,
+  Gamepad2,
+  AlertTriangle,
+  AlertCircle,
+  Download,
+  Smartphone,
+  Settings as SettingsIcon,
+  Menu,
+  AlignLeft,
+  ArrowLeft,
+  ArrowRight,
+  Trophy,
+  ShoppingBag,
+  HelpCircle,
+  Star,
+  Swords
+} from 'lucide-react';
+import { Color } from '../../../types';
+import { AnimatedBackground } from '../Layout/AnimatedBackground';
+import { LoadingScreen } from '../Layout/LoadingScreen';
+import { DailySpinModal } from '../Modals/DailySpinModal';
+import { InstallAppModal } from '../Modals/InstallAppModal';
+const SkinsStore = React.lazy(() => import('../Features/SkinsStore').then(m => ({ default: m.SkinsStore })));
+import { GameInfoModal } from '../Modals/GameInfoModal';
+import { AdminConsole } from '../Admin/AdminConsole';
+const InfoTab = React.lazy(() => import('../Views/InfoTab').then(m => ({ default: m.InfoTab })));
+import ludoLogo from '../../../assets/images/ludo.png';
+import { setSoundtrack, playMessageChime, resumeAudioContext, playMenuClickSound, playLobbyJoinSound, playLobbyLeaveSound, triggerClaimSound, playNotificationSound } from "../../../services/audio";
+import { 
+  db, 
+  auth, 
+  loginWithEmail, 
+  registerWithEmail, 
+  logoutUser, 
+  getUserProfile, 
+  getFriendsList, 
+  addFriend, 
+  deleteFriend,
+  isUsernameAvailable,
+  updateUsername,
+  adminGetAllUsers,
+  adminUpdateUser,
+  adminDeleteUser,
+  adminForceLogoutUser,
+  clearForceLogoutToken,
+  FriendItem,
+  UserProfile,
+  AdminUserRecord,
+  subscribeNotifications,
+  removeNotification,
+  clearAllNotifications,
+  updateNotificationStatus,
+  markNotificationsAsRead,
+  GameInviteNotification,
+  searchUserByUsername,
+  sendFriendRequest,
+  acceptFriendRequest,
+  rejectFriendRequest,
+  cancelFriendRequest,
+  notifyFriendsOnline,
+  getFriendlyErrorMessage,
+  getPlayerBadge,
+  getActivePlayerBadge,
+  ALL_BADGES_LIST,
+  getPlayerLevel,
+  updateUserSettings,
+  updateUserPassword,
+  fetchRecentMatches,
+  toggleFavoriteFriend,
+  MatchHistoryRecord
+} from "../../../services/firebase";
+import { doc, getDoc, collection, getDocs, deleteDoc, onSnapshot } from '../../../services/localClient';
+import { safeStorage } from "../../../services/storage";
+import { detectCountry, getLevelStyle, formatCoins } from "../../../utils/gameUtils";
+import { COUNTRIES_LIST } from "../../../utils/countries";
+import { BadgeSvg } from "../Core/BadgeSvg";
+import { NjMoneyIcon } from "../Core/NjMoneyIcon";
+
+export { formatCoins };
+
+export const PRESET_ENTRY_FEES = [500, 1000, 5000, 10000, 100000, 1000000, 10000000, 100000000];
+
+interface FloatingCoinAnim {
+  id: string;
+  startX: number;
+  startY: number;
+  endX: number;
+  endY: number;
+}
+interface LobbiesProps {
+  onCreateRoom: (name: string, color: Color, roomName: string, entryFee: number, requireSixToOpen: boolean, doubleTokenSafeBlock: boolean, requireKillToEnterHome: boolean, oneCoinOutside: boolean, gameType: any, snakeRollAfterSix?: boolean) => void;
+  onJoinRoom: (name: string, code: string, color?: Color) => void;
+  onStartOfflineGame: (players: { name: string; color: Color }[], requireSixToOpen?: boolean, doubleTokenSafeBlock?: boolean, requireKillToEnterHome?: boolean, oneCoinOutside?: boolean, gameType?: any) => void;
+  isLoading: boolean;
+  error: string | null;
+  pageTheme?: string;
+  globalSettings?: any;
+  onOpenSettings?: () => void;
+}
+
+function timeAgo(ms) {
+  if (!ms) return '';
+  const diff = Math.floor((Date.now() - ms) / 60000);
+  if (diff < 1) return 'just now';
+  if (diff < 60) return diff + ' min ago';
+  const hours = Math.floor(diff / 60);
+  if (hours < 24) return hours + ' hr ago';
+  const days = Math.floor(hours / 24);
+  return days + ' days ago';
+}
+
+const SVG_GAMES = ['go', 'word', 'quoridor', 'ludo', 'sos'];
+
+export function getGameImgSrc(id: string): string {
+  if (SVG_GAMES.includes(id)) {
+    return `/games/${id}.svg`;
+  }
+  return `/games/${id}.png`;
+}
+
+interface GameImageProps {
+  id: string;
+  label: string;
+  icon: string;
+  className?: string;
+  imgClassName?: string;
+}
+
+export function GameImage({ id, label, icon, className = "w-full h-full relative overflow-hidden flex items-center justify-center rounded-3xl", imgClassName = "w-full h-full object-cover scale-[1.5] group-hover:scale-[1.6] transition-all duration-300 drop-shadow-[0_10px_20px_rgba(0,0,0,0.4)]" }: GameImageProps) {
+  const [error, setError] = useState(false);
+  const src = getGameImgSrc(id);
+
+  if (error) {
+    return (
+      <div className={`${className} bg-gradient-to-br from-slate-900 to-slate-950 flex flex-col items-center justify-center p-3 sm:p-4 text-center`}>
+        <div className="text-3xl sm:text-4xl filter drop-shadow-[0_8px_16px_rgba(99,102,241,0.2)] mb-1.5 group-hover:scale-110 transition-transform duration-300">
+          {icon}
+        </div>
+        <span className="text-[10px] sm:text-[11px] font-black text-slate-400 uppercase tracking-widest leading-tight group-hover:text-indigo-400 transition-colors w-full px-1 truncate">
+          {label}
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <img 
+      loading="lazy" 
+      src={src} 
+      alt={label} 
+      onError={() => setError(true)}
+      className={imgClassName}
+    />
+  );
+}
+
+export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoading, error: parentError, pageTheme = 'dark', globalSettings = {}, onOpenSettings }: LobbiesProps) {
+  const [lang, setLang] = useState<Language>(getLanguage());
+  useEffect(() => {
+    const handleLangChange = () => {
+      setLang(getLanguage());
+    };
+    window.addEventListener('languagechange', handleLangChange);
+    return () => window.removeEventListener('languagechange', handleLangChange);
+  }, []);
+  const t = translations[lang];
+
+  const [userName, setUserName] = useState('');
+  const [infoGameType, setInfoGameType] = useState<"ludo" | "snakes" | "xox" | "chess" | "connect4" | "checkers" | "reversi" | "gomoku" | "memory" | "dots" | "bingo" | "find" | "go" | "word" | "quoridor" | "sos" | null>(null);
+  const [roomCode, setRoomCode] = useState('');
+  const [showMobileMenu, setShowMobileMenu] = useState(false);
+  const [actionType, setActionType] = useState<'menu' | 'create' | 'join'>('menu');
+  const [lobbyMode, setLobbyMode] = useState<'host' | 'join'>('host');
+  const [gameSearchQuery, setGameSearchQuery] = useState('');
+  const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<'all' | 'board' | 'strategy' | 'speed'>('all');
+
+  const handleLobbyModeChange = (mode: 'host' | 'join') => {
+    resumeAudioContext();
+    playMenuClickSound();
+    setLobbyMode(mode);
+    if (mode === 'join') {
+      setActionType('join');
+    } else {
+      setActionType('menu');
+    }
+  };
+
+  useEffect(() => {
+    if (actionType === 'join') {
+      setLobbyMode('join');
+    } else if (actionType === 'create') {
+      setLobbyMode('host');
+    }
+  }, [actionType]);
+
+  // PWA / Install App prompt configuration
+  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
+  const [showInstallPrompt, setShowInstallPrompt] = useState(false); // Only show when beforeinstallprompt actually fires
+  const [isAlreadyStandalone, setIsAlreadyStandalone] = useState(false);
+
+  useEffect(() => {
+    const checkStandalone = () => {
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || 
+                            (window.navigator as any).standalone === true;
+      setIsAlreadyStandalone(isStandalone);
+      if (isStandalone) {
+        setShowInstallPrompt(false);
+      }
+    };
+
+    // Initial check on load
+    checkStandalone();
+
+    const handleBeforeInstallPrompt = (e: any) => {
+      e.preventDefault();
+      setDeferredPrompt(e);
+      
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || 
+                            (window.navigator as any).standalone === true;
+      if (!isStandalone) {
+        setShowInstallPrompt(true);
+      }
+    };
+
+    const handleAppInstalled = () => {
+      console.log('NJLudo app was successfully installed! Hiding prompt.');
+      setDeferredPrompt(null);
+      setShowInstallPrompt(false);
+      setIsAlreadyStandalone(true);
+    };
+
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    window.addEventListener('appinstalled', handleAppInstalled);
+
+    const mediaMatcher = window.matchMedia('(display-mode: standalone)');
+    const handleMediaChange = (e: MediaQueryListEvent) => {
+      setIsAlreadyStandalone(e.matches);
+      if (e.matches) {
+        setShowInstallPrompt(false);
+      } else if (deferredPrompt) {
+        setShowInstallPrompt(true);
+      }
+    };
+
+    try {
+      mediaMatcher.addEventListener('change', handleMediaChange);
+    } catch (err) {
+      try {
+        mediaMatcher.addListener(handleMediaChange);
+      } catch (e) {}
+    }
+
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+      window.removeEventListener('appinstalled', handleAppInstalled);
+      try {
+        mediaMatcher.removeEventListener('change', handleMediaChange);
+      } catch (err) {
+        try {
+          mediaMatcher.removeListener(handleMediaChange);
+        } catch (e) {}
+      }
+    };
+  }, [deferredPrompt]);
+
+  const handleInstallAppClick = async () => {
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice;
+      setDeferredPrompt(null);
+      if (outcome === 'accepted') {
+        setShowInstallPrompt(false);
+      }
+    }
+  };
+  
+  // Custom Room creation settings
+  const [roomNameInput, setRoomNameInput] = useState<string>('');
+  const [entryFeeType, setEntryFeeType] = useState<'preset' | 'custom'>('preset');
+  const [selectedEntryFee, setSelectedEntryFee] = useState<number>(500);
+  const [customEntryFee, setCustomEntryFee] = useState<number | ''>(500);
+  const [requireSixToOpen, setRequireSixToOpen] = useState<boolean>(true);
+  const [doubleTokenSafeBlock, setDoubleTokenSafeBlock] = useState<boolean>(false);
+  const [requireKillToEnterHome, setRequireKillToEnterHome] = useState<boolean>(false);
+  const [oneCoinOutside, setOneCoinOutside] = useState<boolean>(false);
+  const [gameType, setGameType] = useState<any>('ludo');
+  const [snakeRollAfterSix, setSnakeRollAfterSix] = useState<boolean>(false);
+
+  const [currentTab, setCurrentTab] = useState<'table' | 'friends' | 'store' | 'admin' | 'info' | 'leaderboard' | 'quests' | 'achievements' | 'games'>('table');
+
+  const [showDailySpin, setShowDailySpin] = useState<boolean>(false);
+  const [showInstallModal, setShowInstallModal] = useState<boolean>(false);
+  const [leaderboardTimeFilter, setLeaderboardTimeFilter] = useState<'all' | 'weekly' | 'daily'>('all');
+
+  const [globalLeaderboard, setGlobalLeaderboard] = useState<any[]>([]);
+  const [leaderboardLoading, setLeaderboardLoading] = useState(false);
+  const [leaderboardSubTab, setLeaderboardSubTab] = useState<'global' | 'friends'>('global');
+  const [sentRequestUids, setSentRequestUids] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    if (currentTab === 'leaderboard') {
+      const fetchLeaderboard = async () => {
+        setLeaderboardLoading(true);
+        try {
+          const res = await fetch('/api/users?limit=150');
+          const data = res.ok ? await res.json() : { users: [] };
+          const users = (data.users || []).map((u: any) => {
+            const played = u.gamesPlayed || 0;
+            const won = u.wins !== undefined ? u.wins : (u.gamesWon !== undefined ? u.gamesWon : 0);
+            const winRate = played > 0 ? Math.round((won / played) * 100) : 0;
+            return {
+              uid: u.uid,
+              username: u.username || 'Anonymous',
+              coins: u.coins ?? 500,
+              exp: u.exp || 0,
+              gamesPlayed: played,
+              wins: won,
+              gamesWon: won,
+              winRate: `${winRate}%`,
+              rating: u.exp || 0,
+              photoURL: u.photoURL || '',
+              selectedBadgeKey: u.selectedBadgeKey || '',
+              bio: u.bio || '',
+              gender: u.gender || '',
+              titleSelected: u.titleSelected || '',
+              countryFlag: u.countryFlag || '',
+              countryName: u.countryName || '',
+              lastActive: u.lastActive || Date.now()
+            };
+          });
+          
+          // Client-side sort by wins descending, with rating/XP as secondary key
+          users.sort((a, b) => {
+            if (b.wins !== a.wins) {
+              return b.wins - a.wins;
+            }
+            return b.exp - a.exp;
+          });
+          
+          setGlobalLeaderboard(users);
+        } catch (err) {
+          console.error("Failed to load leaderboard:", err);
+        } finally {
+          setLeaderboardLoading(false);
+        }
+      };
+      fetchLeaderboard();
+    }
+  }, [currentTab]);
+  
+  const [ownedDiceSkins, setOwnedDiceSkins] = useState<string[]>(() => {
+    try {
+      const saved = safeStorage.getItem('ownedDiceSkins');
+      return saved ? JSON.parse(saved) : ['classic'];
+    } catch {
+      return ['classic'];
+    }
+  });
+
+  const [ownedCoinSkins, setOwnedCoinSkins] = useState<string[]>(() => {
+    try {
+      const saved = safeStorage.getItem('ownedCoinSkins');
+      return saved ? JSON.parse(saved) : ['classic'];
+    } catch {
+      return ['classic'];
+    }
+  });
+
+  const [ownedBoardSkins, setOwnedBoardSkins] = useState<string[]>(() => {
+    try {
+      const saved = safeStorage.getItem('ownedBoardSkins');
+      return saved ? JSON.parse(saved) : ['classic'];
+    } catch {
+      return ['classic'];
+    }
+  });
+
+  const [ownedBorderSkins, setOwnedBorderSkins] = useState<string[]>(() => {
+    try {
+      const saved = safeStorage.getItem('ownedBorderSkins');
+      return saved ? JSON.parse(saved) : ['classic'];
+    } catch {
+      return ['classic'];
+    }
+  });
+
+  const [ownedThemeTemplates, setOwnedThemeTemplates] = useState<string[]>(() => {
+    try {
+      const saved = safeStorage.getItem('ownedThemeTemplates');
+      return saved ? JSON.parse(saved) : ['default'];
+    } catch {
+      return ['default'];
+    }
+  });
+
+  const [floatingCoins, setFloatingCoins] = useState<FloatingCoinAnim[]>([]);
+  const triggerCoinFlight = (startX: number, startY: number) => {
+    const target = document.getElementById("header-coins-counter") || document.getElementById("mobile-coins-counter");
+    let endX = window.innerWidth - 100;
+    let endY = 20;
+    if (target) {
+      const rect = target.getBoundingClientRect();
+      endX = rect.left + rect.width / 2;
+      endY = rect.top + rect.height / 2;
+    }
+    const newCoins = Array.from({ length: 8 }).map(() => ({
+      id: Math.random().toString(),
+      startX: startX + (Math.random() - 0.5) * 60,
+      startY: startY + (Math.random() - 0.5) * 60,
+      endX,
+      endY,
+    }));
+    setFloatingCoins(prev => [...prev, ...newCoins]);
+    setTimeout(() => {
+      setFloatingCoins(prev => prev.filter(c => !newCoins.find(n => n.id === c.id)));
+    }, 1200);
+  };
+
+  const [guestCoins, setGuestCoins] = useState(() => {
+    const saved = safeStorage.getItem('ludo_guest_coins');
+    return saved ? parseInt(saved) : 5000;
+  });
+
+  const [activeDiceSkin, setActiveDiceSkin] = useState(() => safeStorage.getItem('diceSkinSelected') || 'classic');
+  const [activeCoinSkin, setActiveCoinSkin] = useState(() => safeStorage.getItem('coinSkinSelected') || 'classic');
+  const [activeBoardSkin, setActiveBoardSkin] = useState(() => safeStorage.getItem('boardThemeSelected') || 'classic');
+  const [activeBorderSkin, setActiveBorderSkin] = useState(() => safeStorage.getItem('borderThemeSelected') || 'classic');
+  const [activeThemeTemplate, setActiveThemeTemplate] = useState(() => safeStorage.getItem('themeTemplateSelected') || 'default');
+
+  const [mobileTab, setMobileTab] = useState<'play' | 'friends'>('play');
+  const [achSubTab, setAchSubTab] = useState<'rank' | 'level'>('rank');
+
+  // Sub buttons filter
+  const [gameCategoryFilter, setGameCategoryFilter] = useState<'all' | 'duo' | 'squad'>('all');
+  
+  // Custom states for Color Selection Popup
+  const [showColorSelection, setShowColorSelection] = useState(false);
+  const [selectedColor, setSelectedColor] = useState<Color>('red');
+  const [occupiedColors, setOccupiedColors] = useState<Color[]>([]);
+  const [pendingMode, setPendingMode] = useState<'create' | 'join'>('create');
+  const [joiningGameType, setJoiningGameType] = useState<string | null>(null);
+  const [localError, setLocalError] = useState<string | null>(null);
+  const [checkingRoom, setCheckingRoom] = useState(false);
+  const [roomHostName, setRoomHostName] = useState<string>('');
+  const [roomEntryFee, setRoomEntryFee] = useState<number>(0);
+
+  // States for accepting an invitation choice (Go directly or Pick Color)
+  const [showInvitePrompt, setShowInvitePrompt] = useState(false);
+  const [invitePromptData, setInvitePromptData] = useState<{
+    cleanCode: string;
+    defaultAvailable: Color;
+    occupied: Color[];
+  } | null>(null);
+
+  // Persistent Auth states
+  const [currentUser, setCurrentUser] = useState<any>(null);
+  const [isAuthInitialized, setIsAuthInitialized] = useState(false);
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(() => {
+    const isExplicitLogout = safeStorage.getItem('ludo_explicit_logout') === 'true';
+    if (isExplicitLogout) return null;
+    const customUid = safeStorage.getItem('ludo_custom_auth_uid');
+    if (customUid) {
+      const cached = safeStorage.getItem('profile_cache_' + customUid);
+      if (cached) {
+        try { return JSON.parse(cached); } catch (e) {}
+      }
+    }
+    const lastCached = safeStorage.getItem('profile_cache_last_logged_in');
+    if (lastCached) {
+      try { return JSON.parse(lastCached); } catch (e) {}
+    }
+    return null;
+  });
+  const isGuest = !userProfile;
+  const customEmail = safeStorage.getItem('ludo_custom_auth_email') || currentUser?.email || (userProfile as any)?.email;
+  const isAdmin = Boolean(
+    (customEmail || currentUser?.email || (userProfile as any)?.email || "")?.trim().toLowerCase() === "anpv100@gmail.com"
+  );
+  const [showAdminModal, setShowAdminModal] = useState(false);
+  const [friends, setFriends] = useState<FriendItem[]>([]);
+
+  useEffect(() => {
+    if (userProfile) {
+      if (userProfile.ownedDiceSkins && userProfile.ownedDiceSkins.length > 0) {
+        setOwnedDiceSkins(userProfile.ownedDiceSkins);
+        safeStorage.setItem('ownedDiceSkins', JSON.stringify(userProfile.ownedDiceSkins));
+      }
+      if (userProfile.ownedCoinSkins && userProfile.ownedCoinSkins.length > 0) {
+        setOwnedCoinSkins(userProfile.ownedCoinSkins);
+        safeStorage.setItem('ownedCoinSkins', JSON.stringify(userProfile.ownedCoinSkins));
+      }
+      if (userProfile.ownedBoardSkins && userProfile.ownedBoardSkins.length > 0) {
+        setOwnedBoardSkins(userProfile.ownedBoardSkins);
+        safeStorage.setItem('ownedBoardSkins', JSON.stringify(userProfile.ownedBoardSkins));
+      }
+      if (userProfile.ownedBorderSkins && userProfile.ownedBorderSkins.length > 0) {
+        setOwnedBorderSkins(userProfile.ownedBorderSkins);
+        safeStorage.setItem('ownedBorderSkins', JSON.stringify(userProfile.ownedBorderSkins));
+      }
+      if (userProfile.ownedThemeTemplates && userProfile.ownedThemeTemplates.length > 0) {
+        setOwnedThemeTemplates(userProfile.ownedThemeTemplates);
+        safeStorage.setItem('ownedThemeTemplates', JSON.stringify(userProfile.ownedThemeTemplates));
+      }
+      if (userProfile.diceSkin) {
+        setActiveDiceSkin(userProfile.diceSkin);
+        safeStorage.setItem('diceSkinSelected', userProfile.diceSkin);
+        window.dispatchEvent(new Event('diceSkinChanged'));
+      }
+      if (userProfile.coinSkin) {
+        setActiveCoinSkin(userProfile.coinSkin);
+        safeStorage.setItem('coinSkinSelected', userProfile.coinSkin);
+        window.dispatchEvent(new Event('coinSkinChanged'));
+      }
+      if (userProfile.boardSkin) {
+        setActiveBoardSkin(userProfile.boardSkin);
+        safeStorage.setItem('boardThemeSelected', userProfile.boardSkin);
+        window.dispatchEvent(new Event('boardThemeChanged'));
+      }
+      if (userProfile.borderSkin) {
+        setActiveBorderSkin(userProfile.borderSkin);
+        safeStorage.setItem('borderThemeSelected', userProfile.borderSkin);
+        window.dispatchEvent(new Event('borderThemeChanged'));
+      }
+      if (userProfile.themeTemplate) {
+        setActiveThemeTemplate(userProfile.themeTemplate);
+        safeStorage.setItem('themeTemplateSelected', userProfile.themeTemplate);
+        window.dispatchEvent(new Event('themeTemplateChanged'));
+      }
+    }
+  }, [userProfile]);
+
+  useEffect(() => {
+    let t = activeThemeTemplate;
+    if (t === "light") t = "light-clean";
+    else if (t === "cyber") t = "cyber-neon";
+    else if (t === "glass") t = "glass-ui";
+    else if (t === "royal") t = "royal-gold";
+    else if (t === "wooden") t = "wooden-walnut";
+    document.documentElement.setAttribute("data-theme", t || "default");
+  }, [activeThemeTemplate]);
+
+  useEffect(() => {
+    const handleThemeChanged = () => {
+      const currentTheme = safeStorage.getItem("themeTemplateSelected") || "default";
+      setActiveThemeTemplate(currentTheme);
+    };
+    window.addEventListener("themeTemplateChanged", handleThemeChanged);
+    return () => {
+      window.removeEventListener("themeTemplateChanged", handleThemeChanged);
+    };
+  }, []);
+
+  // Auto-detect join URL parameter (e.g. ?join=CODE or ?room=CODE)
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const joinParam = params.get('join') || params.get('room');
+      if (joinParam) {
+        setRoomCode(joinParam.trim().toUpperCase());
+        setLobbyMode('join');
+        setCurrentTab('table');
+      }
+    }
+  }, []);
+
+  // guest claimed achievements
+  const [guestClaimedAchievements, setGuestClaimedAchievements] = useState<string[]>(() => {
+    const saved = safeStorage.getItem('ludo_guest_claimed_achievements');
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch (e) {}
+    }
+    return [];
+  });
+  const [sessionClaimedIds, setSessionClaimedIds] = useState<string[]>([]);
+
+  // Dynamically compute tasks & quests from user profile stats
+  const achievements = useMemo(() => {
+    // Combine profile unlocked achievements, guest claimed, and session claimed
+    const baseClaimed = !userProfile || !currentUser ? guestClaimedAchievements : (userProfile?.unlockedAchievements ?? []);
+    const claimedAchievements = Array.from(new Set([...baseClaimed, ...sessionClaimedIds]));
+
+    const gamesPlayedToday = userProfile?.gamesPlayedToday ?? 0;
+    const winsToday = userProfile?.winsToday ?? 0;
+    const friendGamesToday = userProfile?.friendGamesToday ?? 0;
+    const gamesPlayedTodayGames = userProfile?.gamesPlayedTodayGames ?? [];
+    const specialActionToday = userProfile?.specialActionToday ?? (gamesPlayedToday > 0); // fallback if they completed games
+
+    const totalMatches = userProfile?.totalMatches ?? (userProfile?.gamesPlayed ?? 0);
+    const totalWins = userProfile?.totalWins ?? (userProfile?.wins ?? 0);
+    const friendGamesPlayed = userProfile?.friendGamesPlayed ?? 0;
+    const maxWinStreak = userProfile?.maxWinStreak ?? 0;
+
+    // Calculate unique games count
+    const uniqueGamesCount = Math.min(5, userProfile?.gamesPlayed ?? 0);
+
+    // Calculate multi-game champion wins: Wins >= 10 in how many games
+    const multiGameWinCount = Math.min(5, Math.floor((userProfile?.wins ?? 0) / 10));
+
+    // Calculate skins count
+    const ownedDiceSkins = userProfile?.ownedDiceSkins ?? [];
+    const ownedBoardSkins = userProfile?.ownedBoardSkins ?? [];
+    const ownedCoinSkins = userProfile?.ownedCoinSkins ?? [];
+    const ownedBorderSkins = userProfile?.ownedBorderSkins ?? [];
+    const ownedThemeTemplates = userProfile?.ownedThemeTemplates ?? [];
+    const totalSkinsCount = (ownedDiceSkins.length || 0) + (ownedBoardSkins.length || 0) + (ownedCoinSkins.length || 0) + (ownedBorderSkins.length || 0) + (ownedThemeTemplates.length || 0);
+
+    return [
+      // DAILY QUESTS
+      {
+        id: "daily_quick_start",
+        type: "daily",
+        name: "Quick Start",
+        desc: "Login once today.",
+        curr: 1,
+        total: 1,
+        coins: 100,
+        badge: "📜 Login",
+        done: true,
+        claimed: claimedAchievements.includes("daily_quick_start")
+      },
+      {
+        id: "daily_first_match",
+        type: "daily",
+        name: "First Match",
+        desc: "Complete 1 match in any game today.",
+        curr: gamesPlayedToday,
+        total: 1,
+        coins: 200,
+        badge: "📜 Match",
+        done: gamesPlayedToday >= 1,
+        claimed: claimedAchievements.includes("daily_first_match")
+      },
+      {
+        id: "daily_daily_player",
+        type: "daily",
+        name: "Daily Player",
+        desc: "Complete 3 matches in any game today.",
+        curr: gamesPlayedToday,
+        total: 3,
+        coins: 500,
+        badge: "📜 Match",
+        done: gamesPlayedToday >= 3,
+        claimed: claimedAchievements.includes("daily_daily_player")
+      },
+      {
+        id: "daily_game_explorer",
+        type: "daily",
+        name: "Game Explorer",
+        desc: "Play 2 different games today.",
+        curr: gamesPlayedTodayGames.length,
+        total: 2,
+        coins: 700,
+        badge: "📜 Explorer",
+        done: gamesPlayedTodayGames.length >= 2,
+        claimed: claimedAchievements.includes("daily_game_explorer")
+      },
+      {
+        id: "daily_winners_path",
+        type: "daily",
+        name: "Winner's Path",
+        desc: "Win 2 matches today.",
+        curr: winsToday,
+        total: 2,
+        coins: 800,
+        badge: "📜 Winner",
+        done: winsToday >= 2,
+        claimed: claimedAchievements.includes("daily_winners_path")
+      },
+      {
+        id: "daily_skill_master",
+        type: "daily",
+        name: "Skill Master",
+        desc: "Complete a special action or game today.",
+        curr: specialActionToday ? 1 : 0,
+        total: 1,
+        coins: 1000,
+        badge: "📜 Skill",
+        done: !!specialActionToday,
+        claimed: claimedAchievements.includes("daily_skill_master")
+      },
+      {
+        id: "daily_social_player",
+        type: "daily",
+        name: "Social Player",
+        desc: "Play 1 match with a friend today.",
+        curr: friendGamesToday,
+        total: 1,
+        coins: 1200,
+        badge: "📜 Social",
+        done: friendGamesToday >= 1,
+        claimed: claimedAchievements.includes("daily_social_player")
+      },
+      {
+        id: "daily_daily_champion",
+        type: "daily",
+        name: "Daily Champion",
+        desc: "Win 5 matches today.",
+        curr: winsToday,
+        total: 5,
+        coins: 2000,
+        badge: "📜 Champion",
+        done: winsToday >= 5,
+        claimed: claimedAchievements.includes("daily_daily_champion")
+      },
+
+      // LIFETIME ACHIEVEMENTS
+      {
+        id: "lifetime_beginner_journey",
+        type: "permanent",
+        name: "Beginner Journey",
+        desc: "Complete 10 matches.",
+        curr: totalMatches,
+        total: 10,
+        coins: 10000,
+        badge: "🏆 Beginner",
+        done: totalMatches >= 10,
+        claimed: claimedAchievements.includes("lifetime_beginner_journey")
+      },
+      {
+        id: "lifetime_game_explorer",
+        type: "permanent",
+        name: "Game Explorer",
+        desc: "Play 5 different games.",
+        curr: uniqueGamesCount,
+        total: 5,
+        coins: 25000,
+        badge: "🏆 Explorer",
+        done: uniqueGamesCount >= 5,
+        claimed: claimedAchievements.includes("lifetime_game_explorer")
+      },
+      {
+        id: "lifetime_master_player",
+        type: "permanent",
+        name: "Master Player",
+        desc: "Complete 100 wins.",
+        curr: totalWins,
+        total: 100,
+        coins: 50000,
+        badge: "🏆 Winner",
+        done: totalWins >= 100,
+        claimed: claimedAchievements.includes("lifetime_master_player")
+      },
+      {
+        id: "lifetime_multi_game_champion",
+        type: "permanent",
+        name: "Multi Game Champion",
+        desc: "Win 10 matches in 5 different games.",
+        curr: multiGameWinCount,
+        total: 5,
+        coins: 100000,
+        badge: "🏆 Multi-Game",
+        done: multiGameWinCount >= 5,
+        claimed: claimedAchievements.includes("lifetime_multi_game_champion")
+      },
+      {
+        id: "lifetime_veteran_player",
+        type: "permanent",
+        name: "Veteran Player",
+        desc: "Complete 1,000 matches.",
+        curr: totalMatches,
+        total: 1000,
+        coins: 150000,
+        badge: "🏆 Veteran",
+        done: totalMatches >= 1000,
+        claimed: claimedAchievements.includes("lifetime_veteran_player")
+      },
+      {
+        id: "lifetime_perfect_streak",
+        type: "permanent",
+        name: "Perfect Streak",
+        desc: "Complete 10 consecutive wins.",
+        curr: maxWinStreak,
+        total: 10,
+        coins: 200000,
+        badge: "🏆 Streak",
+        done: maxWinStreak >= 10,
+        claimed: claimedAchievements.includes("lifetime_perfect_streak")
+      },
+      {
+        id: "lifetime_collection_master",
+        type: "permanent",
+        name: "Collection Master",
+        desc: "Own 20 skins or custom items.",
+        curr: totalSkinsCount,
+        total: 20,
+        coins: 250000,
+        badge: "🏆 Collector",
+        done: totalSkinsCount >= 20,
+        claimed: claimedAchievements.includes("lifetime_collection_master")
+      },
+      {
+        id: "lifetime_social_legend",
+        type: "permanent",
+        name: "Social Legend",
+        desc: "Complete 500 matches with friends.",
+        curr: friendGamesPlayed,
+        total: 500,
+        coins: 300000,
+        badge: "🏆 Legend",
+        done: friendGamesPlayed >= 500,
+        claimed: claimedAchievements.includes("lifetime_social_legend")
+      },
+      {
+        id: "lifetime_game_master",
+        type: "permanent",
+        name: "Game Master",
+        desc: "Complete 500 total wins.",
+        curr: totalWins,
+        total: 500,
+        coins: 500000,
+        badge: "🏆 Master",
+        done: totalWins >= 500,
+        claimed: claimedAchievements.includes("lifetime_game_master")
+      },
+      {
+        id: "lifetime_ultimate_legend",
+        type: "permanent",
+        name: "Ultimate Legend",
+        desc: "Complete 5,000 matches.",
+        curr: totalMatches,
+        total: 5000,
+        coins: 1000000,
+        badge: "🏆 God",
+        done: totalMatches >= 5000,
+        claimed: claimedAchievements.includes("lifetime_ultimate_legend")
+      }
+    ];
+  }, [userProfile, currentUser, guestClaimedAchievements]);
+
+  const [celebrationReward, setCelebrationReward] = useState<{ coins: number; badge: string; name: string } | null>(null);
+  const [levelUpData, setLevelUpData] = useState<{ isOpen: boolean; oldLevel: number; newLevel: number; bonusCoins: number } | null>(null);
+
+  const handleLevelUpClaim = async (bonusCoinsToAdd: number) => {
+    if (!levelUpData) return;
+    const claimedTargetLevel = levelUpData.newLevel;
+
+    if (!isGuest && currentUser?.uid) {
+      const currentCoins = userProfile?.coins ?? 5000;
+      const updatedCoins = currentCoins + bonusCoinsToAdd;
+      try {
+        await updateUserSettings(currentUser.uid, { 
+          coins: updatedCoins, 
+          lastClaimedLevel: claimedTargetLevel,
+          level: claimedTargetLevel 
+        });
+        setUserProfile((prev: any) => prev ? { 
+          ...prev, 
+          coins: updatedCoins, 
+          lastClaimedLevel: claimedTargetLevel,
+          level: claimedTargetLevel 
+        } : null);
+      } catch (e) {
+        console.error("Failed to update level up reward in Firestore:", e);
+      }
+    } else {
+      const currentCoins = guestCoins;
+      const updatedCoins = currentCoins + bonusCoinsToAdd;
+      setGuestCoins(updatedCoins);
+      safeStorage.setItem('ludo_guest_coins', updatedCoins.toString());
+      safeStorage.setItem('ludo_guest_claimed_level', claimedTargetLevel.toString());
+      setUserProfile((prev: any) => prev ? {
+        ...prev,
+        coins: updatedCoins,
+        lastClaimedLevel: claimedTargetLevel,
+        level: claimedTargetLevel
+      } : null);
+    }
+  };
+
+  useEffect(() => {
+    if (userProfile?.exp !== undefined && userProfile?.exp !== null) {
+      const currentExp = userProfile.exp;
+      const currentLevel = getPlayerLevel(currentExp).level;
+      
+      let lastClaimedLevel = userProfile.lastClaimedLevel;
+      if (lastClaimedLevel === undefined || lastClaimedLevel === null) {
+        if (isGuest) {
+          const saved = safeStorage.getItem('ludo_guest_claimed_level');
+          lastClaimedLevel = saved ? parseInt(saved) : 1;
+        } else {
+          lastClaimedLevel = (userProfile.level && userProfile.level < 1000) ? userProfile.level : currentLevel;
+        }
+      }
+
+      if (currentLevel > lastClaimedLevel) {
+        const oldLevel = lastClaimedLevel;
+        const newLevel = currentLevel;
+        const bonusCoins = (newLevel - oldLevel) * 1000;
+        setLevelUpData({
+          isOpen: true,
+          oldLevel,
+          newLevel,
+          bonusCoins
+        });
+      }
+    }
+  }, [userProfile?.exp, userProfile?.lastClaimedLevel, userProfile?.level, isGuest]);
+
+  const handleTriggerLevelUpPreview = async () => {
+    const currentExp = userProfile?.exp ?? 0;
+    const currentLevel = getPlayerLevel(currentExp).level;
+    const oldLevel = currentLevel;
+    const newLevel = oldLevel + 1;
+    const newExp = (newLevel - 1) * 300 + 10;
+    
+    setLevelUpData({
+      isOpen: true,
+      oldLevel,
+      newLevel,
+      bonusCoins: 1000
+    });
+
+    if (!isGuest && currentUser?.uid) {
+      await updateUserSettings(currentUser.uid, { exp: newExp });
+      setUserProfile((prev: any) => prev ? { ...prev, exp: newExp } : null);
+    } else {
+      setUserProfile((prev: any) => prev ? { ...prev, exp: newExp } : null);
+    }
+  };
+
+  const handleClaimReward = async (id: string, e?: React.MouseEvent) => {
+    const item = achievements.find(a => a.id === id);
+    if (!item || !item.done || item.claimed) return;
+    if (e) { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); triggerCoinFlight(r.left + r.width / 2, r.top + r.height / 2); }
+
+    triggerClaimSound();
+    setSessionClaimedIds(prev => Array.from(new Set([...prev, id])));
+
+    setCelebrationReward({ coins: item.coins, badge: "🪙 NJ Money Reward", name: item.name });
+
+    const targetUid = userProfile?.uid || safeStorage.getItem('ludo_custom_auth_uid') || currentUser?.uid;
+    if (!isGuest && targetUid) {
+      const currentCoins = (userProfile?.coins !== undefined) ? userProfile.coins : 500;
+      const claimed = userProfile?.unlockedAchievements ?? [];
+      const updatedClaimed = claimed.includes(id) ? claimed : [...claimed, id];
+      const nextCoins = currentCoins + item.coins;
+      
+      setUserProfile((prev: any) => prev ? { 
+        ...prev, 
+        coins: nextCoins, 
+        unlockedAchievements: updatedClaimed 
+      } : null);
+
+      try {
+        await updateUserSettings(targetUid, { 
+          coins: nextCoins, 
+          unlockedAchievements: updatedClaimed 
+        });
+      } catch (e) {
+        console.error("Failed to update Firestore profile reward:", e);
+      }
+    } else {
+      const nextGuestCoins = guestCoins + item.coins;
+      setGuestCoins(nextGuestCoins);
+      safeStorage.setItem('ludo_guest_coins', nextGuestCoins.toString());
+
+      const updatedClaimed = guestClaimedAchievements.includes(id) ? guestClaimedAchievements : [...guestClaimedAchievements, id];
+      setGuestClaimedAchievements(updatedClaimed);
+      safeStorage.setItem('ludo_guest_claimed_achievements', JSON.stringify(updatedClaimed));
+    }
+  };
+
+  const handleClaimAllRewards = async (e?: React.MouseEvent) => {
+    const completedUnclaimed = achievements.filter(a => a.done && !a.claimed);
+    if (completedUnclaimed.length === 0) return;
+    if (e) { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); triggerCoinFlight(r.left + r.width / 2, r.top + r.height / 2); }
+
+    triggerClaimSound();
+
+    let totalCoins = 0;
+    const idsToClaim: string[] = [];
+
+    completedUnclaimed.forEach(item => {
+      totalCoins += item.coins;
+      idsToClaim.push(item.id);
+    });
+
+    setSessionClaimedIds(prev => Array.from(new Set([...prev, ...idsToClaim])));
+
+    setCelebrationReward({ 
+      coins: totalCoins, 
+      badge: "🪙 NJ Money Reward", 
+      name: `All Completed (${completedUnclaimed.length} tasks)` 
+    });
+
+    const targetUid = userProfile?.uid || safeStorage.getItem('ludo_custom_auth_uid') || currentUser?.uid;
+    if (!isGuest && targetUid) {
+      const currentCoins = (userProfile?.coins !== undefined) ? userProfile.coins : 500;
+      const claimed = userProfile?.unlockedAchievements ?? [];
+      const updatedClaimed = [...claimed];
+      idsToClaim.forEach(id => {
+        if (!updatedClaimed.includes(id)) updatedClaimed.push(id);
+      });
+      const nextCoins = currentCoins + totalCoins;
+
+      setUserProfile((prev: any) => prev ? { 
+        ...prev, 
+        coins: nextCoins, 
+        unlockedAchievements: updatedClaimed 
+      } : null);
+
+      try {
+        await updateUserSettings(targetUid, { 
+          coins: nextCoins, 
+          unlockedAchievements: updatedClaimed 
+        });
+      } catch (e) {
+        console.error("Failed to update Firestore profile reward:", e);
+      }
+    } else {
+      const nextGuestCoins = guestCoins + totalCoins;
+      setGuestCoins(nextGuestCoins);
+      safeStorage.setItem('ludo_guest_coins', nextGuestCoins.toString());
+
+      const updatedClaimed = [...guestClaimedAchievements];
+      idsToClaim.forEach(id => {
+        if (!updatedClaimed.includes(id)) updatedClaimed.push(id);
+      });
+      setGuestClaimedAchievements(updatedClaimed);
+      safeStorage.setItem('ludo_guest_claimed_achievements', JSON.stringify(updatedClaimed));
+    }
+  };
+
+  const sortedFriendsLeaderboard = useMemo(() => {
+    const list = [...friends].map(f => {
+      const played = f.gamesPlayed || 0;
+      const won = f.wins || 0;
+      const winRate = played > 0 ? Math.round((won / played) * 100) : 0;
+      return {
+        ...f,
+        gamesWon: won,
+        winRate: `${winRate}%`,
+        rating: f.exp || 0
+      };
+    });
+
+    if (currentUser && userProfile) {
+      const exists = list.some(f => f.uid === currentUser.uid);
+      if (!exists) {
+        const played = userProfile.gamesPlayed || 0;
+        const won = userProfile.wins || userProfile.gamesWon || 0;
+        const winRate = played > 0 ? Math.round((won / played) * 100) : 0;
+        list.push({
+          uid: currentUser.uid,
+          username: userProfile.username || 'You',
+          gamesPlayed: played,
+          wins: won,
+          gamesWon: won,
+          winRate: `${winRate}%`,
+          rating: userProfile.exp || 0,
+          exp: userProfile.exp || 0,
+          coins: userProfile.coins || 500,
+          photoURL: userProfile.photoURL || '',
+          bio: userProfile.bio || '',
+          gender: userProfile.gender || '',
+          titleSelected: userProfile.titleSelected || '',
+          lastActive: userProfile.lastActive || Date.now(),
+          addedAt: null
+        });
+      }
+    }
+
+    return list.sort((a, b) => {
+      if ((b.gamesWon || 0) !== (a.gamesWon || 0)) {
+        return (b.gamesWon || 0) - (a.gamesWon || 0);
+      }
+      return (b.rating || 0) - (a.rating || 0);
+    });
+  }, [friends, currentUser, userProfile]);
+  
+    // Auth form states
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [authLoading, setAuthLoading] = useState(false);
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
+  const [showAuthPassword, setShowAuthPassword] = useState(false);
+  const [isRegistering, setIsRegistering] = useState(false);
+    const [showBoardSelectionPopup, setShowBoardSelectionPopup] = useState(false);
+  const [selectedCategoryTab, setSelectedCategoryTab] = useState<'solo' | 'duo' | 'squad'>('squad');
+
+  // Profile Edit states
+  const [showEditProfileModal, setShowEditProfileModal] = useState(false);
+  const [editUsernameInput, setEditUsernameInput] = useState('');
+  const [editGender, setEditGender] = useState<'male' | 'female' | 'other' | ''>('');
+  const [editBio, setEditBio] = useState('');
+  const [editCountryName, setEditCountryName] = useState('');
+  const [editCountryFlag, setEditCountryFlag] = useState('');
+  const [editPhotoURL, setEditPhotoURL] = useState('');
+  const [editPasswordInput, setEditPasswordInput] = useState('');
+  const [showEditPasswordInput, setShowEditPasswordInput] = useState(false);
+  const [editProfileError, setEditProfileError] = useState<string | null>(null);
+  const [editProfileSuccess, setEditProfileSuccess] = useState<string | null>(null);
+  const [editProfileLoading, setEditProfileLoading] = useState(false);
+  const [profileTab, setProfileTab] = useState<'username' | 'friends'>('username');
+
+  // Friends form states
+  const [friendSearch, setFriendSearch] = useState('');
+  const [searchedUserResult, setSearchedUserResult] = useState<UserProfile | null>(null);
+  const [sentRequestStatus, setSentRequestStatus] = useState<'pending' | 'accepted' | 'rejected' | null>(null);
+  const [showLogoutWarning, setShowLogoutWarning] = useState(false);
+  const [showDeleteFriendWarning, setShowDeleteFriendWarning] = useState(false);
+  const [friendToDelete, setFriendToDelete] = useState<FriendItem | null>(null);
+  const [friendError, setFriendError] = useState<string | null>(null);
+  const [friendSuccess, setFriendSuccess] = useState<string | null>(null);
+  const [friendsLoading, setFriendsLoading] = useState(false);
+  const [isDeleteMode, setIsDeleteMode] = useState(false);
+
+  // Admin states
+  const [isAdminMode, setIsAdminMode] = useState(false);
+  const [adminUsersList, setAdminUsersList] = useState<AdminUserRecord[]>([]);
+  const [adminUsersLoading, setAdminUsersLoading] = useState(false);
+  const [adminSearchTerm, setAdminSearchTerm] = useState('');
+  const [adminActionError, setAdminActionError] = useState<string | null>(null);
+  const [adminActionSuccess, setAdminActionSuccess] = useState<string | null>(null);
+
+  // Admin Edit User state
+  const [editingUserRecord, setEditingUserRecord] = useState<AdminUserRecord | null>(null);
+  const [adminEditName, setAdminEditName] = useState('');
+  const [adminEditEmail, setAdminEditEmail] = useState('');
+  const [adminEditPassword, setAdminEditPassword] = useState('');
+  const [adminEditCoins, setAdminEditCoins] = useState<number>(500);
+  const [adminEditWins, setAdminEditWins] = useState<number>(0);
+  const [adminEditLosses, setAdminEditLosses] = useState<number>(0);
+  const [adminEditExp, setAdminEditExp] = useState<number>(0);
+  const [adminUpdateLoading, setAdminUpdateLoading] = useState(false);
+
+  // Copy success animation key
+  const [copiedUid, setCopiedUid] = useState<string | null>(null);
+  const [copiedUsername, setCopiedUsername] = useState<string | null>(null);
+
+  // Other User Popup profile states
+  const [selectedFriendProfile, setSelectedFriendProfile] = useState<FriendItem | null>(null);
+  const [friendProfileModalOpen, setFriendProfileModalOpen] = useState(false);
+
+
+
+  // Match History states
+  const [matchHistory, setMatchHistory] = useState<MatchHistoryRecord[]>([]);
+  const [recentMatchesLoading, setRecentMatchesLoading] = useState(false);
+
+  // Custom Game Mode (Classic vs Arcade)
+  const [gameRuleMode, setGameRuleMode] = useState<'classic' | 'arcade'>('classic');
+
+  // Background Audio music choice
+  const [backgroundTrack, setBackgroundTrack] = useState<string>(() => {
+    return safeStorage.getItem('ludo_soundtrack_choice') || 'none';
+  });
+
+  // Load matches & background track logic
+  useEffect(() => {
+    const fetchHistory = async () => {
+      setRecentMatchesLoading(true);
+      try {
+        const list = await fetchRecentMatches();
+        setMatchHistory(list);
+      } catch (err) {
+        console.warn("Could not fetch match history", err);
+      } finally {
+        setRecentMatchesLoading(false);
+      }
+    };
+    fetchHistory();
+  }, [userProfile]);
+
+  // Handle procedural background soundtrack loop triggers
+  useEffect(() => {
+    safeStorage.setItem('ludo_soundtrack_choice', backgroundTrack);
+    setSoundtrack(backgroundTrack);
+    return () => {
+      setSoundtrack('none'); // silent when unmounted
+    };
+  }, [backgroundTrack]);
+
+  // Real-time notifications (invitations)
+  const [notifications, setNotifications] = useState<GameInviteNotification[]>([]);
+  const [showNotificationsDropdown, setShowNotificationsDropdown] = useState(false);
+  const notifContainerRef = useRef<HTMLDivElement>(null);
+  const mobileNotifContainerRef = useRef<HTMLDivElement>(null);
+
+  const knownNotifIdsRef = useRef<Set<string>>(new Set());
+  const isFirstNotifLoadRef = useRef(true);
+
+  // Auto-close notifications dropdown when clicking/touching outside
+  useEffect(() => {
+    // Disabled as per user request to only close via the Close button
+  }, [showNotificationsDropdown]);
+
+  // Subscribe to real-time notification updates
+  useEffect(() => {
+    const customUid = safeStorage.getItem('ludo_custom_auth_uid');
+    const targetUid = userProfile?.uid || (currentUser && !currentUser.isAnonymous ? currentUser.uid : null) || customUid;
+
+    if (!targetUid) {
+      setNotifications([]);
+      return;
+    }
+
+    const unsub = subscribeNotifications(
+      targetUid,
+      (list) => {
+        const pendingItems = list.filter(item => item.status === 'pending');
+        
+        if (!isFirstNotifLoadRef.current) {
+          // Play sound & trigger Android / native notification if a new pending invite arrived
+          pendingItems.forEach(item => {
+            if (!knownNotifIdsRef.current.has(item.id)) {
+              playNotificationSound();
+              let notifTitle = 'NJ Play Alert 🎲';
+              let notifBody = `${item.fromUsername} sent you a message`;
+              if (item.type === 'invite') {
+                notifTitle = 'Game Invite 🎲';
+                notifBody = `${item.fromUsername} invited you to game room ${item.roomId}`;
+              } else if (item.type === 'gift') {
+                notifTitle = 'Gift Received 🎁';
+                notifBody = `${item.fromUsername} sent you ${item.amount ? item.amount.toLocaleString() : ''} coins!`;
+              } else if (item.type === 'friend_request') {
+                notifTitle = 'Friend Request 👥';
+                notifBody = `${item.fromUsername} sent you a friend request.`;
+              }
+              
+              // Trigger system notification
+              import('../../../services/push').then(({ sendNativeNotification }) => {
+                sendNativeNotification(notifTitle, notifBody, {
+                  roomId: item.roomId,
+                  type: item.type
+                });
+              }).catch(console.warn);
+            }
+          });
+        } else {
+          isFirstNotifLoadRef.current = false;
+        }
+
+        // Keep track of current notification IDs
+        const currentIds = new Set<string>();
+        list.forEach(item => currentIds.add(item.id));
+        knownNotifIdsRef.current = currentIds;
+
+        setNotifications(list);
+      },
+      (err) => {
+        console.error("Error loading updates for game notifications:", err);
+      }
+    );
+
+    return () => {
+      unsub();
+      isFirstNotifLoadRef.current = true;
+    };
+  }, [currentUser, userProfile?.uid]);
+
+  const handleToggleNotifications = async () => {
+    resumeAudioContext();
+    playMenuClickSound();
+    const targetState = !showNotificationsDropdown;
+    setShowNotificationsDropdown(targetState);
+    if (targetState) {
+      const customUid = safeStorage.getItem('ludo_custom_auth_uid');
+      const targetUid = userProfile?.uid || (currentUser && !currentUser.isAnonymous ? currentUser.uid : null) || customUid;
+      if (targetUid) {
+        const unreadIds = notifications.filter(n => !n.isRead).map(n => n.id);
+        if (unreadIds.length > 0) {
+          try {
+            await markNotificationsAsRead(targetUid, unreadIds);
+          } catch (error) {
+            console.error("Error marking notifications as read:", error);
+          }
+        }
+      }
+    }
+  };
+
+  const handleAcceptInvite = async (notif: GameInviteNotification) => {
+    try {
+      const customUid = safeStorage.getItem('ludo_custom_auth_uid');
+      const targetUid = userProfile?.uid || (currentUser && !currentUser.isAnonymous ? currentUser.uid : null) || customUid;
+      if (!targetUid) return;
+
+      if (notif.type === 'gift') {
+        try {
+          await updateNotificationStatus(targetUid, notif.id, 'accepted');
+          playNotificationSound();
+        } catch (e) {
+          console.error("Error updating gift notification status:", e);
+        }
+        return;
+      }
+
+      if (notif.type === 'friend_request') {
+        const myUsername = userProfile?.username || currentUser?.displayName || 'Player';
+        setFriendsLoading(true);
+        setFriendError(null);
+        setFriendSuccess(null);
+        try {
+          await acceptFriendRequest(
+            targetUid,
+            myUsername,
+            notif.fromUid,
+            notif.fromUsername,
+            notif.id
+          );
+          // Reload friends catalog after adding
+          const list = await getFriendsList(targetUid);
+          setFriends(list);
+          setFriendSuccess(`Successfully connected as friends with ${notif.fromUsername}!`);
+        } catch (err: any) {
+          console.error("Accept friend request error:", err);
+          setFriendError('Failed to accept friend request.');
+        } finally {
+          setFriendsLoading(false);
+          // Reset states after a visual timeout so dropdown updates smoothly
+          setTimeout(() => {
+            setFriendSuccess(null);
+            setFriendError(null);
+          }, 4000);
+        }
+        return;
+      }
+
+      const cleanCode = notif.roomId.toUpperCase();
+      setRoomCode(cleanCode);
+
+      setLocalError(null);
+      setCheckingRoom(true);
+
+      const roomRef = doc(db, 'rooms', cleanCode);
+      const docSnap = await getDoc(roomRef);
+
+      if (!docSnap.exists()) {
+        setLocalError('Room does not exist.');
+        setCheckingRoom(false);
+        return;
+      }
+
+      const state = docSnap.data() as any;
+      if (state.status !== 'waiting') {
+        setLocalError('Game has already started.');
+        setCheckingRoom(false);
+        return;
+      }
+
+      // Check if player is already registered as a color in this room
+      let existingCol: Color | null = null;
+      if (state.players) {
+        Object.keys(state.players).forEach((key) => {
+          const p = state.players[key as Color];
+          if (p && p.id === targetUid) {
+            existingCol = key as Color;
+          }
+        });
+      }
+
+      if (existingCol) {
+        const actualUserName = isGuest ? (userName || '').trim() : (userProfile?.username || userName || '').trim();
+        onJoinRoom(actualUserName || 'Player', cleanCode, existingCol);
+        setCheckingRoom(false);
+        await removeNotification(targetUid, notif.id);
+        setShowNotificationsDropdown(false);
+        return;
+      }
+
+      // Find occupied colors
+      const occupied: Color[] = [];
+      if (state.players) {
+        Object.keys(state.players).forEach((key) => {
+          if (state.players[key as Color] !== null) {
+            occupied.push(key as Color);
+          }
+        });
+      }
+
+      if (occupied.length >= 4) {
+        setLocalError('This room is full (4 players maximum).');
+        setCheckingRoom(false);
+        return;
+      }
+
+      // Select first available color
+      const colorsOrder: Color[] = ['red', 'green', 'yellow', 'blue'];
+      const defaultAvailable = colorsOrder.find((col) => !occupied.includes(col)) || 'red';
+
+      setPendingMode('join');
+      setOccupiedColors(occupied);
+      setSelectedColor(defaultAvailable);
+
+      // Save prompt data and display choice modal!
+      setInvitePromptData({
+        cleanCode,
+        defaultAvailable,
+        occupied
+      });
+      setShowInvitePrompt(true);
+
+      // Update notification status to accepted
+      await updateNotificationStatus(targetUid, notif.id, 'accepted');
+      setShowNotificationsDropdown(false);
+    } catch (err) {
+      console.error("Accept invite error:", err);
+      setLocalError('Failed to verify room details from invitation.');
+    } finally {
+      setCheckingRoom(false);
+    }
+  };
+
+  const handleRejectInvite = async (notif: GameInviteNotification) => {
+    try {
+      const customUid = safeStorage.getItem('ludo_custom_auth_uid');
+      const targetUid = (currentUser && !currentUser.isAnonymous) ? currentUser.uid : customUid;
+      if (!targetUid) return;
+
+      await updateNotificationStatus(targetUid, notif.id, 'rejected');
+    } catch (err) {
+      console.error("Reject invite error:", err);
+    }
+  };
+
+  const handleDeleteSingleNotification = async (notifId: string, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    try {
+      const customUid = safeStorage.getItem('ludo_custom_auth_uid');
+      const targetUid = (currentUser && !currentUser.isAnonymous) ? currentUser.uid : customUid;
+      if (!targetUid) return;
+      await removeNotification(targetUid, notifId);
+    } catch (err) {
+      console.error("Delete notification error:", err);
+    }
+  };
+
+  const handleClearAllNotifications = async () => {
+    try {
+      const customUid = safeStorage.getItem('ludo_custom_auth_uid');
+      const targetUid = (currentUser && !currentUser.isAnonymous) ? currentUser.uid : customUid;
+      if (!targetUid) return;
+      await clearAllNotifications(targetUid);
+    } catch (err) {
+      console.error("Clear all notifications error:", err);
+    }
+  };
+
+  // Presence notification: notify friends once when user comes online
+  const hasNotifiedOnlineRef = useRef(false);
+  useEffect(() => {
+    if (userProfile && userProfile.uid && userProfile.username && !hasNotifiedOnlineRef.current && !sessionStorage.getItem(`notified_online_${userProfile.uid}`)) {
+      hasNotifiedOnlineRef.current = true;
+      sessionStorage.setItem(`notified_online_${userProfile.uid}`, 'true');
+      notifyFriendsOnline(userProfile.uid, userProfile.username).catch(err => {
+        console.warn("Error notifying friends online:", err);
+      });
+    }
+  }, [userProfile]);
+
+  const error = getFriendlyErrorMessage(parentError || localError);
+
+  // Subscribe and listen to Authentication details
+  useEffect(() => {
+    let profileUnsub: (() => void) | null = null;
+    const unsubscribe = auth.onAuthStateChanged(async (user) => {
+      setCurrentUser(user);
+      
+      const isExplicitLogout = safeStorage.getItem('ludo_explicit_logout') === 'true';
+      const customUid = isExplicitLogout ? null : safeStorage.getItem('ludo_custom_auth_uid');
+      const targetUid = customUid || (user && !user.isAnonymous && !isExplicitLogout ? user.uid : null);
+      if (user && !user.isAnonymous && !customUid && !isExplicitLogout) {
+        safeStorage.setItem('ludo_custom_auth_uid', user.uid);
+        if (user.email) safeStorage.setItem('ludo_custom_auth_email', user.email.toLowerCase());
+      }
+      
+      if (profileUnsub) {
+         profileUnsub();
+         profileUnsub = null;
+      }
+      
+      if (!targetUid || isExplicitLogout) {
+        setUserProfile(null);
+        setUserName('');
+        setIsAuthInitialized(true);
+        return;
+      }
+        // Setup real-time listener for current user profile changes
+        profileUnsub = onSnapshot(doc(db, 'users', targetUid), async (snap) => {
+           if (snap.exists()) {
+             const data = snap.data();
+             if (data.forceLogoutToken) {
+                // If force logged out by admin
+                await clearForceLogoutToken(targetUid);
+                await logoutUser();
+                setUserProfile(null);
+                setCurrentUser(null);
+                setUserName('');
+                setIsAdminMode(false);
+             } else {
+                const d = snap.data();
+                const coins = d.coins ?? 500;
+                const countryFlag = d.countryFlag || '';
+                const countryName = d.countryName || '';
+                const updatedProfile = {
+                  ...d,
+                  uid: snap.id,
+                  coins,
+                  countryFlag,
+                  countryName
+                };
+                try {
+                  safeStorage.setItem('profile_cache_' + targetUid, JSON.stringify(updatedProfile));
+                  safeStorage.setItem('profile_cache_last_logged_in', JSON.stringify(updatedProfile));
+                } catch (e) {}
+                setUserProfile(updatedProfile as any);
+                if ((updatedProfile as any).username) {
+                  setUserName((updatedProfile as any).username);
+                }
+             }
+           } else {
+             // Profile doc missing or database re-created; restore/create profile for targetUid
+             getUserProfile(targetUid).then(p => {
+               if (p) {
+                 setUserProfile(p);
+                 setUserName(p.username);
+                 try {
+                   safeStorage.setItem('profile_cache_' + targetUid, JSON.stringify(p));
+                   safeStorage.setItem('profile_cache_last_logged_in', JSON.stringify(p));
+                 } catch (e) {}
+               }
+             }).catch(err => {
+               console.warn("Error auto-creating profile doc:", err);
+             });
+           }
+        }, (error) => {
+          console.warn("User profile snapshot error:", error);
+        });
+        
+        setFriendsLoading(true);
+        try {
+          const profile = await getUserProfile(targetUid);
+          if (profile) {
+            setUserProfile(prev => {
+              if (prev && prev.coins !== undefined) {
+                // Keep the real-time snapshot value, do not let async getDoc or fallback overwrite it!
+                return prev;
+              }
+              return profile;
+            });
+            setUserName(prev => prev || profile.username);
+          } else {
+            // Already handled above in snapshot, but keep for safety
+            if (customUid === targetUid) {
+               safeStorage.removeItem('ludo_custom_auth_uid');
+               safeStorage.removeItem('ludo_custom_auth_username');
+               safeStorage.removeItem('ludo_custom_auth_email');
+            }
+            setUserProfile(null);
+            setFriends([]);
+            setUserName('');
+            setIsAdminMode(false);
+          }
+          const list = await getFriendsList(targetUid);
+          setFriends(list);
+          
+          // Check admin status
+          const customEmail = safeStorage.getItem('ludo_custom_auth_email') || user?.email;
+          if (customEmail?.toLowerCase() === 'anpv100@gmail.com') {
+            loadAdminUsers();
+          }
+        } catch (err) {
+          console.error("Auth reload profile error:", err);
+        } finally {
+          setFriendsLoading(false);
+        }
+      setIsAuthInitialized(true);
+    });
+
+    return () => {
+      unsubscribe();
+      if (profileUnsub) profileUnsub();
+    };
+  }, []);
+
+  // Auto pre-fill room code from URL parameters if invited
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const inviteCode = params.get('join') || params.get('room') || params.get('invite');
+    if (inviteCode) {
+      setRoomCode(inviteCode.trim().toUpperCase());
+      setActionType('join');
+    }
+  }, []);
+
+  // Fetch admin user profiles list
+  const loadAdminUsers = async () => {
+    setAdminUsersLoading(true);
+    setAdminActionError(null);
+    try {
+      const records = await adminGetAllUsers();
+      setAdminUsersList(records);
+    } catch (err) {
+      console.error(err);
+      setAdminActionError("Failed to fetch player database. Verify permissions.");
+    } finally {
+      setAdminUsersLoading(false);
+    }
+  };
+
+  // Administrative function to delete all rooms safely from user's browser
+  const [roomsConfirmDelete, setRoomsConfirmDelete] = useState(false);
+  const [deletingRooms, setDeletingRooms] = useState(false);
+  const handleAdminDeleteAllRooms = async () => {
+    if (!roomsConfirmDelete) {
+      setRoomsConfirmDelete(true);
+      // Reset confirmations automatically after 5 seconds if not clicked again
+      setTimeout(() => setRoomsConfirmDelete(false), 5000);
+      return;
+    }
+    setRoomsConfirmDelete(false);
+    setDeletingRooms(true);
+    setAdminActionError(null);
+    setAdminActionSuccess(null);
+    try {
+      const roomsCol = collection(db, 'rooms');
+      const querySnapshot = await getDocs(roomsCol);
+      let count = 0;
+      for (const d of querySnapshot.docs) {
+        await deleteDoc(doc(db, 'rooms', d.id));
+        count++;
+      }
+      setAdminActionSuccess(`Successfully cleared all ${count} old game rooms from Firestore!`);
+    } catch (err: any) {
+      console.error(err);
+      setAdminActionError("Failed to delete game rooms: " + (err.message || String(err)));
+    } finally {
+      setDeletingRooms(false);
+    }
+  };
+
+  
+
+    const handleEmailAuth = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError(null);
+    setAuthLoading(true);
+
+    try {
+      let uid: string | undefined;
+      if (isRegistering) {
+        if (!userName.trim()) {
+          setAuthError('Username is required for registration.');
+          setAuthLoading(false);
+          return;
+        }
+        uid = await registerWithEmail(authEmail, authPassword, userName.trim());
+      } else {
+        uid = await loginWithEmail(authEmail, authPassword);
+      }
+
+      if (uid) {
+        safeStorage.removeItem('ludo_explicit_logout');
+        safeStorage.setItem('ludo_custom_auth_uid', uid);
+        const profile = await getUserProfile(uid);
+        if (profile) {
+          setUserProfile(profile);
+          setUserName(profile.username);
+        }
+      }
+      setCurrentTab('table');
+      setAuthEmail('');
+      setAuthPassword('');
+    } catch (err: any) {
+      console.error('Email Auth Error:', err);
+      setAuthError(getFriendlyErrorMessage(err));
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleLogout = () => {
+    setShowLogoutWarning(true);
+  };
+
+  const confirmLogout = async () => {
+    try {
+      safeStorage.setItem('ludo_explicit_logout', 'true');
+      safeStorage.removeItem('ludo_custom_auth_uid');
+      safeStorage.removeItem('ludo_custom_auth_username');
+      safeStorage.removeItem('ludo_custom_auth_email');
+      setUserProfile(null);
+      setCurrentUser(null);
+      setUserName('');
+      setIsAdminMode(false);
+      setShowLogoutWarning(false);
+      setCurrentTab('login');
+      await logoutUser();
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const [profileModalTab, setProfileModalTab] = useState<'profile' | 'settings'>('profile');
+
+  // Toggle Edit Profile Modal
+  const openEditProfile = (tab: 'profile' | 'settings' = 'profile') => {
+    if (!userProfile) return;
+    setProfileModalTab(tab);
+    setShowEditProfileModal(true);
+  };
+
+  const handleUpdateProfileSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const activeUid = (currentUser && !currentUser.isAnonymous) ? currentUser.uid : safeStorage.getItem('ludo_custom_auth_uid');
+    if (!activeUid) return;
+    const cleanName = (editUsernameInput || '').trim().toLowerCase();
+    if (cleanName.length < 2 || cleanName.length > 15) {
+      setEditProfileError('Username must be between 2 and 15 characters.');
+      return;
+    }
+    if (!/^[a-z0-9_]+$/.test(cleanName)) {
+      setEditProfileError('Username must only contain lowercase letters, numbers, and underscores (no spaces/symbols). Example: naufal_01');
+      return;
+    }
+
+    setEditProfileLoading(true);
+    setEditProfileError(null);
+    setEditProfileSuccess(null);
+    try {
+      const available = await isUsernameAvailable(cleanName, activeUid);
+      if (!available) {
+        setEditProfileError('Warning: This username already exists.');
+        setEditProfileLoading(false);
+        return;
+      }
+
+      if (editPasswordInput.trim()) {
+        if (editPasswordInput.trim().length < 4) {
+          setEditProfileError('Password must be at least 4 characters long.');
+          setEditProfileLoading(false);
+          return;
+        }
+        await updateUserPassword(activeUid, editPasswordInput.trim());
+      }
+
+      await updateUserSettings(activeUid, {
+        username: cleanName,
+        gender: editGender || '',
+        bio: editBio || '',
+        countryName: editCountryName,
+        countryFlag: editCountryFlag,
+        photoURL: editPhotoURL
+      });
+      safeStorage.setItem('ludo_custom_auth_username', cleanName);
+      setEditPasswordInput('');
+      setEditProfileSuccess('Profile successfully updated!');
+      setUserName(cleanName);
+      
+      setTimeout(() => {
+        setShowEditProfileModal(false);
+        setCurrentTab('table');
+      }, 1200);
+    } catch (err: any) {
+      console.error(err);
+      setEditProfileError(err?.message || 'Error updating profile.');
+    } finally {
+      setEditProfileLoading(false);
+    }
+  };
+
+  const handleAddFriendSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFriendError(null);
+    setFriendSuccess(null);
+    setSearchedUserResult(null);
+
+    if (!userProfile) {
+      setFriendError('Please sign in or register to add friends.');
+      return;
+    }
+
+    const searchTarget = (friendSearch || '').trim();
+    if (!searchTarget) return;
+
+    if (searchTarget.toLowerCase() === userProfile.username.toLowerCase()) {
+      setFriendError("You cannot send a friend request to yourself.");
+      return;
+    }
+
+    setFriendsLoading(true);
+    try {
+      const dbUser = await searchUserByUsername(searchTarget);
+      if (dbUser) {
+        // Check if already friends
+        const isAlreadyFriend = friends.some(f => f.uid === dbUser.uid);
+        if (isAlreadyFriend) {
+          setFriendSuccess(`You are already friends with ${dbUser.username}!`);
+        } else {
+          // Check if there is already a sent request
+          const reqDocRef = doc(db, 'users', dbUser.uid, 'notifications', `${userProfile.uid}_friend_request_${dbUser.uid}`);
+          const reqDocSnap = await getDoc(reqDocRef);
+          if (reqDocSnap.exists()) {
+            setSentRequestStatus(reqDocSnap.data().status || 'pending');
+          } else {
+            setSentRequestStatus(null);
+          }
+          setSearchedUserResult(dbUser);
+        }
+      } else {
+        setFriendError('User with this username does not exist.');
+      }
+    } catch (err: any) {
+      setFriendError(err?.message || 'Error occurred during search.');
+    } finally {
+      setFriendsLoading(false);
+    }
+  };
+
+  const handleSendFriendRequest = async (targetUser: UserProfile) => {
+    const myUid = userProfile?.uid || safeStorage.getItem('ludo_custom_auth_uid') || currentUser?.uid;
+    if (!myUid || !userProfile) {
+      setFriendError('Please log in to send friend requests.');
+      return;
+    }
+    setFriendsLoading(true);
+    setFriendError(null);
+    setFriendSuccess(null);
+    try {
+      await sendFriendRequest(myUid, userProfile.username, targetUser.uid);
+      setFriendSuccess(`Friend connection request sent to ${targetUser.username}!`);
+      setSearchedUserResult(null);
+      setFriendSearch('');
+    } catch (err: any) {
+      setFriendError(err?.message || 'Failed to send friend request.');
+    } finally {
+      setFriendsLoading(false);
+    }
+  };
+
+  const handleCancelFriendRequest = async (targetUser: UserProfile) => {
+    const myUid = userProfile?.uid || safeStorage.getItem('ludo_custom_auth_uid') || currentUser?.uid;
+    if (!myUid || !userProfile) return;
+    setFriendsLoading(true);
+    setFriendError(null);
+    setFriendSuccess(null);
+    try {
+      await cancelFriendRequest(myUid, targetUser.uid);
+      setFriendSuccess(`Friend connection request to ${targetUser.username} has been cancelled.`);
+      setSearchedUserResult(null);
+      setSentRequestStatus(null);
+      setFriendSearch('');
+    } catch (err: any) {
+      setFriendError(err?.message || 'Failed to cancel friend request.');
+    } finally {
+      setFriendsLoading(false);
+    }
+  };
+
+  const handleRemoveFriend = (friend: FriendItem) => {
+    setFriendToDelete(friend);
+    setShowDeleteFriendWarning(true);
+  };
+
+  const confirmRemoveFriend = async () => {
+    const myUid = userProfile?.uid || safeStorage.getItem('ludo_custom_auth_uid') || currentUser?.uid;
+    if (!myUid || !friendToDelete) return;
+    setFriendsLoading(true);
+    setFriendError(null);
+    setFriendSuccess(null);
+    try {
+      await deleteFriend(myUid, friendToDelete.uid);
+      const list = await getFriendsList(myUid);
+      setFriends(list);
+      setFriendSuccess(`${friendToDelete.username} removed from friends successfully.`);
+    } catch (err) {
+      console.error(err);
+      setFriendError('Failed to remove friend.');
+    } finally {
+      setFriendsLoading(false);
+      setFriendToDelete(null);
+      setShowDeleteFriendWarning(false);
+    }
+  };
+
+  const handleRefreshFriends = async () => {
+    const customUid = safeStorage.getItem('ludo_custom_auth_uid');
+    const targetUid = (currentUser && !currentUser.isAnonymous) ? currentUser.uid : customUid;
+    if (!targetUid) return;
+
+    setFriendsLoading(true);
+    setFriendError(null);
+    setFriendSuccess(null);
+    try {
+      const list = await getFriendsList(targetUid);
+      setFriends(list);
+      setFriendSuccess('Friends list updated!');
+      setTimeout(() => setFriendSuccess(null), 3000);
+    } catch (err: any) {
+      console.error("Refresh friends error:", err);
+      setFriendError('Failed to refresh friends list.');
+      setTimeout(() => setFriendError(null), 3000);
+    } finally {
+      setFriendsLoading(false);
+    }
+  };
+
+  // ADMIN OPERATIONS
+  const handleAdminEditClick = (record: AdminUserRecord) => {
+    setEditingUserRecord(record);
+    setAdminEditName(record.username);
+    setAdminEditEmail(record.email);
+    setAdminEditPassword(record.savedPassword || '');
+    setAdminEditCoins(record.coins ?? 500);
+    setAdminEditWins(record.wins ?? 0);
+    setAdminEditLosses(record.losses ?? Math.max(0, (record.gamesPlayed || 0) - (record.wins || 0)));
+    setAdminEditExp(record.exp ?? 0);
+  };
+
+  const handleAdminUpdateSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingUserRecord) return;
+
+    setAdminUpdateLoading(true);
+    setAdminActionError(null);
+    setAdminActionSuccess(null);
+
+    try {
+      const isAvail = await isUsernameAvailable(adminEditName, editingUserRecord.uid);
+      if (!isAvail) {
+        setAdminActionError('Warning: This username is already taken.');
+        setAdminUpdateLoading(false);
+        return;
+      }
+
+      await adminUpdateUser(
+        editingUserRecord.uid, 
+        adminEditName, 
+        adminEditEmail, 
+        adminEditPassword,
+        adminEditCoins,
+        adminEditWins,
+        adminEditLosses,
+        adminEditExp
+      );
+
+      setAdminActionSuccess(`Updated ${adminEditName} successfully!`);
+      setEditingUserRecord(null);
+      loadAdminUsers();
+    } catch (err) {
+      console.error(err);
+      setAdminActionError("Failed to update user profile details.");
+    } finally {
+      setAdminUpdateLoading(false);
+    }
+  };
+
+  const handleAdminDeleteUser = async (uid: string, username: string) => {
+    if (!confirm(`Are you absolutely sure you want to delete ${username}? This will erase their game stats, friends relationships, and access.`)) return;
+
+    setAdminUsersLoading(true);
+    setAdminActionError(null);
+    setAdminActionSuccess(null);
+
+    try {
+      await adminDeleteUser(uid);
+      setAdminActionSuccess(`Deleted user ${username} successfully.`);
+      loadAdminUsers();
+    } catch (err) {
+      console.error(err);
+      setAdminActionError("Failed to delete user profile.");
+      setAdminUsersLoading(false);
+    }
+  };
+
+  const handleAdminForceLogout = async (uid: string, username: string) => {
+    if (!confirm(`Are you sure you want to forcefully logout ${username}?`)) return;
+
+    setAdminUsersLoading(true);
+    setAdminActionError(null);
+    setAdminActionSuccess(null);
+
+    try {
+      await adminForceLogoutUser(uid);
+      setAdminActionSuccess(`Sent force logout signal to ${username}.`);
+      setAdminUsersLoading(false);
+    } catch (err) {
+      console.error(err);
+      setAdminActionError("Failed to force logout user.");
+      setAdminUsersLoading(false);
+    }
+  };
+
+  const handleAdminForceLogoutAll = async () => {
+    if (!confirm(`Are you absolutely sure you want to FORCE LOGOUT ALL USERS?`)) return;
+
+    setAdminUsersLoading(true);
+    setAdminActionError(null);
+    setAdminActionSuccess(null);
+
+    try {
+      const promises = adminUsersList.map(user => adminForceLogoutUser(user.uid));
+      await Promise.all(promises);
+      setAdminActionSuccess(`Sent force logout signal to all users.`);
+      setAdminUsersLoading(false);
+    } catch (err) {
+      console.error(err);
+      setAdminActionError("Failed to force logout all users.");
+      setAdminUsersLoading(false);
+    }
+  };
+
+  const copyCredsToClipboard = (record: AdminUserRecord) => {
+    const credTxt = `User: ${record.username}\nEmail: ${record.email}\nPass: ${record.savedPassword || 'N/A'}`;
+    navigator.clipboard.writeText(credTxt);
+    setCopiedUid(record.uid);
+    setTimeout(() => setCopiedUid(null), 1500);
+  };
+
+  const handleCreate = (e: React.FormEvent) => {
+    e.preventDefault();
+    const actualUserName = isGuest ? (userName || '').trim() : (userProfile?.username || userName || '').trim();
+    if (!actualUserName) return;
+    setLocalError(null);
+    setPendingMode('create');
+    setOccupiedColors([]); // fresh room creation means none occupied
+    setSelectedColor('red');
+    setShowColorSelection(true);
+  };
+
+  const handleJoin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const actualUserName = isGuest ? (userName || '').trim() : (userProfile?.username || userName || '').trim();
+    if (!actualUserName || !(roomCode || '').trim()) return;
+    
+    setLocalError(null);
+    setCheckingRoom(true);
+
+    const upperRoomCode = (roomCode || '').trim().toUpperCase();
+
+    try {
+      const roomRef = doc(db, 'rooms', upperRoomCode);
+      const docSnap = await getDoc(roomRef);
+
+      if (!docSnap.exists()) {
+        setLocalError('Room does not exist.');
+        setCheckingRoom(false);
+        return;
+      }
+
+      const state = docSnap.data() as any;
+      if (state.status !== 'waiting') {
+        setLocalError('Game has already started.');
+        setCheckingRoom(false);
+        return;
+      }
+
+      // Check if player is already registered as a color in this room
+      let existingCol: Color | null = null;
+      const targetUserId = safeStorage.getItem('ludo_custom_auth_uid') || (currentUser ? currentUser.uid : '');
+      if (state.players) {
+        Object.keys(state.players).forEach((key) => {
+          const p = state.players[key as Color];
+          if (p && p.id === targetUserId) {
+            existingCol = key as Color;
+          }
+        });
+      }
+
+      if (existingCol) {
+        // Already registered, bypass color selector and enter immediately!
+        onJoinRoom(actualUserName, upperRoomCode, existingCol);
+        setCheckingRoom(false);
+        return;
+      }
+
+      // Find occupied colors
+      const occupied: Color[] = [];
+      let hostNameVal = 'Another player';
+      if (state.players) {
+        Object.keys(state.players).forEach((key) => {
+          if (state.players[key as Color] !== null) {
+            occupied.push(key as Color);
+          }
+        });
+        const firstPlayer = Object.values(state.players).find((p: any) => p !== null) as any;
+        if (firstPlayer && firstPlayer.name) {
+          hostNameVal = firstPlayer.name;
+        }
+      }
+
+      const maxAllowed = (state.gameType === 'ludo' || state.gameType === 'snakes' || state.gameType === 'memory' || state.gameType === 'dots' || state.gameType === 'bingo' || state.gameType === 'find' || state.gameType === 'sos') ? 4 : 2;
+      if (occupied.length >= maxAllowed) {
+        setLocalError(`This room is full (${maxAllowed} players maximum).`);
+        setCheckingRoom(false);
+        return;
+      }
+
+      // Select first available color as a default selectedColor in the popup
+      const colorsOrder: Color[] = ['red', 'green', 'yellow', 'blue'];
+      const defaultAvailable = colorsOrder.find((col) => !occupied.includes(col)) || colorsOrder[0];
+
+      setRoomHostName(hostNameVal);
+      setRoomEntryFee(state.entryFee || 0);
+      setPendingMode('join');
+      setJoiningGameType(state.gameType || null);
+      setOccupiedColors(occupied);
+      setSelectedColor(defaultAvailable);
+      setShowColorSelection(true);
+    } catch (err) {
+      console.error(err);
+      setLocalError('Failed to verify room details. Please try again.');
+    } finally {
+      setCheckingRoom(false);
+    }
+  };
+
+  const handleConfirmColorSelection = () => {
+    setShowColorSelection(false);
+    playLobbyJoinSound();
+    const actualUserName = isGuest ? (userName || '').trim() : (userProfile?.username || userName || '').trim();
+    if (pendingMode === 'create') {
+      const finalFee = entryFeeType === 'preset' ? selectedEntryFee : (customEntryFee === '' ? 500 : customEntryFee);
+      const finalRoomName = `${actualUserName}'s Table`;
+      onCreateRoom(actualUserName, selectedColor, finalRoomName, finalFee, requireSixToOpen, doubleTokenSafeBlock, requireKillToEnterHome, oneCoinOutside, gameType, snakeRollAfterSix);
+    } else {
+      onJoinRoom(actualUserName, (roomCode || '').trim().toUpperCase(), selectedColor);
+    }
+  };
+
+  React.useEffect(() => {
+    if (isGuest) setCurrentTab('login');
+  }, [isGuest]);
+
+  useEffect(() => {
+    if (isAuthInitialized && isGuest) {
+      setCurrentTab('login');
+    }
+  }, [isAuthInitialized, isGuest]);
+
+  useEffect(() => {
+    if (!isGuest) {
+      if (currentTab === 'login') {
+        setCurrentTab('table');
+      }
+    }
+  }, [isGuest, currentTab]);
+
+  const handleActionClick = (action: 'create' | 'join' | 'offline') => {
+    resumeAudioContext();
+    playMenuClickSound();
+    if (isGuest) {
+      setAuthError(null);
+      setCurrentTab('login');
+    } else {
+      if (action === 'create') {
+        setShowBoardSelectionPopup(true);
+      } else {
+        setActionType(action);
+      }
+    }
+  };
+
+  const handleBackToMenu = () => {
+    resumeAudioContext();
+    playLobbyLeaveSound();
+    setActionType('menu');
+  };
+
+  const handleOpenUserProfilePopup = async (friend: FriendItem | any) => {
+    setSelectedFriendProfile(friend);
+    setFriendProfileModalOpen(true);
+
+    if (friend?.uid && typeof friend.uid === 'string' && !friend.uid.startsWith('bot_') && friend.uid.length > 5) {
+      try {
+        const fullProfile = await getUserProfile(friend.uid);
+        if (fullProfile) {
+          setSelectedFriendProfile(prev => prev ? ({
+            ...prev,
+            ...fullProfile,
+            uid: friend.uid,
+            username: fullProfile.username || friend.username || 'Player',
+          }) : null);
+        }
+      } catch (err) {
+        console.warn("Could not fetch full profile for popup:", err);
+      }
+    }
+  };
+
+  const handlePurchaseItem = async (skinKey: string, price: number, type: 'dice' | 'coin' | 'board' | 'boarder' | 'theme') => {
+    const activeUid = userProfile?.uid || safeStorage.getItem('ludo_custom_auth_uid') || (currentUser && !currentUser.isAnonymous ? currentUser.uid : null);
+    const isLoggedUser = Boolean(activeUid && !isGuest);
+
+    const currentCoins = isLoggedUser && userProfile 
+      ? (userProfile.coins !== undefined ? userProfile.coins : 500) 
+      : guestCoins;
+    
+    if (currentCoins < price) {
+      alert(`Insufficient NJ Money! You need ${formatCoins(price)} NJ Money to buy this theme/skin. Earn NJ Money by playing matches!`);
+      return;
+    }
+    
+    const nextCoins = Math.max(0, currentCoins - price);
+
+    let updatedDice = ownedDiceSkins;
+    let updatedCoin = ownedCoinSkins;
+    let updatedBoard = ownedBoardSkins;
+    let updatedBorder = ownedBorderSkins;
+    let updatedTheme = ownedThemeTemplates;
+
+    if (type === 'dice') {
+      updatedDice = Array.from(new Set([...ownedDiceSkins, skinKey]));
+      setOwnedDiceSkins(updatedDice);
+      safeStorage.setItem('ownedDiceSkins', JSON.stringify(updatedDice));
+    } else if (type === 'coin') {
+      updatedCoin = Array.from(new Set([...ownedCoinSkins, skinKey]));
+      setOwnedCoinSkins(updatedCoin);
+      safeStorage.setItem('ownedCoinSkins', JSON.stringify(updatedCoin));
+    } else if (type === 'board') {
+      updatedBoard = Array.from(new Set([...ownedBoardSkins, skinKey]));
+      setOwnedBoardSkins(updatedBoard);
+      safeStorage.setItem('ownedBoardSkins', JSON.stringify(updatedBoard));
+    } else if (type === 'boarder') {
+      updatedBorder = Array.from(new Set([...ownedBorderSkins, skinKey]));
+      setOwnedBorderSkins(updatedBorder);
+      safeStorage.setItem('ownedBorderSkins', JSON.stringify(updatedBorder));
+    } else if (type === 'theme') {
+      updatedTheme = Array.from(new Set([...ownedThemeTemplates, skinKey]));
+      setOwnedThemeTemplates(updatedTheme);
+      safeStorage.setItem('ownedThemeTemplates', JSON.stringify(updatedTheme));
+    }
+
+    if (isLoggedUser && activeUid) {
+      // Instantly update React state so UI reflects deduction immediately
+      setUserProfile(prev => prev ? ({ 
+        ...prev, 
+        coins: nextCoins,
+        ownedDiceSkins: updatedDice,
+        ownedCoinSkins: updatedCoin,
+        ownedBoardSkins: updatedBoard,
+        ownedBorderSkins: updatedBorder,
+        ownedThemeTemplates: updatedTheme
+      }) : null);
+
+      try {
+        const payload: Partial<UserProfile> = { 
+          coins: nextCoins,
+          ownedDiceSkins: updatedDice,
+          ownedCoinSkins: updatedCoin,
+          ownedBoardSkins: updatedBoard,
+          ownedBorderSkins: updatedBorder,
+          ownedThemeTemplates: updatedTheme
+        };
+
+        await updateUserSettings(activeUid, payload);
+      } catch (err) {
+        console.error("Deducting coins failed in Firestore:", err);
+      }
+    } else {
+      setGuestCoins(nextCoins);
+      safeStorage.setItem('ludo_guest_coins', nextCoins.toString());
+    }
+    
+    playMessageChime();
+  };
+
+  const handleEquipItem = async (skinKey: string, type: 'dice' | 'coin' | 'board' | 'boarder' | 'theme') => {
+    const activeUid = userProfile?.uid || safeStorage.getItem('ludo_custom_auth_uid') || (currentUser && !currentUser.isAnonymous ? currentUser.uid : null);
+    const isLoggedUser = Boolean(activeUid && !isGuest);
+
+    if (type === 'dice') {
+      safeStorage.setItem('diceSkinSelected', skinKey);
+      setActiveDiceSkin(skinKey);
+      window.dispatchEvent(new Event('diceSkinChanged'));
+      if (isLoggedUser && activeUid) {
+        try {
+          await updateUserSettings(activeUid, { diceSkin: skinKey });
+          setUserProfile(prev => prev ? { ...prev, diceSkin: skinKey } : null);
+        } catch (err) {
+          console.error("Failed to sync dice skin to Firestore:", err);
+        }
+      }
+    } else if (type === 'coin') {
+      safeStorage.setItem('coinSkinSelected', skinKey);
+      setActiveCoinSkin(skinKey);
+      window.dispatchEvent(new Event('coinSkinChanged'));
+      if (isLoggedUser && activeUid) {
+        try {
+          await updateUserSettings(activeUid, { coinSkin: skinKey });
+          setUserProfile(prev => prev ? { ...prev, coinSkin: skinKey } : null);
+        } catch (err) {
+          console.error("Failed to sync coin skin to Firestore:", err);
+        }
+      }
+    } else if (type === 'board') {
+      safeStorage.setItem('boardThemeSelected', skinKey);
+      setActiveBoardSkin(skinKey);
+      window.dispatchEvent(new Event('boardThemeChanged'));
+      if (isLoggedUser && activeUid) {
+        try {
+          await updateUserSettings(activeUid, { boardSkin: skinKey });
+          setUserProfile(prev => prev ? { ...prev, boardSkin: skinKey } : null);
+        } catch (err) {
+          console.error("Failed to sync board theme to Firestore:", err);
+        }
+      }
+    } else if (type === 'boarder') {
+      safeStorage.setItem('borderThemeSelected', skinKey);
+      setActiveBorderSkin(skinKey);
+      window.dispatchEvent(new Event('borderThemeChanged'));
+      if (isLoggedUser && activeUid) {
+        try {
+          await updateUserSettings(activeUid, { borderSkin: skinKey });
+          setUserProfile(prev => prev ? { ...prev, borderSkin: skinKey } : null);
+        } catch (err) {
+          console.error("Failed to sync border skin to Firestore:", err);
+        }
+      }
+    } else if (type === 'theme') {
+      safeStorage.setItem('themeTemplateSelected', skinKey);
+      setActiveThemeTemplate(skinKey);
+      window.dispatchEvent(new Event('themeTemplateChanged'));
+      if (isLoggedUser && activeUid) {
+        try {
+          await updateUserSettings(activeUid, { themeTemplate: skinKey });
+          setUserProfile(prev => prev ? { ...prev, themeTemplate: skinKey } : null);
+        } catch (err) {
+          console.error("Failed to sync theme template to Firestore:", err);
+        }
+      }
+    }
+    playMessageChime();
+  };
+
+  const handleResetSkins = async () => {
+    safeStorage.setItem('diceSkinSelected', 'classic');
+    setActiveDiceSkin('classic');
+    window.dispatchEvent(new Event('diceSkinChanged'));
+
+    safeStorage.setItem('coinSkinSelected', 'classic');
+    setActiveCoinSkin('classic');
+    window.dispatchEvent(new Event('coinSkinChanged'));
+
+    safeStorage.setItem('boardThemeSelected', 'classic');
+    setActiveBoardSkin('classic');
+    window.dispatchEvent(new Event('boardThemeChanged'));
+
+    safeStorage.setItem('borderThemeSelected', 'classic');
+    setActiveBorderSkin('classic');
+    window.dispatchEvent(new Event('borderThemeChanged'));
+
+    safeStorage.setItem('themeTemplateSelected', 'default');
+    setActiveThemeTemplate('default');
+    window.dispatchEvent(new Event('themeTemplateChanged'));
+
+    if (!isGuest && currentUser && userProfile) {
+      try {
+        await updateUserSettings(currentUser.uid, {
+          diceSkin: 'classic',
+          coinSkin: 'classic',
+          boardSkin: 'classic',
+          borderSkin: 'classic',
+          themeTemplate: 'default'
+        });
+        setUserProfile(prev => prev ? {
+          ...prev,
+          diceSkin: 'classic',
+          coinSkin: 'classic',
+          boardSkin: 'classic',
+          borderSkin: 'classic',
+          themeTemplate: 'default'
+        } : null);
+      } catch (err) {
+        console.error("Failed to reset skins to Firestore:", err);
+      }
+    }
+    playMessageChime();
+  };
+
+  const [luckyResult, setLuckyResult] = useState<string | null>(null);
+
+  const filteredAdminUsers = adminUsersList.filter(user => {
+    const username = (user.username || '').toLowerCase();
+    const email = (user.email || '').toLowerCase();
+    const term = adminSearchTerm.toLowerCase();
+    return username.includes(term) || email.includes(term);
+  });
+
+  const userLevel = userProfile ? getPlayerLevel(userProfile.exp ?? 0).level : 1;
+
+  if (!isAuthInitialized) {
+    return <LoadingScreen message="Loading Realm..." minDurationMs={1500} />;
+  }
+
+  return (
+    <div className="w-full min-h-screen bg-transparent flex flex-col justify-between font-sans relative text-slate-100">
+      <AnimatedBackground theme="lobby" pageTheme={pageTheme} />
+      
+      {/* MODERN FIXED MOBILE HEADER (< md / 768px) */}
+      <header className="flex md:hidden fixed top-0 left-0 right-0 h-14 bg-slate-950/95 backdrop-blur-xl border-b border-slate-800/80 items-center justify-between px-2.5 xs:px-3.5 z-40 shadow-lg select-none pb-safe pt-safe">
+        {/* Left Side: Avatar+Level or Logo */}
+        <div className="flex items-center gap-1.5 xs:gap-2 min-w-0">
+          {!isGuest ? (
+            <>
+              {/* Avatar + Level Badge */}
+              <button
+                onClick={() => openEditProfile()}
+                className="relative w-8 h-8 xs:w-9 xs:h-9 rounded-xl bg-gradient-to-tr from-indigo-600 via-purple-600 to-indigo-700 border-2 border-indigo-400/60 p-0.5 flex items-center justify-center shrink-0 active:scale-95 transition-transform cursor-pointer shadow-md"
+                title="Open Profile"
+              >
+                <div className="w-full h-full rounded-lg overflow-hidden bg-slate-900 flex items-center justify-center">
+                  {userProfile?.photoURL ? (
+                    <img loading="lazy" src={userProfile.photoURL} alt="Profile" className="w-full h-full object-cover scale-[1.35]" referrerPolicy="no-referrer" />
+                  ) : (
+                    <span className="text-xs font-black text-white uppercase">
+                      {(userProfile?.username || 'U').charAt(0)}
+                    </span>
+                  )}
+                </div>
+                {/* Level Badge */}
+                <span 
+                  className="absolute -bottom-1 -right-1 min-w-[14px] h-3.5 px-0.5 bg-gradient-to-r from-amber-500 to-yellow-500 border border-slate-950 rounded-full flex items-center justify-center text-[8px] font-black text-slate-950 shadow-md font-mono z-10 leading-none select-none"
+                  title={`Level ${userLevel}`}
+                >
+                  {userLevel}
+                </span>
+              </button>
+
+              {/* Player Name */}
+              <button
+                onClick={() => openEditProfile()}
+                className="flex flex-col text-left min-w-0 shrink cursor-pointer"
+              >
+                <span className="text-[11px] xs:text-xs font-black text-white truncate max-w-[70px] xs:max-w-[100px] leading-tight tracking-wide">
+                  {userProfile?.username || 'Player'}
+                </span>
+              </button>
+            </>
+          ) : (
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-600 to-purple-700 border border-indigo-400/50 flex items-center justify-center shadow-md">
+                <Gamepad2 className="w-4 h-4 text-white" />
+              </div>
+              <span className="text-xs font-black tracking-wider bg-clip-text text-transparent bg-gradient-to-r from-indigo-400 to-pink-400 uppercase font-display">
+                NJ PLAY
+              </span>
+            </div>
+          )}
+        </div>
+
+        {/* Right Side: Coins & Action Buttons */}
+        <div className="flex items-center gap-1.5 xs:gap-2 shrink-0">
+          {/* Coin Balance Capsule */}
+          <div className="flex items-center gap-1 bg-slate-900/90 border border-yellow-500/30 py-1 px-2 rounded-xl text-yellow-500 shadow-sm shrink-0">
+            <NjMoneyIcon className="w-3.5 h-3.5 shrink-0" />
+            <span className="text-[10px] xs:text-[11px] font-black font-mono tracking-wider">
+              {formatCoins(userProfile ? (userProfile.coins !== undefined ? userProfile.coins : 500) : guestCoins)}
+            </span>
+          </div>
+
+          {/* Mobile Actions */}
+          {isAdmin && (
+            <button
+              onClick={() => {
+                resumeAudioContext();
+                playMenuClickSound();
+                setShowAdminModal(true);
+              }}
+              className="p-1.5 xs:p-2 bg-rose-950/80 border border-rose-500/50 text-rose-300 hover:text-rose-200 rounded-xl flex items-center justify-center active:scale-90 transition-transform cursor-pointer shadow-sm shadow-rose-950/50"
+              title="Admin Panel"
+            >
+              <Shield className="w-3.5 h-3.5 xs:w-4 xs:h-4 text-rose-400" />
+            </button>
+          )}
+
+          {onOpenSettings && (
+            <button
+              onClick={onOpenSettings}
+              className="p-1.5 xs:p-2 bg-slate-900 border border-slate-800 text-indigo-300 rounded-xl flex items-center justify-center active:scale-90 transition-transform cursor-pointer"
+              title="Settings"
+            >
+              <SettingsIcon className="w-3.5 h-3.5 xs:w-4 xs:h-4" />
+            </button>
+          )}
+
+          <div ref={mobileNotifContainerRef} className="relative">
+            <button
+              onClick={handleToggleNotifications}
+              className="relative p-1.5 xs:p-2 bg-slate-900 border border-slate-800 text-indigo-300 rounded-xl flex items-center justify-center active:scale-90 transition-transform cursor-pointer"
+              title="Notifications"
+            >
+              <Bell className="w-3.5 h-3.5 xs:w-4 xs:h-4" />
+              {notifications.filter(n => !n.isRead).length > 0 && (
+                <span className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-red-500 text-white text-[8px] font-black rounded-full flex items-center justify-center animate-pulse">
+                  {notifications.filter(n => !n.isRead).length}
+                </span>
+              )}
+            </button>
+          </div>
+
+          {isGuest && (
+            <button
+              onClick={() => {
+                setAuthError(null);
+                setCurrentTab('login');
+              }}
+              className="px-2.5 py-1 bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-extrabold text-[10px] xs:text-[11px] rounded-xl shadow-md uppercase tracking-wider cursor-pointer active:scale-95 transition-all"
+            >
+              Sign In
+            </button>
+          )}
+        </div>
+      </header>
+
+      {/* DESKTOP & TABLET HEADER (>= md / 768px) */}
+      <header className="hidden md:flex bg-slate-950/90 backdrop-blur-xl border-b border-slate-800/80 py-2.5 md:py-3 px-3 sm:px-5 lg:px-8 sticky top-0 z-40 shadow-xl">
+        <div className="w-full max-w-[1750px] mx-auto flex items-center justify-between gap-2 lg:gap-4">
+        
+        {/* Left Side: Logo & Emblem */}
+        <div className="flex items-center gap-2.5 shrink-0">
+          <div className="relative w-9 h-9 bg-gradient-to-br from-indigo-600 via-indigo-700 to-purple-800 border border-indigo-400/60 rounded-xl flex items-center justify-center shadow-lg shadow-indigo-950/40">
+            <Gamepad2 className="w-4 h-4 text-white" />
+            <span className="absolute -top-0.5 -right-0.5 w-2 h-2 bg-emerald-500 border border-slate-950 rounded-full" />
+          </div>
+          <div>
+            <span className="text-xs font-black tracking-wider text-white uppercase font-display block leading-none">
+              NJ PLAY
+            </span>
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest hidden xl:inline">
+              {t.arenaSubtitle || "Multiplayer Arena"}
+            </span>
+          </div>
+        </div>
+
+        {/* TOP NAVIGATION TABS */}
+        <nav className="flex items-center gap-1 bg-slate-900/90 border border-slate-800 p-1 rounded-2xl shadow-inner shrink-0">
+          {[
+            { id: 'table', label: t.play || 'Play', icon: Gamepad2 },
+            { id: 'friends', label: t.friends || 'Friends', icon: Users },
+            { id: 'store', label: t.shop || 'Shop', icon: ShoppingBag },
+            { id: 'leaderboard', label: t.stats || 'Stats', icon: Trophy },
+            { id: 'achievements', label: t.tasks || 'Tasks', icon: Award },
+          ].map((tab) => {
+            const isActive = currentTab === tab.id;
+            const Icon = tab.icon;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => {
+                  resumeAudioContext();
+                  playMenuClickSound();
+                  setCurrentTab(tab.id as any);
+                }}
+                className={`flex items-center gap-1.5 px-2.5 py-1.5 lg:px-3.5 lg:py-1.5 rounded-xl font-extrabold text-[11px] lg:text-xs uppercase tracking-wider transition-all duration-200 cursor-pointer ${
+                  isActive
+                    ? 'bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-400/30'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800/80 border border-transparent'
+                }`}
+                title={tab.label}
+              >
+                <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-amber-300' : 'text-slate-400'}`} />
+                <span className="hidden lg:inline">{tab.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Right side controls: Profile, Coins, Actions */}
+        <div className="flex items-center gap-2 lg:gap-3 shrink-0">
+          {/* Daily Spin Trigger Button */}
+          <button
+            onClick={() => {
+              resumeAudioContext();
+              playMenuClickSound();
+              setShowDailySpin(true);
+            }}
+            className="px-2.5 py-1.5 sm:px-3 bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-600 hover:from-amber-400 hover:to-yellow-300 text-slate-950 font-black text-[11px] uppercase tracking-wider rounded-xl shadow-lg shadow-amber-500/30 cursor-pointer active:scale-95 transition-all flex items-center gap-1.5 border border-amber-300 select-none animate-pulse"
+            title="Free Daily Spin Wheel"
+          >
+            <Sparkles className="w-3.5 h-3.5 fill-current" />
+            <span className="hidden sm:inline font-mono">Daily Spin</span>
+          </button>
+
+          {!isAlreadyStandalone && (
+            <button
+              onClick={() => {
+                resumeAudioContext();
+                playMenuClickSound();
+                setShowInstallModal(true);
+              }}
+              className="px-2.5 py-1.5 sm:px-3 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-extrabold text-[11px] uppercase tracking-wider rounded-xl shadow-md cursor-pointer active:scale-95 transition-all flex items-center gap-1.5 select-none"
+              title="Install Web App"
+            >
+              <Download className="w-3.5 h-3.5 animate-bounce" /> 
+              <span className="hidden md:inline">Install</span>
+            </button>
+          )}
+
+          {!isGuest ? (
+            <div className="flex items-center gap-2">
+              {/* Profile Capsule */}
+              <div 
+                onClick={openEditProfile}
+                className="flex items-center gap-2 bg-slate-900 border border-slate-800 hover:border-indigo-500/50 p-1 pr-2.5 rounded-xl cursor-pointer transition-all shadow-sm group"
+                title="View Profile"
+              >
+                <div className="relative w-7 h-7 rounded-lg bg-gradient-to-tr from-indigo-600 via-purple-600 to-indigo-700 border border-indigo-400/60 p-0.5 flex items-center justify-center shrink-0 shadow-sm">
+                  <div className="w-full h-full rounded-md overflow-hidden bg-slate-900 flex items-center justify-center">
+                    {userProfile?.photoURL ? (
+                      <img loading="lazy" src={userProfile.photoURL} alt="Profile" className="w-full h-full object-cover scale-[1.35]" referrerPolicy="no-referrer" />
+                    ) : (
+                      <span className="text-[10px] font-black text-white uppercase">
+                        {(userProfile?.username || 'U').charAt(0)}
+                      </span>
+                    )}
+                  </div>
+                  <span 
+                    className="absolute -bottom-1 -right-1 min-w-[13px] h-3 px-0.5 bg-gradient-to-r from-amber-500 to-yellow-500 border border-slate-950 rounded-full flex items-center justify-center text-[7px] font-black text-slate-950 shadow-sm font-mono z-10 leading-none select-none"
+                    title={`Level ${userLevel}`}
+                  >
+                    {userLevel}
+                  </span>
+                </div>
+
+                <span className="text-[11px] lg:text-xs font-extrabold text-white truncate max-w-[80px] lg:max-w-[110px] leading-none">
+                  {userProfile?.username || 'Player'}
+                </span>
+              </div>
+
+              {/* Coin Balance */}
+              <div id="header-coins-counter" className="flex items-center gap-1.5 bg-slate-950/90 py-1.5 px-2.5 rounded-xl border border-yellow-500/30 text-yellow-500 shadow-sm" title={t.wallet || "Your Wallet"}>
+                <NjMoneyIcon className="w-3.5 h-3.5 shrink-0" />
+                <span className="text-[11px] font-black font-mono tracking-wider">
+                  {formatCoins(userProfile ? (userProfile.coins !== undefined ? userProfile.coins : 500) : guestCoins)}
+                </span>
+              </div>
+
+              {/* Quick Actions */}
+              <div ref={notifContainerRef} className="relative flex items-center gap-1">
+
+                {isAdmin && (
+                  <button
+                    onClick={() => {
+                      resumeAudioContext();
+                      playMenuClickSound();
+                      setShowAdminModal(true);
+                    }}
+                    className="p-1.5 lg:p-2 bg-rose-950/80 hover:bg-rose-900 border border-rose-500/50 text-rose-300 hover:text-rose-200 rounded-xl transition cursor-pointer flex items-center justify-center select-none shadow-sm shadow-rose-950/50"
+                    title="Admin Panel"
+                  >
+                    <Shield className="w-3.5 h-3.5 lg:w-4 lg:h-4 text-rose-400" />
+                  </button>
+                )}
+
+                {onOpenSettings && (
+                  <button
+                    onClick={onOpenSettings}
+                    className="p-1.5 lg:p-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-indigo-300 hover:text-indigo-200 rounded-xl transition cursor-pointer flex items-center justify-center select-none"
+                    title="Settings"
+                  >
+                    <SettingsIcon className="w-3.5 h-3.5 lg:w-4 lg:h-4" />
+                  </button>
+                )}
+
+                <div className="relative">
+                  <button
+                    onClick={handleToggleNotifications}
+                    className="p-1.5 lg:p-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-indigo-300 hover:text-indigo-200 rounded-xl transition cursor-pointer flex items-center justify-center select-none"
+                    title="Notifications"
+                  >
+                    <Bell className="w-3.5 h-3.5 lg:w-4 lg:h-4" />
+                    {notifications.filter(n => !n.isRead).length > 0 && (
+                      <span className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-red-500 text-white text-[8px] font-black rounded-full flex items-center justify-center animate-bounce">
+                        {notifications.filter(n => !n.isRead).length}
+                      </span>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 bg-slate-950/90 py-1.5 px-2.5 rounded-xl border border-yellow-500/30 text-yellow-500 shadow-sm">
+                <NjMoneyIcon className="w-3.5 h-3.5 shrink-0" />
+                <span className="text-[11px] font-black font-mono tracking-wider">
+                  {formatCoins(guestCoins)}
+                </span>
+              </div>
+              <button
+                onClick={() => {
+                  setAuthError(null);
+                  setCurrentTab('login');
+                }}
+                className="px-3 py-1.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-extrabold text-xs uppercase tracking-wider rounded-xl shadow-md cursor-pointer transition-all active:scale-95"
+              >
+                Sign In
+              </button>
+            </div>
+          )}
+        </div>
+        </div>
+      </header>
+
+      {/* MOBILE SIDEBAR MENU */}
+      <AnimatePresence>
+        {showMobileMenu && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 sm:hidden"
+              onClick={() => setShowMobileMenu(false)}
+            />
+            <motion.div
+              initial={{ x: '-100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '-100%' }}
+              transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+              className="fixed inset-y-0 left-0 w-72 bg-slate-950 border-r border-slate-800 z-50 flex flex-col p-4 sm:hidden shadow-2xl overflow-hidden"
+            >
+              <div className="flex items-center justify-between mb-4 opacity-100 p-2 shrink-0">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 bg-gradient-to-br from-indigo-600 to-purple-800 border border-indigo-400 rounded-xl flex flex-col items-center justify-center relative shadow-md">
+                    <span className="text-[11px] font-black text-white tracking-tighter leading-none select-none">NJ</span>
+                  </div>
+                  <span className="font-black text-sm tracking-widest text-white">{t.menu || 'MENU'}</span>
+                </div>
+                <button
+                  onClick={() => setShowMobileMenu(false)}
+                  className="p-1 text-slate-400 hover:text-white transition bg-slate-900 rounded-lg border border-slate-800"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="flex flex-col gap-3 flex-1 overflow-y-auto pb-[120px] scrollbar-hide">
+                {/* Profile Section for Mobile Menu */}
+                {isGuest ? (
+                  <button
+                    onClick={() => {
+                      
+                      setAuthError(null);
+                      
+                      setShowMobileMenu(false);
+                    }}
+                    className="w-full px-4 py-4 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-750 text-white font-black text-xs uppercase tracking-wider rounded-xl shadow-md cursor-pointer transition flex items-center justify-center gap-2 mb-4"
+                  >
+                    <LogIn className="w-4 h-4" /> Sign In
+                  </button>
+                ) : (
+                  <div className="bg-slate-900 border border-slate-750 rounded-2xl p-4 flex flex-col gap-3 mb-4 shadow-xl">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-full bg-indigo-600 text-sm font-black text-white flex items-center justify-center uppercase shadow-inner overflow-hidden">
+                        {userProfile?.photoURL ? (
+                          <img loading="lazy" src={userProfile.photoURL} alt="Profile" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                        ) : (
+                          (userProfile?.username || 'U').charAt(0)
+                        )}
+                      </div>
+                      <div>
+                        <div className="text-sm font-extrabold text-white capitalize">{userProfile?.username || 'Player'}</div>
+                        <div id="mobile-coins-counter" className="flex items-center gap-1.5 mt-1 text-yellow-500 font-mono text-[11px] font-black tracking-wider">
+                          <NjMoneyIcon className="w-4 h-4 shrink-0" /> {formatCoins(userProfile?.coins !== undefined ? userProfile.coins : 500)} NJ Money
+                        </div>
+                      </div>
+                    </div>
+                    
+                    <div className="flex flex-col gap-2 mt-2">
+                       <button
+                          onClick={() => {
+                            setShowMobileMenu(false);
+                            openEditProfile();
+                          }}
+                          className="w-full py-2 bg-slate-850 hover:bg-slate-800 border-slate-750 border text-slate-300 font-bold text-[10px] uppercase tracking-wider rounded-xl transition flex items-center justify-center gap-1.5"
+                       >
+                         <UserCheck2 className="w-3.5 h-3.5" /> Profile
+                       </button>
+                    </div>
+                  </div>
+                )}
+
+                {showInstallPrompt && !isAlreadyStandalone && (
+                  <button
+                    onClick={() => {
+                      handleInstallAppClick();
+                      setShowMobileMenu(false);
+                    }}
+                    className="w-full px-4 py-3 bg-emerald-500/20 border border-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 font-extrabold text-xs uppercase tracking-wider rounded-xl transition flex items-center gap-2"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>Install App</span>
+                  </button>
+                )}
+
+                {!isGuest && onOpenSettings && (
+                  <button
+                    onClick={() => {
+                      onOpenSettings();
+                      setShowMobileMenu(false);
+                    }}
+                    className="w-full px-4 py-3 bg-slate-900 border border-slate-750 hover:bg-slate-800 text-indigo-300 font-extrabold text-xs uppercase tracking-wider rounded-xl transition flex items-center gap-2"
+                  >
+                    <SettingsIcon className="w-4 h-4" />
+                    <span>Settings</span>
+                  </button>
+                )}
+
+                
+
+                {/* MOBILE NAVIGATION TABS */}
+                <div className="flex flex-col gap-2 mt-2 pt-2 border-t border-slate-800">
+                  <span className="text-[10px] uppercase font-black text-slate-500 tracking-wider mb-1 px-1">{t.navigation || 'Navigation'}</span>
+                  
+                  {[
+                    { id: 'table', label: 'Play', icon: '🎲' },
+                    { id: 'friends', label: 'Friends', icon: '👥' },
+                    { id: 'store', label: 'Shop', icon: '🛍️' },
+                    { id: 'info', label: 'Info', icon: 'ℹ️' },
+                    { id: 'leaderboard', label: 'Leaderboard', icon: '🏅' },
+                    { id: 'achievements', label: t.tasks || 'Tasks', icon: '🎖️' },
+                  ].map((tab) => {
+                    const isActive = currentTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        onClick={() => {
+                          resumeAudioContext();
+                          playMenuClickSound();
+                          setCurrentTab(tab.id as any);
+                          setShowMobileMenu(false);
+                        }}
+                        className={`w-full px-4 py-3 rounded-xl font-bold text-xs uppercase tracking-wider transition-all flex items-center gap-3 cursor-pointer ${
+                          isActive 
+                            ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/20 border border-indigo-500' 
+                            : 'bg-slate-900 border border-slate-800 hover:bg-slate-800 text-slate-300'
+                        }`}
+                      >
+                        <span className="text-lg">{tab.icon}</span>
+                        <span>{tab.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Additional mobile menu links could go here */}
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+
+      {/* 2. MAIN WORKSPACE / GAME SELECTION & FRIENDSHIP VIEWS */}
+      <main className="flex-grow w-full max-w-[1750px] mx-auto px-3 sm:px-6 lg:px-8 xl:px-10 pt-20 sm:pt-6 pb-[120px] transition-all">
+        
+
+
+        {/* Immersive Glassmorphic Ludo Board Ambient Design Background behind cards */}
+        <div className="absolute inset-0 overflow-hidden pointer-events-none select-none z-0 opacity-40">
+          {/* Soft elegant neon corner lights inspired by Ludo colors */}
+          <div className="absolute left-[5%] top-[10%] w-[350px] h-[350px] rounded-full bg-emerald-500/[0.05] blur-[90px] animate-pulse duration-[8s]" />
+          <div className="absolute right-[5%] top-[10%] w-[350px] h-[350px] rounded-full bg-yellow-500/[0.05] blur-[90px] animate-pulse duration-[10s]" />
+          <div className="absolute left-[5%] bottom-[10%] w-[350px] h-[350px] rounded-full bg-rose-500/[0.05] blur-[90px] animate-pulse duration-[7s]" />
+          <div className="absolute right-[5%] bottom-[10%] w-[350px] h-[350px] rounded-full bg-blue-500/[0.05] blur-[90px] animate-pulse duration-[9s]" />
+
+          {/* Symmetrical central Ludo geometric layout overlay */}
+          <div className="absolute inset-0 flex items-center justify-center opacity-10">
+            <svg width="600" height="600" className="max-w-full max-h-[600px] w-full" viewBox="0 0 600 600" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect x="15" y="15" width="570" height="570" rx="24" stroke="rgba(99, 102, 241, 0.15)" strokeWidth="1.5" strokeDasharray="5 5" />
+              <rect x="30" y="30" width="210" height="210" rx="12" stroke="rgba(99, 102, 241, 0.15)" strokeWidth="1.5" />
+              <rect x="360" y="30" width="210" height="210" rx="12" stroke="rgba(99, 102, 241, 0.15)" strokeWidth="1.5" />
+              <rect x="30" y="360" width="210" height="210" rx="12" stroke="rgba(99, 102, 241, 0.15)" strokeWidth="1.5" />
+              <rect x="360" y="360" width="210" height="210" rx="12" stroke="rgba(99, 102, 241, 0.15)" strokeWidth="1.5" />
+              <circle cx="135" cy="135" r="45" stroke="#10b981" strokeWidth="2.5" fill="none" />
+              <circle cx="465" cy="135" r="45" stroke="#f59e0b" strokeWidth="2.5" fill="none" />
+              <circle cx="135" cy="465" r="45" stroke="#ef4444" strokeWidth="2.5" fill="none" />
+              <circle cx="465" cy="465" r="45" stroke="#3b82f6" strokeWidth="2.5" fill="none" />
+              <path d="M240 240 L360 240 L300 300 Z" fill="#f59e0b" opacity="0.3" />
+              <path d="M240 240 L240 360 L300 300 Z" fill="#ef4444" opacity="0.3" />
+              <path d="M240 360 L360 360 L300 300 Z" fill="#3b82f6" opacity="0.3" />
+              <path d="M360 240 L360 360 L300 300 Z" fill="#10b981" opacity="0.3" />
+            </svg>
+          </div>
+
+          {/* Floating Neon Tokens orbiting around */}
+          <div className="absolute inset-0 flex items-center justify-between px-16">
+            <motion.div animate={{ y: [0, -12, 0], rotate: [0, 8, 0] }} transition={{ repeat: Infinity, duration: 4.8, ease: "easeInOut" }} className="w-8 h-8 rounded-full bg-gradient-to-tr from-rose-500 to-red-650 border border-red-300/30 shadow-[0_0_12px_rgba(239,68,68,0.3)]" />
+            <motion.div animate={{ y: [0, -16, 0], rotate: [0, -12, 0] }} transition={{ repeat: Infinity, duration: 6, ease: "easeInOut", delay: 0.8 }} className="w-8 h-8 rounded-full bg-gradient-to-tr from-emerald-400 to-green-650 border border-green-300/30 shadow-[0_0_12px_rgba(16,185,129,0.3)]" />
+          </div>
+        </div>
+
+        {/* PLAYER-FRIENDLY MULTI-TAB NAVIGATION */}
+        <div className="hidden w-full max-w-[95%] xl:max-w-7xl mx-auto mb-10 relative z-10 select-none">
+          <div className="flex flex-wrap items-center justify-center gap-2 lg:gap-3 relative group sm:p-4 sm:bg-[#0B101E]/80 sm:backdrop-blur-3xl sm:border border-indigo-500/30 sm:rounded-[2.5rem] sm:shadow-[0_20px_50px_-10px_rgba(0,0,0,0.8)] pb-2 sm:pb-4 -mb-2">
+            {/* Ambient glows */}
+            <div className="absolute inset-x-0 -top-px h-px bg-gradient-to-r from-transparent via-indigo-500 to-transparent opacity-70 group-hover:opacity-100 transition-opacity duration-1000 hidden sm:block" />
+            <div className="absolute inset-x-0 -bottom-px h-px bg-gradient-to-r from-transparent via-cyan-500 to-transparent opacity-70 group-hover:opacity-100 transition-opacity duration-1000 hidden sm:block" />
+            <div className="absolute -inset-20 bg-indigo-500/5 blur-3xl rounded-full pointer-events-none hidden sm:block" />
+
+            <button
+              onClick={() => {
+                resumeAudioContext();
+                playMenuClickSound();
+                setCurrentTab('table');
+              }}
+              className={`relative w-auto px-4 py-2.5 sm:px-6 sm:py-3.5 text-[10px] sm:text-[11px] font-black uppercase tracking-tight sm:tracking-widest rounded-2xl transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer overflow-hidden ${
+                currentTab === 'table'
+                  ? 'bg-gradient-to-r from-red-500 via-orange-500 to-yellow-500 text-slate-950 shadow-[0_0_20px_rgba(239,68,68,0.4)] scale-105 z-10'
+                  : 'bg-slate-800/40 hover:bg-slate-700/60 border border-slate-700/50 hover:border-slate-500/50 text-slate-300 hover:text-white shadow-black/50 hover:shadow-lg'
+              }`}
+            >
+              {currentTab === 'table' && <div className="absolute inset-0 bg-white/20 blur-md rounded-2xl mix-blend-overlay" />}
+              
+              <span className="relative z-10">Play</span>
+            </button>
+
+            <button
+              onClick={() => {
+                resumeAudioContext();
+                playMenuClickSound();
+                setCurrentTab('friends');
+              }}
+              className={`relative w-auto px-4 py-2.5 sm:px-6 sm:py-3.5 text-[10px] sm:text-[11px] font-black uppercase tracking-tight sm:tracking-widest rounded-2xl transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer overflow-hidden ${
+                currentTab === 'friends'
+                  ? 'bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 text-white shadow-[0_0_20px_rgba(99,102,241,0.4)] scale-105 z-10'
+                  : 'bg-slate-800/40 hover:bg-slate-700/60 border border-slate-700/50 hover:border-slate-500/50 text-slate-300 hover:text-white shadow-black/50 hover:shadow-lg'
+              }`}
+            >
+              {currentTab === 'friends' && <div className="absolute inset-0 bg-white/20 blur-md rounded-2xl mix-blend-overlay" />}
+             
+              <span className="relative z-10">Friends</span>
+            </button>
+
+            <button
+              onClick={() => {
+                resumeAudioContext();
+                playMenuClickSound();
+                setCurrentTab('store');
+              }}
+              className={`relative w-auto px-4 py-2.5 sm:px-6 sm:py-3.5 text-[10px] sm:text-[11px] font-black uppercase tracking-tight sm:tracking-widest rounded-2xl transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer overflow-hidden ${
+                currentTab === 'store'
+                  ? 'bg-gradient-to-r from-pink-500 via-rose-500 to-amber-500 text-slate-950 shadow-[0_0_20px_rgba(236,72,153,0.4)] scale-105 z-10'
+                  : 'bg-slate-800/40 hover:bg-slate-700/60 border border-slate-700/50 hover:border-slate-500/50 text-slate-300 hover:text-white shadow-black/50 hover:shadow-lg'
+              }`}
+            >
+              {currentTab === 'store' && <div className="absolute inset-0 bg-white/20 blur-md rounded-2xl mix-blend-overlay" />}
+             
+              <span className="relative z-10">Shop</span>
+            </button>
+
+
+
+            <button
+              onClick={() => {
+                resumeAudioContext();
+                playMenuClickSound();
+                setCurrentTab('info');
+              }}
+              className={`relative w-auto px-4 py-2.5 sm:px-6 sm:py-3.5 text-[10px] sm:text-[11px] font-black uppercase tracking-tight sm:tracking-widest rounded-2xl transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer overflow-hidden ${
+                currentTab === 'info'
+                  ? 'bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-500 text-slate-950 shadow-[0_0_20px_rgba(16,185,129,0.4)] scale-105 z-10'
+                  : 'bg-slate-800/40 hover:bg-slate-700/60 border border-slate-700/50 hover:border-slate-500/50 text-slate-300 hover:text-white shadow-black/50 hover:shadow-lg'
+              }`}
+            >
+              {currentTab === 'info' && <div className="absolute inset-0 bg-white/20 blur-md rounded-2xl mix-blend-overlay" />}
+              
+              <span className="relative z-10">Info</span>
+            </button>
+
+            <button
+              onClick={() => {
+                resumeAudioContext();
+                playMenuClickSound();
+                setCurrentTab('leaderboard');
+              }}
+              className={`relative w-auto px-4 py-2.5 sm:px-6 sm:py-3.5 text-[10px] sm:text-[11px] font-black uppercase tracking-tight sm:tracking-widest rounded-2xl transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer overflow-hidden ${
+                currentTab === 'leaderboard'
+                  ? 'bg-gradient-to-r from-cyan-400 via-blue-500 to-indigo-600 text-white shadow-[0_0_20px_rgba(34,211,238,0.4)] scale-105 z-10'
+                  : 'bg-slate-800/40 hover:bg-slate-700/60 border border-slate-700/50 hover:border-slate-500/50 text-slate-300 hover:text-white shadow-black/50 hover:shadow-lg'
+              }`}
+            >
+              {currentTab === 'leaderboard' && <div className="absolute inset-0 bg-white/20 blur-md rounded-2xl mix-blend-overlay" />}
+             
+              <span className="relative z-10">Leaderboard</span>
+            </button>
+
+            <button
+              onClick={() => {
+                resumeAudioContext();
+                playMenuClickSound();
+                setCurrentTab('achievements');
+              }}
+              className={`relative w-auto px-4 py-2.5 sm:px-6 sm:py-3.5 text-[10px] sm:text-[11px] font-black uppercase tracking-tight sm:tracking-widest rounded-2xl transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer overflow-hidden ${
+                currentTab === 'achievements'
+                  ? 'bg-gradient-to-r from-rose-400 via-pink-500 to-fuchsia-500 text-white shadow-[0_0_20px_rgba(251,113,133,0.4)] scale-105 z-10'
+                  : 'bg-slate-800/40 hover:bg-slate-700/60 border border-slate-700/50 hover:border-slate-500/50 text-slate-300 hover:text-white shadow-black/50 hover:shadow-lg'
+              }`}
+            >
+              {currentTab === 'achievements' && <div className="absolute inset-0 bg-white/20 blur-md rounded-2xl mix-blend-overlay" />}
+             
+            </button>
+          </div>
+        </div>
+
+        {/* Go Back Button */}
+        {currentTab !== 'table' && currentTab !== 'login' && (
+          <div className="w-full max-w-6xl mx-auto flex justify-start mb-4 px-2">
+            <button
+              onClick={() => {
+                resumeAudioContext();
+                playMenuClickSound();
+                setCurrentTab('table');
+              }}
+              className="flex items-center gap-2 px-4 py-2 bg-slate-800/80 hover:bg-slate-700 border border-slate-700/80 rounded-xl text-xs font-black uppercase tracking-wider text-slate-200 hover:text-white transition-all active:scale-95 shadow-lg"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              Go Back
+            </button>
+          </div>
+        )}
+        
+        {/* Dynamic conditional render based on currentTab */}
+        <AnimatePresence mode="wait">
+          {currentTab === 'store' && (
+            <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }} className="w-full relative z-10">
+              <React.Suspense fallback={<div className="w-full py-16 flex items-center justify-center text-slate-400 font-bold animate-pulse">Loading Store...</div>}>
+                <SkinsStore
+                  userProfile={userProfile}
+                  guestCoins={guestCoins}
+                  ownedDiceSkins={ownedDiceSkins}
+                  ownedCoinSkins={ownedCoinSkins}
+                  ownedBoardSkins={ownedBoardSkins}
+                  ownedBorderSkins={ownedBorderSkins}
+                  ownedThemeTemplates={ownedThemeTemplates}
+                  activeDiceSkin={activeDiceSkin}
+                  activeCoinSkin={activeCoinSkin}
+                  activeBoardSkin={activeBoardSkin}
+                  activeBorderSkin={activeBorderSkin}
+                  activeThemeTemplate={activeThemeTemplate}
+                  handlePurchaseItem={handlePurchaseItem}
+                  handleEquipItem={handleEquipItem}
+                  handleResetSkins={handleResetSkins}
+                  globalSettings={globalSettings}
+                />
+              </React.Suspense>
+            </motion.div>
+          )}
+
+          {currentTab === 'info' && (
+            <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }} className="w-full relative z-10">
+              <React.Suspense fallback={<div className="w-full py-16 flex items-center justify-center text-slate-400 font-bold animate-pulse">Loading Info...</div>}>
+                <InfoTab />
+              </React.Suspense>
+            </motion.div>
+          )}
+
+          {currentTab === 'leaderboard' && (
+            <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }} className="w-full relative z-10 p-3 sm:p-6 bg-slate-900/60 rounded-2xl sm:rounded-[2rem] border border-slate-700/50 backdrop-blur-xl shadow-2xl overflow-hidden">
+              <div className="flex flex-col sm:flex-row items-center justify-between mb-4 sm:mb-8 pb-4 sm:pb-6 border-b border-slate-800/50">
+                <div className="flex items-center gap-3 sm:gap-4">
+                  <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-cyan-400 to-indigo-600 flex items-center justify-center text-2xl sm:text-3xl shadow-lg ring-2 ring-cyan-500/50 shrink-0">
+                    🏅
+                  </div>
+                  <div>
+                    <h2 className="text-xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-200 uppercase tracking-tight">
+                      {leaderboardSubTab === 'global' ? 'Global Leaderboard' : 'Friends Leaderboard'}
+                    </h2>
+                    <p className="text-slate-400 mt-0.5 sm:mt-1 font-medium text-xs sm:text-sm">
+                      {leaderboardSubTab === 'global' 
+                        ? 'See how you stack up against the best players worldwide.' 
+                        : 'See how you rank among your connected buddy network.'}
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-3 sm:mt-0 flex bg-slate-800 rounded-lg p-1 self-stretch sm:self-auto justify-center">
+                   <button
+                     onClick={() => setLeaderboardSubTab('global')}
+                     className={`flex-1 sm:flex-none px-4 py-1.5 text-xs font-bold uppercase rounded-md transition cursor-pointer ${
+                       leaderboardSubTab === 'global'
+                         ? 'bg-slate-700 text-white shadow'
+                         : 'text-slate-400 hover:text-white'
+                     }`}
+                   >
+                     Global
+                   </button>
+                   <button
+                     onClick={() => setLeaderboardSubTab('friends')}
+                     className={`flex-1 sm:flex-none px-4 py-1.5 text-xs font-bold uppercase rounded-md transition cursor-pointer ${
+                       leaderboardSubTab === 'friends'
+                         ? 'bg-slate-700 text-white shadow'
+                         : 'text-slate-400 hover:text-white'
+                     }`}
+                   >
+                     Friends
+                   </button>
+                </div>
+              </div>
+
+              {/* TOP 3 PODIUM CHAMPIONS SHOWCASE */}
+              {leaderboardSubTab === 'global' && globalLeaderboard.length >= 3 && (
+                <div className="grid grid-cols-3 gap-2 sm:gap-4 mb-6">
+                  {/* Rank 2 (Silver) */}
+                  <div
+                    onClick={() => handleOpenUserProfilePopup(globalLeaderboard[1])}
+                    className="flex flex-col items-center justify-end bg-gradient-to-t from-slate-900 via-slate-800/80 to-slate-900 border border-slate-400/30 rounded-2xl sm:rounded-3xl p-3 pt-6 relative shadow-lg cursor-pointer hover:scale-105 transition"
+                  >
+                    <div className="absolute -top-3 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-slate-300 border-2 border-slate-100 flex items-center justify-center text-xs sm:text-sm font-black text-slate-900 shadow">
+                      🥈
+                    </div>
+                    <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl overflow-hidden border-2 border-slate-300 shadow-md mb-2 bg-slate-800">
+                      {globalLeaderboard[1].photoURL ? (
+                        <img src={globalLeaderboard[1].photoURL} alt="2nd" className="w-full h-full object-cover" />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center font-black text-slate-300 text-lg">
+                          {(globalLeaderboard[1].username || 'U').charAt(0)}
+                        </div>
+                      )}
+                    </div>
+                    <span className="text-[11px] sm:text-xs font-black text-white truncate max-w-full">
+                      {globalLeaderboard[1].username}
+                    </span>
+                    <span className="text-[9px] sm:text-[10px] font-bold text-slate-400 font-mono">
+                      {globalLeaderboard[1].wins} Wins
+                    </span>
+                  </div>
+
+                  {/* Rank 1 (Gold - Center & Elevated) */}
+                  <div
+                    onClick={() => handleOpenUserProfilePopup(globalLeaderboard[0])}
+                    className="flex flex-col items-center justify-end bg-gradient-to-t from-amber-950/40 via-amber-900/30 to-slate-900 border-2 border-amber-400 rounded-2xl sm:rounded-3xl p-3 pt-8 relative shadow-[0_0_25px_rgba(245,158,11,0.3)] scale-105 sm:scale-110 cursor-pointer hover:scale-115 transition z-10"
+                  >
+                    <div className="absolute -top-4 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-amber-400 border-2 border-yellow-200 flex items-center justify-center text-sm sm:text-base font-black text-slate-950 shadow-[0_0_12px_#fde047] animate-bounce">
+                      👑
+                    </div>
+                    <div className="w-14 h-14 sm:w-20 sm:h-20 rounded-2xl overflow-hidden border-2 border-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.5)] mb-2 bg-slate-800">
+                      {globalLeaderboard[0].photoURL ? (
+                        <img src={globalLeaderboard[0].photoURL} alt="1st" className="w-full h-full object-cover" />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center font-black text-amber-300 text-xl">
+                          {(globalLeaderboard[0].username || 'U').charAt(0)}
+                        </div>
+                      )}
+                    </div>
+                    <span className="text-xs sm:text-sm font-black text-amber-300 truncate max-w-full">
+                      {globalLeaderboard[0].username}
+                    </span>
+                    <span className="text-[10px] sm:text-xs font-black text-amber-400 font-mono">
+                      {globalLeaderboard[0].wins} Wins
+                    </span>
+                  </div>
+
+                  {/* Rank 3 (Bronze) */}
+                  <div
+                    onClick={() => handleOpenUserProfilePopup(globalLeaderboard[2])}
+                    className="flex flex-col items-center justify-end bg-gradient-to-t from-slate-900 via-amber-950/20 to-slate-900 border border-orange-500/30 rounded-2xl sm:rounded-3xl p-3 pt-6 relative shadow-lg cursor-pointer hover:scale-105 transition"
+                  >
+                    <div className="absolute -top-3 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-orange-400 border-2 border-orange-200 flex items-center justify-center text-xs sm:text-sm font-black text-slate-950 shadow">
+                      🥉
+                    </div>
+                    <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl overflow-hidden border-2 border-orange-400 shadow-md mb-2 bg-slate-800">
+                      {globalLeaderboard[2].photoURL ? (
+                        <img src={globalLeaderboard[2].photoURL} alt="3rd" className="w-full h-full object-cover" />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center font-black text-orange-300 text-lg">
+                          {(globalLeaderboard[2].username || 'U').charAt(0)}
+                        </div>
+                      )}
+                    </div>
+                    <span className="text-[11px] sm:text-xs font-black text-white truncate max-w-full">
+                      {globalLeaderboard[2].username}
+                    </span>
+                    <span className="text-[9px] sm:text-[10px] font-bold text-slate-400 font-mono">
+                      {globalLeaderboard[2].wins} Wins
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              <div className="bg-slate-800/30 border border-slate-700/50 rounded-2xl overflow-hidden">
+                <div className="grid grid-cols-[28px_1fr_64px_68px] sm:grid-cols-[40px_1fr_96px_96px] gap-1 sm:gap-4 p-2 sm:p-4 mb-2 bg-slate-800/50 text-[9px] sm:text-[10px] font-black uppercase text-slate-400 tracking-wider">
+                  <div className="text-center">Rank</div>
+                  <div>Player</div>
+                  <div className="text-right">Win Rate</div>
+                  <div className="text-right">XP Rating</div>
+                </div>
+                
+                <div className="space-y-1 p-1 sm:p-2">
+                  {leaderboardLoading && leaderboardSubTab === 'global' ? (
+                    <div className="py-8 text-center text-slate-400 font-bold animate-pulse">Loading Leaderboard...</div>
+                  ) : (leaderboardSubTab === 'global' ? globalLeaderboard : sortedFriendsLeaderboard).length === 0 ? (
+                    <div className="py-8 text-center text-slate-500 font-bold">No players found in this list.</div>
+                  ) : (
+                    (leaderboardSubTab === 'global' ? globalLeaderboard : sortedFriendsLeaderboard).map((player, i) => {
+                      const rank = i + 1;
+                      let color = "text-slate-400";
+                      let bg = "bg-slate-800/20";
+                      let border = "border-slate-800/30";
+                      if (rank === 1) { color = "text-amber-400"; bg = "bg-amber-400/10"; border = "border-amber-400/30"; }
+                      else if (rank === 2) { color = "text-slate-300"; bg = "bg-slate-300/10"; border = "border-slate-300/30"; }
+                      else if (rank === 3) { color = "text-orange-400"; bg = "bg-orange-400/10"; border = "border-orange-400/30"; }
+
+                      return (
+                         <div 
+                           key={`player-${player.uid}`} 
+                           onClick={() => handleOpenUserProfilePopup({
+                             uid: player.uid,
+                             username: player.username,
+                             gamesPlayed: player.gamesPlayed || 0,
+                             wins: player.wins || player.gamesWon || 0,
+                             coins: player.coins || 500,
+                             exp: player.exp || player.rating || 0,
+                             gender: player.gender || '',
+                             bio: player.bio || '',
+                             photoURL: player.photoURL || '',
+                             titleSelected: player.titleSelected || '',
+                             countryFlag: player.countryFlag || '',
+                             countryName: player.countryName || '',
+                             addedAt: null
+                           })}
+                           className={`grid grid-cols-[28px_1fr_64px_68px] sm:grid-cols-[40px_1fr_96px_96px] gap-1 sm:gap-4 p-2 sm:p-3 rounded-xl items-center ${bg} border ${border} transition-transform hover:scale-[1.01] cursor-pointer`}
+                         >
+                            <div className={`text-center font-black text-xs sm:text-lg ${color}`}>#{rank}</div>
+                            <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 overflow-hidden">
+                               <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-slate-700 border border-slate-600 flex items-center justify-center text-[10px] sm:text-xs text-white overflow-hidden shrink-0">
+                                 {player.photoURL ? (
+                                   <img loading="lazy" src={player.photoURL} alt="Profile" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                                 ) : (
+                                   (player.username || '👤').charAt(0)
+                                 )}
+                               </div>
+                               <span className="font-bold text-white text-xs sm:text-sm truncate capitalize flex items-center gap-1 min-w-0">
+                                 <span className="truncate">{player.username}</span>
+                                 {player.countryFlag && (
+                                   <span className="text-xs sm:text-sm select-none shrink-0" title={player.countryName || 'Country'}>
+                                     {player.countryFlag}
+                                   </span>
+                                 )}
+                               </span>
+                            </div>
+                            <div className="text-right text-emerald-400 font-mono font-bold text-xs sm:text-sm truncate">{player.winRate}</div>
+                            <div className="text-right text-indigo-300 font-black text-xs sm:text-sm truncate">{player.rating || player.exp || 0} XP</div>
+                         </div>
+                      );
+                    })
+                  )}
+
+                  <div className="py-2 sm:py-4 text-center">
+                    <span className="w-1 h-1 rounded-full bg-slate-600 inline-block mx-1"></span>
+                    <span className="w-1 h-1 rounded-full bg-slate-600 inline-block mx-1"></span>
+                    <span className="w-1 h-1 rounded-full bg-slate-600 inline-block mx-1"></span>
+                  </div>
+                  
+                  {/* Current Player Rank */}
+                  {currentUser && userProfile && (
+                    <div 
+                      onClick={() => handleOpenUserProfilePopup({
+                        uid: currentUser.uid,
+                        username: userProfile.username,
+                        gamesPlayed: userProfile.gamesPlayed || 0,
+                        wins: userProfile.wins || 0,
+                        coins: userProfile.coins || 500,
+                        exp: userProfile.exp || 0,
+                        gender: userProfile.gender || '',
+                        bio: userProfile.bio || '',
+                        photoURL: userProfile.photoURL || '',
+                        titleSelected: userProfile.titleSelected || '',
+                        countryFlag: userProfile.countryFlag || '',
+                        countryName: userProfile.countryName || '',
+                        addedAt: null
+                      })}
+                      className={`grid grid-cols-[28px_1fr_64px_68px] sm:grid-cols-[40px_1fr_96px_96px] gap-1 sm:gap-4 p-2 sm:p-3 rounded-xl items-center bg-indigo-500/10 border border-indigo-500/40 relative overflow-hidden cursor-pointer hover:bg-indigo-500/20 transition`}
+                    >
+                       <div className="absolute top-0 bottom-0 left-0 w-1 bg-indigo-500"></div>
+                       <div className={`text-center font-black text-indigo-400 text-xs sm:text-base`}>
+                         #{(() => {
+                           const idx = (leaderboardSubTab === 'global' ? globalLeaderboard : sortedFriendsLeaderboard).findIndex(p => p.uid === currentUser.uid);
+                           return idx !== -1 ? idx + 1 : (leaderboardSubTab === 'global' ? '100+' : 'Not Ranked');
+                         })()}
+                       </div>
+                       <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 overflow-hidden">
+                          <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-indigo-900 border border-indigo-500 flex items-center justify-center text-[10px] sm:text-xs overflow-hidden shrink-0">
+                            {userProfile.photoURL ? (
+                              <img loading="lazy" src={userProfile.photoURL} alt="Profile" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                            ) : (
+                              'You'
+                            )}
+                          </div>
+                          <span className="font-bold text-white text-xs sm:text-sm capitalize truncate min-w-0">{userProfile.username} (You)</span>
+                       </div>
+                       <div className="text-right text-emerald-400 font-mono font-bold text-xs sm:text-sm truncate">
+                         {userProfile.gamesPlayed ? Math.round(((userProfile.wins ?? 0) / userProfile.gamesPlayed) * 100) : 0}%
+                       </div>
+                       <div className="text-right text-indigo-400 font-black text-xs sm:text-sm truncate">
+                         {userProfile.exp ?? 0} XP
+                       </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </motion.div>
+          )}
+
+          {currentTab === 'achievements' && (
+            <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }} className="w-full relative z-10 p-4 sm:p-6 bg-slate-900/60 rounded-3xl border border-slate-800/80 backdrop-blur-xl shadow-2xl">
+              
+              {/* Header section with Badges info */}
+              <div className="flex flex-col md:flex-row items-center justify-between gap-4 mb-6 pb-4 border-b border-slate-800/60">
+                <div className="flex items-center gap-4">
+                  <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-500 via-purple-600 to-pink-600 flex items-center justify-center text-3xl shadow-lg shadow-purple-500/20 ring-2 ring-purple-500/40">
+                    🛡️
+                  </div>
+                  <div>
+                    <h2 className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-indigo-300 via-purple-300 to-pink-300 uppercase tracking-tight">Badges & Ranks</h2>
+                    <p className="text-slate-400 mt-1 font-medium text-sm">Play matches to unlock prestigious badges and level up your player rank!</p>
+                  </div>
+                </div>
+                
+                <div className="flex flex-wrap items-center gap-4">
+                  {/* Progress summary stats */}
+                  <div className="px-4 py-2.5 bg-slate-950/50 border border-slate-800/80 rounded-xl text-center">
+                    <div className="text-[10px] text-slate-500 font-extrabold uppercase tracking-wider">Unlocked Ranks</div>
+                    <div className="text-indigo-400 font-mono text-xl font-black">
+                      {ALL_BADGES_LIST.filter(b => (userProfile?.gamesPlayed ?? 0) >= b.gamesRequired).length} / {ALL_BADGES_LIST.length}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Sub Tab Toggle */}
+              <div className="flex justify-center mb-6">
+                <div className="bg-slate-900 border border-slate-700 p-1 rounded-xl flex items-center shadow-lg">
+                  <button 
+                    onClick={() => setAchSubTab('rank')}
+                    className={`px-6 py-2.5 rounded-lg text-sm font-bold uppercase tracking-wider transition-all ${
+                      achSubTab === 'rank' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    Ranks
+                  </button>
+                  <button 
+                    onClick={() => setAchSubTab('level')}
+                    className={`px-6 py-2.5 rounded-lg text-sm font-bold uppercase tracking-wider transition-all ${
+                      achSubTab === 'level' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    Levels
+                  </button>
+                </div>
+              </div>
+
+              {achSubTab === 'rank' && (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {ALL_BADGES_LIST.map((badge) => {
+                    const gamesPlayed = userProfile?.gamesPlayed ?? 0;
+                    const isUnlocked = gamesPlayed >= badge.gamesRequired;
+                    const progressPercent = Math.min(100, Math.round((gamesPlayed / Math.max(1, badge.gamesRequired)) * 100));
+
+                    return (
+                      <div 
+                        key={`guide-${badge.key}`} 
+                        className={`p-5 rounded-2xl border flex flex-col justify-between transition-all duration-300 relative overflow-hidden ${
+                          isUnlocked 
+                            ? 'bg-gradient-to-b from-indigo-500/15 to-purple-500/5 border-indigo-500/40 shadow-lg shadow-indigo-500/5'
+                            : 'bg-slate-900/40 border-slate-800/80'
+                        }`}
+                      >
+                        <div>
+                          {/* Top Row: Icon and Title */}
+                          <div className="flex items-start justify-between gap-3 mb-3">
+                            <div className="flex items-center gap-2.5">
+                              <BadgeSvg badgeKey={badge.key} size={36} isUnlocked={isUnlocked} />
+                              <div>
+                                <h3 className={`font-black text-sm tracking-tight ${isUnlocked ? badge.colorClass : 'text-slate-400'}`}>
+                                  {badge.label}
+                                </h3>
+                                <p className="text-[10px] text-slate-500 font-semibold uppercase mt-0.5 tracking-wider">
+                                  {badge.gamesRequired === 0 ? 'Welcome Badge' : `${badge.gamesRequired} Games`}
+                                </p>
+                              </div>
+                            </div>
+
+                            {/* Completed Status Checkmark */}
+                            {isUnlocked ? (
+                              <span className="text-emerald-400 text-[10px] font-black bg-emerald-400/10 px-2 py-0.5 rounded-md border border-emerald-400/20">
+                                UNLOCKED
+                              </span>
+                            ) : (
+                              <span className="text-slate-500 text-[10px] font-black bg-slate-950/40 px-2 py-0.5 rounded-md border border-slate-900/30">
+                                LOCKED
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Description */}
+                          <p className="text-slate-400 text-xs font-medium leading-relaxed mb-4">
+                            {badge.gamesRequired === 0 
+                              ? "Unlocked automatically upon starting your gaming journey!" 
+                              : `Play a total of ${badge.gamesRequired} completed games to unlock this rank.`}
+                          </p>
+                        </div>
+
+                        {/* Progress Bar */}
+                        <div className="mt-4 pt-3 border-t border-slate-800/40">
+                          <div>
+                            <div className="flex items-center justify-between text-[10px] font-mono text-slate-500 font-bold mb-1">
+                              <span>Progress</span>
+                              <span>{gamesPlayed} / {badge.gamesRequired} Games</span>
+                            </div>
+                            <div className="w-full h-2 bg-slate-950 rounded-full border border-slate-800 overflow-hidden">
+                              <div 
+                                className={`h-full bg-gradient-to-r ${isUnlocked ? 'from-emerald-500 to-teal-500' : 'from-indigo-500 to-purple-500'} rounded-full transition-all duration-500`} 
+                                style={{ width: `${isUnlocked ? 100 : progressPercent}%` }}
+                              />
+                            </div>
+                          </div>
+                        </div>
+
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {achSubTab === 'level' && (
+                <div className="bg-slate-900/40 border border-slate-800/80 rounded-2xl p-4 sm:p-6 shadow-inner">
+                  <h3 className="text-lg font-black text-indigo-300 uppercase tracking-widest mb-4">Experience Required Per Level</h3>
+                  <div className="overflow-hidden rounded-xl border border-slate-700/50">
+                    <div className="max-h-[500px] overflow-y-auto scrollbar-thin scrollbar-thumb-slate-700">
+                      <table className="w-full text-left text-sm text-slate-300">
+                        <thead className="bg-slate-800/80 sticky top-0 z-10 backdrop-blur-md">
+                          <tr>
+                            <th className="px-4 py-3 font-black text-xs uppercase tracking-wider text-slate-400">Level</th>
+                            <th className="px-4 py-3 font-black text-xs uppercase tracking-wider text-slate-400">Progress</th>
+                            <th className="px-4 py-3 font-black text-xs uppercase tracking-wider text-slate-400 text-right">Total EXP Needed</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-800/50">
+                          {(() => {
+                            const levels = [1];
+                            for (let i = 10; i <= 200; i += 10) {
+                              levels.push(i);
+                            }
+                            return levels.map((lvl) => {
+                              const expNeeded = 150 * (lvl - 1) * lvl;
+                              const currentExp = userProfile?.exp || 0;
+                              const isUnlocked = currentExp >= expNeeded;
+                              const progressPercent = expNeeded === 0 ? 100 : Math.min(100, Math.max(0, (currentExp / expNeeded) * 100));
+                              const isCurrentLvl = userLevel >= lvl && userLevel < (lvl + (lvl === 1 ? 9 : 10));
+                              return (
+                                <tr key={lvl} className={`transition-colors hover:bg-slate-800/30 ${isCurrentLvl ? 'bg-indigo-900/20' : ''}`}>
+                                  <td className="px-4 py-3 font-bold w-[30%] sm:w-1/3">
+                                    <span className={isCurrentLvl ? 'text-indigo-400' : 'text-slate-200'}>Level {lvl}</span>
+                                    {isCurrentLvl && <span className="ml-2 text-[10px] uppercase font-black text-indigo-500 bg-indigo-500/10 px-1.5 py-0.5 rounded border border-indigo-500/20 hidden sm:inline-block">Current</span>}
+                                  </td>
+                                  <td className="px-4 py-3 w-[40%] sm:w-1/3">
+                                    <div className="w-full max-w-[120px] h-2 bg-slate-950 rounded-full border border-slate-800 overflow-hidden relative">
+                                      <div 
+                                        className={`absolute top-0 left-0 h-full ${isUnlocked ? 'bg-gradient-to-r from-emerald-500 to-teal-500' : 'bg-gradient-to-r from-indigo-500 to-purple-500'} rounded-full transition-all duration-500`}
+                                        style={{ width: `${progressPercent}%` }}
+                                      />
+                                    </div>
+                                    <div className="text-[9px] text-slate-500 mt-1 font-mono">{Math.min(currentExp, expNeeded).toLocaleString()} / {expNeeded.toLocaleString()} ({Math.floor(progressPercent)}%)</div>
+                                  </td>
+                                  <td className="px-4 py-3 font-mono text-right text-emerald-400 w-[30%] sm:w-1/3">
+                                    {expNeeded.toLocaleString()} EXP
+                                  </td>
+                                </tr>
+                              );
+                            });
+                          })()}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                  <div className="mt-4 text-xs text-slate-500 text-center uppercase tracking-widest font-semibold">
+                    EXP requirement grows progressively with each level
+                  </div>
+                </div>
+              )}
+            </motion.div>
+          )}
+
+
+
+          {currentTab === 'friends' && (
+            <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }} className="w-full max-w-6xl mx-auto relative z-10 select-none px-2 sm:px-4 space-y-6">
+              {/* HERO BANNER */}
+              <div className="bg-gradient-to-r from-indigo-950/80 via-slate-900/90 to-purple-950/80 border border-indigo-500/30 rounded-3xl p-6 sm:p-8 backdrop-blur-2xl shadow-2xl flex flex-col md:flex-row items-center justify-between gap-6">
+                <div className="space-y-1.5 text-center md:text-left">
+                  <div className="inline-flex items-center gap-2 bg-indigo-500/10 border border-indigo-500/30 px-3.5 py-1 rounded-full text-indigo-400 text-[10px] font-black tracking-widest uppercase">
+                    <Users className="w-3.5 h-3.5" /> Social Arena Network
+                  </div>
+                  <h2 className="text-2xl sm:text-3xl font-black text-white uppercase tracking-tight font-display">
+                    Friends Command Center
+                  </h2>
+                  <p className="text-xs text-slate-400 font-medium">
+                    Search players, check online battle status, and send instant match invites across all 16 arcade games.
+                  </p>
+                </div>
+
+                {/* Friend Search Form */}
+                <form onSubmit={handleAddFriendSubmit} className="w-full md:w-96 flex flex-col gap-2">
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      placeholder="Search player username..."
+                      value={friendSearch}
+                      onChange={(e) => setFriendSearch(e.target.value)}
+                      className="flex-grow min-w-0 px-4 py-2.5 bg-slate-950/90 border border-slate-700/80 focus:border-indigo-500 rounded-xl text-xs text-white placeholder-slate-500 outline-none transition shadow-inner font-medium"
+                    />
+                    <button 
+                      type="submit" 
+                      disabled={friendsLoading}
+                      className="shrink-0 px-4 py-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white text-xs font-black uppercase tracking-wider rounded-xl transition cursor-pointer active:scale-95 shadow-md flex items-center gap-1.5"
+                    >
+                      <UserPlus className="w-3.5 h-3.5" /> Add
+                    </button>
+                  </div>
+                  {friendError && <p className="text-[10px] text-rose-400 font-bold px-1">{friendError}</p>}
+                  {friendSuccess && <p className="text-[10px] text-emerald-400 font-bold px-1">{friendSuccess}</p>}
+                </form>
+              </div>
+
+              {/* SEARCHED USER CARD PREVIEW */}
+              {searchedUserResult && (
+                <div className="p-4 bg-indigo-950/40 border border-indigo-500/40 rounded-2xl flex items-center justify-between gap-4 shadow-xl backdrop-blur-md">
+                  <div 
+                    onClick={() => handleOpenUserProfilePopup(searchedUserResult)}
+                    className="flex items-center gap-3.5 min-w-0 cursor-pointer group hover:opacity-95 transition"
+                    title="Click to view profile card"
+                  >
+                    <div className="w-12 h-12 rounded-2xl bg-indigo-600/20 border border-indigo-500/40 flex items-center justify-center text-sm font-black text-indigo-300 overflow-hidden shrink-0 shadow-md">
+                      {searchedUserResult.photoURL ? (
+                        <img src={searchedUserResult.photoURL} alt="Profile" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                      ) : (
+                        searchedUserResult.username.charAt(0).toUpperCase()
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="font-black text-white text-sm uppercase truncate group-hover:text-indigo-300 transition">{searchedUserResult.username}</div>
+                      <div className="text-[10px] text-slate-400 uppercase font-bold flex items-center gap-1.5">
+                        <span>Level {getPlayerLevel(searchedUserResult.exp || 0).level}</span>
+                        <span>•</span>
+                        <span className="text-amber-400 font-mono flex items-center gap-0.5">
+                          <NjMoneyIcon className="w-3 h-3" /> {formatCoins(searchedUserResult.coins ?? 500)}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  {sentRequestStatus === 'pending' ? (
+                    <button
+                      onClick={() => handleCancelFriendRequest(searchedUserResult)}
+                      disabled={friendsLoading}
+                      className="shrink-0 px-4 py-2 bg-rose-600/20 hover:bg-rose-600/30 text-rose-400 border border-rose-500/40 text-xs font-black uppercase tracking-wider rounded-xl transition cursor-pointer active:scale-95 disabled:opacity-50"
+                    >
+                      {friendsLoading ? '...' : 'Cancel Request'}
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => handleSendFriendRequest(searchedUserResult)}
+                      disabled={friendsLoading}
+                      className="shrink-0 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black uppercase tracking-wider rounded-xl transition cursor-pointer active:scale-95 shadow-md disabled:opacity-50 flex items-center gap-1.5"
+                    >
+                      <UserPlus className="w-3.5 h-3.5" />
+                      {friendsLoading ? '...' : sentRequestStatus === 'rejected' ? 'Resend Invite' : 'Send Friend Request'}
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {/* FRIENDS DIRECTORY GRID */}
+              <div className="bg-slate-950/85 backdrop-blur-xl rounded-3xl border border-slate-900 p-5 sm:p-7 shadow-2xl space-y-5">
+                <div className="flex items-center justify-between border-b border-slate-850 pb-4">
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-black uppercase tracking-wider text-slate-200">
+                      Connected Friends ({friends.length})
+                    </h3>
+                    <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 rounded-full">
+                      {friends.filter(f => f.lastActive && (Date.now() - f.lastActive < 120000)).length} Online
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button 
+                      onClick={() => setIsDeleteMode(!isDeleteMode)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition border cursor-pointer ${
+                        isDeleteMode 
+                          ? 'bg-rose-500/20 border-rose-500/50 text-rose-400 hover:bg-rose-500/30'
+                          : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      {isDeleteMode ? 'Done' : 'Manage List'}
+                    </button>
+                    <button 
+                      onClick={handleRefreshFriends} 
+                      disabled={friendsLoading} 
+                      className="px-3 py-1.5 bg-slate-900 hover:bg-slate-850 border border-slate-800 text-slate-400 hover:text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition active:scale-95"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${friendsLoading ? 'animate-spin' : ''}`} /> Refresh
+                    </button>
+                  </div>
+                </div>
+
+                {friends.length === 0 ? (
+                  <div className="text-center py-12 border border-dashed border-slate-850 rounded-2xl bg-slate-950/40 space-y-2">
+                    <Users className="w-10 h-10 text-slate-600 mx-auto" />
+                    <h4 className="text-sm font-black text-slate-400 uppercase">Your Friends List is Empty</h4>
+                    <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                      Use the search bar above to find friends by username and build your battle crew!
+                    </p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                    {friends.map((friendItem, idx) => {
+                      const badgeInfo = getActivePlayerBadge(friendItem.gamesPlayed || 0, friendItem.selectedBadgeKey);
+                      const isOnline = friendItem.lastActive ? (Date.now() - friendItem.lastActive < 120000) : false;
+                      
+                      let statusLabel = 'Offline';
+                      if (friendItem.isPlaying) {
+                        statusLabel = 'In Battle';
+                      } else if (isOnline) {
+                        statusLabel = 'Online';
+                      }
+                      const statusColor = friendItem.isPlaying 
+                        ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' 
+                        : (isOnline ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-slate-800/80 text-slate-400 border-slate-700');
+
+                      const isFav = userProfile?.favoriteFriends?.includes(friendItem.uid) || false;
+
+                      return (
+                        <div 
+                          key={`friend-card-${idx}`}
+                          className="p-4 bg-slate-900/80 border border-slate-800 hover:border-indigo-500/40 rounded-2xl flex flex-col justify-between gap-3 shadow-lg transition-all hover:scale-[1.01]"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div 
+                              onClick={() => handleOpenUserProfilePopup(friendItem)}
+                              className="flex items-center gap-3 min-w-0 cursor-pointer group flex-1"
+                              title="View player profile"
+                            >
+                              <div className="relative">
+                                <div className="w-11 h-11 rounded-2xl bg-slate-800 border border-slate-750 flex items-center justify-center text-sm font-black text-indigo-300 overflow-hidden shrink-0 group-hover:border-indigo-400 transition">
+                                  {friendItem.photoURL ? (
+                                    <img loading="lazy" src={friendItem.photoURL} alt="Profile" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                                  ) : (
+                                    (friendItem.username || 'F').charAt(0).toUpperCase()
+                                  )}
+                                </div>
+                                <span className={`absolute -bottom-1 -right-1 w-3.5 h-3.5 rounded-full border-2 border-slate-900 ${isOnline ? 'bg-emerald-400' : 'bg-slate-600'}`} />
+                              </div>
+
+                              <div className="min-w-0">
+                                <div className="font-extrabold text-white text-xs capitalize truncate group-hover:text-indigo-300 transition flex items-center gap-1.5">
+                                  <span className="truncate">{friendItem.username || 'Friend'}</span>
+                                  {(() => {
+                                    const lvl = getPlayerLevel(friendItem.exp || 0).level;
+                                    return (
+                                      <span className="text-[9px] font-black px-1.5 py-0.2 rounded bg-indigo-950 border border-indigo-500/40 text-indigo-300 shrink-0">
+                                        Lv.{lvl}
+                                      </span>
+                                    );
+                                  })()}
+                                </div>
+                                <div className="flex items-center gap-1.5 mt-0.5">
+                                  <span className="text-[10px] text-amber-400 font-mono font-bold flex items-center gap-1">
+                                    <NjMoneyIcon className="w-3 h-3" /> {formatCoins(friendItem.coins ?? 500)}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-1 shrink-0">
+                              <span className={`text-[9px] font-black px-2 py-0.5 rounded-full border ${statusColor} uppercase`}>
+                                {statusLabel}
+                              </span>
+                              <button
+                                onClick={async () => {
+                                  if (userProfile?.uid) {
+                                    await toggleFavoriteFriend(userProfile.uid, friendItem.uid, !isFav);
+                                  }
+                                }}
+                                className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 cursor-pointer transition"
+                                title={isFav ? "Remove favorite" : "Mark favorite"}
+                              >
+                                <Star className={`w-3.5 h-3.5 ${isFav ? 'fill-yellow-400 text-yellow-400' : 'text-slate-400'}`} />
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Action Footer */}
+                          <div className="flex items-center gap-2 pt-2 border-t border-slate-800/60">
+                            <button
+                              onClick={() => {
+                                resumeAudioContext();
+                                playMenuClickSound();
+                                setGameType('ludo');
+                                setActionType('create');
+                                setCurrentTab('table');
+                              }}
+                              className="flex-1 py-2 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-black text-[10px] uppercase tracking-wider rounded-xl transition cursor-pointer active:scale-95 shadow-md flex items-center justify-center gap-1.5"
+                            >
+                              <Swords className="w-3.5 h-3.5 text-amber-300" /> Challenge
+                            </button>
+
+                            {isDeleteMode && (
+                              <button 
+                                onClick={() => {
+                                  if (window.confirm(`Are you sure you want to remove ${friendItem.username} from friends?`)) {
+                                    handleRemoveFriend(friendItem);
+                                  }
+                                }} 
+                                className="px-3 py-2 bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 border border-rose-500/20 rounded-xl text-[10px] font-black uppercase transition cursor-pointer"
+                                title="Remove friend"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </motion.div>
+          )}
+
+          {currentTab === 'login' && (
+            <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }} className="w-full max-w-md mx-auto relative z-10 select-none">
+              <div className="bg-slate-950/85 backdrop-blur-xl rounded-3xl border border-slate-900 p-6 sm:p-8 shadow-2xl space-y-6">
+                <div className="text-center">
+                  <div className="w-16 h-16 mx-auto mb-3 flex items-center justify-center">
+                    <img src="/njplay.png" alt="NJ Play Logo" className="w-full h-full object-contain drop-shadow-md" />
+                  </div>
+                  <h3 className="text-xl font-black tracking-widest uppercase text-white font-display">NJ Play Kingdom</h3>
+                  <p className="text-[11px] text-slate-400 mt-1.5 max-w-[280px] mx-auto leading-relaxed">Save your progress, connect with friends, and claim exclusive battle items.</p>
+                </div>
+
+                
+
+                
+                                {/* Big Prominent Top Mode Toggle Buttons (Sign In / Sign Up) */}
+                <div className="grid grid-cols-2 gap-2 p-1.5 bg-slate-900/90 border border-slate-800 rounded-2xl mb-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsRegistering(false);
+                      setAuthError(null);
+                    }}
+                    className={`py-3.5 rounded-xl font-black text-xs uppercase tracking-wider transition cursor-pointer flex items-center justify-center gap-2 ${
+                      !isRegistering
+                        ? 'bg-gradient-to-r from-indigo-600 to-indigo-500 text-white shadow-lg shadow-indigo-600/30 border border-indigo-400/30'
+                        : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+                    }`}
+                  >
+                    <LogIn className="w-4 h-4" />
+                    Sign In
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsRegistering(true);
+                      setAuthError(null);
+                    }}
+                    className={`py-3.5 rounded-xl font-black text-xs uppercase tracking-wider transition cursor-pointer flex items-center justify-center gap-2 ${
+                      isRegistering
+                        ? 'bg-gradient-to-r from-indigo-600 to-indigo-500 text-white shadow-lg shadow-indigo-600/30 border border-indigo-400/30'
+                        : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+                    }`}
+                  >
+                    <UserPlus className="w-4 h-4" />
+                    Sign Up
+                  </button>
+                </div>
+
+                <form onSubmit={handleEmailAuth} className="flex flex-col gap-3">
+                  {authError && (
+                    <div className="p-2.5 text-xs bg-red-950/40 border border-red-900 text-red-400 rounded-xl text-center font-bold">
+                      {authError}
+                    </div>
+                  )}
+
+                  {isRegistering && (
+                    <input
+                      type="text"
+                      placeholder="Username"
+                      value={userName}
+                      onChange={(e) => setUserName(e.target.value.substring(0, 15))}
+                      className="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-800 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition font-medium"
+                      required
+                    />
+                  )}
+
+                  <input
+                    type="email"
+                    placeholder="Email Address"
+                    value={authEmail}
+                    onChange={(e) => setAuthEmail(e.target.value)}
+                    className="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-800 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition font-medium"
+                    required
+                  />
+
+                  <div className="relative">
+                    <input
+                      type={showAuthPassword ? "text" : "password"}
+                      placeholder="Password"
+                      value={authPassword}
+                      onChange={(e) => setAuthPassword(e.target.value)}
+                      className="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-800 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition font-medium"
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowAuthPassword(!showAuthPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-300 transition-colors p-1"
+                    >
+                      {showAuthPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                    </button>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={authLoading}
+                    className="w-full py-3.5 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-750 text-white rounded-xl font-black text-sm uppercase tracking-widest transition cursor-pointer shadow-lg active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2"
+                  >
+                    {authLoading ? (
+                      <span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    ) : isRegistering ? (
+                      'Create Account'
+                    ) : (
+                      'Sign In'
+                    )}
+                  </button>
+                </form>
+
+              </div>
+            </motion.div>
+          )}
+
+          {currentTab === 'profile' && userProfile && (
+            <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }} className="w-full max-w-2xl mx-auto relative z-10 select-none font-sans">
+              <div className="bg-slate-950/85 backdrop-blur-xl rounded-3xl border border-slate-900 p-6 shadow-2xl space-y-6">
+                <div className="border-b border-slate-900 pb-4">
+                  <h3 className="text-sm font-black uppercase tracking-widest text-indigo-400 border-l-4 border-indigo-500 pl-2 font-display">
+                    👤 Player Profile Control
+                  </h3>
+                  <p className="text-[10px] text-slate-400 mt-1 uppercase font-semibold">Manage your identity, view experience stats, and equip unlocked badges</p>
+                </div>
+
+                {(() => {
+                  const badgeInfo = getActivePlayerBadge(userProfile?.gamesPlayed ?? 0, userProfile?.selectedBadgeKey);
+                  const levelInfo = getPlayerLevel(userProfile?.exp ?? 0);
+                  const formattedJoinDate = userProfile?.createdAt && typeof userProfile.createdAt.toDate === 'function'
+                    ? userProfile.createdAt.toDate().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })
+                    : (userProfile?.createdAt ? new Date(userProfile.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) : 'Recently Joined');
+
+                  return (
+                    <div className="space-y-6">
+                      {editProfileError && (
+                        <div className="p-2.5 text-xs bg-red-950/40 border border-red-900 text-red-400 rounded-xl text-center font-bold">
+                          {editProfileError}
+                        </div>
+                      )}
+
+                      {editProfileSuccess && (
+                        <div className="p-2.5 text-xs bg-green-950/45 border border-green-900 text-green-300 rounded-xl text-center font-bold">
+                          {editProfileSuccess}
+                        </div>
+                      )}
+
+                      {/* Premium Profile Card */}
+                      <div className="bg-slate-900/50 border border-slate-850 p-5 rounded-2xl space-y-4 shadow-inner">
+                        <div className="flex items-center gap-4">
+                          <div className="w-16 h-16 rounded-2xl bg-indigo-600/20 border border-indigo-500/35 flex flex-col items-center justify-center text-indigo-400 shrink-0 font-display relative shadow-sm overflow-hidden">
+                            {userProfile?.photoURL ? (
+                              <img loading="lazy" src={userProfile.photoURL} alt="Profile" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                            ) : (
+                              <span className="text-2xl font-black">
+                                {((userProfile?.username || 'P').charAt(0)).toUpperCase()}
+                              </span>
+                            )}
+                            <img
+                              src={badgeInfo.icon}
+                              alt={badgeInfo.label}
+                              className="absolute -bottom-1 -right-1 w-5 h-5 object-contain"
+                              title={badgeInfo.label}
+                            />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <h4 className="text-base font-black truncate text-indigo-100 capitalize font-display leading-tight">
+                                {userProfile?.username}
+                              </h4>
+                              <span className={`text-[9px] font-extrabold px-2 py-0.5 rounded-md bg-slate-900 border border-slate-800 ${badgeInfo.colorClass} flex items-center gap-1`}>
+                                <img src={badgeInfo.icon} alt={badgeInfo.label} className="w-3.5 h-3.5 object-contain" />
+                                {badgeInfo.label}
+                              </span>
+                            </div>
+
+                            <p className="text-[10px] text-slate-400 mt-1 font-bold">
+                              Joined: <span className="text-indigo-300 font-mono font-medium">{formattedJoinDate}</span>
+                            </p>
+
+                            <div className="flex flex-wrap gap-1 mt-1">
+                              {userProfile?.gender && (
+                                <span className="text-[9px] font-extrabold tracking-wider bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 px-1.5 py-0.5 rounded-md capitalize">
+                                  {userProfile.gender === 'male' ? '♂ Male' : userProfile.gender === 'female' ? '♀ Female' : '⚙ Other'}
+                                </span>
+                              )}
+                              {userProfile?.countryFlag && (
+                                <span className="text-[9px] font-extrabold tracking-wider bg-slate-800 border border-slate-750 text-indigo-200 px-1.5 py-0.5 rounded-md" title={userProfile?.countryName}>
+                                  {userProfile.countryFlag} {userProfile.countryName}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        {userProfile?.bio && (
+                          <div className="bg-slate-950/60 p-3 rounded-xl border border-slate-900">
+                            <span className="text-[8px] font-black uppercase text-slate-550 tracking-wider block mb-0.5">Bio</span>
+                            <p className="text-xs text-slate-300 italic font-medium leading-relaxed break-words">
+                              "{userProfile.bio}"
+                            </p>
+                          </div>
+                        )}
+
+                        {/* Stats grid */}
+                        <div className="grid grid-cols-3 gap-3 text-center pt-2 border-t border-slate-850/40">
+                          <div className="p-2 bg-slate-950/40 rounded-xl border border-slate-900">
+                            <span className="text-[8px] font-bold text-slate-400 uppercase tracking-wide block">Matches</span>
+                            <span className="text-sm font-black text-slate-100 mt-0.5 block">{userProfile?.gamesPlayed ?? 0}</span>
+                          </div>
+                          <div className="p-2 bg-slate-950/40 rounded-xl border border-slate-900">
+                            <span className="text-[8px] font-bold text-slate-400 uppercase tracking-wide block">Wins</span>
+                            <span className="text-sm font-black text-emerald-400 mt-0.5 block">{userProfile?.wins ?? 0}</span>
+                          </div>
+                          <div className="p-2 bg-slate-950/40 rounded-xl border border-slate-900">
+                            <span className="text-[8px] font-bold text-slate-400 uppercase tracking-wide block">Win Rate</span>
+                            <span className="text-sm font-black text-indigo-350 mt-0.5 block">
+                              {userProfile?.gamesPlayed ? Math.round((userProfile.wins ?? 0) / userProfile.gamesPlayed * 100) : 0}%
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Level & EXP indicator */}
+                        <div className="space-y-1.5 pt-1 mb-4">
+                          <div className="flex justify-between items-center text-[10px] font-bold">
+                            {(() => {
+                              const lvlStyle = getLevelStyle(levelInfo.level);
+                              return (
+                                <span className={`font-black uppercase ${lvlStyle.textClass} ${lvlStyle.glowClass || ''}`}>{levelInfo.level}</span>
+                              );
+                            })()}
+                            <span className="text-slate-400 font-mono">{levelInfo.currentExp} / {levelInfo.nextLevelExp} EXP</span>
+                          </div>
+                          <div className="w-full bg-slate-950 rounded-full h-2.5 border border-slate-900 overflow-hidden relative shadow-inner">
+                            <div 
+                              className="bg-gradient-to-r from-indigo-500 to-indigo-600 h-full rounded-full transition-all duration-500" 
+                              style={{ width: `${levelInfo.percent}%` }}
+                            />
+                          </div>
+
+                          <div className="flex justify-end pt-1">
+                            <button
+                              type="button"
+                              onClick={handleTriggerLevelUpPreview}
+                              className="px-2.5 py-1 bg-gradient-to-r from-amber-500/20 via-yellow-500/20 to-amber-500/20 hover:from-amber-500/30 hover:to-yellow-500/30 border border-amber-500/40 text-amber-300 rounded-lg text-[9px] font-extrabold uppercase tracking-wider flex items-center gap-1 transition cursor-pointer shadow-sm active:scale-95"
+                            >
+                              <Sparkles className="w-3 h-3 text-yellow-400 animate-pulse" />
+                              <span>Test Level Up</span>
+                            </button>
+                          </div>
+                        </div>
+
+
+                      </div>
+
+                      {/* Interactive Public Badge Selector checklist */}
+                      <div className="bg-slate-900/50 border border-slate-850 p-5 rounded-2xl space-y-4">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] uppercase font-black text-slate-400 tracking-wider flex items-center gap-1.5">
+                            🏆 Select Public Badge
+                          </span>
+                          <span className="text-[8px] font-bold text-slate-500 uppercase tracking-widest font-mono">
+                            Tap to equip
+                          </span>
+                        </div>
+                        
+                        <div className="flex flex-wrap gap-3 justify-center py-3 px-2 rounded-2xl bg-slate-950/60 border border-slate-900">
+                          {ALL_BADGES_LIST.filter(badge => (userProfile?.gamesPlayed ?? 0) >= badge.gamesRequired).map((badge) => {
+                            const isSelected = userProfile?.selectedBadgeKey === badge.key || (!userProfile?.selectedBadgeKey && badge.key === 'rookie');
+                            
+                            return (
+                              <button
+                                key={`equip-tab-${badge.key}`}
+                                type="button"
+                                onClick={async () => {
+                                  if (!currentUser) return;
+                                  try {
+                                    playMenuClickSound();
+                                    await updateUserSettings(currentUser.uid, { selectedBadgeKey: badge.key });
+                                    setUserProfile({
+                                      ...userProfile,
+                                      selectedBadgeKey: badge.key
+                                    });
+                                  } catch (err) {
+                                    console.error("Error setting badge", err);
+                                  }
+                                }}
+                                className={`p-2 rounded-xl border relative transition-all duration-300 active:scale-95 cursor-pointer ${
+                                  isSelected
+                                    ? 'bg-indigo-950/45 border-indigo-500 shadow-[0_0_12px_rgba(99,102,241,0.25)] ring-1 ring-indigo-500/20'
+                                    : 'bg-slate-900 border-slate-800 hover:border-slate-700'
+                                }`}
+                              >
+                                <BadgeSvg 
+                                  badgeKey={badge.key} 
+                                  size={36} 
+                                  isUnlocked={true} 
+                                  isSelected={isSelected} 
+                                />
+
+                                {/* Selected indicator upside (top-right check icon) */}
+                                {isSelected && (
+                                  <div className="absolute -top-1.5 -right-1.5 bg-indigo-500 text-white rounded-full p-0.5 border border-slate-900 shadow-md">
+                                    <svg xmlns="http://www.w3.org/2000/svg" className="h-2.5 w-2.5" viewBox="0 0 20 20" fill="currentColor">
+                                      <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                                    </svg>
+                                  </div>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Edit Profile Form fields */}
+                      <form onSubmit={handleUpdateProfileSubmit} className="space-y-4 pt-2">
+                        <div>
+                          <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Edit Handle ID</label>
+                          <input
+                            type="text"
+                            required
+                            value={editUsernameInput}
+                            onChange={(e) => setEditUsernameInput(e.target.value)}
+                            className="w-full px-4 py-3 bg-slate-900 border border-slate-800 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 font-extrabold uppercase placeholder:normal-case mt-0.5"
+                            maxLength={15}
+                            placeholder="naufal_01"
+                          />
+                          <p className="text-[9px] text-slate-500 mt-1 pl-1 leading-normal">
+                            Only lowercase letters, numbers, and underscores (e.g. naufal_01, 12naufal_).
+                          </p>
+                        </div>
+
+                        <div>
+                          <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1.5">Profile Photo / Avatar</label>
+                          <div className="space-y-2 mb-3">
+                            <input
+                              type="url"
+                              value={editPhotoURL}
+                              onChange={(e) => setEditPhotoURL(e.target.value)}
+                              placeholder="Paste custom image link (https://...)"
+                              className="w-full px-4 py-3 bg-slate-900 border border-slate-800 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 font-mono mt-0.5"
+                            />
+                            <p className="text-[9px] text-slate-500 pl-1">
+                              Tip: Paste any web image URL, or choose an illustration avatar from the grid below:
+                            </p>
+                          </div>
+
+                          <div className="bg-slate-950/45 p-3.5 border border-slate-850 rounded-2xl">
+                            <span className="text-[8.5px] uppercase font-black text-slate-500 tracking-wider block mb-2">Select Preloaded Avatar</span>
+                            <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
+                              {[
+                                "Lucky", "King", "Queen", "Knight",
+                                "Buster", "Sparky", "Gearbox", "Wired",
+                                "Sophia", "Jack", "Mia", "Leo"
+                              ].map((seed, sIdx) => {
+                                const style = sIdx < 4 ? 'pixel-art' : sIdx < 8 ? 'bottts' : 'avataaars';
+                                const avatarUrl = `https://api.dicebear.com/7.x/${style}/svg?seed=${seed}`;
+                                const isSelected = editPhotoURL === avatarUrl;
+                                return (
+                                  <button
+                                    key={`avatar-choice-inline-${seed}`}
+                                    type="button"
+                                    onClick={() => {
+                                      playMenuClickSound();
+                                      setEditPhotoURL(avatarUrl);
+                                    }}
+                                    className={`w-11 h-11 rounded-xl overflow-hidden bg-slate-900 border-2 transition-all active:scale-95 cursor-pointer flex items-center justify-center ${
+                                      isSelected 
+                                        ? 'border-indigo-500 bg-indigo-950/30 ring-2 ring-indigo-500/20' 
+                                        : 'border-slate-800 hover:border-slate-700'
+                                    }`}
+                                  >
+                                    <img src={avatarUrl} alt={seed} className="w-8 h-8 object-contain" />
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1.5">Select Gender</label>
+                          <div className="grid grid-cols-3 gap-2">
+                            {(['male', 'female', 'other'] as const).map((g) => {
+                              const active = editGender === g;
+                              return (
+                                <button
+                                  key={`g-${g}`}
+                                  type="button"
+                                  onClick={() => setEditGender(g)}
+                                  className={`py-2.5 text-[11px] font-extrabold uppercase rounded-xl border transition cursor-pointer text-center outline-none ${
+                                    active
+                                      ? 'bg-indigo-600 border-indigo-500 text-white shadow-lg shadow-indigo-505/20 font-black'
+                                      : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
+                                    }`}
+                                >
+                                  {g === 'male' ? '♂ Male' : g === 'female' ? '♀ Female' : '⚙ Other'}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1.5">Select Your Location (Country)</label>
+                          <div className="relative">
+                            <select
+                              value={editCountryName ? `${editCountryName}|${editCountryFlag}` : ""}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                if (val) {
+                                  const [name, flag] = val.split('|');
+                                  setEditCountryName(name);
+                                  setEditCountryFlag(flag);
+                                } else {
+                                  setEditCountryName("");
+                                  setEditCountryFlag("");
+                                }
+                              }}
+                              className="w-full px-4 py-3 bg-slate-900 border border-slate-800 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 font-extrabold cursor-pointer appearance-none"
+                            >
+                              <option value="">🏳️ No Location Selected</option>
+                              {COUNTRIES_LIST.map((country) => (
+                                <option key={country.code} value={`${country.name}|${country.flag}`}>
+                                  {country.flag} {country.name}
+                                </option>
+                              ))}
+                            </select>
+                            <div className="absolute inset-y-0 right-4 flex items-center pointer-events-none text-slate-400 text-[10px]">
+                              ▼
+                            </div>
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1.5">Tell about yourself (Bio)</label>
+                          <textarea
+                            value={editBio}
+                            onChange={(e) => setEditBio(e.target.value)}
+                            className="w-full px-4 py-2.5 bg-slate-900 border border-slate-800 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 font-semibold"
+                            placeholder="Write something about yourself..."
+                            maxLength={125}
+                            rows={3}
+                          />
+                        </div>
+
+                        <div>
+                          <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1.5 flex items-center justify-between">
+                            <span>Change / Set Account Password</span>
+                          </label>
+                          <div className="relative">
+                            <input
+                              type={showEditPasswordInput ? "text" : "password"}
+                              value={editPasswordInput}
+                              onChange={(e) => setEditPasswordInput(e.target.value)}
+                              className="w-full px-4 py-2.5 bg-slate-900 border border-slate-800 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 font-mono"
+                              placeholder="Leave blank to keep current password"
+                              minLength={4}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowEditPasswordInput(!showEditPasswordInput)}
+                              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-300 transition-colors p-1"
+                            >
+                              {showEditPasswordInput ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                            </button>
+                          </div>
+                          <p className="text-[9px] text-slate-500 mt-1 pl-1 leading-normal">
+                            Enter a new password here to update your account password.
+                          </p>
+                        </div>
+
+                        <div className="flex gap-3">
+                          <button
+                            type="button"
+                            onClick={() => setCurrentTab('table')}
+                            className="w-1/3 py-3 bg-slate-900 border border-slate-800 hover:bg-slate-800 text-slate-400 hover:text-white rounded-xl text-xs font-extrabold uppercase transition cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="submit"
+                            disabled={editProfileLoading || !(editUsernameInput || '').trim()}
+                            className="w-2/3 py-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-extrabold uppercase shadow transition flex items-center justify-center shrink-0 disabled:opacity-50 cursor-pointer"
+                          >
+                            {editProfileLoading ? 'Saving...' : 'Update Profile'}
+                          </button>
+                        </div>
+                      </form>
+                    </div>
+                  );
+                })()}
+              </div>
+            </motion.div>
+          )}
+
+          {currentTab === 'table' && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="w-full max-w-[1750px] mx-auto px-1 sm:px-2 select-none relative z-10 space-y-6">
+              
+              {error && (
+                <motion.div
+                  initial={{ opacity: 0, y: -5 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="p-4 rounded-2xl bg-red-950/60 border border-red-500/30 text-xs text-red-300 font-bold flex items-center gap-2 shadow-xl"
+                >
+                  <Flame className="w-4 h-4 flex-shrink-0 text-red-500 animate-pulse" />
+                  <span>{error}</span>
+                </motion.div>
+              )}
+
+              {isGuest && (
+                <div className="p-4 sm:p-5 bg-gradient-to-r from-indigo-950/60 via-purple-950/40 to-slate-900/60 border border-indigo-500/30 rounded-3xl flex flex-col sm:flex-row items-center justify-between gap-4 w-full shadow-2xl backdrop-blur-md">
+                  <div className="flex items-center gap-3 text-center sm:text-left">
+                    <div className="w-10 h-10 rounded-2xl bg-indigo-600/30 border border-indigo-500/40 flex items-center justify-center shrink-0">
+                      <Sparkles className="w-5 h-5 text-amber-400 animate-pulse" />
+                    </div>
+                    <div className="space-y-0.5">
+                      <h3 className="text-xs sm:text-sm font-black text-indigo-200 uppercase tracking-wider">
+                        Sign In to Unlock Full Access
+                      </h3>
+                      <p className="text-[11px] text-slate-400 leading-normal">
+                        Save coins, level up, equip 3D skins, complete missions, and challenge friends across all 16 games.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => {
+                      setAuthError(null);
+                      setCurrentTab('login');
+                    }}
+                    className="px-5 py-2.5 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-750 text-white font-black text-xs uppercase tracking-wider rounded-xl shadow-lg shadow-indigo-600/30 cursor-pointer transition flex items-center gap-2 shrink-0 hover:scale-105 active:scale-95"
+                  >
+                    <LogIn className="w-4 h-4" /> Sign In / Register
+                  </button>
+                </div>
+              )}
+
+              {/* MODERN HERO & ESPORTS STREAK RIBBON */}
+              <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950/95 via-slate-900/90 to-indigo-950/60 border border-slate-800/90 backdrop-blur-2xl p-5 sm:p-7 shadow-[0_20px_50px_rgba(0,0,0,0.7)] space-y-6">
+                <div className="absolute top-0 right-0 w-96 h-96 bg-amber-500/10 blur-[130px] rounded-full pointer-events-none" />
+                <div className="absolute bottom-0 left-0 w-96 h-96 bg-purple-500/10 blur-[130px] rounded-full pointer-events-none" />
+
+                <div className="flex flex-col lg:flex-row items-center justify-between gap-6 relative z-10">
+                  {/* Left Hero Heading */}
+                  <div className="space-y-1.5 text-center lg:text-left">
+                    <div className="inline-flex items-center gap-2 bg-gradient-to-r from-amber-500/20 to-rose-500/20 border border-amber-500/30 px-3.5 py-1 rounded-full text-amber-300 text-[10px] font-black tracking-widest uppercase shadow-sm">
+                      <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
+                      ⚡ 16 Multiplayer Arcade Games • 100% Zero Latency
+                    </div>
+                    <h1 className="text-2xl sm:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-white via-slate-100 to-indigo-200 uppercase tracking-tight font-display drop-shadow-md">
+                      Battle Arena Hub
+                    </h1>
+                    <p className="text-xs sm:text-sm text-slate-400 max-w-xl leading-relaxed font-medium">
+                      Host custom tables, battle friends online with high stakes, or play local matches with instant turnaround.
+                    </p>
+                  </div>
+
+                  {/* Right Actions: Host / Join Switcher */}
+                  <div className="flex flex-col sm:flex-row items-center gap-3 w-full lg:w-auto shrink-0">
+                    <div className="flex bg-slate-950/90 p-1.5 border border-slate-800 rounded-2xl gap-1.5 w-full sm:w-auto shadow-inner">
+                      <button
+                        type="button"
+                        onClick={() => handleLobbyModeChange('host')}
+                        className={`flex-1 sm:flex-none px-6 py-3 text-xs font-black uppercase tracking-wider rounded-xl transition flex items-center justify-center gap-2 cursor-pointer ${
+                          lobbyMode === 'host'
+                            ? 'bg-gradient-to-r from-rose-500 via-pink-500 to-amber-500 text-white shadow-lg shadow-rose-500/30 border border-rose-400/40'
+                            : 'text-slate-400 hover:text-white hover:bg-slate-900/60'
+                        }`}
+                      >
+                        <Sparkles className="w-4 h-4 text-amber-300" /> Host Match
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleLobbyModeChange('join')}
+                        className={`flex-1 sm:flex-none px-6 py-3 text-xs font-black uppercase tracking-wider rounded-xl transition flex items-center justify-center gap-2 cursor-pointer ${
+                          lobbyMode === 'join'
+                            ? 'bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 text-white shadow-lg shadow-blue-500/30 border border-blue-400/40'
+                            : 'text-slate-400 hover:text-white hover:bg-slate-900/60'
+                        }`}
+                      >
+                        <UserPlus className="w-4 h-4 text-indigo-300" /> Join Code
+                      </button>
+                    </div>
+
+                    {lobbyMode === 'host' && actionType === 'menu' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const games = ['ludo', 'snakes', 'chess', 'checkers', 'connect4', 'quoridor', 'reversi', 'gomoku', 'bingo', 'dots', 'find', 'go', 'word', 'memory', 'xox', 'sos'];
+                          const randomG = games[Math.floor(Math.random() * games.length)];
+                          resumeAudioContext();
+                          playMenuClickSound();
+                          setGameType(randomG as any);
+                          setActionType('create');
+                        }}
+                        className="w-full sm:w-auto px-4 py-3 bg-indigo-600/20 hover:bg-indigo-600/40 text-indigo-300 hover:text-white border border-indigo-500/30 hover:border-indigo-400 text-xs font-black uppercase tracking-wider rounded-2xl transition-all cursor-pointer flex items-center justify-center gap-2 shadow-sm hover:scale-105 active:scale-95"
+                        title="Pick a random game"
+                      >
+                        <span>🎲 Quick Random</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* 7-DAY BATTLE STREAK TRACK RIBBON */}
+                {lobbyMode === 'host' && actionType === 'menu' && (
+                  <div className="pt-4 border-t border-slate-800/80">
+                    <div className="bg-slate-950/70 border border-amber-500/25 rounded-2xl p-3 sm:p-4 relative overflow-hidden">
+                      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-3">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-amber-500 to-rose-500 flex items-center justify-center text-lg shadow-md shadow-amber-500/20 animate-bounce">
+                            🔥
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs sm:text-sm font-black text-white uppercase tracking-wider font-display">
+                                Daily Victory Streak: {Math.max(1, userProfile?.streak || userProfile?.currentWinStreak || 1)} Days
+                              </span>
+                              <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                                +{(Math.max(1, userProfile?.streak || 1) * 15)}% Bonus EXP
+                              </span>
+                            </div>
+                            <span className="text-[10px] text-slate-400 font-medium block">
+                              Play daily matches to maintain your multiplier and unlock VIP milestones!
+                            </span>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            resumeAudioContext();
+                            playMenuClickSound();
+                            setShowDailySpin(true);
+                          }}
+                          className="px-3 py-1.5 bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-slate-950 font-black text-[10px] uppercase tracking-wider rounded-xl shadow-md cursor-pointer active:scale-95 transition flex items-center gap-1.5 shrink-0"
+                        >
+                          <Sparkles className="w-3.5 h-3.5 fill-current" /> Free Spin
+                        </button>
+                      </div>
+
+                      {/* 7 Day Milestones Grid */}
+                      <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+                        {[
+                          { day: 1, reward: '500', icon: '🪙', label: 'Day 1' },
+                          { day: 2, reward: '1K', icon: '🪙', label: 'Day 2' },
+                          { day: 3, reward: '2.5K', icon: '🎁', label: 'Day 3' },
+                          { day: 4, reward: '5K', icon: '🪙', label: 'Day 4' },
+                          { day: 5, reward: '10K', icon: '💎', label: 'Day 5' },
+                          { day: 6, reward: '25K', icon: '⚡', label: 'Day 6' },
+                          { day: 7, reward: '50K', icon: '👑', label: 'Day 7 VIP' },
+                        ].map((m) => {
+                          const currentStreak = Math.max(1, userProfile?.streak || userProfile?.currentWinStreak || 1);
+                          const isDone = currentStreak >= m.day;
+                          const isCurrent = currentStreak === m.day;
+                          return (
+                            <div
+                              key={`streak-day-${m.day}`}
+                              className={`p-1.5 sm:p-2.5 rounded-xl border flex flex-col items-center justify-between text-center transition-all duration-300 ${
+                                isDone
+                                  ? 'bg-gradient-to-b from-amber-500/20 to-yellow-500/10 border-amber-500/60 text-amber-300 shadow-[0_0_12px_rgba(245,158,11,0.2)]'
+                                  : isCurrent
+                                  ? 'bg-slate-900 border-indigo-500/50 text-indigo-300 animate-pulse'
+                                  : 'bg-slate-900/40 border-slate-800 text-slate-500 opacity-60'
+                              }`}
+                            >
+                              <span className="text-[8px] sm:text-[9px] font-black uppercase tracking-wider block">
+                                {m.label}
+                              </span>
+                              <span className="text-sm sm:text-base my-0.5 select-none">{m.icon}</span>
+                              <span className="text-[9px] sm:text-[10px] font-mono font-black text-amber-400">
+                                {m.reward}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Filter and Search Bar (Only shown when browsing game grid in host mode) */}
+                {lobbyMode === 'host' && actionType === 'menu' && (
+                  <div className="mt-4 pt-4 border-t border-slate-800/80 flex flex-col md:flex-row items-center justify-between gap-4">
+                    {/* Category Filter Pills */}
+                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 w-full md:w-auto">
+                      {[
+                        { id: 'all', label: 'All Games (16)', icon: '🎮' },
+                        { id: 'board', label: 'Classic Boards (3)', icon: '🎲' },
+                        { id: 'strategy', label: 'Strategy & Duo (8)', icon: '🧠' },
+                        { id: 'speed', label: 'Speed & Fun (5)', icon: '⚡' },
+                      ].map((cat) => {
+                        const isCatActive = selectedCategoryFilter === cat.id;
+                        return (
+                          <button
+                            key={cat.id}
+                            type="button"
+                            onClick={() => {
+                              resumeAudioContext();
+                              playMenuClickSound();
+                              setSelectedCategoryFilter(cat.id as any);
+                            }}
+                            className={`px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xl text-[11px] sm:text-xs font-black uppercase tracking-wider transition-all duration-200 cursor-pointer flex items-center gap-1.5 ${
+                              isCatActive
+                                ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-400/40'
+                                : 'bg-slate-900/60 hover:bg-slate-800/80 text-slate-400 hover:text-white border border-slate-800'
+                            }`}
+                          >
+                            <span>{cat.icon}</span>
+                            <span>{cat.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Live Search Input */}
+                    <div className="relative w-full md:w-72">
+                      <Search className="absolute left-3.5 top-2.5 w-4 h-4 text-slate-500" />
+                      <input
+                        type="text"
+                        placeholder="Search any game..."
+                        value={gameSearchQuery}
+                        onChange={(e) => setGameSearchQuery(e.target.value)}
+                        className="w-full pl-10 pr-8 py-2 bg-slate-900/90 border border-slate-750 focus:border-indigo-500 rounded-xl text-xs text-white placeholder-slate-500 outline-none transition"
+                      />
+                      {gameSearchQuery && (
+                        <button
+                          type="button"
+                          onClick={() => setGameSearchQuery('')}
+                          className="absolute right-2.5 top-2.5 text-slate-500 hover:text-white"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {lobbyMode === 'join' ? (
+                /* Directly render the Join Room Form - No need for Game Grid or back button */
+                <div className="max-w-2xl mx-auto animate-fade-in space-y-6">
+                  <div className="bg-slate-950/80 border border-slate-800/80 backdrop-blur-2xl rounded-[2.5rem] p-6 sm:p-10 shadow-2xl relative overflow-hidden space-y-8">
+                    {/* Glowing effect inside setting panel */}
+                    <div className="absolute -top-40 -left-40 w-80 h-80 bg-blue-500/10 blur-[100px] rounded-full pointer-events-none" />
+
+                    <div className="text-center pb-4 border-b border-slate-800/80">
+                      <span className="text-[9px] font-black uppercase tracking-widest text-indigo-400 bg-indigo-950/60 border border-indigo-900/60 px-3 py-1 rounded-full">
+                        NJ ONLINE ARENA
+                      </span>
+                      <h2 className="text-2xl font-black text-white uppercase tracking-wider font-display mt-2">
+                        Enter Room Code
+                      </h2>
+                      <p className="text-xs text-slate-400 mt-2 leading-relaxed">
+                        Enter a friend's 6-digit room code to join their multiplayer match instantly.
+                      </p>
+                    </div>
+
+                    <form onSubmit={handleJoin} className="space-y-6">
+                      {!isGuest && (
+                        <div className="bg-slate-900/70 p-3.5 rounded-2xl border border-slate-800 flex items-center justify-between">
+                          <span className="text-xs text-slate-400 font-medium">Playing as</span>
+                          <span className="text-sm font-bold text-indigo-300 flex items-center gap-1.5">
+                            <UserCheck className="w-4 h-4" /> {userProfile?.username || 'Player'}
+                          </span>
+                        </div>
+                      )}
+
+                      <div>
+                        <label className="block text-xs font-bold text-slate-400 uppercase mb-2 tracking-wider">
+                          6-digit Room Code
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="EX: LUDO99"
+                          value={roomCode}
+                          onChange={(e) => setRoomCode(e.target.value.toUpperCase())}
+                          className="w-full px-4 py-4 bg-slate-900 border border-slate-750 rounded-2xl focus:bg-slate-950 outline-none transition-all font-black tracking-widest text-center text-xl text-emerald-400 placeholder:text-slate-500 placeholder:tracking-normal placeholder:text-sm uppercase font-mono shadow-inner"
+                          maxLength={6}
+                        />
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={isLoading || checkingRoom || !(isGuest ? (userName || '').trim() : (userProfile?.username || userName || '').trim()) || !(roomCode || '').trim()}
+                        className="w-full py-4 bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 hover:from-blue-600 hover:to-indigo-600 text-white font-black rounded-2xl shadow-xl shadow-indigo-500/20 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-all text-xs uppercase tracking-wider hover:scale-[1.01] active:scale-[0.99]"
+                      >
+                        {checkingRoom || isLoading ? 'Verifying Room...' : 'Claim Color & Join Table'}
+                      </button>
+                    </form>
+                  </div>
+                </div>
+              ) : actionType === 'menu' ? (
+                <div className="space-y-6 animate-fade-in">
+                  {/* Grid of Games */}
+                  <div className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-3 sm:gap-4 lg:gap-5 w-full">
+                    {[
+                      // --- CLASSIC BOARD ---
+                      { id: 'ludo', label: 'Ludo Kings', icon: '🎲', category: 'board', players: '2-4P', tag: 'Classic', desc: 'Roll the dice and race your tokens home safely.' },
+                      { id: 'snakes', label: 'Snake Ladder', icon: '🐍', category: 'board', players: '2-4P', tag: 'Classic', desc: 'Avoid slippery snakes and climb ladders.' },
+                      { id: 'bingo', label: 'Bingo', icon: '🎱', category: 'board', players: '2-4P', tag: 'Party', desc: 'Bingo grid match! Get 5 lines first.' },
+
+                      // --- STRATEGY & DUO ---
+                      { id: 'chess', label: 'Chess', icon: '👑', category: 'strategy', players: '2P', tag: 'Strategy', desc: 'Standard Chess. Dominate with strategy and tactics.' },
+                      { id: 'checkers', label: 'Checkers', icon: '🏁', category: 'strategy', players: '2P', tag: 'Tactics', desc: 'Standard Checkers. Capture all opponent pieces.' },
+                      { id: 'quoridor', label: 'Quoridor', icon: '🧱', category: 'strategy', players: '2P', tag: 'Maze', desc: 'Guide your pawn home while blocking rivals with walls.' },
+                      { id: 'go', label: 'Go (Weiqi)', icon: '⚪⚫', category: 'strategy', players: '2P', tag: 'Master', desc: 'Capture territory and stones in this ancient strategy game.' },
+                      { id: 'reversi', label: 'Othello', icon: '⚫⚪', category: 'strategy', players: '2P', tag: 'Tactics', desc: 'Trap opponent pieces to flip them to your color.' },
+                      { id: 'gomoku', label: 'Gomoku', icon: '⚫', category: 'strategy', players: '2P', tag: 'Five', desc: 'Place stones to get 5 in a row.' },
+                      { id: 'connect4', label: 'Connect 4', icon: '🔵', category: 'strategy', players: '2P', tag: 'Drop', desc: 'Drop chips to connect four in a row.' },
+                      { id: 'xox', label: 'Tic-Tac-Toe', icon: '❌⭕', category: 'strategy', players: '2P', tag: 'Quick', desc: 'Classic Tic-Tac-Toe. Align 3 marks to win.' },
+
+                      // --- SPEED & FUN ---
+                      { id: 'find', label: 'Find Number', icon: '🔍', category: 'speed', players: '2-4P', tag: 'Speed', desc: 'Race to find target numbers in a grid.' },
+                      { id: 'word', label: 'Find Word', icon: '🔤', category: 'speed', players: '2-4P', tag: 'Word', desc: 'Find all hidden words in the character grid.' },
+                      { id: 'memory', label: 'Memory Match', icon: '🧠', category: 'speed', players: '2-4P', tag: 'Brain', desc: 'Flip hidden cards and memorize positions to collect pairs.' },
+                      { id: 'dots', label: 'Dot & Box', icon: '🔲', category: 'speed', players: '2-4P', tag: 'Logic', desc: 'Connect dots to form boxes and score points.' },
+                      { id: 'sos', label: 'SOS Game', icon: '🆘', category: 'speed', players: '2-4P', tag: 'Pattern', desc: 'Place S or O to form SOS lines.' },
+                    ]
+                      .filter((b) => {
+                        if (selectedCategoryFilter !== 'all' && b.category !== selectedCategoryFilter) return false;
+                        if (gameSearchQuery.trim()) {
+                          const q = gameSearchQuery.toLowerCase();
+                          return b.label.toLowerCase().includes(q) || b.desc.toLowerCase().includes(q);
+                        }
+                        return true;
+                      })
+                      .map((board) => (
+                        <div key={board.id} className="flex flex-col items-center gap-2 w-full group select-none">
+                          <div className="w-full aspect-square relative rounded-3xl overflow-hidden p-0.5 bg-gradient-to-br from-slate-800/80 via-slate-900/60 to-slate-950/80 group-hover:from-indigo-500 group-hover:via-purple-500 group-hover:to-pink-500 transition-all duration-300 shadow-lg group-hover:shadow-indigo-500/20 group-hover:-translate-y-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                resumeAudioContext();
+                                playMenuClickSound();
+                                setGameType(board.id as any);
+                                setActionType('create');
+                              }}
+                              className="w-full h-full bg-slate-950/90 group-hover:bg-slate-950/70 rounded-[22px] transition-all duration-300 cursor-pointer relative active:scale-95 overflow-hidden flex items-center justify-center p-0"
+                            >
+                              <GameImage id={board.id} label={board.label} icon={board.icon} />
+                              
+                              {/* Overlay badges */}
+                              <div className="absolute top-2 left-2 flex items-center gap-1 z-10 pointer-events-none">
+                                <span className="text-[8px] font-black uppercase tracking-wider bg-slate-950/85 border border-slate-700/80 text-indigo-300 px-1.5 py-0.5 rounded-md shadow-md">
+                                  {board.players}
+                                </span>
+                              </div>
+                            </button>
+
+                            {/* Game Info Trigger */}
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                resumeAudioContext();
+                                playNotificationSound();
+                                setInfoGameType(board.id as any);
+                              }}
+                              className="absolute top-2 right-2 w-6 h-6 rounded-full bg-slate-950/85 hover:bg-indigo-600 border border-white/10 hover:border-indigo-400 flex items-center justify-center text-slate-300 hover:text-white transition-all duration-200 cursor-pointer shadow-lg active:scale-90 opacity-80 group-hover:opacity-100 z-10"
+                              title={`How to play ${board.label}`}
+                            >
+                              <HelpCircle className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                          <div className="w-full text-center px-0.5">
+                            <span className="text-xs font-black uppercase tracking-wider text-slate-200 group-hover:text-white transition-colors block truncate drop-shadow-sm">
+                              {board.label}
+                            </span>
+                            <span className="text-[9px] font-bold text-slate-500 uppercase tracking-widest block truncate">
+                              {board.tag}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                  </div>
+                </div>
+              ) : (
+                /* Lobby Setting Screen - Beautiful Translucent Panel directly on background */
+                <div className="max-w-3xl mx-auto animate-fade-in space-y-6">
+                  {/* Back button to Games Grid */}
+                  <button
+                    type="button"
+                    onClick={handleBackToMenu}
+                    className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-800 hover:border-slate-700 bg-slate-900/60 text-xs font-bold text-slate-300 hover:text-white transition cursor-pointer hover:scale-105 active:scale-95 shadow-md"
+                  >
+                    <ArrowLeft className="w-4 h-4" /> Back to Games
+                  </button>
+
+                  <div className="bg-slate-950/90 border border-slate-800/90 backdrop-blur-2xl rounded-[2.5rem] p-6 sm:p-10 shadow-2xl relative overflow-hidden space-y-8">
+                    {/* Glowing background ambient lights */}
+                    <div className="absolute -top-40 -left-40 w-96 h-96 bg-indigo-500/15 blur-[120px] rounded-full pointer-events-none" />
+                    <div className="absolute -bottom-40 -right-40 w-96 h-96 bg-amber-500/10 blur-[120px] rounded-full pointer-events-none" />
+
+                    {/* Header Game Badge Card */}
+                    <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-800/80">
+                      <div className="flex items-center gap-3.5">
+                        <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-indigo-600 via-purple-600 to-pink-500 p-0.5 shadow-lg shadow-indigo-600/30 flex items-center justify-center shrink-0">
+                          <div className="w-full h-full rounded-[14px] bg-slate-950 flex items-center justify-center text-2xl">
+                            {gameType === 'ludo' ? '🎲' : gameType === 'snakes' ? '🐍' : gameType === 'chess' ? '👑' : gameType === 'checkers' ? '🏁' : gameType === 'connect4' ? '🔵' : gameType === 'quoridor' ? '🧱' : gameType === 'memory' ? '🧠' : gameType === 'bingo' ? '🎱' : '⚡'}
+                          </div>
+                        </div>
+                        <div>
+                          <span className="text-[9px] font-black uppercase tracking-widest text-indigo-400 bg-indigo-950/80 border border-indigo-900/80 px-3 py-0.5 rounded-full inline-block">
+                            {gameType.replace('_', ' ').toUpperCase()} ARENA SETUP
+                          </span>
+                          <h2 className="text-xl sm:text-2xl font-black text-white uppercase tracking-wider font-display mt-1">
+                            Lobby Setup &amp; Stakes
+                          </h2>
+                        </div>
+                      </div>
+
+                      {/* Turn Timer & Player Limit Info */}
+                      <div className="flex items-center gap-2">
+                        <span className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-[11px] font-black uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+                          <Clock className="w-3.5 h-3.5 text-amber-400" /> 20s Turn
+                        </span>
+                        <span className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-[11px] font-black uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+                          <Users className="w-3.5 h-3.5 text-indigo-400" /> 2-4 Players
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Conditional render of inner sub-forms */}
+                    {actionType === 'create' && (
+                      <form onSubmit={handleCreate} className="space-y-7 relative z-10">
+
+                        {!isGuest && (
+                          <div className="bg-slate-900/80 p-3.5 rounded-2xl border border-slate-800/80 flex items-center justify-between shadow-inner">
+                            <span className="text-xs text-slate-400 font-bold uppercase tracking-wider">Host Player</span>
+                            <span className="text-xs font-black text-indigo-300 flex items-center gap-2 bg-indigo-950/60 border border-indigo-500/30 px-3 py-1 rounded-xl">
+                              <UserCheck className="w-4 h-4 text-emerald-400" /> {userProfile?.username || 'Player'}
+                            </span>
+                          </div>
+                        )}
+
+                        {/* STAKES & CHIPS SELECTOR */}
+                        <div className="space-y-3.5">
+                          <div className="flex items-center justify-between">
+                            <label className="block text-xs font-black text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
+                              <span>🎟️ Select Match Stake (Entry Fee)</span>
+                            </label>
+                            <span className="text-[10px] font-mono font-bold text-amber-400">
+                              Selected: {formatCoins(entryFeeType === 'preset' ? selectedEntryFee : (typeof customEntryFee === 'number' ? customEntryFee : 500))} NJ
+                            </span>
+                          </div>
+
+                          {/* Preset / Custom Tab Switcher */}
+                          <div className="grid grid-cols-2 gap-2 bg-slate-950/90 p-1.5 rounded-2xl border border-slate-800">
+                            <button
+                              type="button"
+                              onClick={() => { playMenuClickSound(); setEntryFeeType('preset'); }}
+                              className={`py-2.5 rounded-xl text-xs uppercase font-black tracking-wider transition-all cursor-pointer ${
+                                entryFeeType === 'preset'
+                                  ? 'bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 shadow-md shadow-amber-500/20 font-black'
+                                  : 'text-slate-400 hover:text-white hover:bg-slate-900/60'
+                              }`}
+                            >
+                              🎰 Casino Chips Presets
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => { playMenuClickSound(); setEntryFeeType('custom'); }}
+                              className={`py-2.5 rounded-xl text-xs uppercase font-black tracking-wider transition-all cursor-pointer ${
+                                entryFeeType === 'custom'
+                                  ? 'bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 shadow-md shadow-amber-500/20 font-black'
+                                  : 'text-slate-400 hover:text-white hover:bg-slate-900/60'
+                              }`}
+                            >
+                              ✏️ Custom Bet Amount
+                            </button>
+                          </div>
+
+                          {/* 3D Casino Chips Selection Grid */}
+                          {entryFeeType === 'preset' ? (
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                              {PRESET_ENTRY_FEES.map((fee, idx) => {
+                                const isSelected = selectedEntryFee === fee;
+                                const tierColor = idx === 0 
+                                  ? 'from-amber-700 to-amber-900 border-amber-600'
+                                  : idx <= 2
+                                  ? 'from-yellow-600 to-amber-700 border-yellow-500'
+                                  : idx <= 4
+                                  ? 'from-emerald-600 to-teal-800 border-emerald-400'
+                                  : idx <= 6
+                                  ? 'from-rose-600 to-pink-800 border-rose-400'
+                                  : 'from-purple-600 to-indigo-900 border-purple-400';
+
+                                return (
+                                  <button
+                                    key={`fee-${fee}`}
+                                    type="button"
+                                    onClick={() => {
+                                      resumeAudioContext();
+                                      playMenuClickSound();
+                                      setSelectedEntryFee(fee);
+                                    }}
+                                    className={`relative p-3 rounded-2xl border transition-all duration-200 cursor-pointer flex flex-col items-center justify-center gap-1 group active:scale-95 ${
+                                      isSelected
+                                        ? 'bg-gradient-to-b from-amber-500/25 to-yellow-500/10 border-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.3)] ring-2 ring-amber-400/50 scale-[1.02]'
+                                        : 'bg-slate-900/80 border-slate-800 hover:border-slate-700 hover:bg-slate-850'
+                                    }`}
+                                  >
+                                    <div className={`w-8 h-8 rounded-full bg-gradient-to-tr ${tierColor} border flex items-center justify-center shadow-md`}>
+                                      <NjMoneyIcon className="w-4 h-4 text-white" />
+                                    </div>
+                                    <span className={`text-xs font-black font-mono tracking-wider ${isSelected ? 'text-amber-300' : 'text-slate-300'}`}>
+                                      {formatCoins(fee)}
+                                    </span>
+                                    <span className="text-[8px] font-black uppercase tracking-widest text-slate-500 group-hover:text-slate-400">
+                                      {fee >= 1000000 ? 'High Roller' : fee >= 10000 ? 'Pro Stake' : 'Standard'}
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          ) : (() => {
+                            const maxCoins = userProfile ? (userProfile.coins !== undefined ? userProfile.coins : 5000) : guestCoins;
+                            return (
+                              <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 space-y-3">
+                                <div className="flex items-center gap-3">
+                                  <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center shrink-0">
+                                    <NjMoneyIcon className="w-5 h-5 text-amber-400" />
+                                  </div>
+                                  <input
+                                    type="number"
+                                    min={500}
+                                    max={maxCoins}
+                                    value={customEntryFee}
+                                    onChange={(e) => {
+                                      const val = e.target.value;
+                                      if (val === '') {
+                                        setCustomEntryFee('');
+                                      } else {
+                                        const parsed = parseInt(val);
+                                        if (!isNaN(parsed)) {
+                                          setCustomEntryFee(Math.min(maxCoins, parsed));
+                                        }
+                                      }
+                                    }}
+                                    onBlur={() => {
+                                      if (customEntryFee !== '' && customEntryFee < 500) {
+                                        setCustomEntryFee(500);
+                                      }
+                                    }}
+                                    placeholder="Enter bet amount (min 500)"
+                                    className="w-full px-4 py-3 bg-slate-950 border border-slate-800 rounded-xl focus:border-amber-500 outline-none transition-all font-black text-amber-400 text-sm font-mono"
+                                  />
+                                </div>
+
+                                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                                  <span className="text-[10px] text-slate-500 uppercase font-bold tracking-wider">
+                                    Min: 500 · Max: {formatCoins(maxCoins)} NJ
+                                  </span>
+                                  <div className="flex items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => { playMenuClickSound(); setCustomEntryFee(500); }}
+                                      className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-black text-slate-300 uppercase cursor-pointer"
+                                    >
+                                      Min
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => { playMenuClickSound(); setCustomEntryFee(Math.max(500, Math.floor(maxCoins / 2))); }}
+                                      className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-black text-slate-300 uppercase cursor-pointer"
+                                    >
+                                      50%
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => { playMenuClickSound(); setCustomEntryFee(maxCoins); }}
+                                      className="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-[10px] font-black text-amber-300 uppercase cursor-pointer"
+                                    >
+                                      Max
+                                    </button>
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })()}
+
+                          {/* Live Potential Prize HUD */}
+                          <div className="bg-gradient-to-r from-emerald-950/40 via-slate-900 to-indigo-950/40 border border-emerald-500/30 rounded-2xl p-3.5 flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <Trophy className="w-4 h-4 text-amber-400 animate-bounce" />
+                              <span className="text-xs font-bold text-slate-300 uppercase tracking-wider">
+                                🏆 Estimated Winner Prize Pool
+                              </span>
+                            </div>
+                            <span className="text-xs sm:text-sm font-black font-mono text-emerald-400 flex items-center gap-1">
+                              <NjMoneyIcon className="w-4 h-4 shrink-0" />
+                              <span>
+                                {formatCoins((entryFeeType === 'preset' ? selectedEntryFee : (typeof customEntryFee === 'number' ? customEntryFee : 500)) * 2)} NJ
+                              </span>
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Match Custom Rules */}
+                        {gameType === 'ludo' && (
+                          <div className="bg-slate-900/80 p-5 rounded-2xl border border-slate-800/90 space-y-4 animate-fade-in">
+                            <h3 className="text-xs uppercase tracking-wider font-black text-indigo-300 flex items-center gap-2">
+                              <span>⚙️ Ludo Match Custom Rules</span>
+                            </h3>
+                            
+                            <div className="flex flex-row items-center justify-between gap-3 pt-1">
+                              <div className="flex flex-col gap-0.5">
+                                <span className="text-xs font-bold text-slate-200">Require 6 to Open</span>
+                                <span className="text-[10px] text-slate-500">Only 6 can release tokens (off allows 1 or 6)</span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => setRequireSixToOpen(!requireSixToOpen)}
+                                className={`w-12 h-6 rounded-full p-0.5 transition-colors duration-300 focus:outline-none shrink-0 ${
+                                  requireSixToOpen ? 'bg-indigo-500 shadow-[0_0_10px_rgba(99,102,241,0.5)]' : 'bg-slate-700'
+                                }`}
+                              >
+                                <div className={`w-5 h-5 rounded-full bg-white transition-transform duration-300 ${requireSixToOpen ? 'translate-x-6' : 'translate-x-0'}`} />
+                              </button>
+                            </div>
+
+                            <div className="flex flex-row items-center justify-between gap-3">
+                              <div className="flex flex-col gap-0.5">
+                                <span className="text-xs font-bold text-slate-200">Double Token Blockade</span>
+                                <span className="text-[10px] text-slate-500">2 matching tokens shield against capture</span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => setDoubleTokenSafeBlock(!doubleTokenSafeBlock)}
+                                className={`w-12 h-6 rounded-full p-0.5 transition-colors duration-300 focus:outline-none shrink-0 ${
+                                  doubleTokenSafeBlock ? 'bg-indigo-500 shadow-[0_0_10px_rgba(99,102,241,0.5)]' : 'bg-slate-700'
+                                }`}
+                              >
+                                <div className={`w-5 h-5 rounded-full bg-white transition-transform duration-300 ${doubleTokenSafeBlock ? 'translate-x-6' : 'translate-x-0'}`} />
+                              </button>
+                            </div>
+
+                            <div className="flex flex-row items-center justify-between gap-3">
+                              <div className="flex flex-col gap-0.5">
+                                <span className="text-xs font-bold text-slate-200">{t.requireKill || 'Require Kill to Enter Home'}</span>
+                                <span className="text-[10px] text-slate-500">Player must kill at least one opponent token to enter home</span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => setRequireKillToEnterHome(!requireKillToEnterHome)}
+                                className={`w-12 h-6 rounded-full p-0.5 transition-colors duration-300 focus:outline-none shrink-0 ${
+                                  requireKillToEnterHome ? 'bg-indigo-500 shadow-[0_0_10px_rgba(99,102,241,0.5)]' : 'bg-slate-700'
+                                }`}
+                              >
+                                <div className={`w-5 h-5 rounded-full bg-white transition-transform duration-300 ${requireKillToEnterHome ? 'translate-x-6' : 'translate-x-0'}`} />
+                              </button>
+                            </div>
+
+                            <div className="flex flex-row items-center justify-between gap-3">
+                              <div className="flex flex-col gap-0.5">
+                                <span className="text-xs font-bold text-slate-200">{t.oneCoinOutside || 'One Coin Outside Mode'}</span>
+                                <span className="text-[10px] text-slate-500">Start with 1 token already on the board</span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => setOneCoinOutside(!oneCoinOutside)}
+                                className={`w-12 h-6 rounded-full p-0.5 transition-colors duration-300 focus:outline-none shrink-0 ${
+                                  oneCoinOutside ? 'bg-indigo-500 shadow-[0_0_10px_rgba(99,102,241,0.5)]' : 'bg-slate-700'
+                                }`}
+                              >
+                                <div className={`w-5 h-5 rounded-full bg-white transition-transform duration-300 ${oneCoinOutside ? 'translate-x-6' : 'translate-x-0'}`} />
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
+                        {gameType === 'snakes' && (
+                          <div className="bg-slate-900/80 p-5 rounded-2xl border border-slate-800/90 space-y-4 animate-fade-in">
+                            <h3 className="text-xs uppercase tracking-wider font-black text-teal-300 flex items-center gap-2">
+                              <span>🐍 Snakes & Ladders Rules</span>
+                            </h3>
+                            
+                            <div className="flex flex-row items-center justify-between gap-3 pt-1">
+                              <div className="flex flex-col gap-0.5">
+                                <span className="text-xs font-bold text-slate-200">{t.rollAfterSix || 'Roll after 6 inside board'}</span>
+                                <span className="text-[10px] text-slate-500">Allow extra turn when rolling a 6 while on the board</span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => setSnakeRollAfterSix(!snakeRollAfterSix)}
+                                className={`w-12 h-6 rounded-full p-0.5 transition-colors duration-300 focus:outline-none shrink-0 ${
+                                  snakeRollAfterSix ? 'bg-teal-500 shadow-[0_0_10px_rgba(20,184,166,0.5)]' : 'bg-slate-700'
+                                }`}
+                              >
+                                <div className={`w-5 h-5 rounded-full bg-white transition-transform duration-300 ${snakeRollAfterSix ? 'translate-x-6' : 'translate-x-0'}`} />
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
+                        <button
+                          type="submit"
+                          disabled={isLoading || !(isGuest ? (userName || '').trim() : (userProfile?.username || userName || '').trim())}
+                          className="w-full py-4.5 bg-gradient-to-r from-rose-500 via-pink-500 to-amber-500 hover:from-rose-400 hover:to-amber-400 text-white font-black rounded-2xl shadow-xl shadow-rose-500/25 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-all text-sm uppercase tracking-wider flex items-center justify-center gap-2 hover:scale-[1.01] active:scale-[0.99]"
+                        >
+                          <Sparkles className="w-5 h-5 text-amber-300 animate-pulse" />
+                          <span>{isLoading ? 'Booting Match Room...' : '⚡ Create Battle Table & Choose Color'}</span>
+                        </button>
+                      </form>
+                    )}
+
+                  </div>
+                </div>
+              )}
+            </motion.div>
+          )}
+
+
+        </AnimatePresence>
+
+      </main>
+
+      {/* PREMIUM CYBER-DOCK NAVIGATION FOOTER (MOBILE ONLY - HIDDEN ON DESKTOP) */}
+      {!isGuest && (
+      <div className="sm:hidden fixed bottom-0 inset-x-0 z-40 pb-safe bg-slate-950/95 backdrop-blur-2xl border-t border-slate-800/80 shadow-[0_-5px_25px_rgba(0,0,0,0.8)] flex justify-center w-full rounded-none">
+        <div className="w-full max-w-md mx-auto relative group rounded-none px-1 py-1">
+          <div className="flex items-center w-full select-none justify-around relative z-20">
+            {[
+              { id: 'leaderboard', label: t.stats || 'Stats', img: '/footerimage/leaderboard.png' },
+              { id: 'store', label: t.shop || 'Shop', img: '/footerimage/shop.png' },
+              { id: 'table', label: t.play || 'Play', img: '/footerimage/home.png', isCenter: true },
+              { id: 'friends', label: t.friends || 'Friends', img: '/footerimage/friends.png' },
+              { id: 'achievements', label: t.tasks || 'Tasks', img: '/footerimage/task.png' },
+            ].map((tab) => {
+              const isActive = currentTab === tab.id || (tab.id === 'table' && currentTab === 'login' && !isGuest);
+              const isCenter = tab.isCenter;
+
+              if (isCenter) {
+                return (
+                  <motion.button
+                    key={tab.id}
+                    whileHover={{ scale: 1.08 }}
+                    whileTap={{ scale: 0.92 }}
+                    onClick={() => {
+                      resumeAudioContext();
+                      playMenuClickSound();
+                      setCurrentTab(tab.id as any);
+                    }}
+                    className="relative flex items-center justify-center cursor-pointer p-0.5 shrink-0"
+                    title={tab.label}
+                  >
+                    {/* Stylish Circle Badge ONLY for Home / Play */}
+                    <div className={`relative flex items-center justify-center w-[72px] h-[72px] rounded-full transition-all duration-300 border-2 ${
+                      isActive
+                        ? 'bg-gradient-to-b from-indigo-600 via-purple-600 to-amber-500 border-amber-300 shadow-[0_0_22px_rgba(245,158,11,0.7)] ring-2 ring-amber-400/40'
+                        : 'bg-gradient-to-b from-slate-900 via-indigo-950 to-slate-900 border-indigo-500/50 shadow-[0_0_14px_rgba(99,102,241,0.35)] hover:border-amber-400/80 hover:shadow-[0_0_18px_rgba(245,158,11,0.4)]'
+                    }`}>
+                      {/* Inner Circle Ring */}
+                      <div className="absolute inset-1 rounded-full border border-white/25 pointer-events-none" />
+                      <img 
+                        src={tab.img} 
+                        alt={tab.label} 
+                        className={`w-[48px] h-[48px] object-contain transition-transform duration-300 ${
+                          isActive ? 'scale-110 drop-shadow-[0_0_8px_rgba(255,255,255,0.9)]' : 'scale-100 opacity-90 hover:scale-105'
+                        }`} 
+                      />
+                    </div>
+                  </motion.button>
+                );
+              }
+
+              return (
+                <motion.button
+                  key={tab.id}
+                  whileHover={{ scale: 1.08 }}
+                  whileTap={{ scale: 0.92 }}
+                  onClick={() => {
+                    resumeAudioContext();
+                    playMenuClickSound();
+                    setCurrentTab(tab.id as any);
+                  }}
+                  className={`flex items-center justify-center w-[64px] h-[64px] rounded-2xl transition-all duration-300 relative cursor-pointer shrink-0 ${
+                    isActive
+                      ? 'bg-indigo-500/20 border border-indigo-500/40 shadow-[0_0_14px_rgba(99,102,241,0.35)]'
+                      : 'bg-transparent hover:bg-white/[0.05] border border-transparent'
+                  }`}
+                  title={tab.label}
+                >
+                  <img 
+                    src={tab.img} 
+                    alt={tab.label} 
+                    className={`w-[56px] h-[56px] object-contain transition-transform duration-300 ${
+                      isActive
+                        ? 'scale-110 drop-shadow-[0_0_10px_rgba(168,85,247,0.8)] opacity-100'
+                        : 'scale-100 opacity-85 hover:opacity-100'
+                    }`} 
+                  />
+                </motion.button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+      )}
+
+      {/* GAME INFO MODAL (POP-UP) */}
+      {infoGameType && (
+        <GameInfoModal gameType={infoGameType} onClose={() => setInfoGameType(null)} />
+      )}
+
+      {/* NOTIFICATIONS MODAL (POP-UP) */}
+      <AnimatePresence>
+        {showNotificationsDropdown && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            {/* Backdrop */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 bg-slate-950/80 backdrop-blur-md"
+            />
+
+            {/* Modal Box */}
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0, y: 20 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.9, opacity: 0, y: 20 }}
+              transition={{ type: 'spring', duration: 0.4 }}
+              className="relative w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl overflow-hidden text-white"
+            >
+              {/* Header */}
+              <div className="flex items-center justify-between pb-4 border-b border-slate-800 mb-4">
+                <div className="flex items-center gap-2">
+                  <Bell className="w-5 h-5 text-indigo-400" />
+                  <h3 className="text-sm font-black text-white uppercase tracking-wider">
+                    {t.inboxNotifications || 'Inbox Notifications'}
+                  </h3>
+                  {notifications.filter(n => !n.isRead).length > 0 && (
+                    <span className="bg-red-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full">
+                      {notifications.filter(n => !n.isRead).length} New
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  {notifications.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleClearAllNotifications}
+                      className="px-2.5 py-1 text-[10px] font-black uppercase tracking-wider bg-rose-950/40 border border-rose-900/60 text-rose-400 hover:bg-rose-900/60 hover:text-white rounded-xl transition-all duration-200 cursor-pointer flex items-center gap-1 shadow-sm active:scale-95 select-none"
+                      title="Clear all notifications"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      <span>Clear All</span>
+                    </button>
+                  )}
+                  <button
+                    onClick={() => setShowNotificationsDropdown(false)}
+                    className="p-1.5 hover:bg-slate-800 rounded-xl text-slate-400 hover:text-white transition cursor-pointer select-none"
+                    title="Close modal"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Status messages for actions inside modal */}
+              {friendSuccess && (
+                <div className="mb-4 p-3 bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 rounded-2xl text-[10px] font-bold text-center leading-normal animate-pulse">
+                  {friendSuccess}
+                </div>
+              )}
+              {friendError && (
+                <div className="mb-4 p-3 bg-rose-500/15 border border-rose-500/35 text-rose-400 rounded-2xl text-[10px] font-bold text-center leading-normal animate-pulse">
+                  {friendError}
+                </div>
+              )}
+
+              {/* Content body */}
+              {notifications.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-12 text-center text-slate-500">
+                  <div className="p-4 bg-slate-950 rounded-full border border-slate-800 mb-3">
+                    <Bell className="w-8 h-8 text-slate-600" />
+                  </div>
+                  <p className="text-sm italic">
+                    No notifications or invitations yet.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3 max-h-[360px] overflow-y-auto pr-1">
+                  {notifications.map((notif) => (
+                    <div 
+                      key={`notif-${notif.id}`}
+                      className={`p-4 rounded-2xl flex flex-col gap-3 transition-all relative ${
+                        (!notif.status || notif.status === 'pending') && !notif.isRead 
+                          ? 'bg-indigo-950/30 border border-indigo-500/30 shadow-[0_0_15px_rgba(99,102,241,0.1)]' 
+                          : 'bg-slate-950/40 border border-slate-850'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2 pr-6">
+                        {notif.type === 'friend_request' ? (
+                          <div className="text-xs">
+                            <span className="font-extrabold capitalize text-indigo-400">{notif.fromUsername}</span>
+                            <span className="text-slate-300 font-medium"> sent you a friend connection request.</span>
+                          </div>
+                        ) : notif.type === 'gift' ? (
+                          <div className="text-xs w-full">
+                            <div className="flex items-center gap-1.5 text-pink-400 font-extrabold text-[10px] uppercase tracking-widest mb-1.5">
+                              <span>🎁 Gift Received</span>
+                            </div>
+                            <span className="font-extrabold capitalize text-indigo-400">{notif.fromUsername}</span>
+                            <span className="text-slate-300 font-medium"> sent you a gift of </span>
+                            <span className="text-yellow-400 font-black font-mono inline-flex items-center gap-1"><NjMoneyIcon className="w-3.5 h-3.5 shrink-0" />{(notif.amount || 0).toLocaleString()} NJ</span>
+                            {notif.message && (
+                              <div className="text-slate-400 italic text-[11px] mt-2 px-3 py-2 bg-slate-950 border border-slate-900 rounded-xl leading-relaxed break-words">
+                                "{notif.message}"
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="text-xs">
+                            <span className="font-extrabold capitalize text-indigo-400">{notif.fromUsername}</span>
+                            <span className="text-slate-300 font-medium"> invited you to an NJ Play board:</span>
+                            <div className="text-yellow-400 font-bold tracking-widest mt-2 uppercase text-xs font-mono bg-slate-950 py-1.5 px-3 rounded-xl border border-slate-800 text-center shadow-inner">
+                              {notif.roomId}
+                            </div>
+                          </div>
+                        )}
+                        <div className="flex items-center gap-1.5 absolute top-3.5 right-3">
+                          {(!notif.status || notif.status === 'pending') && !notif.isRead && (
+                            <span className="w-2.5 h-2.5 bg-indigo-500 rounded-full shrink-0 shadow-[0_0_8px_rgba(99,102,241,0.8)]" />
+                          )}
+                          <button
+                            type="button"
+                            onClick={(e) => handleDeleteSingleNotification(notif.id, e)}
+                            className="p-1 hover:bg-rose-950/40 border border-transparent hover:border-rose-900/50 text-slate-500 hover:text-rose-400 rounded-lg transition-all cursor-pointer"
+                            title="Delete notification"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                      
+                      {!notif.status || notif.status === 'pending' ? (
+                        <div className="flex gap-2.5 mt-1">
+                          {notif.type === 'gift' ? (
+                            <button
+                              type="button"
+                              onClick={() => handleAcceptInvite(notif)}
+                              className="flex-grow py-2 px-3 bg-gradient-to-r from-pink-600 to-fuchsia-600 hover:from-pink-500 hover:to-fuchsia-500 text-white font-black text-[10px] uppercase tracking-wider rounded-xl shadow-lg hover:shadow-pink-500/20 active:scale-95 transition-all cursor-pointer"
+                            >
+                              Awesome, Thanks!
+                            </button>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleAcceptInvite(notif)}
+                                className="flex-grow py-2 px-3 bg-indigo-600 hover:bg-indigo-500 text-white font-black text-[10px] uppercase tracking-wider rounded-xl shadow-lg hover:shadow-indigo-500/20 active:scale-95 transition-all cursor-pointer"
+                              >
+                                {notif.type === 'friend_request' ? 'Accept Connection' : 'Accept & Play'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleRejectInvite(notif)}
+                                className="py-2 px-3 bg-slate-950 hover:bg-rose-950/30 border border-slate-850 hover:border-rose-900/50 text-slate-400 hover:text-rose-400 font-black text-[10px] uppercase tracking-wider rounded-xl active:scale-95 transition-all cursor-pointer"
+                              >
+                                Reject
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="flex items-center justify-between mt-1 pt-2 border-t border-slate-900">
+                          <span className="text-[9px] font-black uppercase text-slate-500 tracking-wider">Status History</span>
+                          <span className={`text-[9px] font-black uppercase tracking-widest px-2.5 py-1 rounded-lg border ${
+                            notif.status === 'accepted' 
+                              ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' 
+                              : 'bg-rose-500/10 text-rose-400 border-rose-500/20'
+                          }`}>
+                            {notif.status === 'accepted' ? (notif.type === 'gift' ? 'Received ✓' : 'Accepted ✓') : 'Rejected ✗'}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      
+
+      {/* 3. PROFILE USERNAME & FRIENDS EDIT MODAL (POP-UP) */}
+      <AnimatePresence>
+        {showEditProfileModal && userProfile && (
+          <ProfileModal
+            showProfileModal={showEditProfileModal}
+            setShowProfileModal={setShowEditProfileModal}
+            clickedProfile={userProfile}
+            userId={currentUser?.uid || userProfile?.uid}
+            currentUsername={userProfile?.username}
+            friends={friends}
+            initialTab={profileModalTab}
+            onFriendAdded={async () => {
+              const activeUid = currentUser?.uid || userProfile?.uid;
+              if (activeUid) {
+                try {
+                  const list = await getFriendsList(activeUid);
+                  setFriends(list);
+                } catch (e) {
+                  console.error(e);
+                }
+              }
+            }}
+          />
+        )}
+      </AnimatePresence>
+      
+
+      {/* INVITATION OPTION PROMPT MODAL */}
+      <AnimatePresence>
+        {showInvitePrompt && invitePromptData && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setShowInvitePrompt(false)}
+              className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm"
+            />
+
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0, y: 15 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.9, opacity: 0, y: 15 }}
+              transition={{ type: 'spring', damping: 25, stiffness: 350 }}
+              className="relative w-full max-w-sm bg-slate-900 border border-slate-800 rounded-3xl p-6 pb-24 sm:pb-6 shadow-2xl overflow-hidden text-white font-sans text-center"
+            >
+              <div className="absolute -top-12 -left-12 w-32 h-32 rounded-full bg-emerald-500/10 blur-xl pointer-events-none" />
+              <div className="absolute -bottom-12 -right-12 w-32 h-32 rounded-full bg-indigo-500/10 blur-xl pointer-events-none" />
+
+              <button
+                type="button"
+                className="absolute top-4 right-4 p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-slate-850 transition cursor-pointer"
+                onClick={() => setShowInvitePrompt(false)}
+              >
+                <X className="w-5 h-5" />
+              </button>
+
+              <div className="mb-5 flex flex-col items-center">
+                <div className="p-3 bg-emerald-500/10 rounded-2xl border border-emerald-500/20 text-emerald-400 mb-3">
+                  <Gamepad2 className="w-8 h-8 animate-bounce" />
+                </div>
+                <h3 className="text-lg font-black tracking-wide text-white uppercase">
+                  Invitation Options
+                </h3>
+                <p className="text-xs text-slate-400 mt-2 max-w-[280px] mx-auto leading-relaxed">
+                  You are invited to join local lobby <span className="text-emerald-400 font-extrabold font-mono tracking-wider">{invitePromptData.cleanCode}</span>. How would you like to join?
+                </p>
+              </div>
+
+              <div className="flex flex-col gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowInvitePrompt(false);
+                    const actualUserName = isGuest ? (userName || '').trim() : (userProfile?.username || userName || '').trim();
+                    onJoinRoom(actualUserName || 'Player', invitePromptData.cleanCode, invitePromptData.defaultAvailable);
+                  }}
+                  className="py-3.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl font-bold text-xs uppercase tracking-wider cursor-pointer shadow-lg active:scale-97 transition-all flex items-center justify-center gap-2"
+                >
+                  <Gamepad2 className="w-4 h-4" /> Go to Game
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowInvitePrompt(false);
+                    setPendingMode('join');
+                    setOccupiedColors(invitePromptData.occupied);
+                    setSelectedColor(invitePromptData.defaultAvailable);
+                    setShowColorSelection(true);
+                  }}
+                  className="py-3.5 bg-slate-800 hover:bg-slate-755 border border-slate-700 hover:border-indigo-500 text-slate-200 rounded-xl font-bold text-xs uppercase tracking-wider cursor-pointer active:scale-97 transition-all flex items-center justify-center gap-2"
+                >
+                  <ArrowLeftRight className="w-4 h-4" /> Select Color
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowInvitePrompt(false)}
+                  className="py-2 text-[11px] text-slate-500 hover:text-slate-350 hover:underline font-bold uppercase transition"
+                >
+                  Cancel
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* 4. COLOR SELECTION & ROOM CREATION POP-UP MODAL */}
+      <AnimatePresence>
+        {showColorSelection && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setShowColorSelection(false)}
+              className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm"
+            />
+
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0, y: 15 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.9, opacity: 0, y: 15 }}
+              transition={{ type: 'spring', damping: 25, stiffness: 350 }}
+              className="relative w-full max-w-sm bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl overflow-hidden text-white font-sans"
+            >
+              <div className="absolute -top-12 -left-12 w-32 h-32 rounded-full bg-indigo-500/10 blur-xl pointer-events-none" />
+              <div className="absolute -bottom-12 -right-12 w-32 h-32 rounded-full bg-amber-500/10 blur-xl pointer-events-none" />
+
+              <button
+                type="button"
+                className="absolute top-4 right-4 p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-slate-850 transition cursor-pointer"
+                onClick={() => setShowColorSelection(false)}
+              >
+                <X className="w-5 h-5" />
+              </button>
+
+              <div className="text-center mb-5">
+                <span className="text-[10px] font-black uppercase text-indigo-400 tracking-widest bg-indigo-950/50 border border-indigo-900 px-3 py-1 rounded-full">
+                  Step 2 of 2
+                </span>
+                <h3 className="text-lg font-black tracking-wide text-white mt-3 uppercase">
+                  Select Game Color
+                </h3>
+                <p className="text-xs text-slate-400 mt-1 max-w-[240px] mx-auto leading-relaxed">
+                  {pendingMode === 'create'
+                    ? 'Pick your battle color to create the lobby.'
+                    : 'Claim a preferred faction. Occupied slots are locked.'}
+                </p>
+              </div>
+
+              {pendingMode === 'join' && roomEntryFee !== undefined && (
+                <div className="mb-5 bg-slate-950/60 p-3.5 rounded-2xl border border-yellow-500/25 shadow-inner">
+                  <div className="flex items-center gap-1.5 mb-1 justify-center text-yellow-500">
+                    <NjMoneyIcon className="w-4 h-4 shrink-0" />
+                    <span className="text-[9px] font-black uppercase tracking-widest">
+                      STAKES AT STAKE
+                    </span>
+                  </div>
+                  <p className="text-center text-xs leading-relaxed text-slate-200">
+                    Player <strong className="text-rose-400 font-extrabold capitalize">{roomHostName || 'Another player'}</strong> created this room with <strong className="text-yellow-400 font-mono font-black text-sm inline-flex items-center gap-1"><NjMoneyIcon className="w-4 h-4 shrink-0" /> {roomEntryFee}</strong> NJ Money.
+                  </p>
+                  <p className="text-center text-[9px] text-slate-400 uppercase font-bold mt-2 leading-snug">
+                    Do you like to join?
+                  </p>
+                  <p className="text-center text-[8px] text-slate-500 font-medium mt-1 uppercase tracking-wider">
+                    If you wish to host a table with a different coin value, you can cancel this and create your own.
+                  </p>
+                </div>
+              )}
+
+              {/* Grid of Color Blocks */}
+              <div className="grid grid-cols-2 gap-3 mb-6">
+                {(() => {
+                  const isChessGame = (pendingMode === 'create' ? gameType : joiningGameType) === 'chess';
+                  const listCols = ['red', 'green', 'yellow', 'blue'];
+                  return (listCols as Color[]).map((col) => {
+                    const isOccupied = occupiedColors.includes(col);
+                    const isSelected = selectedColor === col;
+
+                    let colBg = 'bg-red-950/20 border-red-900/40 text-red-400 hover:bg-red-950/30';
+                    let ringGlow = 'ring-4 ring-red-500/50 scale-103 shadow-[0_0_20px_rgba(239,68,68,0.5)]';
+                    if (isSelected) {
+                      colBg = 'bg-red-600 border-red-500 text-white shadow-[0_0_15px_rgba(239,68,68,0.4)]';
+                    }
+
+                    if (col === 'green') {
+                      colBg = 'bg-emerald-950/20 border-emerald-900/40 text-emerald-400 hover:bg-emerald-950/30';
+                      if (isSelected) {
+                        colBg = 'bg-emerald-600 border-emerald-500 text-white shadow-[0_0_15px_rgba(34,197,94,0.4)]';
+                      }
+                      ringGlow = 'ring-4 ring-emerald-500/50 scale-103 shadow-[0_0_20px_rgba(34,197,94,0.5)]';
+                    } else if (col === 'yellow') {
+                      colBg = 'bg-yellow-950/20 border-yellow-900/40 text-yellow-400 hover:bg-yellow-950/30';
+                      if (isSelected) {
+                        colBg = 'bg-yellow-500 border-yellow-400 text-yellow-950 shadow-[0_0_15px_rgba(234,179,8,0.4)]';
+                      }
+                      ringGlow = 'ring-4 ring-yellow-400/50 scale-103 shadow-[0_0_20px_rgba(234,179,8,0.5)]';
+                    } else if (col === 'blue') {
+                      colBg = 'bg-blue-950/20 border-blue-900/40 text-blue-400 hover:bg-blue-950/30';
+                      if (isSelected) {
+                        colBg = 'bg-blue-600 border-blue-500 text-white shadow-[0_0_15px_rgba(59,130,246,0.4)]';
+                      }
+                      ringGlow = 'ring-4 ring-blue-500/50 scale-103 shadow-[0_0_20px_rgba(59,130,246,0.5)]';
+                    }
+                    return (
+                    <button
+                      key={`col-${col}`}
+                      type="button"
+                      disabled={isOccupied}
+                      onClick={() => setSelectedColor(col)}
+                      className={`relative flex flex-col items-center justify-center p-4 rounded-2xl border transition-all duration-300 select-none
+                        ${colBg}
+                        ${isOccupied 
+                          ? 'opacity-20 cursor-not-allowed filter grayscale bg-slate-800 border-slate-700 text-slate-500 shadow-none' 
+                          : 'cursor-pointer hover:brightness-105 active:scale-95'
+                        }
+                        ${isSelected && !isOccupied ? ringGlow : 'ring-0'}
+                      `}
+                    >
+                      <AnimatePresence>
+                        {isSelected && !isOccupied && (
+                          <motion.div
+                            initial={{ scale: 0.5, opacity: 0 }}
+                            animate={{ scale: 1, opacity: 1 }}
+                            exit={{ scale: 0.5, opacity: 0 }}
+                            className="absolute -top-1.5 -right-1.5 bg-slate-900 rounded-full p-0.5 pointer-events-none"
+                          >
+                            <CheckCircle2 className={`w-5 h-5 ${col === 'yellow' ? 'text-yellow-400' : 'text-emerald-400'} fill-slate-900`} />
+                          </motion.div>
+                        )}
+                        {isOccupied && (
+                          <div className="absolute inset-0 bg-slate-950/60 rounded-2xl flex flex-col items-center justify-center gap-1">
+                            <Lock className="w-4 h-4 text-red-500" />
+                            <span className="text-[8px] font-black uppercase tracking-wider text-red-400">LOCKED</span>
+                          </div>
+                        )}
+                      </AnimatePresence>
+
+                      <span className="text-base font-black capitalize tracking-wide select-none">
+                        {col}
+                      </span>
+                      <span className="text-[9px] font-black tracking-widest mt-1 opacity-80 select-none text-slate-400">
+                        {isOccupied ? 'TAKEN' : 'SELECT'}
+                      </span>
+                    </button>
+                  );
+                });
+              })()}
+              </div>
+
+              {/* Action Confirmation Buttons */}
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowColorSelection(false)}
+                  className="w-1/3 py-3 bg-slate-800 hover:bg-slate-750 text-slate-400 hover:text-white font-bold rounded-xl transition cursor-pointer text-xs uppercase"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmColorSelection}
+                  className="w-2/3 py-3 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-650 hover:to-purple-750 text-white font-bold rounded-xl shadow-lg shadow-indigo-950/20 active:scale-[0.98] transition cursor-pointer text-xs uppercase tracking-wider"
+                >
+                  Confirm & Play
+                </button>
+              </div>
+
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* 5. DELETE FRIEND CONFIRMATION MODAL */}
+      <AnimatePresence>
+        {showDeleteFriendWarning && friendToDelete && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setShowDeleteFriendWarning(false)}
+              className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm shadow-none border-none outline-none"
+            />
+
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0, y: 15 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.9, opacity: 0, y: 15 }}
+              className="relative w-full max-w-sm bg-slate-900 border-2 border-red-500/20 rounded-3xl p-6 shadow-2xl overflow-hidden text-white font-sans"
+            >
+              <div className="text-center mb-5">
+                <div className="w-12 h-12 bg-red-500/10 border border-red-500/30 rounded-full flex items-center justify-center mx-auto mb-3">
+                  <AlertTriangle className="w-6 h-6 text-red-500 animate-pulse" />
+                </div>
+                <h3 className="text-base font-black tracking-wide text-white uppercase">
+                  Delete Friend?
+                </h3>
+                <p className="text-xs text-slate-400 mt-2 leading-relaxed">
+                  Are you sure you want to remove <span className="text-red-400 font-bold capitalize">{friendToDelete.username}</span> from your friends list? This action is irreversible.
+                </p>
+              </div>
+
+              <div className="flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => setShowDeleteFriendWarning(false)}
+                  className="w-1/2 py-2.5 bg-slate-850 hover:bg-slate-800 border border-slate-800 hover:border-slate-750 text-slate-400 hover:text-white font-bold rounded-xl transition cursor-pointer text-xs uppercase"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={confirmRemoveFriend}
+                  disabled={friendsLoading}
+                  className="w-1/2 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl shadow-lg transition cursor-pointer text-xs uppercase disabled:opacity-50"
+                >
+                  {friendsLoading ? 'Removing...' : 'Delete'}
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* 6. LOGOUT CONFIRMATION MODAL */}
+      <AnimatePresence>
+        {showLogoutWarning && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setShowLogoutWarning(false)}
+              className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm shadow-none border-none outline-none"
+            />
+
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0, y: 15 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.9, opacity: 0, y: 15 }}
+              className="relative w-full max-w-sm bg-slate-900 border border-indigo-500/20 rounded-3xl p-6 shadow-2xl overflow-hidden text-white font-sans"
+            >
+              <div className="text-center mb-5">
+                <div className="w-12 h-12 bg-indigo-500/10 border border-indigo-500/30 rounded-full flex items-center justify-center mx-auto mb-3">
+                  <LogOut className="w-5 h-5 text-indigo-400 animate-pulse" />
+                </div>
+                <h3 className="text-base font-black tracking-wide text-white uppercase">
+                  Log Out Table?
+                </h3>
+                <p className="text-xs text-slate-400 mt-2 leading-relaxed">
+                  Are you sure you want to log out of your account? You will need to sign back in with your credentials to access your friends list.
+                </p>
+              </div>
+
+              <div className="flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => setShowLogoutWarning(false)}
+                  className="w-1/2 py-2.5 bg-slate-850 hover:bg-slate-800 border border-slate-800 hover:border-slate-750 text-slate-400 hover:text-white font-bold rounded-xl transition cursor-pointer text-xs uppercase"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={confirmLogout}
+                  className="w-1/2 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl shadow-lg transition cursor-pointer text-xs uppercase"
+                >
+                  Log Out
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* OTHER USER PROFILE POPUP MODAL (Touch outside click to close) */}
+      <AnimatePresence>
+        {friendProfileModalOpen && selectedFriendProfile && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            {/* Backdrop */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setFriendProfileModalOpen(false)} // Touch outside click to close!
+              className="absolute inset-0 bg-slate-950/80 backdrop-blur-md"
+            />
+
+            {/* Content card */}
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0, y: 20 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.9, opacity: 0, y: 20 }}
+              className="relative w-full max-w-md bg-slate-900 border border-slate-750/80 rounded-3xl p-6 shadow-2xl overflow-hidden text-white font-sans overflow-y-auto max-h-[90vh] custom-scrollbar"
+            >
+              {/* Close Button */}
+              <button
+                onClick={() => setFriendProfileModalOpen(false)}
+                className="absolute top-4 right-4 p-1 rounded-full hover:bg-slate-800 text-slate-400 hover:text-white transition cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+
+              {/* User Header */}
+              <div className="text-center pb-5 border-b border-slate-800">
+                <div className="relative w-16 h-16 mx-auto mb-3">
+                  <div className="w-full h-full rounded-full bg-slate-850 border-2 border-indigo-500 flex items-center justify-center text-2xl uppercase font-black text-indigo-300 overflow-hidden">
+                    {selectedFriendProfile.photoURL ? (
+                      <img loading="lazy" src={selectedFriendProfile.photoURL} alt="Profile" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                    ) : (
+                      (selectedFriendProfile.username || 'P').charAt(0)
+                    )}
+                  </div>
+                  {/* Online/Offline Badge */}
+                  <span 
+                    className={`absolute bottom-0 right-0 w-4 h-4 rounded-full ring-2 ring-slate-900 block ${
+                      selectedFriendProfile.isPlaying
+                        ? 'bg-amber-500 animate-pulse'
+                        : (selectedFriendProfile.lastActive && Date.now() - selectedFriendProfile.lastActive < 120000)
+                          ? 'bg-green-500 animate-pulse'
+                          : 'bg-red-500'
+                    }`}
+                  />
+                </div>
+
+                <div className="flex items-center justify-center gap-2">
+                  <h3 className="text-lg font-black tracking-wide text-white capitalize font-display">
+                    {selectedFriendProfile.username}
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard.writeText(selectedFriendProfile.username);
+                      setCopiedUsername(selectedFriendProfile.username);
+                      setTimeout(() => setCopiedUsername(null), 1500);
+                    }}
+                    className="p-1 hover:bg-slate-800 rounded-lg text-slate-400 hover:text-white transition cursor-pointer flex items-center gap-1 bg-slate-950/60 border border-slate-800"
+                    title="Copy Username"
+                  >
+                    {copiedUsername === selectedFriendProfile.username ? (
+                      <Check className="w-3.5 h-3.5 text-emerald-400" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+                </div>
+
+                {/* Status text indicator */}
+                <div className="mt-1 flex items-center justify-center gap-1.5">
+                  <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1 ${
+                    selectedFriendProfile.isPlaying 
+                      ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
+                      : (selectedFriendProfile.lastActive && Date.now() - selectedFriendProfile.lastActive < 120000)
+                        ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                        : 'bg-rose-500/10 text-rose-450 border border-rose-500/20'
+                  }`}>
+                    <span className={`w-1.5 h-1.5 rounded-full ${
+                      selectedFriendProfile.isPlaying 
+                        ? 'bg-amber-500 animate-pulse'
+                        : (selectedFriendProfile.lastActive && Date.now() - selectedFriendProfile.lastActive < 120000)
+                          ? 'bg-emerald-500 animate-pulse'
+                          : 'bg-rose-500'
+                    }`} />
+                    {selectedFriendProfile.isPlaying ? 'In Game' : (selectedFriendProfile.lastActive && Date.now() - selectedFriendProfile.lastActive < 120000) ? 'Online' : 'Offline'}
+                  </span>
+                </div>
+
+                {/* Active Player Badge display */}
+                {(() => {
+                  const friendBadge = getActivePlayerBadge(selectedFriendProfile.gamesPlayed ?? 0, selectedFriendProfile.selectedBadgeKey);
+                  return (
+                    <div className="mt-1.5 flex items-center justify-center gap-1.5">
+                      <span className={`text-[10px] bg-slate-900/90 px-2.5 py-0.5 rounded-full font-extrabold tracking-wider uppercase border border-slate-800 ${friendBadge.colorClass} flex items-center gap-1.5 shadow-sm`}>
+                        <img src={friendBadge.icon} alt={friendBadge.label} className="w-3.5 h-3.5 object-contain" />
+                        <span>{selectedFriendProfile.titleSelected || friendBadge.label}</span>
+                      </span>
+                    </div>
+                  );
+                })()}
+
+                {/* Level Display */}
+                {(() => {
+                  const friendLevelInfo = getPlayerLevel(selectedFriendProfile.exp ?? 0);
+                  return (
+                    <div className="mt-2 flex items-center justify-center gap-2">
+                      <span className="text-[11px] font-mono font-black text-indigo-300 bg-indigo-950/40 border border-indigo-900/40 px-2 py-0.5 rounded-md">
+                        Level {friendLevelInfo.level}
+                      </span>
+                      <span className="text-[10px] text-slate-400 font-bold">
+                        {selectedFriendProfile.exp ?? 0} EXP
+                      </span>
+                    </div>
+                  );
+                })()}
+
+                {/* Country Location */}
+                {selectedFriendProfile.countryFlag && (
+                  <div className="mt-2 flex items-center justify-center gap-1 text-xs text-slate-300 font-bold">
+                    <span className="text-sm select-none">{selectedFriendProfile.countryFlag}</span>
+                    <span>{selectedFriendProfile.countryName}</span>
+                  </div>
+                )}
+
+                {/* Touch click UID Copy Block with clipboard */}
+                <div className="mt-3 inline-flex items-center gap-1.5 bg-slate-950/60 border border-slate-850 px-3 py-1.5 rounded-xl">
+                  <span className="text-[9px] font-mono text-slate-400 tracking-wider">
+                    UID: {selectedFriendProfile.uid}
+                  </span>
+                  <button
+                    onClick={() => {
+                      navigator.clipboard.writeText(selectedFriendProfile.uid);
+                      setCopiedUid(selectedFriendProfile.uid);
+                      setTimeout(() => setCopiedUid(null), 1500);
+                    }}
+                    className="p-1 hover:bg-slate-800 rounded text-slate-400 hover:text-white transition cursor-pointer"
+                    title="Copy User ID to clipboard"
+                  >
+                    {copiedUid === selectedFriendProfile.uid ? (
+                      <Check className="w-3.5 h-3.5 text-emerald-400" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {/* Bio Section */}
+              <div className="py-3 border-b border-slate-800 text-center">
+                <p className="text-[9px] font-black uppercase text-slate-400 tracking-wider mb-1">About Player</p>
+                <p className="text-xs text-slate-300 italic px-4 leading-normal">
+                  {selectedFriendProfile.bio || "No custom bio written yet."}
+                </p>
+              </div>
+
+              {/* Stats details grids */}
+              {(() => {
+                const sPlayed = selectedFriendProfile.gamesPlayed ?? 0;
+                const sWins = selectedFriendProfile.wins ?? 0;
+                const sLosses = selectedFriendProfile.losses ?? (sPlayed > sWins ? sPlayed - sWins : 0);
+                const sWinRate = sPlayed > 0 ? ((sWins / sPlayed) * 100).toFixed(1) : '0.0';
+                return (
+                  <div className="py-3 space-y-2 border-b border-slate-800">
+                    <span className="text-[10px] uppercase font-black text-slate-400 tracking-wider flex items-center gap-1.5">
+                      <Trophy className="w-3.5 h-3.5 text-yellow-500" /> Player Performance
+                    </span>
+                    <div className="grid grid-cols-3 gap-2 text-center">
+                      <div className="bg-slate-950/60 p-2 rounded-xl border border-slate-850">
+                        <span className="text-[8px] text-slate-400 font-bold uppercase tracking-wider block">Played</span>
+                        <span className="text-xs font-black text-white mt-0.5 block">{sPlayed}</span>
+                      </div>
+                      <div className="bg-slate-950/60 p-2 rounded-xl border border-slate-850">
+                        <span className="text-[8px] text-slate-400 font-bold uppercase tracking-wider block">Wins</span>
+                        <span className="text-xs font-black text-emerald-400 mt-0.5 block">{sWins}</span>
+                      </div>
+                      <div className="bg-slate-950/60 p-2 rounded-xl border border-slate-850">
+                        <span className="text-[8px] text-slate-400 font-bold uppercase tracking-wider block">Losses</span>
+                        <span className="text-xs font-black text-rose-400 mt-0.5 block">{sLosses}</span>
+                      </div>
+                      <div className="bg-slate-950/60 p-2 rounded-xl border border-slate-850">
+                        <span className="text-[8px] text-slate-400 font-bold uppercase tracking-wider block">Win Rate</span>
+                        <span className="text-xs font-black text-indigo-300 mt-0.5 block">{sWinRate}%</span>
+                      </div>
+                      <div className="bg-slate-950/60 p-2 rounded-xl border border-slate-850">
+                        <span className="text-[8px] text-slate-400 font-bold uppercase tracking-wider block">NJ Money</span>
+                        <span className="text-xs font-black text-yellow-400 mt-0.5 block flex items-center justify-center gap-1">
+                          <NjMoneyIcon className="w-3.5 h-3.5 shrink-0" />
+                          <span>{formatCoins(selectedFriendProfile.coins ?? 500)}</span>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
+
+
+              {/* Achievement Badges section */}
+              <div className="space-y-2 pb-5 border-b border-slate-800 pt-2">
+                <div className="flex justify-between items-center">
+                  <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-wider">
+                    🏆 Special Badges
+                  </h4>
+                  <span className="text-[8px] font-mono text-slate-500 font-bold uppercase">
+                    {ALL_BADGES_LIST.filter(b => (selectedFriendProfile.gamesPlayed ?? 0) >= b.gamesRequired).length} / {ALL_BADGES_LIST.length} Unlocked
+                  </span>
+                </div>
+                
+                <div className="flex flex-wrap gap-2 justify-center py-2.5 px-2 rounded-xl bg-slate-950/50 border border-slate-900">
+                  {ALL_BADGES_LIST.map((b) => {
+                    const isUnlocked = (selectedFriendProfile.gamesPlayed ?? 0) >= b.gamesRequired;
+                    const isSelected = selectedFriendProfile.selectedBadgeKey === b.key || (!selectedFriendProfile.selectedBadgeKey && b.key === 'rookie');
+                    
+                    return (
+                      <div 
+                        key={`friend-shelf-${b.key}`} 
+                        className="relative group cursor-help"
+                      >
+                        <BadgeSvg 
+                          badgeKey={b.key} 
+                          size={28} 
+                          isUnlocked={isUnlocked} 
+                          isSelected={isSelected} 
+                        />
+                        
+                        {/* Hover Tooltip */}
+                        <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover:flex flex-col items-center pointer-events-none z-50 whitespace-nowrap">
+                          <div className="bg-slate-955 border border-slate-800 text-[10px] font-bold text-white px-2.5 py-1.5 rounded-xl shadow-2xl flex flex-col items-center gap-0.5">
+                            <span className="text-indigo-300 font-black">{b.label}</span>
+                            <span className="text-[8px] text-slate-455">
+                              {b.gamesRequired === 0 ? 'Joined Rookie' : `Requires ${b.gamesRequired} matches`}
+                            </span>
+                            {isSelected && (
+                              <span className="text-[6px] bg-indigo-500 text-white px-1.5 py-0.5 rounded-full uppercase mt-1 font-black tracking-wide">
+                                Equipped
+                              </span>
+                            )}
+                          </div>
+                          <div className="w-1.5 h-1.5 bg-slate-955 border-r border-b border-slate-800 rotate-45 -mt-1" />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Friend Request Section */}
+              {(() => {
+                const myUid = userProfile?.uid || safeStorage.getItem('ludo_custom_auth_uid') || currentUser?.uid;
+                if (!isGuest && myUid && myUid !== selectedFriendProfile.uid) {
+                  return (
+                    <div className="pb-4 border-b border-slate-800 pt-4">
+                      {friends.some(f => f.uid === selectedFriendProfile.uid) ? (
+                        <div className="flex items-center justify-center gap-2 bg-emerald-500/10 border border-emerald-500/30 p-2.5 rounded-xl">
+                          <span className="text-emerald-400 font-bold text-xs flex items-center gap-1">
+                            ✓ Connected Friend
+                          </span>
+                        </div>
+                      ) : sentRequestUids[selectedFriendProfile.uid] ? (
+                        <div className="flex items-center justify-center gap-2 bg-indigo-500/10 border border-indigo-500/30 p-2.5 rounded-xl">
+                          <span className="text-indigo-400 font-bold text-xs">
+                            ✉ Friend Request Sent (Pending)
+                          </span>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={friendsLoading}
+                          onClick={async () => {
+                            const myUsername = userProfile?.username || currentUser?.displayName || 'Player';
+                            setFriendsLoading(true);
+                            try {
+                              await sendFriendRequest(myUid, myUsername, selectedFriendProfile.uid);
+                              setSentRequestUids(prev => ({ ...prev, [selectedFriendProfile.uid]: true }));
+                              playMessageChime();
+                            } catch (err: any) {
+                              console.error("Failed to send friend request:", err);
+                            } finally {
+                              setFriendsLoading(false);
+                            }
+                          }}
+                          className="w-full py-2.5 bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-500 hover:to-indigo-400 disabled:opacity-55 text-white font-extrabold rounded-xl transition cursor-pointer text-xs uppercase shadow-md flex items-center justify-center gap-1.5"
+                        >
+                          {friendsLoading ? (
+                            <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                          ) : (
+                            '➕ Send Friend Request'
+                          )}
+                        </button>
+                      )}
+                    </div>
+                  );
+                }
+                return null;
+              })()}
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+
+
+      {/* GLORIOUS REWARD CELEBRATION MODAL */}
+      <AnimatePresence>
+        {celebrationReward && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setCelebrationReward(null)}
+              className="absolute inset-0 bg-slate-950/90 backdrop-blur-md"
+            />
+
+            <motion.div
+              initial={{ scale: 0.85, opacity: 0, y: 30 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.85, opacity: 0, y: 30 }}
+              className="relative w-full max-w-md bg-gradient-to-b from-slate-900 via-indigo-950 to-purple-950 border-2 border-pink-500/40 rounded-[2.5rem] p-8 shadow-[0_0_50px_rgba(244,63,94,0.3)] overflow-hidden text-center text-white font-sans"
+            >
+              {/* Pulsing light rings in background */}
+              <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(244,63,94,0.15),transparent_60%)] pointer-events-none" />
+              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-64 h-64 bg-pink-500/10 blur-3xl rounded-full pointer-events-none" />
+
+              {/* Sparkle icons */}
+              <div className="absolute top-6 left-12 text-2xl animate-bounce" style={{ animationDelay: '0.2s' }}>✨</div>
+              <div className="absolute top-16 right-16 text-3xl animate-pulse">👑</div>
+              <div className="absolute bottom-16 left-16 text-2xl animate-bounce">🪙</div>
+              <div className="absolute bottom-8 right-12 text-2xl animate-pulse" style={{ animationDelay: '0.4s' }}>✨</div>
+
+              {/* Big Award Trophy */}
+              <motion.div 
+                animate={{ rotate: [0, -10, 10, -10, 10, 0], scale: [1, 1.1, 1.1, 1] }}
+                transition={{ duration: 1.5, repeat: Infinity, repeatDelay: 2 }}
+                className="w-24 h-24 mx-auto bg-gradient-to-tr from-yellow-400 via-amber-500 to-rose-500 rounded-full flex items-center justify-center text-5xl shadow-xl shadow-yellow-500/20 mb-6 border-4 border-yellow-300"
+              >
+                🏆
+              </motion.div>
+
+              <h3 className="text-3xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-yellow-300 via-pink-400 to-purple-400 uppercase">
+                REWARD UNLOCKED!
+              </h3>
+              
+              <p className="text-slate-400 text-xs font-semibold uppercase tracking-widest mt-1">
+                {celebrationReward.name}
+              </p>
+
+              <div className="my-8 space-y-4">
+                {/* Gold Coins earned */}
+                <div className="bg-slate-950/60 border border-slate-800 rounded-2xl p-4 flex items-center justify-between shadow-inner">
+                  <span className="text-slate-400 font-extrabold text-xs uppercase tracking-wider">NJ Money</span>
+                  <span className="text-2xl font-black text-yellow-400 font-mono flex items-center gap-1.5">
+                    <NjMoneyIcon className="w-6 h-6 shrink-0" />
+                    <span>+{celebrationReward.coins.toLocaleString()}</span>
+                  </span>
+                </div>
+
+                {/* Badge earned */}
+                <div className="bg-slate-950/60 border border-slate-800 rounded-2xl p-4 flex items-center justify-between shadow-inner">
+                  <span className="text-slate-400 font-extrabold text-xs uppercase tracking-wider">Unique Badge</span>
+                  <span className="text-lg font-black text-pink-300 tracking-wide">
+                    {celebrationReward.badge}
+                  </span>
+                </div>
+              </div>
+
+              <p className="text-slate-400 text-xs font-medium leading-relaxed mb-6">
+                Your brand new badge has been added to your profile shelf, and gold coins have been credited to your purse! Keep playing to unlock all badges!
+              </p>
+
+              <motion.button
+                whileTap={{ scale: 0.95 }}
+                onClick={() => setCelebrationReward(null)}
+                className="w-full py-4 bg-gradient-to-r from-pink-500 via-rose-500 to-amber-500 hover:brightness-110 active:scale-95 text-white font-black tracking-widest rounded-2xl shadow-lg shadow-pink-500/20 cursor-pointer text-sm uppercase transition-all"
+              >
+                Awesome, thank you!
+              </motion.button>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* LEVEL UP CELEBRATION MODAL */}
+      <LevelUpModal
+        isOpen={!!levelUpData?.isOpen}
+        oldLevel={levelUpData?.oldLevel || 1}
+        newLevel={levelUpData?.newLevel || 2}
+        bonusCoins={levelUpData?.bonusCoins || 1000}
+        onClaim={handleLevelUpClaim}
+        onClose={() => setLevelUpData(null)}
+      />
+
+      {/* SELECT GAME BOARD POP-UP MODAL */}
+      <AnimatePresence>
+        {showBoardSelectionPopup && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setShowBoardSelectionPopup(false)}
+              className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm"
+            />
+
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0, y: 15 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.9, opacity: 0, y: 15 }}
+              transition={{ type: 'spring', damping: 25, stiffness: 350 }}
+              className="relative w-full max-w-4xl bg-slate-900 border border-slate-800 rounded-3xl p-6 pb-24 sm:pb-6 shadow-2xl overflow-hidden text-white font-sans max-h-[85vh] overflow-y-auto"
+            >
+              <div className="absolute -top-12 -left-12 w-32 h-32 rounded-full bg-indigo-500/10 blur-xl pointer-events-none" />
+              <div className="absolute -bottom-12 -right-12 w-32 h-32 rounded-full bg-amber-500/10 blur-xl pointer-events-none" />
+
+              <button
+                type="button"
+                className="absolute top-4 right-4 p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-slate-850 transition cursor-pointer"
+                onClick={() => setShowBoardSelectionPopup(false)}
+              >
+                <X className="w-5 h-5" />
+              </button>
+
+              <div className="text-center mb-5">
+                <span className="text-[10px] font-black uppercase text-indigo-400 tracking-widest bg-indigo-950/50 border border-indigo-900/60 px-3 py-1 rounded-full">
+                  Step 1 of 2
+                </span>
+                <h3 className="text-xl font-black tracking-wide text-white mt-3 uppercase font-display">
+                  Select Game Board
+                </h3>
+                <p className="text-xs text-slate-400 mt-1 max-w-[320px] mx-auto leading-relaxed">
+                  Choose a game category and select a board to set up in your room.
+                </p>
+              </div>
+
+              {/* Grid of Game Options */}
+              <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3 mb-6 max-w-4xl mx-auto">
+                {[
+                  { id: 'xox', label: 'XOX', icon: '❌⭕', desc: 'Classic Tic-Tac-Toe. Align three marks to win.' },
+                  { id: 'chess', label: 'Chess', icon: '👑', desc: 'Standard Chess. Dominate with strategy and tactics.' },
+                  { id: 'checkers', label: 'Checkers', icon: '🏁', desc: 'Standard Checkers. Capture all opponent pieces or block their moves.' },
+                  { id: 'reversi', label: 'Othello', icon: '⚫⚪', desc: 'Trap your opponent\'s pieces to flip them to your color.' },
+                  { id: 'dots', label: 'Dots & Boxes', icon: '🔲', desc: 'Connect dots to form boxes and score points.' },
+                  { id: 'gomoku', label: 'Gomoku', icon: '⚫', desc: 'Place stones to get exactly five in a row to win.' },
+                  { id: 'memory', label: 'Memory', icon: '🃏', desc: 'Flip pairs of hidden cards to find all matching pairs.' },
+                  { id: 'bingo', label: 'Bingo', icon: '🎱', desc: '10x10 Bingo. Be the first to get 5 lines.' },
+                  { id: 'find', label: 'Find Number', icon: '🔍', desc: 'Race to find the target number in a 10x10 grid.' },
+                  { id: 'ludo', label: 'Ludo Kings', icon: '🎲', desc: 'Roll the dice and race your tokens home safely.' },
+                  { id: 'connect4', label: 'Connect 4', icon: '🔵', desc: 'Drop chips to connect four in a row.' },
+                  { id: 'snakes', label: 'Snakes & Ladders', icon: '🐍', desc: 'Avoid slippery snakes and climb ladders.' },
+                  { id: 'go', label: 'Go', icon: '⚪⚫', desc: 'Capture territory and stones in this ancient game of strategy.' },
+                  { id: 'word', label: 'Word Finder', icon: '🔤', desc: 'Find all hidden words in the character grid.' },
+                  { id: 'quoridor', label: 'Quoridor', icon: '🧱', desc: 'Guide your pawn home while blocking rivals with walls.' },
+                  { id: 'sos', label: 'SOS Game', icon: '🆘', desc: 'Place S or O to form SOS lines on a 10x10 board.' }
+                ].map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      resumeAudioContext();
+                      playMenuClickSound();
+                      setGameType(item.id as any);
+                      setSelectedEntryFee(500);
+                      setCustomEntryFee(500);
+                      setEntryFeeType('preset');
+                      setShowBoardSelectionPopup(false);
+                      setActionType('create');
+                    }}
+                                      className="flex flex-col items-center p-2 transition-transform duration-300 cursor-pointer active:scale-95 group text-center"
+                  >
+                    <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-[1.5rem] overflow-hidden mb-2 group-hover:-translate-y-2 transition-all duration-300 flex items-center justify-center">
+                      <GameImage 
+                        id={item.id} 
+                        label={item.label} 
+                        icon={item.icon} 
+                        className="w-full h-full relative overflow-hidden flex items-center justify-center rounded-[1.5rem]"
+                        imgClassName="w-full h-full object-cover scale-[1.5] group-hover:scale-[1.6] transition-all duration-300 drop-shadow-[0_10px_20px_rgba(0,0,0,0.4)]"
+                      />
+                    </div>
+                    <span className="text-[10px] sm:text-[11px] font-black text-slate-300 group-hover:text-white transition-colors uppercase tracking-widest block mb-1 drop-shadow-sm">
+                      {item.label}
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => setShowBoardSelectionPopup(false)}
+                  className="px-6 py-2 border border-slate-750 hover:bg-slate-800 text-slate-400 hover:text-white font-extrabold rounded-xl transition-all text-[11px] uppercase tracking-wider cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {floatingCoins.length > 0 && (
+        <div className="fixed inset-0 pointer-events-none z-[9999] overflow-hidden">
+          <AnimatePresence>
+            {floatingCoins.map((coin) => (
+              <motion.div
+                key={coin.id}
+                initial={{ x: coin.startX, y: coin.startY, scale: 0, opacity: 1 }}
+                animate={{ 
+                  x: [coin.startX, coin.startX + (Math.random() - 0.5) * 150, coin.endX],
+                  y: [coin.startY, coin.startY - 150 - Math.random() * 80, coin.endY],
+                  scale: [0, 1.8, 0.5],
+                  opacity: [1, 1, 0]
+                }}
+                transition={{ duration: 0.8 + Math.random() * 0.4, ease: "easeInOut", times: [0, 0.4, 1] }}
+                className="absolute top-0 left-0 text-3xl drop-shadow-[0_0_15px_rgba(250,204,21,0.8)]"
+              >
+                <NjMoneyIcon className="w-8 h-8 drop-shadow-[0_0_15px_rgba(250,204,21,0.8)]" />
+              </motion.div>
+            ))}
+          </AnimatePresence>
+        </div>
+      )}
+
+      {/* DAILY LUCKY SPIN MODAL */}
+      <DailySpinModal
+        isOpen={showDailySpin}
+        onClose={() => setShowDailySpin(false)}
+        userId={userProfile?.uid}
+        onCoinsAwarded={(newTotal) => {
+          if (userProfile) {
+            setUserProfile(prev => prev ? { ...prev, coins: newTotal } : null);
+          } else {
+            setGuestCoins(newTotal);
+          }
+        }}
+      />
+
+      {/* PWA INSTALL APP MODAL */}
+      <InstallAppModal
+        isOpen={showInstallModal}
+        onClose={() => setShowInstallModal(false)}
+        deferredPrompt={deferredPrompt}
+      />
+
+      {/* FULL ADMIN CONSOLE MODAL (ONLY ACCESSIBLE BY anpv100@gmail.com) */}
+      <AnimatePresence>
+        {isAdmin && showAdminModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[200] flex items-center justify-center p-2 sm:p-4 bg-slate-950/85 backdrop-blur-md overflow-hidden"
+          >
+            <div className="relative w-full max-w-7xl max-h-[92vh] flex flex-col bg-slate-950 border border-indigo-500/30 rounded-3xl p-3 sm:p-6 shadow-2xl overflow-hidden">
+              <div className="flex items-center justify-between pb-3 mb-2 border-b border-slate-800 shrink-0">
+                <div className="flex items-center gap-2">
+                  <Shield className="w-5 h-5 text-rose-400" />
+                  <span className="text-sm sm:text-base font-black text-white uppercase tracking-wider">
+                    NJ Player Admin Console (anpv100@gmail.com)
+                  </span>
+                </div>
+                <button
+                  onClick={() => setShowAdminModal(false)}
+                  className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white font-bold text-xs uppercase rounded-xl border border-slate-700 cursor-pointer transition active:scale-95"
+                >
+                  ✕ Close
+                </button>
+              </div>
+              <div className="flex-1 overflow-y-auto pr-1">
+                <AdminConsole />
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+export default Lobbies;

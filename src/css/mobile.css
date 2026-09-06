@@ -1,0 +1,30 @@
+@media (max-width: 768px) {
+  /* Mobile Gaming Style Overrides */
+  body {
+    background: radial-gradient(circle at top, #0f172a 0%, #020617 100%);
+    background-attachment: fixed;
+  }
+
+  .gaming-card {
+    background: rgba(15, 23, 42, 0.85);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(99, 102, 241, 0.3);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5), inset 0 0 15px rgba(99, 102, 241, 0.1);
+    border-radius: 1.5rem;
+  }
+
+  .gaming-btn {
+    background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+    box-shadow: 0 4px 15px rgba(124, 58, 237, 0.4);
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+
+  .gaming-btn:active {
+    transform: scale(0.95);
+    box-shadow: 0 2px 8px rgba(124, 58, 237, 0.5);
+  }
+
+  .gaming-text-glow {
+    text-shadow: 0 0 10px rgba(139, 92, 246, 0.6);
+  }
+}

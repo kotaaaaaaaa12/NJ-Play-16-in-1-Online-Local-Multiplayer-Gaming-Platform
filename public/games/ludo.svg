@@ -1,0 +1,185 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
+  <defs>
+    <!-- Dark Cosmic Background -->
+    <radialGradient id="bg" cx="50%" cy="50%" r="75%">
+      <stop offset="0%" stop-color="#0e111d" />
+      <stop offset="100%" stop-color="#020408" />
+    </radialGradient>
+    
+    <!-- Neon Glow Filter -->
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="8" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+    
+    <!-- Heavy Drop Shadow -->
+    <filter id="shadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="16" stdDeviation="16" flood-color="#000000" flood-opacity="0.85" />
+    </filter>
+
+    <!-- Acrylic Yard Gradients -->
+    <linearGradient id="red-yard" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ef4444" />
+      <stop offset="100%" stop-color="#991b1b" />
+    </linearGradient>
+    <linearGradient id="green-yard" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#22c55e" />
+      <stop offset="100%" stop-color="#14532d" />
+    </linearGradient>
+    <linearGradient id="blue-yard" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3b82f6" />
+      <stop offset="100%" stop-color="#1e3a8a" />
+    </linearGradient>
+    <linearGradient id="yellow-yard" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#eab308" />
+      <stop offset="100%" stop-color="#854d0e" />
+    </linearGradient>
+
+    <!-- Translucent Glass Die Gradients -->
+    <linearGradient id="die-top" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95" />
+      <stop offset="100%" stop-color="#e2e8f0" stop-opacity="0.8" />
+    </linearGradient>
+    <linearGradient id="die-left" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#cbd5e1" stop-opacity="0.9" />
+      <stop offset="100%" stop-color="#64748b" stop-opacity="0.8" />
+    </linearGradient>
+    <linearGradient id="die-right" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#94a3b8" stop-opacity="0.9" />
+      <stop offset="100%" stop-color="#475569" stop-opacity="0.8" />
+    </linearGradient>
+
+    <!-- Specular Gloss for Tokens -->
+    <linearGradient id="glass-gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.6" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+
+  <!-- Background -->
+  <rect width="512" height="512" fill="url(#bg)" />
+
+  <!-- Ambient Board Glow -->
+  <circle cx="256" cy="256" r="180" fill="#3b82f6" opacity="0.06" filter="blur(45px)" />
+
+  <!-- ===== THE LUDO BOARD ===== -->
+  <g filter="url(#shadow)">
+    <!-- Base Plate -->
+    <rect x="76" y="76" width="360" height="360" rx="20" fill="#1e293b" stroke="#334155" stroke-width="4.5" />
+    <rect x="84" y="84" width="344" height="344" rx="14" fill="#0f172a" />
+
+    <!-- RED HOME (Top-Left) -->
+    <rect x="92" y="92" width="120" height="120" rx="10" fill="url(#red-yard)" stroke="#f87171" stroke-width="1.5" />
+    <rect x="104" y="104" width="96" height="96" rx="6" fill="#0f172a" />
+    <!-- Red Base Token Slot -->
+    <circle cx="152" cy="152" r="22" fill="#ef4444" opacity="0.15" />
+    <circle cx="152" cy="152" r="12" fill="#ef4444" filter="url(#glow)" />
+
+    <!-- GREEN HOME (Top-Right) -->
+    <rect x="300" y="92" width="120" height="120" rx="10" fill="url(#green-yard)" stroke="#4ade80" stroke-width="1.5" />
+    <rect x="312" y="104" width="96" height="96" rx="6" fill="#0f172a" />
+    <!-- Green Base Token Slot -->
+    <circle cx="360" cy="152" r="22" fill="#22c55e" opacity="0.15" />
+    <circle cx="360" cy="152" r="12" fill="#22c55e" filter="url(#glow)" />
+
+    <!-- BLUE HOME (Bottom-Left) -->
+    <rect x="92" y="300" width="120" height="120" rx="10" fill="url(#blue-yard)" stroke="#60a5fa" stroke-width="1.5" />
+    <rect x="104" y="312" width="96" height="96" rx="6" fill="#0f172a" />
+    <!-- Blue Base Token Slot -->
+    <circle cx="152" cy="360" r="22" fill="#3b82f6" opacity="0.15" />
+    <circle cx="152" cy="360" r="12" fill="#3b82f6" filter="url(#glow)" />
+
+    <!-- YELLOW HOME (Bottom-Right) -->
+    <rect x="300" y="300" width="120" height="120" rx="10" fill="url(#yellow-yard)" stroke="#facc15" stroke-width="1.5" />
+    <rect x="312" y="312" width="96" height="96" rx="6" fill="#0f172a" />
+    <!-- Yellow Base Token Slot -->
+    <circle cx="360" cy="360" r="22" fill="#eab308" opacity="0.15" />
+    <circle cx="360" cy="360" r="12" fill="#eab308" filter="url(#glow)" />
+
+    <!-- CENTER TRIANGLE TARGET ZONE -->
+    <polygon points="212,212 300,212 256,256" fill="#ef4444" opacity="0.8" />
+    <polygon points="300,212 300,300 256,256" fill="#22c55e" opacity="0.8" />
+    <polygon points="212,300 300,300 256,256" fill="#eab308" opacity="0.8" />
+    <polygon points="212,212 212,300 256,256" fill="#3b82f6" opacity="0.8" />
+    <polygon points="212,212 300,212 300,300 212,300" fill="none" stroke="#475569" stroke-width="2" />
+  </g>
+
+  <!-- ===== GLASSY GLOWING TOKENS ===== -->
+  <!-- Blue Token Racing (Left-Center) -->
+  <g transform="translate(185, 256)" filter="url(#shadow)">
+    <!-- Aura glow -->
+    <ellipse cx="0" cy="18" rx="14" ry="6" fill="#3b82f6" opacity="0.6" filter="url(#glow)" />
+    <!-- Base ring -->
+    <path d="M -16,16 C -16,22 16,22 16,16 Z" fill="#1d4ed8" />
+    <ellipse cx="0" cy="16" rx="16" ry="5" fill="#2563eb" stroke="#60a5fa" stroke-width="1" />
+    <!-- Mid Section body -->
+    <path d="M -12,14 C -12,4 -6,0 0,0 C 6,0 12,4 12,14 Z" fill="#3b82f6" opacity="0.9" />
+    <!-- Head Sphere -->
+    <circle cx="0" cy="-6" r="10" fill="#60a5fa" />
+    <circle cx="0" cy="-6" r="10" fill="url(#glass-gloss)" />
+    <!-- Specular high reflection -->
+    <ellipse cx="-4" cy="-9" rx="3" ry="1.5" fill="#ffffff" opacity="0.6" transform="rotate(-15)" />
+  </g>
+
+  <!-- Red Token Racing (Right-Center) -->
+  <g transform="translate(327, 256)" filter="url(#shadow)">
+    <!-- Aura glow -->
+    <ellipse cx="0" cy="18" rx="14" ry="6" fill="#ef4444" opacity="0.6" filter="url(#glow)" />
+    <!-- Base ring -->
+    <path d="M -16,16 C -16,22 16,22 16,16 Z" fill="#991b1b" />
+    <ellipse cx="0" cy="16" rx="16" ry="5" fill="#dc2626" stroke="#f87171" stroke-width="1" />
+    <!-- Mid Section body -->
+    <path d="M -12,14 C -12,4 -6,0 0,0 C 6,0 12,4 12,14 Z" fill="#ef4444" opacity="0.9" />
+    <!-- Head Sphere -->
+    <circle cx="0" cy="-6" r="10" fill="#f87171" />
+    <circle cx="0" cy="-6" r="10" fill="url(#glass-gloss)" />
+    <!-- Specular high reflection -->
+    <ellipse cx="-4" cy="-9" rx="3" ry="1.5" fill="#ffffff" opacity="0.6" transform="rotate(-15)" />
+  </g>
+
+  <!-- ===== THE 3D GLASS DIE IN FLIGHT (CENTER PIECE) ===== -->
+  <g transform="translate(256, 256) rotate(-12) scale(1.15)" filter="url(#shadow)">
+    <!-- Behind-shadow on ground -->
+    <polygon points="-36,12 0,34 36,12 0,-10" fill="#000000" opacity="0.55" transform="translate(0, 16)" />
+    
+    <!-- Face 1: Top Facet (Six Pips) -->
+    <polygon points="0,-36 34,-18 0,0 -34,-18" fill="url(#die-top)" stroke="#ffffff" stroke-width="0.75" />
+    <!-- Six Red Glowing Pips on Top -->
+    <circle cx="-14" cy="-16" r="3" fill="#ef4444" filter="url(#glow)" />
+    <circle cx="-14" cy="-16" r="2.2" fill="#ffffff" />
+    
+    <circle cx="14" cy="-16" r="3" fill="#ef4444" filter="url(#glow)" />
+    <circle cx="14" cy="-16" r="2.2" fill="#ffffff" />
+    
+    <circle cx="-14" cy="-6" r="3" fill="#ef4444" filter="url(#glow)" />
+    <circle cx="-14" cy="-6" r="2.2" fill="#ffffff" />
+    
+    <circle cx="14" cy="-6" r="3" fill="#ef4444" filter="url(#glow)" />
+    <circle cx="14" cy="-6" r="2.2" fill="#ffffff" />
+    
+    <circle cx="0" cy="-18" r="3" fill="#ef4444" filter="url(#glow)" />
+    <circle cx="0" cy="-18" r="2.2" fill="#ffffff" />
+    
+    <circle cx="0" cy="-4" r="3" fill="#ef4444" filter="url(#glow)" />
+    <circle cx="0" cy="-4" r="2.2" fill="#ffffff" />
+
+    <!-- Face 2: Left Facet (Three Pips) -->
+    <polygon points="-34,-18 0,0 0,36 -34,18" fill="url(#die-left)" stroke="#94a3b8" stroke-width="0.5" />
+    <circle cx="-22" cy="6" r="2.5" fill="#1e293b" opacity="0.7" />
+    <circle cx="-16" cy="14" r="2.5" fill="#1e293b" opacity="0.7" />
+    <circle cx="-10" cy="22" r="2.5" fill="#1e293b" opacity="0.7" />
+
+    <!-- Face 3: Right Facet (Four Pips) -->
+    <polygon points="0,0 34,-18 34,18 0,36" fill="url(#die-right)" stroke="#64748b" stroke-width="0.5" />
+    <circle cx="10" cy="6" r="2.5" fill="#1e293b" opacity="0.8" />
+    <circle cx="22" cy="12" r="2.5" fill="#1e293b" opacity="0.8" />
+    <circle cx="10" cy="22" r="2.5" fill="#1e293b" opacity="0.8" />
+    <circle cx="22" cy="28" r="2.5" fill="#1e293b" opacity="0.8" />
+    
+    <!-- Glass sheen curve -->
+    <path d="M -34,-18 Q 0,-3 34,-18" fill="none" stroke="#ffffff" stroke-width="1.5" opacity="0.35" />
+  </g>
+</svg>

@@ -1,0 +1,182 @@
+@import "tailwindcss";
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    width: 100%;
+    min-height: 100%;
+    overflow-x: hidden;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    width: 100%;
+    min-height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow-x: hidden;
+    background-color: #020617;
+    color: #f8fafc;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
+  #root {
+    width: 100%;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+  }
+}
+
+/* Custom Safe-Area Utilities */
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.pl-safe {
+  padding-left: env(safe-area-inset-left, 0px);
+}
+.pr-safe {
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+/* Smooth sleek scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(2, 6, 23, 0.6);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(99, 102, 241, 0.3);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(99, 102, 241, 0.6);
+}
+
+/* =========================================================
+   GLOBAL APP THEMES & SKINS TEMPLATES
+========================================================= */
+
+/* Light Clean Theme */
+[data-theme="light"],
+[data-theme="light-clean"] body {
+  background-color: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .bg-slate-950,
+[data-theme="light-clean"] .bg-slate-950 {
+  background-color: rgba(255, 255, 255, 0.95) !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+
+/* Glass UI Theme */
+[data-theme="glass"],
+[data-theme="glass-ui"] body {
+  background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #0284c7 100%) !important;
+}
+[data-theme="glass"] .bg-slate-950,
+[data-theme="glass-ui"] .bg-slate-950 {
+  backdrop-filter: blur(24px) !important;
+  background-color: rgba(15, 23, 42, 0.65) !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
+  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37) !important;
+}
+
+/* Cyber Neon Theme */
+[data-theme="cyber"],
+[data-theme="cyber-neon"] body {
+  background-color: #030014 !important;
+  color: #e0e7ff !important;
+}
+[data-theme="cyber"] .bg-slate-950,
+[data-theme="cyber-neon"] .bg-slate-950 {
+  background-color: rgba(6, 0, 26, 0.95) !important;
+  border-color: rgba(6, 182, 212, 0.4) !important;
+  box-shadow: 0 0 25px rgba(6, 182, 212, 0.2) !important;
+}
+
+/* Royal Gold Theme */
+[data-theme="royal"],
+[data-theme="royal-gold"] body {
+  background-color: #0a0802 !important;
+  color: #fef08a !important;
+}
+[data-theme="royal"] .bg-slate-950,
+[data-theme="royal-gold"] .bg-slate-950 {
+  background-color: rgba(18, 14, 4, 0.95) !important;
+  border-color: rgba(234, 179, 8, 0.45) !important;
+  box-shadow: 0 0 25px rgba(234, 179, 8, 0.2) !important;
+}
+
+/* Classic Oak Wood Theme */
+[data-theme="wooden-oak"] body {
+  background: radial-gradient(circle at center, #5c3a21 0%, #362013 100%) !important;
+  color: #ffebcd !important;
+}
+[data-theme="wooden-oak"] .bg-slate-950 {
+  background-color: rgba(74, 47, 27, 0.92) !important;
+  border-color: #8b5a2b !important;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.7) !important;
+}
+
+/* Dark Walnut Wood Theme */
+[data-theme="wooden-walnut"] body {
+  background: radial-gradient(circle at center, #3d2315 0%, #1e110a 100%) !important;
+  color: #eeddc5 !important;
+}
+[data-theme="wooden-walnut"] .bg-slate-950 {
+  background-color: rgba(43, 25, 15, 0.94) !important;
+  border-color: #50311e !important;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.8) !important;
+}
+
+/* Royal Mahogany Theme */
+[data-theme="wooden-mahogany"] body {
+  background: radial-gradient(circle at center, #4d1818 0%, #290a0a 100%) !important;
+  color: #faebd7 !important;
+}
+[data-theme="wooden-mahogany"] .bg-slate-950 {
+  background-color: rgba(59, 20, 20, 0.94) !important;
+  border-color: #732222 !important;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.8) !important;
+}
+
+/* Rustic Pine Wood Theme */
+[data-theme="wooden-pine"] body {
+  background: radial-gradient(circle at center, #6b4e2f 0%, #3d2c1a 100%) !important;
+  color: #fffdd0 !important;
+}
+[data-theme="wooden-pine"] .bg-slate-950 {
+  background-color: rgba(85, 62, 37, 0.93) !important;
+  border-color: #8b7355 !important;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.7) !important;
+}
+
+/* Ebony Timber Theme */
+[data-theme="wooden-ebony"] body {
+  background: radial-gradient(circle at center, #262525 0%, #0d0d0d 100%) !important;
+  color: #e5e5e5 !important;
+}
+[data-theme="wooden-ebony"] .bg-slate-950 {
+  background-color: rgba(26, 25, 25, 0.95) !important;
+  border-color: #404040 !important;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.9) !important;
+}

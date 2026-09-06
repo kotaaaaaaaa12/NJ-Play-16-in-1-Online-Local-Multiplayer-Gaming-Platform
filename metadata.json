@@ -1,0 +1,6 @@
+{
+  "name": "NJplay",
+  "description": "Multiplayer Ludo and board games app with real-time gameplay, lobbies, and 20s turn timers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

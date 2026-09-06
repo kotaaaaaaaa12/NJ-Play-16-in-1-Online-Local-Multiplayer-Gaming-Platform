@@ -1,0 +1,39 @@
+@media (min-width: 769px) {
+  /* Desktop Premium Gaming Style */
+  body {
+    background: radial-gradient(circle at center, #0f172a 0%, #020617 80%, #000000 100%);
+    background-attachment: fixed;
+  }
+
+  .gaming-card {
+    background: linear-gradient(145deg, rgba(30, 41, 59, 0.7), rgba(15, 23, 42, 0.9));
+    backdrop-filter: blur(16px);
+    border: 1px solid rgba(139, 92, 246, 0.4);
+    box-shadow: 0 15px 35px rgba(0, 0, 0, 0.6), inset 0 0 20px rgba(139, 92, 246, 0.15);
+    border-radius: 2rem;
+    transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+  }
+
+  .gaming-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.8), inset 0 0 25px rgba(139, 92, 246, 0.25);
+    border-color: rgba(167, 139, 250, 0.6);
+  }
+
+  .gaming-btn {
+    background: linear-gradient(90deg, #4f46e5 0%, #9333ea 50%, #4f46e5 100%);
+    background-size: 200% auto;
+    box-shadow: 0 0 20px rgba(147, 51, 234, 0.5);
+    transition: background-position 0.5s ease, transform 0.2s ease;
+  }
+
+  .gaming-btn:hover {
+    background-position: right center;
+    transform: scale(1.05);
+    box-shadow: 0 0 30px rgba(147, 51, 234, 0.8);
+  }
+
+  .gaming-text-glow {
+    text-shadow: 0 0 15px rgba(167, 139, 250, 0.8), 0 0 30px rgba(167, 139, 250, 0.4);
+  }
+}

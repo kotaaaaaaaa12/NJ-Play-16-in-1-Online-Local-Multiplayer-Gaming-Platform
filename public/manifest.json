@@ -1,0 +1,26 @@
+{
+  "short_name": "NJ Play",
+  "name": "NJ Play - Premium Online Multiplayer Arcade",
+  "icons": [
+    {
+      "src": "/njplay.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "/njplay.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    },
+    {
+      "src": "/njplay.png",
+      "type": "image/png",
+      "sizes": "192x192 512x512"
+    }
+  ],
+  "start_url": "/",
+  "background_color": "#0d1222",
+  "theme_color": "#0d1222",
+  "display": "standalone",
+  "orientation": "any"
+}

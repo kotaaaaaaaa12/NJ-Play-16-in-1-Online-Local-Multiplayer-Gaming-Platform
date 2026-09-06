@@ -1,0 +1,3031 @@
+import { useGameMoves } from '../hooks/useGameMoves';
+import { useState, useEffect, useRef } from "react";
+import { motion, AnimatePresence } from "motion/react";
+import * as confettiModule from "canvas-confetti";
+const confetti = (confettiModule as any).default || confettiModule;
+import {
+  createRoom,
+  joinRoom,
+  startGame,
+  rollDice,
+  passTurn,
+  hasPossibleMoves,
+  moveToken,
+  resetGame,
+  subscribeToRoom,
+  skipTurn,
+  autoMoveToken,
+  autoRollAndMove,
+  leaveRoom,
+  requestColorSwap,
+  rejectColorSwap,
+  acceptColorSwap,
+  sendReaction,
+  getNextTurn,
+  setAdminForcedValue,
+  transferHost,
+  kickPlayer,
+  makeXoxMove,
+  makeChessMove,
+  makeConnect4Move,
+  makeCheckersMove,
+  SNAKES_LADDERS,
+  autoPassTurnNonDice,
+} from "../services/network";
+import { getChessValidMoves, checkConnect4Win, getChessTurnColor, makeChessMoveFromIndices, isChessGameOver, getChessWinner, getRandomChessMove, getChessEndReason, getChessBoardFromFen } from "../games/Chess/ChessLogic";
+import { getCheckersValidMoves, getRandomCheckersMove } from "../games/Checkers/CheckersLogic";
+import { isSafeCell, playerPaths, getTokenCoordinate } from "../games/Ludo/LudoLogic";
+import {
+  ensureSignedIn,
+  auth,
+  getFriendsList,
+  sendGameInvite,
+  subscribeNotifications,
+  removeNotification,
+  GameInviteNotification,
+  db,
+  getFriendlyErrorMessage,
+  getPlayerBadge,
+  getActivePlayerBadge,
+  getUserProfile,
+  getPlayerLevel,
+  getVictoryChaseRewards,
+} from "../services/firebase";
+import { doc, getDoc, deleteDoc, updateDoc } from "../services/localClient";
+
+import React, { Suspense } from 'react';
+const Lobbies = React.lazy(() => import("../components/common/Views/Lobbies").then(m => ({ default: m.Lobbies })));
+const AnimatedBackground = React.lazy(() => import("../components/common/Layout/AnimatedBackground").then(m => ({ default: m.AnimatedBackground })));
+const Board = React.lazy(() => import("../components/common/Core/Board").then(m => ({ default: m.Board })));
+const Settings = React.lazy(() => import("../components/common/Features/Settings").then(m => ({ default: m.Settings })));
+const ProfileModal = React.lazy(() => import("../components/common/Modals/ProfileModal").then(m => ({ default: m.ProfileModal })));
+const GameInfoModal = React.lazy(() => import("../components/common/Modals/GameInfoModal").then(m => ({ default: m.GameInfoModal })));
+import { AdminControlsModal } from "../components/common/Admin/AdminControlsModal";
+import { QuickChatModal } from "../components/common/Features/QuickChatModal";
+import { LoadingScreen } from "../components/common/Layout/LoadingScreen";
+
+import { safeStorage } from "../services/storage";
+
+
+import { adminGetGlobalSettings, adminUpdateGlobalSettings, logoutUser } from "../services/firebase";
+
+import { Dice } from "../components/common/Core/Dice";
+import { NjMoneyIcon } from "../components/common/Core/NjMoneyIcon";
+
+
+import { PermissionChecker } from "../components/common/System/PermissionChecker";
+
+
+import { Color, GameState, Player } from "../types";
+import { getLevelStyle } from '../utils/gameUtils';
+import {
+  playDiceRollSound,
+  playMoveSound,
+  playHomeSound,
+  playCaptureSound,
+  resumeAudioContext,
+  playStartLaunchSound,
+  playStepWalkingSound,
+  getVolume,
+  setVolume,
+  isMuted,
+  setMuted,
+  playFunnySound,
+  playGameStartSound,
+  playMyTurnSound,
+  playFireworksSound,
+  playDrawSound,
+  playLobbyMusic,
+  stopLobbyMusic,
+  getSoundConfig,
+  setSoundConfig,
+  playHeartbeatSound,
+  playTimingSound,
+  preloadAllSounds,
+} from "../services/audio";
+import {
+  Users,
+  Crown,
+  RotateCcw,
+  Play,
+  Flame,
+  Copy,
+  Check,
+  Link,
+  LogOut,
+  Hash,
+  Trophy,
+  AlertTriangle,
+  UserPlus,
+  Bell,
+  Gift,
+  Volume2,
+  VolumeX,
+  ArrowLeftRight,
+  Settings as SettingsIcon,
+  ShieldAlert,
+  X,
+  Smile,
+  MessageSquare,
+  Bot,
+  HelpCircle,
+  Info,
+  Clock,
+  Sparkles,
+  WifiOff,
+  Wifi,
+} from "lucide-react";
+
+import crySticker from "../assets/sticker/cry.png";
+import laughSticker from "../assets/sticker/laugh.png";
+import coolSticker from "../assets/sticker/cool.png";
+import shockSticker from "../assets/sticker/shock.png";
+import angrySticker from "../assets/sticker/angry.png";
+import splatSticker from "../assets/sticker/splat.png";
+import chickenSticker from "../assets/sticker/chicken.png";
+import honkSticker from "../assets/sticker/honk.png";
+
+const STICKER_IMGS: Record<string, string> = {
+  cry: crySticker,
+  laugh: laughSticker,
+  cool: coolSticker,
+  shock: shockSticker,
+  angry: angrySticker,
+  splat: splatSticker,
+  chicken: chickenSticker,
+  honk: honkSticker,
+};
+
+const EMOJI_LIST = [
+  { stickerId: "laugh", emoji: "🤣", label: "LOL" },
+  { stickerId: "angry", emoji: "🤬", label: "MAD" },
+  { stickerId: "cry", emoji: "😭", label: "SAD" },
+  { stickerId: "shock", emoji: "😲", label: "OMG" },
+  { stickerId: "cool", emoji: "😎", label: "COOL" },
+  { stickerId: "honk", emoji: "🤡", label: "HONK" },
+  { stickerId: "splat", emoji: "💥", label: "FART" },
+  { stickerId: "chicken", emoji: "🐔", label: "CLUCK" },
+];
+
+const WifiSignalIcon = ({ strength }: { strength: 1 | 2 | 3 | 4 }) => {
+  const colors = {
+    4: '#22c55e', // green
+    3: '#eab308', // yellow
+    2: '#f97316', // orange
+    1: '#ef4444', // red
+  };
+  const color = colors[strength] || '#22c55e';
+  
+  return (
+    <svg className="w-3.5 h-3.5" viewBox="0 0 16 16" fill="currentColor">
+      <rect x="1" y="11" width="2.5" height="3" rx="0.5" fill={strength >= 1 ? color : '#334155'} />
+      <rect x="5" y="8" width="2.5" height="6" rx="0.5" fill={strength >= 2 ? color : '#334155'} />
+      <rect x="9" y="5" width="2.5" height="9" rx="0.5" fill={strength >= 3 ? color : '#334155'} />
+      <rect x="13" y="2" width="2.5" height="12" rx="0.5" fill={strength >= 4 ? color : '#334155'} />
+    </svg>
+  );
+};
+
+const BADGE_CENTERS = {
+  green: { x: "10%", y: "-5%" },
+  yellow: { x: "90%", y: "-5%" },
+  red: { x: "10%", y: "105%" },
+  blue: { x: "90%", y: "105%" },
+};
+
+import { useMainGameLogic } from '../hooks/useMainGameLogic';
+import { BadgeSvg } from '../components/common/Core/BadgeSvg';
+import { getSeatingMap, getBadgeCenters } from '../utils/perspective';
+
+export default function MainGame() {
+  const logic = useMainGameLogic();
+  const [showChangeGamePanel, setShowChangeGamePanel] = useState(false);
+  const [pingMs, setPingMs] = useState<number>(0);
+
+  useEffect(() => {
+    let isMounted = true;
+    const ping = async () => {
+      try {
+        const start = Date.now();
+        await fetch('/api/health', { method: 'HEAD', cache: 'no-store' });
+        const end = Date.now();
+        if (isMounted) {
+          setPingMs(Math.max(1, end - start));
+        }
+      } catch (e) {
+        if (isMounted) setPingMs(999);
+      }
+    };
+
+    ping();
+    const interval = setInterval(ping, 30000);
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+    };
+  }, []);
+
+  const formatCoinsLocal = (coins: number): string => {
+    if (coins === undefined || coins === null || isNaN(coins)) return "0";
+    if (coins < 1000) return coins.toString();
+    const format = (num: number, divisor: number, suffix: string) => {
+      const val = num / divisor;
+      const formatted = val % 1 === 0 ? val.toFixed(0) : val.toFixed(1);
+      return `${formatted}${suffix}`;
+    };
+    if (coins >= 1_000_000_000_000) return format(coins, 1_000_000_000_000, "T");
+    if (coins >= 1_000_000_000) return format(coins, 1_000_000_000, "B");
+    if (coins >= 1_000_000) return format(coins, 1_000_000, "M");
+    if (coins >= 100000) return format(coins, 1000, "K");
+    if (coins >= 1000) return format(coins, 1000, "k");
+    return coins.toString();
+  };
+
+  const getPlayerProgress = (color: Color): string | null => {
+    if (!gameState || !gameState.gameType) return null;
+    
+    const player = gameState.players?.[color];
+    if (!player) return null;
+
+    switch (gameState.gameType) {
+      case 'memory': {
+        const score = gameState.memoryScores?.[color] ?? 0;
+        return `${score}`;
+      }
+      case 'find': {
+        const score = gameState.findScores?.[color] ?? 0;
+        const activeColors = Object.keys(gameState.players || {}).filter(c => gameState.players?.[c as Color] !== null) as Color[];
+        let targetScore = 20;
+        if (activeColors.length === 2) targetScore = 20;
+        else if (activeColors.length === 3) targetScore = 15;
+        else if (activeColors.length === 4) targetScore = 10;
+        return `${score}/${targetScore}`;
+      }
+      case 'dots': {
+        const score = gameState.dotsScores?.[color] ?? 0;
+        return `${score}`;
+      }
+      case 'bingo': {
+        const score = gameState.bingoScores?.[color] ?? 0;
+        return `${score}/5`;
+      }
+      case 'checkers': {
+        const checkersActiveColors = (['red', 'green', 'yellow', 'blue'] as Color[]).filter(c => gameState.players[c] !== null);
+        const checkersOpponentColor = checkersActiveColors.find(c => c !== color);
+        let checkersCaptured = 0;
+        if (checkersOpponentColor) {
+          const oppRemaining = gameState.checkersBoard?.filter(p => p?.startsWith(checkersOpponentColor + '_')).length ?? 0;
+          checkersCaptured = Math.max(0, 12 - oppRemaining);
+        }
+        return `${checkersCaptured}`;
+      }
+      case 'chess': {
+        const chessActiveColors = (['red', 'green', 'yellow', 'blue'] as Color[]).filter(c => gameState.players[c] !== null);
+        const chessBottomColor = chessActiveColors[0] || 'red';
+        const chessTopColor = chessActiveColors[1] || 'blue';
+        const myChessColor = color === chessBottomColor ? 'white' : (color === chessTopColor ? 'black' : null);
+        let chessCaptured = 0;
+        if (myChessColor) {
+          const oppChessColor = myChessColor === 'white' ? 'black' : 'white';
+          const chessBoard = getChessBoardFromFen(gameState.chessFen || 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
+          const oppRemaining = chessBoard.filter(p => p?.startsWith(oppChessColor + '_')).length;
+          chessCaptured = Math.max(0, 16 - oppRemaining);
+        }
+        return `${chessCaptured}`;
+      }
+      case 'connect4': {
+        const count = gameState.connect4Board?.filter(c => c === color).length ?? 0;
+        return `${count}`;
+      }
+      case 'xox': {
+        const count = gameState.xoxBoard?.filter(c => c === color).length ?? 0;
+        return `${count}`;
+      }
+      case 'gomoku': {
+        const count = gameState.gomokuBoard?.filter(c => c === color).length ?? 0;
+        return `${count}`;
+      }
+      case 'go': {
+        const score = gameState.goCaptures?.[color] ?? 0;
+        return `${score}`;
+      }
+      case 'word': {
+        const score = gameState.wordScores?.[color] ?? 0;
+        const activeColors = Object.keys(gameState.players || {}).filter(c => gameState.players?.[c as Color] !== null) as Color[];
+        let targetScore = 5;
+        if (activeColors.length === 2) targetScore = 15;
+        else if (activeColors.length === 3) targetScore = 10;
+        else if (activeColors.length === 4) targetScore = 5;
+        else if (activeColors.length < 2) targetScore = 15;
+        return `${score}/${targetScore}`;
+      }
+      case 'reversi': {
+        const discsOwned = gameState.reversiBoard?.filter(c => c === color).length ?? 0;
+        return `${discsOwned}`;
+      }
+      case 'snakes': {
+        const tokens = gameState.tokens?.[color];
+        const pos = tokens && tokens.length > 0 ? Math.max(0, tokens[0]) : 0;
+        return `${pos}/100`;
+      }
+      case 'ludo': {
+        const points = gameState.tokens?.[color]?.reduce((acc: number, val: number) => acc + (val > 0 && val <= 56 ? val : 0), 0) ?? 0;
+        return `${points}/224`;
+      }
+      case 'quoridor': {
+        const left = gameState.quoridorWallsLeft?.[color] ?? 10;
+        return `${left}/10`;
+      }
+      case 'sos': {
+        const score = gameState.sosScores?.[color] ?? 0;
+        return `${score}`;
+      }
+      default:
+        return null;
+    }
+  };
+
+  const renderCornerBadge = (color, classes) => {
+    const p = gameState?.players?.[color];
+    if (!p) return null;
+    const isHostPlayer = p.isHost;
+    const isMySelf = Boolean(myColor === color || (p.id && p.id === userId));
+    const isNoTimerGame = ['find', 'word'].includes(gameState?.gameType || '');
+    
+    let isThisPlayerTurn = false;
+    if (gameState?.gameType === 'chess') {
+      const currentChessTurn = getChessTurnColor(gameState.chessFen || 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
+      const activeColors = (['red', 'green', 'yellow', 'blue'] as Color[]).filter(c => gameState.players[c] !== null);
+      const bottomColor = activeColors[0] || 'red';
+      const topColor = activeColors[1] || 'blue';
+      isThisPlayerTurn = (currentChessTurn === 'w') ? (color === bottomColor) : (color === topColor);
+    } else {
+      isThisPlayerTurn = gameState?.turn === color;
+    }
+    const isLeftSide = seatingMap.topLeft === color || seatingMap.bottomLeft === color;
+    const isOfflinePlayer = Boolean(p.isLeft && !gameState?.isOffline);
+    const reconnectSec = p.leftAt ? Math.max(0, 60 - Math.floor((nowTime - p.leftAt) / 1000)) : 60;
+
+    return (
+      <div className={classes + ` z-10 transition-all duration-500 ${
+        isThisPlayerTurn 
+          ? "drop-shadow-[0_0_15px_rgba(255,255,255,0.4)]" 
+          : "scale-90 opacity-40 hover:opacity-100 hover:scale-95 duration-200 grayscale-[70%]"
+      }`}>
+        <div className={`flex ${isLeftSide ? 'flex-row' : 'flex-row-reverse'} items-center gap-1.5`}>
+          {/* MAIN PROFILE SQUARE */}
+          <div 
+            onClick={() => {
+              setClickedProfile(p);
+              setShowProfileModal(true);
+            }}
+            className={`relative w-20 h-20 xs:w-24 xs:h-24 sm:w-28 sm:h-28 rounded-lg bg-gradient-to-b from-slate-800 to-slate-950 border-[3px] shadow-[0_0_15px_rgba(0,0,0,0.8)] flex flex-col items-center justify-center cursor-pointer group overflow-visible ${
+               isThisPlayerTurn 
+                 ? (color === 'red' ? 'border-red-400 ring-4 ring-red-400 shadow-[0_0_35px_rgba(248,113,113,1)]' 
+                    : color === 'blue' ? 'border-blue-400 ring-4 ring-blue-400 shadow-[0_0_35px_rgba(96,165,250,1)]' 
+                    : color === 'green' ? 'border-green-400 ring-4 ring-green-400 shadow-[0_0_35px_rgba(74,222,128,1)]' 
+                    : 'border-yellow-300 ring-4 ring-yellow-300 shadow-[0_0_35px_rgba(253,224,71,1)]') 
+                 : (color === 'red' ? 'border-red-900/60' : color === 'blue' ? 'border-blue-900/60' : color === 'green' ? 'border-green-900/60' : 'border-yellow-700/60')
+            }`}
+            style={{
+               backgroundImage: 'radial-gradient(circle at center, rgba(30,41,59,0.8) 0%, rgba(15,23,42,0.95) 100%), repeating-linear-gradient(45deg, rgba(255,255,255,0.02) 0px, rgba(255,255,255,0.02) 2px, transparent 2px, transparent 8px)'
+            }}
+          >
+            {/* Glowing Hexagonal Background Pattern (CSS based SVG) */}
+            <div className="absolute inset-0 overflow-hidden rounded-md pointer-events-none opacity-20">
+               <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPSc0MCcgaGVpZ2h0PSc0MCc+PHBhdGggZD0nTTIwIDBMNDAgMTBWMzBMMjAgNDBMMCAzMFYxMEwyMCAweicgZmlsbD0nbm9uZScgc3Ryb2tlPScjZmZmJyBzdHJva2Utd2lkdGg9JzEnIG9wYWNpdHk9JzAuNScvPjwvc3ZnPg==')] bg-[length:24px_24px] opacity-40 mix-blend-overlay"></div>
+            </div>
+            
+            {/* Inner metallic gold frame accent */}
+            <div className="absolute inset-1 border border-yellow-500/30 rounded shadow-inner pointer-events-none z-0" />
+
+            {/* Top-Left: Level Hexagon Badge */}
+            <div className="absolute -top-3 -left-3 z-30">
+              <div className="relative flex items-center justify-center w-8 h-8 xs:w-9 xs:h-9">
+                <svg viewBox="0 0 100 100" className="absolute inset-0 w-full h-full drop-shadow-[0_0_8px_rgba(59,130,246,0.8)]">
+                   <polygon points="50 5, 95 25, 95 75, 50 95, 5 75, 5 25" fill="#1e293b" stroke="#eab308" strokeWidth="6" />
+                   <polygon points="50 12, 85 30, 85 70, 50 88, 15 70, 15 30" fill="#0f172a" stroke="#3b82f6" strokeWidth="2" />
+                </svg>
+                <span className="relative z-10 text-white font-black text-[10px] xs:text-xs font-mono tracking-tighter drop-shadow-[0_2px_2px_rgba(0,0,0,1)] text-yellow-400">
+                  {getPlayerLevel(p.exp ?? 0).level}
+                </span>
+              </div>
+            </div>
+
+            {/* Bot Tag & Host Removal Control */}
+            {(p.isBot || p.id?.startsWith('bot_')) && (
+              <div className="absolute top-1 right-1 z-30 flex items-center gap-1">
+                <span className="bg-purple-600/90 text-white font-black text-[8px] px-1.5 py-0.5 rounded shadow border border-purple-400 uppercase tracking-widest">
+                  BOT
+                </span>
+                {gameState.status === 'waiting' && isHost && (
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleRemoveBot(color);
+                    }}
+                    className="w-4 h-4 rounded-full bg-rose-600 hover:bg-rose-500 text-white font-black text-[9px] flex items-center justify-center cursor-pointer shadow hover:scale-110 active:scale-95 transition"
+                    title="Remove Bot"
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+            )}
+
+
+
+            {/* Active Turn: Countdown Badge and Progress Bar */}
+            {isThisPlayerTurn && !gameState?.winner && !isNoTimerGame && (
+              <>
+                {/* Progress bar inside the bottom edge of the profile square */}
+                <div className="absolute bottom-0 left-0 right-0 h-1.5 bg-slate-950/80 overflow-hidden z-20">
+                  <div
+                    className={`h-full transition-all duration-1000 ${
+                      timeLeft <= 5 ? 'bg-gradient-to-r from-red-600 to-rose-500 animate-pulse' : timeLeft <= 10 ? 'bg-gradient-to-r from-amber-500 to-yellow-400' : 'bg-gradient-to-r from-emerald-500 to-teal-400'
+                    }`}
+                    style={{ width: `${Math.max(0, Math.min(100, (timeLeft / 20) * 100))}%` }}
+                  />
+                </div>
+                
+                {/* Countdown timer badge on top right */}
+                <div className="absolute -top-3 -right-3 z-30">
+                  <div className={`flex items-center justify-center w-8 h-8 xs:w-9 xs:h-9 rounded-full border-2 bg-slate-900 shadow-[0_0_10px_rgba(0,0,0,0.8)] ${
+                    timeLeft <= 5 ? 'border-red-500 text-red-400 animate-pulse' : timeLeft <= 10 ? 'border-amber-500 text-amber-400' : 'border-emerald-500 text-emerald-400'
+                  }`}>
+                    <span className="font-mono font-black text-[10px] xs:text-[11px]">{Math.max(0, timeLeft)}s</span>
+                  </div>
+                </div>
+              </>
+            )}
+
+            {/* Central Avatar filling the square container */}
+            <div className="absolute inset-0 z-10 rounded-sm overflow-hidden bg-slate-900 flex items-center justify-center">
+              {p.photoURL ? (
+                <img src={p.photoURL} alt={p.name} className={`w-full h-full object-cover ${isThisPlayerTurn ? 'animate-[pulse_2s_infinite]' : ''}`} referrerPolicy="no-referrer" />
+              ) : (
+                <span className={`w-full h-full flex items-center justify-center text-2xl xs:text-3xl font-black text-slate-400 uppercase ${isThisPlayerTurn ? 'animate-[pulse_2s_infinite]' : ''}`}>
+                  {p.name?.slice(0, 2)}
+                </span>
+              )}
+              {/* Dark overlay at bottom for name readability */}
+              <div className="absolute bottom-0 left-0 right-0 h-1/3 bg-gradient-to-t from-black/80 to-transparent pointer-events-none"></div>
+
+              {/* Offline Indicator Overlay */}
+              {isOfflinePlayer && (
+                <div className="absolute inset-0 z-[12] bg-black/60 flex flex-col items-center justify-center backdrop-blur-[2px] animate-fade-in">
+                  <div className="bg-red-600/90 text-white text-[9px] font-black px-2 py-0.5 rounded shadow-lg animate-pulse uppercase tracking-widest border border-red-400/50">
+                    OFFLINE
+                  </div>
+                  <span className="text-white font-mono text-[8px] font-bold mt-1 shadow-black">
+                    {reconnectSec}s
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* Inside Bottom-Right: Player Rank Badge */}
+            {(() => {
+              const activeBadge = getActivePlayerBadge(p.gamesPlayed ?? 0, (p as any).selectedBadgeKey);
+              if (!activeBadge) return null;
+              return (
+                <div className="absolute bottom-1 right-1 z-30 drop-shadow-[0_0_8px_rgba(234,179,8,0.6)]" title={activeBadge.label}>
+                   <img src={activeBadge.icon} alt={activeBadge.label} className="w-5 h-5 xs:w-6 xs:h-6 object-contain drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]" />
+                </div>
+              );
+            })()}
+
+            {/* Bottom-Center: Player Name Plate */}
+            <div className="absolute -bottom-3 z-30 w-[110%] flex justify-center">
+               <div className={`px-2 py-0.5 rounded-sm border-t-2 border-b-2 shadow-[0_4px_10px_rgba(0,0,0,0.8)] w-full text-center truncate ${color === 'red' ? 'bg-gradient-to-r from-red-900 via-red-600 to-red-900 border-red-400' : color === 'blue' ? 'bg-gradient-to-r from-blue-900 via-blue-600 to-blue-900 border-blue-400' : color === 'green' ? 'bg-gradient-to-r from-green-900 via-green-600 to-green-900 border-green-400' : 'bg-gradient-to-r from-yellow-900 via-yellow-600 to-yellow-900 border-yellow-400'}`}>
+                 <span className="text-[9px] xs:text-[10px] sm:text-[11px] font-black text-white uppercase tracking-wider drop-shadow-md truncate block w-full">
+                   {p.countryFlag && <span className="mr-1">{p.countryFlag}</span>}{p.name?.substring(0, 6)} {isMySelf && "(You)"}
+                 </span>
+               </div>
+            </div>
+          </div>
+
+          {/* SIDE PANEL: Ping, Data, Reaction, Quick Chat (Vertically arranged outside) */}
+          <div className="flex flex-col gap-1 items-center z-20">
+            {/* Ping */}
+            {isMySelf && (
+              <div className="flex flex-col items-center gap-[2px] bg-black/60 border border-slate-700/80 px-1 py-1 rounded shadow backdrop-blur-sm" title={`Ping: ${pingMs || '--'}ms`}>
+                <div className="flex items-end gap-[1px] h-2.5">
+                  <div className={`w-[2px] h-1.5 ${pingMs < 150 ? 'bg-green-500' : (pingMs < 300 ? 'bg-yellow-500' : 'bg-red-500')}`}></div>
+                  <div className={`w-[2px] h-2 ${pingMs < 150 ? 'bg-green-500' : (pingMs < 300 ? 'bg-yellow-500' : 'bg-slate-700')}`}></div>
+                  <div className={`w-[2px] h-2.5 ${pingMs < 150 ? 'bg-green-500 animate-pulse' : 'bg-slate-700'}`}></div>
+                </div>
+                <span className={`text-[6px] font-mono font-bold leading-none ${pingMs < 150 ? 'text-green-400' : (pingMs < 300 ? 'text-yellow-400' : 'text-red-400')}`}>{pingMs || '--'}ms</span>
+              </div>
+            )}
+
+            {/* Data Readout Panel (Points & Kills) */}
+            {(() => {
+              const prog = getPlayerProgress(color as Color);
+              const showKills = ['ludo', 'snakes'].includes(gameState.gameType || '');
+              if (!prog && !showKills) return null;
+              return (
+                 <div className="bg-black/60 border border-cyan-500/50 rounded shadow-[0_0_8px_rgba(6,182,212,0.4)] px-1 py-1 flex flex-col items-center backdrop-blur-sm">
+                   <span className="text-[5px] text-cyan-400 uppercase font-black leading-none mb-[2px]">Data</span>
+                   {prog && (
+                     <span className="text-[7px] font-mono font-bold text-white tracking-widest drop-shadow-[0_0_2px_rgba(255,255,255,0.8)] leading-none" title="Progress">
+                       {prog}
+                     </span>
+                   )}
+                   {showKills && (
+                     <span className="text-[7px] font-mono font-bold text-rose-400 leading-none mt-[2px]" title="Kills">
+                       ⚔️{p.hasKilled ? "1" : "0"}
+                     </span>
+                   )}
+                 </div>
+              );
+            })()}
+
+            {/* Quick Chat Button (Always available) */}
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                setQuickChatTargetColor(color === myColor ? null : color);
+                setShowQuickChatModal(true);
+              }}
+              className="w-6 h-6 rounded-full bg-slate-800 hover:bg-slate-700 border border-purple-400 flex items-center justify-center cursor-pointer shadow-[0_0_10px_rgba(168,85,247,0.4)] hover:scale-110 active:scale-95 transition-all"
+              title="Quick Chat"
+            >
+              <MessageSquare className="w-3.5 h-3.5 text-purple-300 drop-shadow-[0_0_5px_rgba(192,132,252,0.8)]" />
+            </button>
+
+            {/* Reaction Button (For other players) */}
+            {!isMySelf && (
+              <div className="relative">
+                 <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setActiveReactTargetColor(activeReactTargetColor === color ? null : color);
+                    }}
+                    className="w-6 h-6 rounded-full bg-slate-800 hover:bg-slate-700 border border-indigo-400 flex items-center justify-center cursor-pointer shadow-[0_0_10px_rgba(99,102,241,0.4)] hover:scale-110 active:scale-95 transition-all"
+                    title="Send reaction"
+                  >
+                    <Smile className="w-3.5 h-3.5 text-indigo-300 drop-shadow-[0_0_5px_rgba(165,180,252,0.8)]" />
+                  </button>
+
+                 {/* Emoji Popover */}
+                 {activeReactTargetColor === color && (
+                   <div className={`absolute top-1/2 ${isLeftSide ? 'left-full ml-3' : 'right-full mr-3'} -translate-y-1/2 bg-slate-900/95 rounded-3xl p-4 shadow-[0_10px_40px_rgba(0,0,0,0.8)] grid grid-cols-4 gap-3 z-[60] animate-fade-in w-max`}>
+                     {EMOJI_LIST.map((em) => (
+                       <button
+                         key={em.stickerId}
+                         onClick={(e) => {
+                           e.stopPropagation();
+                           handlePlayReaction(color, em.stickerId, em.emoji);
+                           setActiveReactTargetColor(null);
+                         }}
+                         className="w-14 h-14 xs:w-16 xs:h-16 sm:w-20 sm:h-20 flex items-center justify-center transition-transform cursor-pointer hover:scale-125"
+                         title={em.label}
+                       >
+                         {STICKER_IMGS[em.stickerId] ? (
+                           <img src={STICKER_IMGS[em.stickerId]} alt={em.label} className="w-full h-full object-contain" referrerPolicy="no-referrer" />
+                         ) : (
+                           <span className="text-4xl xs:text-5xl">{em.emoji}</span>
+                         )}
+                       </button>
+                     ))}
+                   </div>
+                 )}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const {
+    lastAttemptedUpdatedAtRef,
+    authEmail,
+    setAuthEmail,
+    isAdmin,
+    userId,
+    setUserId,
+    gameState,
+    setGameState,
+    myColor,
+    setMyColor,
+    activeRoomId,
+    setActiveRoomId,
+    isLoading,
+    setIsLoading,
+    error,
+    setError,
+    copiedCode,
+    setCopiedCode,
+    copiedLink,
+    setCopiedLink,
+    showResultsScreen,
+    setShowResultsScreen,
+    timeLeft,
+    setTimeLeft,
+    dotsLineMode,
+    setDotsLineMode,
+    showLeaveWarning,
+    setShowLeaveWarning,
+    confirmDialog,
+    setConfirmDialog,
+    friends,
+    setFriends,
+    sentInvites,
+    setSentInvites,
+    volumeLevel,
+    setLocalVolumeLevel,
+    muted,
+    setLocalMuted,
+    soundSettings,
+    setLocalSoundSettings,
+    updateSoundConfig,
+    showSettings,
+    setShowSettings,
+    showAdminControls,
+    setShowAdminControls,
+    showGameRules,
+    setShowGameRules,
+    showForceDicePanel,
+    setShowForceDicePanel,
+    clickedProfile,
+    setClickedProfile,
+    showProfileModal,
+    setShowProfileModal,
+    isDrawCooldown,
+    setIsDrawCooldown,
+    showMemoryHints,
+    setShowMemoryHints,
+    isOnline,
+    setIsOnline,
+    selectedDiceSkin,
+    setSelectedDiceSkin,
+    activeReactTargetColor,
+    setActiveReactTargetColor,
+    isDiceSpinning,
+    setIsDiceSpinning,
+    lastProcessedUpdatedAtRef,
+    pageTheme,
+    setPageTheme,
+    globalSettings,
+    setGlobalSettings,
+    lastDiceValues,
+    setLastDiceValues,
+    lastReactionTimesRef,
+    notifications,
+    setNotifications,
+    showNotificationsDropdown,
+    setShowNotificationsDropdown,
+    prevGameStateRef,
+    handleStartOfflineGame,
+    handleOfflineRollDice,
+    handleOfflinePassTurn,
+    handleOfflineRestart,
+    handleCreateRoom,
+    handleJoinRoom,
+    handleStartGame,
+    handleChangeGameType,
+    handleToggleBusy,
+    handleAdminTogglePause,
+    handleTogglePause,
+    handleRollDice,
+    handleDrawRequest,
+    handleAcceptDraw,
+    handleDeclineDraw,
+    handleMoveToken,
+    handleRestart,
+    handleRequestSwap,
+    handleAcceptSwap,
+    handleRejectSwap,
+    handleLeaveRoom,
+    handleLeaveClick,
+    handleCopyCodeOnly,
+    handleCopyLink,
+    handlePlayReaction,
+    getActivePlayersList,
+    isMyTurn,
+    isHost,
+    activePlayers,
+    triggerAutoRollAndMove,
+    triggerAutoMove,
+    triggerAutoPassNonDiceGame,
+    handleOfflineAutoPlay,
+    prevTurnRef,
+    prevRolledRef,
+    renderAdminMemoryPeek,
+    handleCheckersMove,
+    handleChessMove,
+    handleXoxMove,
+    handleConnect4Move,
+    handleReversiMove,
+    handleGomokuMove,
+    handleMemoryMove,
+    handleDotsMove,
+    handleBingoMove,
+    handleFindMove,
+    handleGoMove,
+    handleGoPass,
+    handleWordMove,
+    handleQuoridorMove,
+    handleSOSMove,
+    activeToasts,
+    setActiveToasts,
+    handleAcceptInvite,
+    handleRejectInvite,
+    handleAddBot,
+    handleRemoveBot,
+    handleSendQuickChat,
+  } = logic;
+
+  const localPerspectiveColor = gameState?.isOffline ? null : myColor;
+  const seatingMap = getSeatingMap(localPerspectiveColor);
+  const badgeCenters = getBadgeCenters(localPerspectiveColor);
+
+  const [quoridorActionMode, setQuoridorActionMode] = useState<'move' | 'wall_h' | 'wall_v'>('move');
+  const [sosSelectedLetter, setSosSelectedLetter] = useState<'S' | 'O'>('S');
+  const [nowTime, setNowTime] = useState<number>(Date.now());
+  const [showQuickChatModal, setShowQuickChatModal] = useState<boolean>(false);
+  const [quickChatTargetColor, setQuickChatTargetColor] = useState<Color | null>(null);
+  const [activeFlyingChat, setActiveFlyingChat] = useState<{
+    text: string;
+    senderColor: Color;
+    targetColor?: Color | null;
+    id: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (gameState?.quickChat && gameState.quickChat.text) {
+      const qc = gameState.quickChat;
+      setActiveFlyingChat({
+        text: qc.text,
+        senderColor: qc.senderColor,
+        targetColor: qc.targetColor,
+        id: qc.timestamp || Date.now(),
+      });
+      const timer = setTimeout(() => {
+        setActiveFlyingChat(null);
+      }, 3500);
+      return () => clearTimeout(timer);
+    }
+  }, [gameState?.quickChat?.timestamp, gameState?.quickChat?.text]);
+
+  useEffect(() => {
+    const timer = setInterval(() => setNowTime(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (gameState?.gameType === 'quoridor') {
+      setQuoridorActionMode('move');
+    }
+    if (gameState?.gameType === 'sos') {
+      setSosSelectedLetter('S');
+    }
+  }, [gameState?.turn, gameState?.gameType]);
+
+  if (typeof setShowSettings !== 'function') {
+    console.error("DEBUG: setShowSettings is NOT a function!", setShowSettings);
+    console.error("DEBUG: Object keys of logic:", Object.keys(logic || {}));
+  }
+
+  const handleUpdateGlobalSettings = async (updatedSettings: any) => {
+    try {
+      await adminUpdateGlobalSettings(updatedSettings);
+      setGlobalSettings(updatedSettings);
+      window.dispatchEvent(new Event("globalAdminSettingsChanged"));
+    } catch (err) {
+      console.error("Failed to update global settings from Admin Modal:", err);
+    }
+  };
+
+  const targetControlColor = gameState?.isOffline ? (gameState.turn as Color) : (myColor as Color);
+  const targetPlayer = (gameState?.players && targetControlColor) ? gameState.players[targetControlColor] : null;
+
+  useEffect(() => {
+    // Preload all reaction sticker images to prevent any rendering delays
+    Object.values(STICKER_IMGS).forEach((src) => {
+      if (src) {
+        const img = new Image();
+        img.src = src;
+      }
+    });
+    // Preload all audio assets
+    preloadAllSounds();
+  }, []);
+
+
+  if (!gameState) {
+    return (
+      <Suspense fallback={<LoadingScreen message="Loading NJ Play Lobbies..." minDurationMs={300} />}>
+        <div className="w-full h-full flex flex-col bg-slate-950 font-sans text-slate-100 relative overflow-hidden select-none">
+          
+          {/* GLOBAL SETTINGS MODAL */}
+          {showSettings && (
+            <Settings
+              showSettings={showSettings}
+              muted={muted}
+              setMuted={setMuted}
+              setLocalMuted={setLocalMuted}
+              volumeLevel={volumeLevel}
+              setVolume={setVolume}
+              setLocalVolumeLevel={setLocalVolumeLevel}
+              soundSettings={soundSettings}
+              updateSoundConfig={updateSoundConfig}
+              userId={userId}
+              onClose={() => setShowSettings(false)}
+              onLogout={async () => {
+                setShowSettings(false);
+                try {
+                  safeStorage.setItem('ludo_explicit_logout', 'true');
+                  safeStorage.removeItem('ludo_custom_auth_uid');
+                  safeStorage.removeItem('ludo_custom_auth_username');
+                  safeStorage.removeItem('ludo_custom_auth_email');
+                  await logoutUser();
+                  window.location.reload();
+                } catch (err) {
+                  console.error("Logout failed:", err);
+                }
+              }}
+            />
+          )}
+
+          <Lobbies
+            onCreateRoom={handleCreateRoom}
+            onJoinRoom={handleJoinRoom}
+            onStartOfflineGame={handleStartOfflineGame}
+            isLoading={isLoading}
+            error={error}
+            pageTheme={pageTheme}
+            globalSettings={globalSettings}
+            onOpenSettings={() => setShowSettings(true)}
+          />
+        </div>
+      </Suspense>
+    );
+  }
+
+  return (
+    <Suspense fallback={<LoadingScreen message="Loading Game Board..." minDurationMs={800} />}>
+      <div className="min-h-screen bg-transparent text-slate-100 flex flex-col justify-start pt-2 sm:pt-4 items-center gap-4 sm:gap-6 p-2 sm:p-6 lg:p-8 select-none font-sans relative overflow-x-hidden">
+      <AnimatedBackground theme="game" pageTheme={pageTheme} />
+
+      {/* Leave Warning Modal */}
+      <AnimatePresence>
+        {showLeaveWarning && (
+          <motion.div
+            initial={{ scale: 0.9, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            exit={{ scale: 0.9, opacity: 0 }}
+            className="fixed z-[17000] inset-0 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md"
+          >
+            <div className="w-full max-w-sm bg-slate-900 rounded-3xl border border-red-500/35 p-6 text-center shadow-2xl relative select-none">
+              <div className="w-12 h-12 rounded-full bg-red-500/10 text-red-400 flex items-center justify-center mx-auto mb-3">
+                <AlertTriangle className="w-6 h-6 animate-pulse" />
+              </div>
+              <h2 className="text-xl font-black text-rose-500 uppercase tracking-wide">
+                Leave Room?
+              </h2>
+              <p className="text-xs text-slate-300 mt-2 font-medium">
+                Are you sure you want to leave? If a match is in progress, leaving will disrupt the game for other players.
+              </p>
+
+              <div className="mt-6 flex gap-3">
+                <button
+                  onClick={() => {
+                    setShowLeaveWarning(false);
+                    handleLeaveRoom();
+                  }}
+                  className="flex-grow py-3 bg-red-600 hover:bg-red-500 text-white font-bold rounded-2xl cursor-pointer active:scale-95 transition-all outline-none"
+                >
+                  Yes, Leave
+                </button>
+                <button
+                  onClick={() => setShowLeaveWarning(false)}
+                  className="flex-grow py-3 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded-2xl border border-slate-700 cursor-pointer active:scale-95 transition-all"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Header Top Bar for Play and Lobby states */}
+      {gameState && (
+        <header className="w-full max-w-[1750px] mx-auto px-2 sm:px-6 mb-2 select-none relative z-[300] animate-fade-in animate-duration-300">
+          <div className="flex flex-row gap-1.5 sm:gap-2 w-full justify-between items-center bg-transparent py-1">
+            {/* Room info (left side on mobile/all, or desktop near right side) */}
+            {!gameState.isOffline && (
+              <div className="flex items-center gap-1 sm:gap-1.5 bg-slate-900/85 px-1.5 py-1 sm:px-2.5 sm:py-1.5 rounded-xl border border-slate-800 shrink-0">
+                <span className="text-[8px] xs:text-[9px] sm:text-[11px] uppercase font-black tracking-widest text-slate-400">
+                  Room:
+                </span>
+                <span className="text-[10px] xs:text-xs font-mono font-black text-amber-500 uppercase tracking-widest">
+                  {gameState.inviteCode || gameState.roomId}
+                </span>
+                <button
+                  onClick={handleCopyCodeOnly}
+                  className={`p-0.5 sm:p-1 rounded-lg transition-all hover:scale-105 active:scale-95 cursor-pointer flex items-center justify-center ${copiedCode ? "text-green-400 bg-green-500/10" : "text-slate-400 hover:text-indigo-400"}`}
+                  title="Copy Invite Code"
+                >
+                  {copiedCode ? (
+                    <Check className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5" />
+                  ) : (
+                    <Copy className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5" />
+                  )}
+                </button>
+              </div>
+            )}
+
+            {/* Right side: Utilities */}
+            <div className="flex items-center gap-1.5 sm:gap-2 ml-auto">
+              <button
+                onClick={() => {
+                  handleLeaveClick();
+                }}
+                className="text-[9px] xs:text-[10px] sm:text-xs font-black text-rose-500 hover:text-rose-455 bg-rose-500/10 hover:bg-rose-500/15 px-1.5 py-1 sm:px-3 sm:py-1.5 xl:px-4 xl:py-2 rounded-xl border border-rose-500/15 shadow-sm cursor-pointer transition-all active:scale-95 flex items-center gap-1 uppercase tracking-wider shrink-0"
+              >
+                <LogOut className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5" />
+                <span className="hidden xs:inline">
+                  {gameState.status === "waiting"
+                    ? "Leave Lobby"
+                    : "Leave Match"}
+                </span>
+                <span className="xs:hidden">Leave</span>
+              </button>
+
+              {isAdmin && gameState && (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setShowAdminControls(true);
+                  }}
+                  className="text-[9px] xs:text-[10px] sm:text-xs font-black px-1.5 py-1 sm:px-3 sm:py-1.5 xl:px-4 xl:py-2 rounded-xl border border-rose-500/50 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 transition-all cursor-pointer shadow-sm flex items-center gap-1 uppercase tracking-wider shrink-0"
+                >
+                  <ShieldAlert className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5" />
+                  <span>Admin</span>
+                </button>
+              )}
+
+              <button
+                onClick={() => {
+                  setShowSettings(!showSettings);
+                  setActiveReactTargetColor(null);
+                }}
+                className={`text-[9px] xs:text-[10px] sm:text-xs font-black px-1.5 py-1 sm:px-3 sm:py-1.5 xl:px-4 xl:py-2 rounded-xl border transition-all cursor-pointer shadow-sm flex items-center gap-1 uppercase tracking-wider shrink-0 ${
+                  showSettings
+                    ? "text-indigo-300 border-indigo-500/50 bg-indigo-950/60"
+                    : "text-slate-350 border-slate-700 bg-slate-800 hover:border-slate-600 hover:bg-slate-755"
+                }`}
+              >
+                <SettingsIcon
+                  className={`w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 ${showSettings ? "animate-spin" : ""}`}
+                  style={{ animationDuration: "4s" }}
+                />
+                <span className="hidden xs:inline">Settings</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  setShowGameRules(true);
+                  setActiveReactTargetColor(null);
+                }}
+                className={`text-[9px] xs:text-[10px] sm:text-xs font-black px-1.5 py-1 sm:px-3 sm:py-1.5 xl:px-4 xl:py-2 rounded-xl border transition-all cursor-pointer shadow-sm flex items-center gap-1 uppercase tracking-wider shrink-0 ${
+                  showGameRules
+                    ? "text-teal-300 border-teal-500/50 bg-teal-950/60"
+                    : "text-slate-350 border-slate-700 bg-slate-800 hover:border-slate-600 hover:bg-slate-755"
+                }`}
+              >
+                <Info className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 text-teal-400" />
+                <span className="hidden xs:inline">Rules (i)</span>
+                <span className="xs:hidden">i</span>
+              </button>
+            </div>
+          </div>
+        </header>
+      )}
+
+      {/* Network Connection Loss Warning Overlay */}
+      <AnimatePresence>
+        {!isOnline && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[10000] bg-slate-950/85 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center"
+          >
+            <motion.div
+              initial={{ scale: 0.9, y: 15 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.9, y: 15 }}
+              className="bg-slate-900 border border-red-500/30 p-8 rounded-[32px] max-w-sm w-full flex flex-col items-center gap-4 shadow-2xl relative overflow-hidden"
+            >
+              <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-red-500 via-rose-500 to-amber-500 animate-pulse" />
+              <div className="w-16 h-16 rounded-full bg-red-500/10 border border-red-500/20 flex items-center justify-center text-red-500 text-3xl animate-bounce">
+                📡
+              </div>
+              <h2 className="text-lg font-black uppercase tracking-wider text-red-400">
+                Connection Lost
+              </h2>
+              <p className="text-sm text-slate-350 font-bold leading-normal">
+                reconnect please check internet connection
+              </p>
+              <p className="text-[10px] text-slate-500 uppercase tracking-widest font-mono font-black mt-1">
+                Attempting to reconnect...
+              </p>
+              <div className="flex items-center gap-2 mt-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping" />
+                <span className="text-[9px] font-bold uppercase tracking-widest text-red-300 font-mono">
+                  Offline Mode
+                </span>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Real-time Global Error Banner / Quota Warning Notification */}
+      <AnimatePresence>
+        {error && (
+          <motion.div
+            initial={{ opacity: 0, y: -50, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -20, scale: 0.95 }}
+            className="fixed top-4 md:top-6 left-1/2 -translate-x-1/2 z-[9999] flex justify-center pointer-events-none px-4 w-full max-w-xl"
+          >
+            <div className="bg-slate-950/95 backdrop-blur-md border border-rose-500/60 p-4 rounded-2xl shadow-2xl flex items-start gap-3 w-full pointer-events-auto justify-between animate-in slide-in-from-top-4 duration-300">
+              <div className="flex items-start gap-3">
+                <div className="p-2 bg-rose-500/10 rounded-xl border border-rose-500/20 text-rose-400 shrink-0">
+                  <AlertTriangle className="w-5 h-5 animate-pulse" />
+                </div>
+                <div className="flex flex-col gap-1 min-w-0">
+                  <span className="text-xs font-black uppercase tracking-wider text-rose-400 text-left">
+                    Connection Alert
+                  </span>
+                  <p className="text-xs text-slate-300 font-medium leading-relaxed text-left break-words">
+                    {error}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setError(null)}
+                className="p-1 text-slate-500 hover:text-slate-300 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer shrink-0 ml-2"
+                title="Dismiss"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Real-time Color Swap Notification Dialog */}
+      {gameState?.status === "waiting" &&
+        gameState.colorSwapRequest &&
+        (() => {
+          const req = gameState.colorSwapRequest;
+          const isFromMe = req.fromColor === myColor;
+          const isToMe = req.toColor === myColor;
+
+          if (isToMe) {
+            return (
+              <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+                <div className="bg-slate-900 border-2 border-indigo-500 rounded-3xl p-6 shadow-2xl max-w-sm w-full animate-in fade-in zoom-in-95 duration-200">
+                  <div className="flex items-center gap-3 mb-4">
+                    <div className="p-3 bg-indigo-500/10 rounded-2xl border border-indigo-500/20 text-indigo-400">
+                      <ArrowLeftRight className="w-6 h-6 animate-pulse" />
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-black uppercase tracking-widest text-indigo-400">
+                        Color Swap Request
+                      </h4>
+                      <p className="text-xs text-slate-400">
+                        Lobby Interactive Session
+                      </p>
+                    </div>
+                  </div>
+
+                  <p className="text-sm text-slate-200 leading-relaxed mb-6 font-medium">
+                    <strong className="text-white">{req.fromName}</strong>{" "}
+                    (playing as{" "}
+                    <span className="capitalize font-bold text-indigo-300">
+                      {req.fromColor}
+                    </span>
+                    ) requests to swap colors with you (you are playing as{" "}
+                    <span className="capitalize font-bold text-indigo-300">
+                      {req.toColor}
+                    </span>
+                    ). Do you accept?
+                  </p>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <button
+                      onClick={handleRejectSwap}
+                      className="py-3 bg-slate-800 hover:bg-slate-755 border border-slate-700 text-slate-300 rounded-xl font-bold text-xs uppercase cursor-pointer transition-all active:scale-95"
+                    >
+                      Decline
+                    </button>
+                    <button
+                      onClick={handleAcceptSwap}
+                      className="py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl font-bold text-xs uppercase cursor-pointer transition-all shadow-lg active:scale-95"
+                    >
+                      Accept & Swap
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          }
+
+          if (isFromMe) {
+            return (
+              <div className="fixed inset-x-4 top-4 md:top-6 z-50 flex justify-center pointer-events-none">
+                <div className="bg-slate-900/95 backdrop-blur-md border border-indigo-500/50 p-4 rounded-2xl shadow-2xl flex items-center gap-4 max-w-md w-full pointer-events-auto justify-between animate-in slide-in-from-top-4 duration-300">
+                  <div className="flex items-center gap-3">
+                    <div className="w-2.5 h-2.5 rounded-full bg-indigo-500 animate-ping" />
+                    <p className="text-xs text-slate-300 font-medium">
+                      Waiting for{" "}
+                      <strong className="text-white">{req.toName}</strong> to
+                      accept your color swap request...
+                    </p>
+                  </div>
+                  <button
+                    onClick={handleRejectSwap}
+                    className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-400 hover:text-white font-bold uppercase rounded-lg cursor-pointer transition-all border border-slate-700 shrink-0"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            );
+          }
+
+          return null;
+        })()}
+
+      {/* 3-COLUMN DESKTOP WORKSPACE WRAPPER */}
+      <div className="w-full max-w-[1600px] mx-auto flex flex-col lg:flex-row items-center lg:items-stretch justify-center gap-6 xl:gap-8 mt-2 px-1 sm:px-4">
+        {/* LEFT COLUMN: GAME ROOM INFO (Only display during waiting lobby state) */}
+        {gameState.status === "waiting" && (
+          <div className="w-full lg:flex-1 max-w-lg flex flex-col gap-4 animate-fade-in h-full">
+            {/* Holographic Game Code & Stake Intel */}
+            <div className="bg-slate-950/90 backdrop-blur-2xl border border-slate-800/90 rounded-[32px] p-6 sm:p-7 shadow-[0_20px_50px_rgba(0,0,0,0.7)] flex flex-col gap-5 h-full flex-1 relative overflow-hidden">
+              <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-500/10 blur-[100px] rounded-full pointer-events-none" />
+              <div className="absolute bottom-0 left-0 w-64 h-64 bg-amber-500/10 blur-[100px] rounded-full pointer-events-none" />
+
+              <div className="flex items-center justify-between relative z-10">
+                <span className="text-xs text-indigo-300 font-black uppercase tracking-wider flex items-center gap-1.5 bg-indigo-950/60 border border-indigo-500/30 px-3 py-1 rounded-xl shadow-sm">
+                  <Hash className="w-3.5 h-3.5 text-indigo-400" /> {gameState.gameType ? gameState.gameType.toUpperCase() : "LUDO"} ARENA
+                </span>
+                {isHost && (
+                  <button
+                    onClick={() => { playMenuClickSound(); setShowChangeGamePanel(prev => !prev); }}
+                    className="text-[10px] bg-indigo-600 hover:bg-indigo-500 hover:scale-105 border border-indigo-400/50 text-white font-black px-3 py-1.5 rounded-xl transition-all duration-200 flex items-center gap-1.5 cursor-pointer shadow-md shadow-indigo-600/30"
+                  >
+                    <span>⚙️ Switch Game</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Real-time Inline Game Changer Panel */}
+              {isHost && showChangeGamePanel && (
+                <div className="bg-slate-900/95 border border-indigo-500/40 p-4 rounded-2xl space-y-3 animate-fade-in relative z-20 shadow-2xl">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black uppercase text-indigo-300 tracking-wider">
+                      Select Game to Switch
+                    </span>
+                    <button
+                      onClick={() => setShowChangeGamePanel(false)}
+                      className="text-[10px] text-slate-400 hover:text-white transition cursor-pointer"
+                    >
+                      Close ✕
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1">
+                    {[
+                      { id: 'ludo', name: 'Ludo Kings', emoji: '🎲' },
+                      { id: 'snakes', name: 'Snakes & Ladders', emoji: '🐍' },
+                      { id: 'chess', name: 'Chess', emoji: '👑' },
+                      { id: 'checkers', name: 'Checkers', emoji: '🏁' },
+                      { id: 'connect4', name: 'Connect 4', emoji: '🔴' },
+                      { id: 'xox', name: 'Tic-Tac-Toe', emoji: '❌' },
+                      { id: 'reversi', name: 'Reversi', emoji: '⚪' },
+                      { id: 'gomoku', name: 'Gomoku', emoji: '⚫' },
+                      { id: 'memory', name: 'Memory Match', emoji: '🃏' },
+                      { id: 'dots', name: 'Dots & Boxes', emoji: '✏️' },
+                      { id: 'bingo', name: 'Bingo', emoji: '🔢' },
+                      { id: 'find', name: 'Find Number', emoji: '🔍' },
+                      { id: 'go', name: 'Go', emoji: '⚪⚫' },
+                      { id: 'word', name: 'Word Finder', emoji: '🔤' },
+                      { id: 'quoridor', name: 'Quoridor', emoji: '🧱' },
+                      { id: 'sos', name: 'SOS Game', emoji: '🆘' },
+                    ].map((g) => (
+                      <button
+                        key={g.id}
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await handleChangeGameType(g.id as any);
+                            setShowChangeGamePanel(false);
+                          } catch (err) {
+                            console.error("Change game error:", err);
+                          }
+                        }}
+                        className={`p-2.5 rounded-xl border flex items-center gap-2 transition duration-200 text-left cursor-pointer text-xs font-bold
+                          ${gameState.gameType === g.id
+                            ? 'bg-indigo-600/30 border-indigo-500 text-indigo-300'
+                            : 'bg-slate-900 border-slate-800 text-slate-300 hover:bg-slate-800 hover:border-slate-700'
+                          }
+                        `}
+                      >
+                        <span className="text-base select-none">{g.emoji}</span>
+                        <span>{g.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* 3D Illuminated Room Code Display */}
+              <div className="flex flex-col gap-3 relative z-10">
+                <div className="relative group">
+                  <div className="absolute -inset-0.5 bg-gradient-to-r from-amber-500 to-yellow-500 rounded-2xl blur opacity-30 group-hover:opacity-60 transition duration-300" />
+                  <div className="relative bg-slate-950 text-amber-400 text-4xl sm:text-5xl font-black py-4 px-4 rounded-2xl tracking-[0.25em] border border-amber-500/40 shadow-[inset_0_0_25px_rgba(245,158,11,0.15)] text-center uppercase font-mono">
+                    {gameState.inviteCode || gameState.roomId}
+                  </div>
+                </div>
+
+                <div className="flex flex-row items-center gap-3 w-full">
+                  <button
+                    onClick={handleCopyCodeOnly}
+                    className={`flex-1 py-3 px-4 rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer border font-black text-xs uppercase tracking-wider active:scale-95 shadow-md
+                      ${copiedCode ? "bg-emerald-600 border-emerald-500 text-white shadow-emerald-600/30" : "bg-slate-900 hover:bg-slate-850 border-slate-800 text-slate-200"}
+                    `}
+                    title="Copy 4-digit code"
+                  >
+                    {copiedCode ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4 text-amber-400" />}
+                    {copiedCode ? "Code Copied!" : "Copy Code"}
+                  </button>
+                  <button
+                    onClick={handleCopyLink}
+                    className={`flex-1 py-3 px-4 rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer border font-black text-xs uppercase tracking-wider active:scale-95 shadow-md
+                      ${copiedLink ? "bg-emerald-600 border-emerald-500 text-white shadow-emerald-600/30" : "bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 border-indigo-400/40 text-white shadow-indigo-600/30"}
+                    `}
+                    title="Copy Invite Link"
+                  >
+                    {copiedLink ? <Check className="w-4 h-4" /> : <Link className="w-4 h-4" />}
+                    {copiedLink ? "Link Copied!" : "Copy Link"}
+                  </button>
+                </div>
+              </div>
+
+              {/* Match Stake & Pool Reward HUD */}
+              {gameState.entryFee !== undefined && gameState.entryFee > 0 && (
+                <div className="bg-slate-900/90 border border-amber-500/30 rounded-2xl p-4 flex flex-col gap-2.5 shadow-inner select-none relative z-10">
+                  <div className="flex items-center justify-between text-xs font-bold text-slate-400">
+                    <span className="flex items-center gap-1.5">
+                      🎟️ Match Entry Fee
+                    </span>
+                    <span className="text-amber-400 font-mono font-black text-xs sm:text-sm flex items-center gap-1">
+                      <NjMoneyIcon className="w-4 h-4 shrink-0" />
+                      <span>{formatCoinsLocal(gameState.entryFee)} NJ</span>
+                    </span>
+                  </div>
+                  <div className="border-t border-slate-800"></div>
+                  <div className="flex items-center justify-between text-xs font-bold text-slate-300">
+                    <span className="flex items-center gap-1.5 text-emerald-400 font-black">
+                      🏆 Total Pool Reward
+                    </span>
+                    <span className="text-emerald-400 font-mono font-black text-sm sm:text-base flex items-center gap-1">
+                      <NjMoneyIcon className="w-4 h-4 shrink-0" />
+                      <span>{formatCoinsLocal(activePlayers.length * gameState.entryFee)} NJ</span>
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* CENTER COLUMN: PLAYERS JOINED (Only display during waiting lobby state) */}
+        {gameState.status === "waiting" && (
+          <div className="w-full lg:flex-1 max-w-lg flex flex-col gap-4 animate-fade-in h-full">
+            {/* 4-Player Arena Pods */}
+            <div className="bg-slate-950/90 backdrop-blur-2xl border border-slate-800/90 rounded-[32px] p-6 sm:p-7 shadow-[0_20px_50px_rgba(0,0,0,0.7)] flex flex-col gap-4 h-full flex-1 relative overflow-hidden">
+              <div className="flex items-center justify-between mb-1">
+                <h3 className="text-xs font-black uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+                  <Users className="w-4 h-4 text-indigo-400" />
+                  <span>Arena Roster ({activePlayers.length}/4)</span>
+                </h3>
+                <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-indigo-950/80 border border-indigo-500/30 text-indigo-300">
+                  {activePlayers.length >= 2 ? '⚡ Ready to Launch' : '⏳ Waiting for 2nd Player'}
+                </span>
+              </div>
+
+              {/* 4 Colored Player Pods */}
+              <div className="space-y-2.5">
+                {(["red", "green", "yellow", "blue"] as Color[]).map((col) => {
+                  const p = gameState.players[col];
+                  const colStyles = {
+                    red: {
+                      bg: "bg-red-950/40 border-red-500/40 text-red-200 shadow-red-950/30",
+                      badge: "bg-red-500 ring-red-400",
+                      glow: "text-red-400",
+                    },
+                    green: {
+                      bg: "bg-emerald-950/40 border-emerald-500/40 text-emerald-200 shadow-emerald-950/30",
+                      badge: "bg-emerald-500 ring-emerald-400",
+                      glow: "text-emerald-400",
+                    },
+                    yellow: {
+                      bg: "bg-amber-950/30 border-amber-500/40 text-amber-200 shadow-amber-950/30",
+                      badge: "bg-amber-500 ring-amber-400",
+                      glow: "text-amber-400",
+                    },
+                    blue: {
+                      bg: "bg-blue-950/40 border-blue-500/40 text-blue-200 shadow-blue-950/30",
+                      badge: "bg-blue-500 ring-blue-400",
+                      glow: "text-blue-400",
+                    },
+                  }[col];
+
+                  const isHostPlayer = p?.isHost;
+                  const isMySelf = p?.id === userId;
+
+                  if (!p) {
+                    return (
+                      <div
+                        key={`col-${col}`}
+                        className="p-3.5 bg-slate-900/40 border border-dashed border-slate-800 rounded-2xl flex items-center justify-between text-slate-500 transition-all hover:border-slate-700 hover:bg-slate-900/60"
+                      >
+                        <span className="text-xs capitalize font-bold flex items-center gap-2.5 text-slate-400">
+                          <span className={`w-3.5 h-3.5 rounded-full ${colStyles.badge} opacity-40`} />
+                          <span>{col} Slot Available</span>
+                        </span>
+                        <span className="text-[10px] uppercase font-black tracking-widest text-slate-500 bg-slate-950 px-2 py-0.5 rounded-lg border border-slate-800">
+                          Open Pod
+                        </span>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div
+                      key={`col-${col}`}
+                      className={`p-3.5 border rounded-2xl flex items-center justify-between transition-all shadow-md ${colStyles.bg}`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className={`w-4 h-4 rounded-full ring-2 ring-white/20 ${colStyles.badge} shadow-sm shrink-0`}
+                        />
+                        <span className="font-extrabold truncate text-xs sm:text-sm flex items-center gap-1.5 capitalize text-white">
+                          {(() => {
+                            const badge = getActivePlayerBadge(p.gamesPlayed ?? 0, (p as any).selectedBadgeKey);
+                            return (
+                              <img
+                                src={badge.icon}
+                                alt={badge.label}
+                                title={badge.label}
+                                className="w-4 h-4 shrink-0 animate-bounce object-contain"
+                              />
+                            );
+                          })()}
+                          <span>{p.name}</span>
+                          {p.countryFlag && (
+                            <span className="text-xs ml-0.5 select-none" title={p.countryName || 'Country'}>
+                              {p.countryFlag}
+                            </span>
+                          )}
+                          {isMySelf && (
+                            <span className="text-[9px] font-black uppercase text-indigo-300 bg-indigo-950/80 border border-indigo-500/30 px-1.5 py-0.5 rounded-md">
+                              YOU
+                            </span>
+                          )}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {gameState.entryFee !== undefined && gameState.entryFee > 0 && (
+                          <span
+                            className="bg-amber-500/15 border border-amber-500/30 text-amber-300 font-mono font-black text-[10px] px-2 py-0.5 rounded-lg flex items-center gap-1 mr-1 shadow-sm"
+                            title={`${p.name} staked ${gameState.entryFee} NJ`}
+                          >
+                            <NjMoneyIcon className="w-3 h-3 shrink-0" />
+                            <span>{gameState.entryFee}</span>
+                          </span>
+                        )}
+
+                        {!isMySelf && myColor && (
+                          <button
+                            onClick={() => handleRequestSwap(col, p.name)}
+                            disabled={!!gameState.colorSwapRequest}
+                            className="px-2 py-1 text-[10px] rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-30 disabled:cursor-not-allowed border border-indigo-400/40 text-white font-black flex items-center gap-1 cursor-pointer transition-all active:scale-95 shadow-sm shrink-0"
+                            title={`Request color exchange with ${p.name}`}
+                          >
+                            <ArrowLeftRight className="w-2.5 h-2.5" /> Swap
+                          </button>
+                        )}
+
+                        {isHost && !isMySelf && (
+                          <>
+                            <button
+                              onClick={() => {
+                                setConfirmDialog({
+                                  isOpen: true,
+                                  title: "Transfer Host",
+                                  message: `Are you sure you want to transfer host privileges to ${p.name}?`,
+                                  onConfirm: () => transferHost(gameState.roomId, col),
+                                });
+                              }}
+                              className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-400 border border-slate-700 shadow-sm transition-all cursor-pointer"
+                              title={`Make ${p.name} the Host`}
+                            >
+                              <Crown className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              onClick={() => {
+                                setConfirmDialog({
+                                  isOpen: true,
+                                  title: "Kick Player",
+                                  message: `Are you sure you want to remove ${p.name} from the room?`,
+                                  onConfirm: () => kickPlayer(gameState.roomId, col),
+                                });
+                              }}
+                              className="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-600 text-rose-400 hover:text-white border border-slate-700 shadow-sm transition-all cursor-pointer"
+                              title={`Kick ${p.name}`}
+                            >
+                              <LogOut className="w-3.5 h-3.5" />
+                            </button>
+                          </>
+                        )}
+
+                        {isHostPlayer && (
+                          <span
+                            className="p-1.5 rounded-lg bg-amber-500/20 text-amber-400 border border-amber-500/40 shadow-sm flex items-center gap-1 text-[10px] font-black uppercase"
+                            title="Host"
+                          >
+                            <Crown className="w-3.5 h-3.5" /> Host
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Host Launch Battle Button */}
+              <div className="mt-4 pt-3 border-t border-slate-800">
+                {isHost ? (
+                  <button
+                    id="btn-host-start"
+                    onClick={handleStartGame}
+                    disabled={activePlayers.length < 2}
+                    className="w-full py-4 bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-600 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black rounded-2xl shadow-xl shadow-emerald-500/25 cursor-pointer transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 text-sm uppercase tracking-wider hover:scale-[1.01] active:scale-[0.99]"
+                  >
+                    <Play className="w-5 h-5 fill-current" />
+                    <span>🚀 Launch Battle Arena ({activePlayers.length}/4 Players)</span>
+                  </button>
+                ) : (
+                  <div className="p-3.5 bg-slate-900 border border-slate-800 text-center rounded-2xl text-xs font-bold text-slate-400 animate-pulse">
+                    ⏳ Waiting for host to launch the match arena...
+                  </div>
+                )}
+                {activePlayers.length < 2 && isHost && (
+                  <p className="text-[10px] text-amber-400 font-bold text-center mt-2">
+                    * Need at least 2 players joined to launch the battle board.
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* MIDDLE SECTION - THE LUDO BOARD & PLAY CONTROLS */}
+        {gameState.status !== "waiting" && (
+          <div className="flex-grow flex flex-col items-center justify-start lg:justify-center gap-6 w-full p-2 sm:p-4 md:p-6 select-none max-w-[1750px] mx-auto animate-fade-in animate-duration-300">
+            {/* LUDO BOARD ROW */}
+            <div className="flex flex-col lg:flex-row items-center justify-center gap-8 lg:gap-16 xl:gap-24 w-full">
+              {/* Victory screen moved to the bottom */}
+
+              {/* Game Info/Rules Modal */}
+              {showGameRules && gameState && (
+                <GameInfoModal
+                  gameType={gameState.gameType}
+                  onClose={() => setShowGameRules(false)}
+                />
+              )}
+
+              {/* Draw Request Popup */}
+              {gameState?.drawOffer && gameState.drawOffer !== myColor && myColor && (
+                <div className="fixed inset-0 z-[18000] flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4 animate-fade-in">
+                  <div className="bg-slate-900 border border-slate-700 rounded-3xl p-6 md:p-8 max-w-sm w-full shadow-2xl flex flex-col items-center text-center">
+                    <div className="w-16 h-16 rounded-full bg-indigo-500/10 text-indigo-400 flex items-center justify-center mb-4 border border-indigo-500/20">
+                      <span className="text-3xl">🤝</span>
+                    </div>
+                    <h3 className="text-xl font-black text-indigo-300 uppercase tracking-widest mb-2">Draw Request</h3>
+                    <p className="text-sm text-slate-300 mb-6 font-medium">Your opponent has offered a draw.</p>
+                    <div className="flex flex-row items-center gap-4 w-full">
+                      <button onClick={handleDeclineDraw} className="flex-1 py-3 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded-xl border border-slate-600 transition-all uppercase text-xs tracking-wider">
+                        Decline
+                      </button>
+                      <button onClick={handleAcceptDraw} className="flex-1 py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl border border-indigo-500 transition-all uppercase text-xs tracking-wider">
+                        Accept Draw
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+
+              {/* The beautiful Ludo 15x15 board */}
+              <div className="flex flex-col items-center justify-center relative flex-shrink-0 animate-fade-in animate-duration-300 mt-14 xs:mt-16 sm:mt-18 md:mt-20 lg:my-24 xl:my-28 mb-14 xs:mb-16 sm:mb-18 md:mb-20 w-full max-w-[82vw] xs:max-w-[80vw] sm:max-w-[85vw] md:max-w-[75vh] lg:max-w-[80vh] xl:max-w-[85vh]">
+                
+                {/* 20 Seconds Turn Timing Header removed to be placed on player profile */}
+
+                <div
+                  className="w-full aspect-square flex flex-col items-center justify-center relative flex-shrink-0"
+                >
+                
+              {(gameState?.adminPaused || (myColor && gameState?.players?.[myColor]?.adminPaused)) && (
+                <div className="absolute inset-0 bg-slate-950/75 backdrop-blur-sm rounded-3xl z-[150] flex flex-col items-center justify-center gap-4 p-6 text-center select-none animate-fade-in">
+                  <motion.div
+                    initial={{ scale: 0.9, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    className="bg-rose-600 text-white font-black px-6 py-3 rounded-full shadow-2xl border-4 border-rose-900/50 flex items-center gap-3 uppercase tracking-widest text-sm sm:text-base"
+                  >
+                    <ShieldAlert className="w-6 h-6 animate-pulse" />
+                    {gameState?.adminPaused ? "Game Paused by Admin" : "You Are Paused by Admin"}
+                  </motion.div>
+                  <p className="text-xs font-bold text-slate-400 max-w-xs uppercase tracking-wider">
+                    All moves and timers are frozen until resumed by the admin.
+                  </p>
+                </div>
+              )}
+
+              {/* 2-Player Reconnect Pause Banner */}
+              {!gameState?.isOffline && (gameState?.isPausedForReconnect || (
+                (Object.values(gameState?.players || {}) as (Player | null)[]).filter(p => p !== null).length === 2 &&
+                (Object.values(gameState?.players || {}) as (Player | null)[]).some(p => p && p.isLeft && !p.forfeited)
+              )) && !gameState?.winner && (
+                <div className="absolute inset-0 bg-slate-950/90 backdrop-blur-md rounded-3xl z-[160] flex flex-col items-center justify-center gap-4 p-6 text-center select-none animate-fade-in border-2 border-amber-500/40 shadow-[0_0_50px_rgba(245,158,11,0.3)]">
+                  {(() => {
+                    const disconnectedPlayer = (Object.values(gameState?.players || {}) as (Player | null)[]).find(p => p && p.isLeft && !p.forfeited);
+                    const remainingSec = disconnectedPlayer?.leftAt ? Math.max(0, 60 - Math.floor((nowTime - disconnectedPlayer.leftAt) / 1000)) : 60;
+                    return (
+                      <>
+                        <motion.div
+                          initial={{ scale: 0.9, opacity: 0 }}
+                          animate={{ scale: 1, opacity: 1 }}
+                          className="bg-amber-600/90 text-white font-black px-6 py-3 rounded-full shadow-2xl border-2 border-amber-300 flex items-center gap-3 uppercase tracking-widest text-xs sm:text-sm"
+                        >
+                          <WifiOff className="w-5 h-5 animate-pulse text-amber-200" />
+                          Waiting for opponent to reconnect ({remainingSec}s)
+                        </motion.div>
+                        <p className="text-xs font-bold text-slate-300 max-w-xs uppercase tracking-wider">
+                          Match is paused. Opponent has 60 seconds to rejoin before forfeiting.
+                        </p>
+                        <div className="w-56 h-2 bg-slate-800 rounded-full overflow-hidden border border-slate-700 shadow-inner">
+                          <div 
+                            className="h-full bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 transition-all duration-1000"
+                            style={{ width: `${(remainingSec / 60) * 100}%` }}
+                          />
+                        </div>
+                      </>
+                    );
+                  })()}
+                </div>
+              )}
+              <Board gameState={gameState}
+                  roomId={activeRoomId || ""}
+                  myColor={myColor}
+                  onMoveToken={handleMoveToken}
+                  onXoxMove={handleXoxMove}
+                  onChessMove={handleChessMove}
+                  onConnect4Move={handleConnect4Move}
+                  onCheckersMove={handleCheckersMove}
+                    onReversiMove={handleReversiMove}
+                    onGomokuMove={handleGomokuMove}
+                    onMemoryMove={handleMemoryMove}
+                    onDotsMove={handleDotsMove}
+                  onBingoMove={handleBingoMove}
+                  onFindMove={handleFindMove}
+                  onGoMove={handleGoMove}
+                  onGoPass={handleGoPass}
+                  onWordFind={handleWordMove}
+                  onQuoridorMove={handleQuoridorMove}
+                  onSOSMove={handleSOSMove}
+                  sosSelectedLetter={sosSelectedLetter}
+                  quoridorActionMode={quoridorActionMode}
+                  setQuoridorActionMode={setQuoridorActionMode}
+                  canMove={isMyTurn}
+                  timeLeft={timeLeft}
+                  showMemoryHints={showMemoryHints}
+                  isDiceSpinning={isDiceSpinning}
+                  dotsLineMode={dotsLineMode}
+                  globalSettings={globalSettings}
+                  isAdmin={isAdmin}
+                />
+                {/* Real-time floating player badges at matching corners with generous legibility gaps */}
+                {gameState.status !== "waiting" && (
+                  <>
+                    {/* Top Left */}
+                    {renderCornerBadge(
+                      seatingMap.topLeft,
+                      "absolute -top-24 sm:-top-28 lg:top-4 xl:top-6 -left-2 sm:-left-4 lg:-left-36 xl:-left-44",
+                    )}
+                    {/* Top Right */}
+                    {renderCornerBadge(
+                      seatingMap.topRight,
+                      "absolute -top-24 sm:-top-28 lg:top-4 xl:top-6 -right-2 sm:-right-4 lg:-right-36 xl:-right-44",
+                    )}
+                    {/* Bottom Left */}
+                    {renderCornerBadge(
+                      seatingMap.bottomLeft,
+                      "absolute -bottom-24 sm:-bottom-28 lg:bottom-4 xl:bottom-6 -left-2 sm:-left-4 lg:-left-36 xl:-left-44",
+                    )}
+                    {/* Bottom Right */}
+                    {renderCornerBadge(
+                      seatingMap.bottomRight,
+                      "absolute -bottom-24 sm:-bottom-28 lg:bottom-4 xl:bottom-6 -right-2 sm:-right-4 lg:-right-36 xl:-right-44",
+                    )}
+                  </>
+                )}
+
+                {/* Real-time Flying Emoji Overlay */}
+                {["green", "yellow", "red", "blue"].map((color) => {
+                  const activeReaction = gameState.reactions?.[color as Color];
+                  if (!activeReaction) return null;
+                  const elapsed = Date.now() - activeReaction.timestamp;
+                  if (elapsed >= 1200) return null; // Fly for the first 1.2s
+                  const senderColor = activeReaction.senderColor;
+                  if (!senderColor) return null;
+
+                  // Determine start coordinates (fly from sender's name/badge)
+                  const startPos = badgeCenters[senderColor as Color] || { x: "50%", y: "50%" };
+                  const endPos = badgeCenters[color as Color] || { x: "50%", y: "50%" };
+
+                  return (
+                    <motion.div
+                      key={`flying-${color}-${activeReaction.timestamp}`}
+                      initial={{
+                        left: startPos.x,
+                        top: startPos.y,
+                        scale: 0.3,
+                        opacity: 0,
+                        rotate: 0,
+                      }}
+                      animate={{
+                        left: endPos.x,
+                        top: endPos.y,
+                        scale: [0.3, 2.5, 1.8],
+                        opacity: [0, 1, 1, 0.9],
+                        rotate: 360,
+                      }}
+                      transition={{
+                        duration: 1.2,
+                        ease: "easeInOut",
+                      }}
+                      className="absolute -translate-x-1/2 -translate-y-1/2 z-[150] pointer-events-none select-none flex items-center justify-center"
+                    >
+                      {STICKER_IMGS[activeReaction.stickerId] ? (
+                        <img
+                          src={STICKER_IMGS[activeReaction.stickerId]}
+                          alt={activeReaction.emoji}
+                          className="w-24 h-24 object-contain drop-shadow-[0_8px_16px_rgba(0,0,0,0.6)]"
+                          referrerPolicy="no-referrer"
+                        />
+                      ) : (
+                        <span className="text-6xl drop-shadow-[0_8px_16px_rgba(0,0,0,0.6)] animate-bounce">
+                          {activeReaction.emoji}
+                        </span>
+                      )}
+                    </motion.div>
+                  );
+                })}
+
+                {/* Real-time Flying Quick Chat Overlay */}
+                {activeFlyingChat && (() => {
+                  const qc = activeFlyingChat;
+                  const senderColor = qc.senderColor;
+                  const targetColor = qc.targetColor;
+                  const senderPlayer = gameState.players[senderColor as Color];
+                  const targetPlayer = targetColor ? gameState.players[targetColor as Color] : null;
+                  const senderName = senderPlayer?.name || senderColor;
+                  const targetName = targetPlayer?.name || targetColor;
+
+                  const startPos = badgeCenters[senderColor as Color] || { x: "10%", y: "105%" };
+                  const endPos = (targetColor && badgeCenters[targetColor as Color]) ? badgeCenters[targetColor as Color] : { x: "50%", y: "50%" };
+
+                  return (
+                    <motion.div
+                      key={`flying-qc-${qc.id}`}
+                      initial={{
+                        left: startPos.x,
+                        top: startPos.y,
+                        scale: 0.3,
+                        opacity: 0,
+                      }}
+                      animate={{
+                        left: [startPos.x, endPos.x, endPos.x],
+                        top: [startPos.y, endPos.y, endPos.y],
+                        scale: [0.3, 1.35, 1.1, 1.1, 0.8],
+                        opacity: [0, 1, 1, 1, 0],
+                      }}
+                      transition={{
+                        duration: 3.2,
+                        times: [0, 0.4, 0.7, 0.85, 1],
+                        ease: "easeOut",
+                      }}
+                      className="absolute -translate-x-1/2 -translate-y-1/2 z-[300] pointer-events-none select-none flex items-center justify-center"
+                    >
+                      <div className="flex items-center gap-2 sm:gap-2.5 px-4 py-2.5 sm:px-6 sm:py-3.5 rounded-2xl bg-gradient-to-r from-slate-950 via-indigo-950 to-purple-950 border-2 border-indigo-400 text-white font-black text-xs sm:text-sm md:text-base shadow-[0_0_40px_rgba(99,102,241,1)] backdrop-blur-md animate-bounce whitespace-nowrap">
+                        <div className="flex items-center gap-1.5 bg-indigo-900/60 px-2 py-0.5 rounded-lg border border-indigo-400/40 text-[10px] sm:text-xs">
+                          <span className={`w-2.5 h-2.5 rounded-full ${senderColor === 'red' ? 'bg-red-500' : senderColor === 'blue' ? 'bg-blue-500' : senderColor === 'green' ? 'bg-green-500' : 'bg-yellow-400'}`} />
+                          <span className="font-bold">{senderName}</span>
+                          {targetName && (
+                            <>
+                              <span className="text-indigo-300 font-black">➔</span>
+                              <span className={`w-2.5 h-2.5 rounded-full ${targetColor === 'red' ? 'bg-red-500' : targetColor === 'blue' ? 'bg-blue-500' : targetColor === 'green' ? 'bg-green-500' : 'bg-yellow-400'}`} />
+                              <span className="font-bold">{targetName}</span>
+                            </>
+                          )}
+                        </div>
+                        <span className="text-xl sm:text-2xl">💬</span>
+                        <span className="tracking-wide drop-shadow-md text-white font-extrabold">{qc.text}</span>
+                      </div>
+                    </motion.div>
+                  );
+                })()}
+              </div>
+
+
+              
+              {/* Chess & Checkers Draw Controls */}
+              {(gameState.gameType === 'chess' || gameState.gameType === 'checkers') && myColor && (
+                <div className="flex flex-row items-center justify-center gap-4 mt-32 xs:mt-36 sm:mt-40 lg:mt-8 w-full max-w-sm z-50 relative">
+
+                  <button
+                    onClick={handleDrawRequest}
+                    disabled={gameState.status === 'finished' || isDrawCooldown || gameState.drawOffer === myColor}
+                    className="flex-1 py-3 bg-slate-900/80 hover:bg-slate-800 text-indigo-300 font-bold rounded-xl border border-indigo-500/30 transition-all uppercase text-xs tracking-wider disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {gameState.drawOffer === myColor ? '⏳ Waiting for Opponent...' : (isDrawCooldown ? '⏳ Wait' : '🤝 Draw')}
+                  </button>
+                </div>
+              )}
+              </div>
+
+              {/* RIGHT side: Dice panel (Desktop only) */}
+              {gameState.status === "playing" && (
+                <div className="hidden lg:flex flex-col items-center justify-center py-2 lg:py-8 gap-6 min-w-[260px] animate-fade-in animate-duration-300">
+                  {!gameState.isOffline && (
+                    <div className="flex flex-col items-center justify-center bg-slate-900/65 p-6 xl:p-8 rounded-3xl border border-slate-755 shadow-2xl backdrop-blur-md select-none w-full animate-fade-in animate-duration-300">
+                      <div className="flex flex-row items-center justify-center gap-6 w-full">
+                        
+                        {isAdmin && gameState.gameType === 'memory' && (
+                          renderAdminMemoryPeek()
+                        )}
+
+              {gameState.gameType === 'dots' && (
+                            <div className="flex gap-1.5 mt-2 mb-2 w-full">
+                              <button
+                                onClick={() => setDotsLineMode('h')}
+                                className={`font-black tracking-tight px-2 py-1.5 text-[9px] sm:text-[11px] rounded-md border flex items-center justify-center gap-1 cursor-pointer select-none active:scale-90 transition-all outline-none shadow-xs leading-none w-full ${dotsLineMode === 'h' ? 'bg-indigo-500/20 border-indigo-500/30 text-indigo-300' : 'bg-slate-900/80 hover:bg-slate-800 border-slate-700 text-slate-300'}`}
+                              >
+                                ⟷
+                              </button>
+                              <button
+                                onClick={() => setDotsLineMode('v')}
+                                className={`font-black tracking-tight px-2 py-1.5 text-[9px] sm:text-[11px] rounded-md border flex items-center justify-center gap-1 cursor-pointer select-none active:scale-90 transition-all outline-none shadow-xs leading-none w-full ${dotsLineMode === 'v' ? 'bg-indigo-500/20 border-indigo-500/30 text-indigo-300' : 'bg-slate-900/80 hover:bg-slate-800 border-slate-700 text-slate-300'}`}
+                              >
+                                ↕ 
+                              </button>
+                            </div>
+                          )}
+                        {gameState.gameType === 'ludo' || gameState.gameType === 'snakes' ? (
+                          <div className="flex flex-col items-center gap-2">
+                            <div className="scale-135 my-6">
+                              <Dice
+                                value={gameState.diceValue || 1}
+                                isRolling={isDiceSpinning}
+                                canRoll={isMyTurn && !gameState.hasRolled}
+                                onRoll={handleRollDice}
+                                color={gameState.turn}
+                                hasRolled={gameState.hasRolled}
+                                updatedAt={gameState.updatedAt}
+                                compact={false}
+                                isActiveTurn={true}
+                                diceSkin={
+                                  gameState.players[gameState.turn]?.diceSkin || (gameState.isOffline || myColor === gameState.turn ? selectedDiceSkin : null) || 'classic'
+                                }
+                              />
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="flex flex-row items-center gap-3 my-6">
+                            <div className="py-4 px-6 bg-indigo-950/40 border border-indigo-500/45 rounded-2xl flex flex-col items-center justify-center gap-2 shadow-lg shadow-indigo-500/10 min-w-[200px]">
+                              <span className="text-sm font-black text-indigo-400 tracking-wide uppercase flex items-center gap-2">
+                                <span className={`w-2 h-2 rounded-full ${
+                                  gameState.turn === 'red' ? 'bg-red-500'
+                                    : gameState.turn === 'green' ? 'bg-green-500'
+                                    : gameState.turn === 'yellow' ? 'bg-yellow-400'
+                                    : 'bg-blue-500'
+                                } animate-pulse`} />
+                                {gameState.gameType?.toUpperCase()} ACTIVE
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setShowGameRules(true);
+                                    setActiveReactTargetColor(null);
+                                  }}
+                                  className="w-5 h-5 rounded-full bg-indigo-500/25 hover:bg-indigo-500/55 text-indigo-200 hover:text-white flex items-center justify-center border border-indigo-500/35 text-[11px] font-black font-serif cursor-pointer transition-all ml-1"
+                                  title="Game Rules & Info"
+                                >
+                                  i
+                                </button>
+                              </span>
+                            </div>
+
+                            {gameState.gameType === 'sos' && gameState.status === 'playing' && (isMyTurn || gameState.isOffline) && (
+                              <div className="flex flex-col gap-1.5 bg-indigo-950/20 border border-indigo-500/15 p-2 rounded-2xl shadow-md animate-fade-in">
+                                <span className="text-[10px] uppercase font-bold text-slate-400 text-center tracking-wider block">Place Letter</span>
+                                <div className="flex gap-1.5">
+                                  {(['S', 'O'] as const).map(letter => (
+                                    <button
+                                      key={letter}
+                                      type="button"
+                                      onClick={() => setSosSelectedLetter(letter)}
+                                      className={`w-10 h-10 rounded-xl text-lg font-black transition-all flex items-center justify-center cursor-pointer border ${
+                                        sosSelectedLetter === letter
+                                          ? 'bg-indigo-600 border-indigo-400 text-white shadow-md scale-105'
+                                          : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800'
+                                      }`}
+                                    >
+                                      {letter}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+
+                            {gameState.gameType === 'quoridor' && gameState.status === 'playing' && (isMyTurn || gameState.isOffline) && (
+                              <div className="flex flex-col gap-1.5 bg-indigo-950/20 border border-indigo-500/15 p-2 rounded-2xl shadow-md">
+                                <button
+                                  type="button"
+                                  onClick={() => setQuoridorActionMode('move')}
+                                  className={`w-10 h-10 rounded-xl text-sm font-black transition-all flex items-center justify-center cursor-pointer border ${
+                                    quoridorActionMode === 'move'
+                                      ? 'bg-indigo-600 border-indigo-400 text-white shadow-md scale-105'
+                                      : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800'
+                                  }`}
+                                  title="Move Pawn"
+                                >
+                                  ☗
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const activeTurn = gameState.turn;
+                                    const wallsCount = gameState.quoridorWallsLeft?.[activeTurn] ?? 10;
+                                    if (wallsCount > 0) {
+                                      setQuoridorActionMode('wall_h');
+                                    }
+                                  }}
+                                  disabled={(gameState.quoridorWallsLeft?.[gameState.turn] ?? 10) <= 0}
+                                  className={`w-10 h-10 rounded-xl text-[10px] font-black transition-all flex flex-col items-center justify-center cursor-pointer border ${
+                                    quoridorActionMode === 'wall_h'
+                                      ? 'bg-indigo-600 border-indigo-400 text-white shadow-md scale-105'
+                                      : (gameState.quoridorWallsLeft?.[gameState.turn] ?? 10) <= 0
+                                      ? 'bg-slate-950/20 border-slate-900 text-slate-600 cursor-not-allowed opacity-50'
+                                      : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800'
+                                  }`}
+                                  title={`Horizontal Wall (${gameState.quoridorWallsLeft?.[gameState.turn] ?? 10} left)`}
+                                >
+                                  <span className="text-xs leading-none">▬</span>
+                                  <span className="text-[8px] mt-0.5 font-bold">{(gameState.quoridorWallsLeft?.[gameState.turn] ?? 10)}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const activeTurn = gameState.turn;
+                                    const wallsCount = gameState.quoridorWallsLeft?.[activeTurn] ?? 10;
+                                    if (wallsCount > 0) {
+                                      setQuoridorActionMode('wall_v');
+                                    }
+                                  }}
+                                  disabled={(gameState.quoridorWallsLeft?.[gameState.turn] ?? 10) <= 0}
+                                  className={`w-10 h-10 rounded-xl text-[10px] font-black transition-all flex flex-col items-center justify-center cursor-pointer border ${
+                                    quoridorActionMode === 'wall_v'
+                                      ? 'bg-indigo-600 border-indigo-400 text-white shadow-md scale-105'
+                                      : (gameState.quoridorWallsLeft?.[gameState.turn] ?? 10) <= 0
+                                      ? 'bg-slate-950/20 border-slate-900 text-slate-600 cursor-not-allowed opacity-50'
+                                      : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800'
+                                  }`}
+                                  title={`Vertical Wall (${gameState.quoridorWallsLeft?.[gameState.turn] ?? 10} left)`}
+                                >
+                                  <span className="text-xs leading-none">▮</span>
+                                  <span className="text-[8px] mt-0.5 font-bold">{(gameState.quoridorWallsLeft?.[gameState.turn] ?? 10)}</span>
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                          )}
+                      </div>
+                      {isAdmin && showForceDicePanel && (gameState.gameType === 'ludo' || gameState.gameType === 'snakes') && (
+                        <div className="flex flex-col items-center gap-1.5 mt-2 mb-4 px-3 py-2 bg-slate-950/40 border border-slate-800 rounded-2xl animate-fade-in w-full text-center relative">
+                          <button
+                            type="button"
+                            onClick={() => setShowForceDicePanel(false)}
+                            className="absolute top-1 right-2 text-slate-500 hover:text-rose-400 text-xs font-bold font-mono transition-all duration-150 cursor-pointer p-0.5"
+                            title="Emergency Hide"
+                          >
+                            ✕
+                          </button>
+                          <span className="text-[10px] text-amber-400 font-extrabold uppercase tracking-wider pr-4">
+                            Admin Dice
+                          </span>
+                          <div className="flex items-center gap-1">
+                            {[1, 2, 3, 4, 5, 6].map((num) => {
+                              const isSelected =
+                                gameState.adminForcedValue === num;
+                              return (
+                                <button
+                                  key={`num-${num}`}
+                                  id={`admin-force-desktop-${num}`}
+                                  onClick={async () => {
+                                    const nextVal = isSelected ? null : num;
+                                    if (gameState.isOffline) {
+                                      setGameState((prev) =>
+                                        prev
+                                          ? {
+                                              ...prev,
+                                              adminForcedValue: nextVal,
+                                            }
+                                          : null,
+                                      );
+                                    } else {
+                                      await setAdminForcedValue(
+                                        gameState.roomId,
+                                        nextVal,
+                                      );
+                                    }
+                                  }}
+                                  className={`w-7 h-7 rounded-lg font-bold text-xs transition-all flex items-center justify-center cursor-pointer ${
+                                    isSelected
+                                      ? "bg-gradient-to-r from-red-500 to-amber-500 text-white shadow-lg ring-2 ring-amber-400 scale-105"
+                                      : "bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white"
+                                  }`}
+                                >
+                                  {num}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                      {gameState.entryFee !== undefined &&
+                        gameState.entryFee > 0 && (
+                          <div className="mt-4 w-full flex flex-col gap-1.5 items-center bg-slate-950/60 px-4 py-2.5 border border-yellow-500/15 rounded-2xl animate-fade-in">
+                            <span className="text-[10px] text-slate-550 uppercase font-black tracking-widest">
+                              STAKED AMOUNT
+                            </span>
+                            <span className="text-yellow-400 font-mono font-black text-sm flex items-center gap-1.5">
+                              <NjMoneyIcon className="w-4 h-4 shrink-0" />
+                              <span>{formatCoinsLocal(gameState.entryFee)} NJ</span>
+                            </span>
+                          </div>
+                        )}
+
+                      {/* Player Busy & Pause Controls */}
+                      {targetControlColor && targetPlayer && (
+                        <div className="mt-5 pt-4 border-t border-slate-800/60 w-full flex flex-col gap-2.5 select-none animate-fade-in">
+                          <span className="text-[10px] text-slate-500 uppercase font-black tracking-widest text-center">
+                            Your Controls ({targetControlColor})
+                          </span>
+                          <div className="flex gap-2 w-full">
+                            <button
+                              onClick={() => handleToggleBusy(targetControlColor)}
+                              className={`flex-1 py-2 px-2.5 rounded-xl border font-bold text-[11px] sm:text-xs transition-all cursor-pointer select-none active:scale-95 flex items-center justify-center gap-1.5 outline-none shadow-sm ${
+                                targetPlayer.isBusy
+                                  ? "bg-amber-500/20 border-amber-500/40 text-amber-300 shadow-amber-500/5"
+                                  : "bg-slate-950/40 border-slate-800 hover:border-slate-700 text-slate-400 hover:text-slate-200"
+                              }`}
+                              title="Busy Mode: AI assistant automatically rolls and plays on your behalf."
+                            >
+                              <span className="relative flex h-2 w-2">
+                                {targetPlayer.isBusy && (
+                                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                                )}
+                                <span className={`relative inline-flex rounded-full h-2 w-2 ${targetPlayer.isBusy ? "bg-amber-500" : "bg-slate-600"}`}></span>
+                              </span>
+                              {targetPlayer.isBusy ? "Busy: ON" : "Busy Mode"}
+                            </button>
+
+                            <button
+                              onClick={() => handleTogglePause(targetControlColor)}
+                              className={`flex-1 py-2 px-2.5 rounded-xl border font-bold text-[11px] sm:text-xs transition-all cursor-pointer select-none active:scale-95 flex items-center justify-center gap-1.5 outline-none shadow-sm ${
+                                targetPlayer.isPaused
+                                  ? "bg-rose-500/20 border-rose-500/40 text-rose-300 shadow-rose-500/5"
+                                  : "bg-slate-950/40 border-slate-800 hover:border-slate-700 text-slate-400 hover:text-slate-200"
+                              }`}
+                              title="Pause Turn: Freezes your timer so you can step away without losing your turn."
+                            >
+                              <span className="relative flex h-2 w-2">
+                                {targetPlayer.isPaused && (
+                                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
+                                )}
+                                <span className={`relative inline-flex rounded-full h-2 w-2 ${targetPlayer.isPaused ? "bg-rose-500" : "bg-slate-600"}`}></span>
+                              </span>
+                              {targetPlayer.isPaused ? "Paused: ON" : "Pause Turn"}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* RIGHT/END NAVIGATION BLOCK (Invite Friends - Only display during waiting lobby state) */}
+        {gameState.status === "waiting" && (
+          <div className="w-full lg:flex-1 max-w-lg flex flex-col gap-4 animate-fade-in h-full">
+            <div className="bg-slate-900/80 backdrop-blur-md border border-slate-700/60 rounded-[32px] p-6 shadow-2xl flex flex-col gap-4 h-full flex-1 relative overflow-hidden">
+              <h3 className="text-xs text-slate-400 font-semibold uppercase tracking-wider flex items-center gap-1.5">
+                <UserPlus className="w-3.5 h-3.5 text-indigo-400" /> Invite
+                Friends
+              </h3>
+
+              {friends.length === 0 ? (
+                <p className="text-xs text-slate-500 italic text-center py-4 bg-slate-900/20 border border-dashed border-slate-700 rounded-xl">
+                  No friends added yet. Add friends on the main lobbies screen
+                  to connect and invite them!
+                </p>
+              ) : (
+                <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                  {friends.map((friend) => {
+                    const isInvited = !!sentInvites[friend.uid];
+
+                    const handleInviteClick = () => {
+                      const myUsername =
+                        safeStorage.getItem("ludo_custom_auth_username") ||
+                        gameState?.players[myColor || "red"]?.name ||
+                        "Someone";
+                      if (userId && gameState?.roomId) {
+                        sendGameInvite(
+                          userId,
+                          myUsername,
+                          friend.uid,
+                          gameState!.roomId,
+                          gameState.gameType
+                        );
+                      }
+
+                      setSentInvites((prev) => ({
+                        ...prev,
+                        [friend.uid]: true,
+                      }));
+                      setTimeout(() => {
+                        setSentInvites((prev) => ({
+                          ...prev,
+                          [friend.uid]: false,
+                        }));
+                      }, 15000);
+                    };
+
+                    return (
+                      <div
+                        key={`friend-${friend.uid}`}
+                        className="p-3 bg-slate-900/40 border border-slate-700/60 rounded-xl flex items-center justify-between transition-all hover:bg-slate-900/60"
+                      >
+                        <span className="text-xs font-bold text-slate-200 truncate pr-2 max-w-[150px]">
+                          {friend.username}
+                        </span>
+
+                        <button
+                          onClick={handleInviteClick}
+                          disabled={isInvited}
+                          className={`text-[10px] md:text-xs font-extrabold px-3 py-1.5 rounded-lg transition-all flex items-center gap-1 cursor-pointer select-none shrink-0 border ${
+                            isInvited
+                              ? "bg-emerald-600/30 border-emerald-500/50 text-emerald-400 cursor-not-allowed opacity-80"
+                              : "bg-indigo-600 hover:bg-indigo-700 border-indigo-500 text-white shadow shadow-indigo-950/50 active:scale-95"
+                          }`}
+                        >
+                          {isInvited ? (
+                            <>
+                              <Check className="w-3 h-3 animate-bounce" />{" "}
+                              Sended
+                            </>
+                          ) : (
+                            <>
+                              <UserPlus className="w-3 h-3" /> Send Invite
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+              <p className="text-[10px] text-indigo-400 bg-indigo-950/20 border border-indigo-900/40 p-2.5 rounded-xl leading-relaxed text-center font-sans tracking-tight">
+                • Pressing &quot;Send Invite&quot; triggers an instantaneous
+                game notification directly on your friend&apos;s UI!
+              </p>
+
+              {/* HOST ADD BOT CONTROLS */}
+              {isHost && (
+                <div className="pt-3 border-t border-slate-700/60 flex flex-col gap-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-black text-slate-200 flex items-center gap-1.5 uppercase tracking-wider">
+                      <span>🤖</span> Auto-Fill AI Bot
+                    </span>
+                    <button
+                      onClick={() => handleAddBot()}
+                      className="px-3.5 py-1.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-extrabold text-[11px] uppercase tracking-wider rounded-xl shadow-lg shadow-purple-600/30 cursor-pointer active:scale-95 transition-all flex items-center gap-1.5"
+                    >
+                      <Bot className="w-3.5 h-3.5" />
+                      <span>+ Add Bot</span>
+                    </button>
+                  </div>
+                  <p className="text-[10px] text-slate-400 leading-snug">
+                    Don't want to wait? Add smart AI bots to fill empty seats and start playing immediately!
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* END OF 3-COLUMN DESKTOP WORKSPACE WRAPPER */}
+      </div>
+
+      {/* MATCH ACTIONS & BOTTOM PANELS (1 main dice centered at the bottom - Mobile only) */}
+      {gameState.status === "playing" && !gameState.isOffline && gameState.gameType !== "find" && (
+        <div
+          id="bottom-online-actions-container"
+          className="w-full max-w-[280px] xs:max-w-[320px] mx-auto mt-2 mb-6 -translate-y-2.5 select-none lg:hidden animate-fade-in"
+        >
+          {/* Main Dice Container Card */}
+          <div
+            id="bottom-online-dice-card"
+            className="flex flex-col items-center justify-center"
+          >
+            <div className="flex flex-row items-center justify-center gap-4">
+              
+              {isAdmin && gameState.gameType === 'memory' && (
+                renderAdminMemoryPeek()
+              )}
+
+              {gameState.gameType === 'dots' && (
+                <div className="flex flex-col gap-1.5">
+                  <button
+                    onClick={() => setDotsLineMode('h')}
+                    className={`font-black tracking-tight px-2 py-1.5 text-[9px] sm:text-[11px] rounded-md border flex items-center justify-center gap-1 cursor-pointer select-none active:scale-90 transition-all outline-none shadow-xs leading-none w-full ${dotsLineMode === 'h' ? 'bg-indigo-500/20 border-indigo-500/30 text-indigo-300' : 'bg-slate-900/80 hover:bg-slate-800 border-slate-700 text-slate-300'}`}
+                  >
+                    ⟷
+                  </button>
+                  <button
+                    onClick={() => setDotsLineMode('v')}
+                    className={`font-black tracking-tight px-2 py-1.5 text-[9px] sm:text-[11px] rounded-md border flex items-center justify-center gap-1 cursor-pointer select-none active:scale-90 transition-all outline-none shadow-xs leading-none w-full ${dotsLineMode === 'v' ? 'bg-indigo-500/20 border-indigo-500/30 text-indigo-300' : 'bg-slate-900/80 hover:bg-slate-800 border-slate-700 text-slate-300'}`}
+                  >
+                    ↕
+                  </button>
+                </div>
+              )}
+
+              {gameState.gameType === 'ludo' || gameState.gameType === 'snakes' ? (
+                <div className="flex flex-col items-center gap-2">
+                  <div className="scale-110">
+                    <Dice
+                      value={gameState.diceValue || 1}
+                      isRolling={isDiceSpinning}
+                      canRoll={isMyTurn && !gameState.hasRolled}
+                      onRoll={handleRollDice}
+                      color={gameState.turn}
+                      hasRolled={gameState.hasRolled}
+                      updatedAt={gameState.updatedAt}
+                      compact={false}
+                      isActiveTurn={true}
+                      diceSkin={gameState.players[gameState.turn]?.diceSkin || (gameState.isOffline || myColor === gameState.turn ? selectedDiceSkin : null) || 'classic'}
+                    />
+                  </div>
+                </div>
+              ) : (
+              <div className="flex flex-row items-center gap-2">
+
+                {gameState.gameType === 'sos' && gameState.status === 'playing' && (isMyTurn || gameState.isOffline) && (
+                  <div className="flex flex-col gap-1 shrink-0 bg-indigo-950/10 border border-indigo-500/10 p-1.5 rounded-xl animate-fade-in">
+                    <span className="text-[9px] uppercase font-bold text-slate-400 text-center tracking-wider block">Place Letter</span>
+                    <div className="flex gap-1">
+                      {(['S', 'O'] as const).map(letter => (
+                        <button
+                          key={letter}
+                          type="button"
+                          onClick={() => setSosSelectedLetter(letter)}
+                          className={`w-9 h-9 rounded-lg text-base font-black transition-all flex items-center justify-center cursor-pointer border ${
+                            sosSelectedLetter === letter
+                              ? 'bg-indigo-600 border-indigo-400 text-white shadow-md scale-105'
+                              : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800'
+                          }`}
+                        >
+                          {letter}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {gameState.gameType === 'quoridor' && gameState.status === 'playing' && (isMyTurn || gameState.isOffline) && (
+                  <div className="flex flex-col gap-1 shrink-0 bg-indigo-950/10 border border-indigo-500/10 p-1.5 rounded-xl">
+                    <button
+                      type="button"
+                      onClick={() => setQuoridorActionMode('move')}
+                      className={`w-8 h-8 rounded-lg text-xs font-black transition-all flex items-center justify-center cursor-pointer border ${
+                        quoridorActionMode === 'move'
+                          ? 'bg-indigo-600 border-indigo-400 text-white shadow-md scale-105'
+                          : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800'
+                      }`}
+                      title="Move Pawn"
+                    >
+                      ☗
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const activeTurn = gameState.turn;
+                        const wallsCount = gameState.quoridorWallsLeft?.[activeTurn] ?? 10;
+                        if (wallsCount > 0) {
+                          setQuoridorActionMode('wall_h');
+                        }
+                      }}
+                      disabled={(gameState.quoridorWallsLeft?.[gameState.turn] ?? 10) <= 0}
+                      className={`w-8 h-8 rounded-lg text-[9px] font-black transition-all flex flex-col items-center justify-center cursor-pointer border ${
+                        quoridorActionMode === 'wall_h'
+                          ? 'bg-indigo-600 border-indigo-400 text-white shadow-md scale-105'
+                          : (gameState.quoridorWallsLeft?.[gameState.turn] ?? 10) <= 0
+                          ? 'bg-slate-950/20 border-slate-900 text-slate-600 cursor-not-allowed opacity-50'
+                          : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800'
+                      }`}
+                      title={`Horizontal Wall (${gameState.quoridorWallsLeft?.[gameState.turn] ?? 10} left)`}
+                    >
+                      <span className="text-[10px] leading-none">▬</span>
+                      <span className="text-[7px] mt-0.5 leading-none font-bold">{(gameState.quoridorWallsLeft?.[gameState.turn] ?? 10)}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const activeTurn = gameState.turn;
+                        const wallsCount = gameState.quoridorWallsLeft?.[activeTurn] ?? 10;
+                        if (wallsCount > 0) {
+                          setQuoridorActionMode('wall_v');
+                        }
+                      }}
+                      disabled={(gameState.quoridorWallsLeft?.[gameState.turn] ?? 10) <= 0}
+                      className={`w-8 h-8 rounded-lg text-[9px] font-black transition-all flex flex-col items-center justify-center cursor-pointer border ${
+                        quoridorActionMode === 'wall_v'
+                          ? 'bg-indigo-600 border-indigo-400 text-white shadow-md scale-105'
+                          : (gameState.quoridorWallsLeft?.[gameState.turn] ?? 10) <= 0
+                          ? 'bg-slate-950/20 border-slate-900 text-slate-600 cursor-not-allowed opacity-50'
+                          : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800'
+                      }`}
+                      title={`Vertical Wall (${gameState.quoridorWallsLeft?.[gameState.turn] ?? 10} left)`}
+                    >
+                      <span className="text-[10px] leading-none">▮</span>
+                      <span className="text-[7px] mt-0.5 leading-none font-bold">{(gameState.quoridorWallsLeft?.[gameState.turn] ?? 10)}</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+              )}
+            </div>
+            {isAdmin && showForceDicePanel && (gameState.gameType === 'ludo' || gameState.gameType === 'snakes') && (
+              <div className="flex flex-col items-center gap-1 mt-3 px-3 py-2 bg-slate-950/40 border border-slate-800 rounded-2xl animate-fade-in w-full text-center relative">
+                <button
+                  type="button"
+                  onClick={() => setShowForceDicePanel(false)}
+                  className="absolute top-1 right-2 text-slate-500 hover:text-rose-400 text-xs font-bold font-mono transition-all duration-150 cursor-pointer p-0.5"
+                  title="Emergency Hide"
+                >
+                  ✕
+                </button>
+                <span className="text-[9px] text-amber-400 font-extrabold uppercase tracking-wider pr-4">
+                  Admin Dice
+                </span>
+                <div className="flex items-center gap-1">
+                  {[1, 2, 3, 4, 5, 6].map((num) => {
+                    const isSelected = gameState.adminForcedValue === num;
+                    return (
+                      <button
+                        key={`num-${num}`}
+                        id={`admin-force-mobile-${num}`}
+                        onClick={async () => {
+                          const nextVal = isSelected ? null : num;
+                          if (gameState.isOffline) {
+                            setGameState((prev) =>
+                              prev
+                                ? { ...prev, adminForcedValue: nextVal }
+                                : null,
+                            );
+                          } else {
+                            await setAdminForcedValue(
+                              gameState.roomId,
+                              nextVal,
+                            );
+                          }
+                        }}
+                        className={`w-7 h-7 rounded-lg font-bold text-xs transition-all flex items-center justify-center cursor-pointer ${
+                          isSelected
+                            ? "bg-gradient-to-r from-red-500 to-amber-500 text-white shadow-lg ring-2 ring-amber-400 scale-105"
+                            : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+                        }`}
+                      >
+                        {num}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Player Busy & Pause Controls (Mobile) */}
+            {targetControlColor && targetPlayer && (
+              <div className="mt-4 pt-3 border-t border-slate-800/50 w-full flex flex-col gap-1.5 select-none animate-fade-in">
+                <span className="text-[9px] text-slate-500 uppercase font-black tracking-widest text-center">
+                  Your Controls ({targetControlColor})
+                </span>
+                <div className="flex gap-2 w-full justify-center">
+                  <button
+                    onClick={() => handleToggleBusy(targetControlColor)}
+                    className={`flex-1 max-w-[120px] py-1.5 px-2 rounded-xl border font-bold text-[10px] transition-all cursor-pointer select-none active:scale-95 flex items-center justify-center gap-1.5 outline-none shadow-sm ${
+                      targetPlayer.isBusy
+                        ? "bg-amber-500/20 border-amber-500/40 text-amber-300 shadow-amber-500/5"
+                        : "bg-slate-950/40 border-slate-800 text-slate-400"
+                    }`}
+                  >
+                    <span className="relative flex h-1.5 w-1.5">
+                      {targetPlayer.isBusy && (
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                      )}
+                      <span className={`relative inline-flex rounded-full h-1.5 w-1.5 ${targetPlayer.isBusy ? "bg-amber-500" : "bg-slate-600"}`}></span>
+                    </span>
+                    {targetPlayer.isBusy ? "Busy: ON" : "Busy Mode"}
+                  </button>
+
+                  <button
+                    onClick={() => handleTogglePause(targetControlColor)}
+                    className={`flex-1 max-w-[120px] py-1.5 px-2 rounded-xl border font-bold text-[10px] transition-all cursor-pointer select-none active:scale-95 flex items-center justify-center gap-1.5 outline-none shadow-sm ${
+                      targetPlayer.isPaused
+                        ? "bg-rose-500/20 border-rose-500/40 text-rose-300 shadow-rose-500/5"
+                        : "bg-slate-950/40 border-slate-800 text-slate-400"
+                    }`}
+                  >
+                    <span className="relative flex h-1.5 w-1.5">
+                      {targetPlayer.isPaused && (
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
+                      )}
+                      <span className={`relative inline-flex rounded-full h-1.5 w-1.5 ${targetPlayer.isPaused ? "bg-rose-500" : "bg-slate-600"}`}></span>
+                    </span>
+                    {targetPlayer.isPaused ? "Paused: ON" : "Pause Turn"}
+                  </button>
+                </div>
+              </div>
+            )}
+
+          </div>
+        </div>
+      )}
+
+      {/* Spectate floating trigger */}
+       {gameState && gameState.status === "finished" && !showResultsScreen && (
+         <div className="fixed top-20 left-1/2 -translate-x-1/2 z-40 animate-bounce">
+           <button
+             onClick={() => setShowResultsScreen(true)}
+             className="px-5 py-2.5 bg-gradient-to-r from-amber-500 to-yellow-500 text-white font-extrabold rounded-full shadow-lg border border-yellow-400/40 hover:brightness-110 active:scale-95 transition-all flex items-center gap-2 cursor-pointer text-xs uppercase tracking-wider font-sans"
+           >
+             🏆 Show Results
+           </button>
+         </div>
+       )}
+
+      {/* Victory Screen Modal layout if winner is declared */}
+      <AnimatePresence>
+        {showResultsScreen && gameState && (
+          <motion.div
+            initial={{ scale: 0.9, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            exit={{ scale: 0.9, opacity: 0 }}
+            className="absolute z-50 inset-0 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md"
+          >
+            <div className="w-full max-w-sm bg-slate-800 rounded-3xl border border-slate-700 p-6 text-center shadow-2xl relative select-none animate-fade-in">
+              {(() => {
+                const isDraw = gameState.status === "finished" && !gameState.winner && (!gameState.winners || gameState.winners.length === 0);
+                if (isDraw) {
+                  return (
+                    <div className="animate-fade-in flex flex-col items-center">
+                      <div className="w-16 h-16 rounded-full bg-indigo-500/10 text-indigo-400 flex items-center justify-center mx-auto mb-4 border border-indigo-500/20">
+                        <span className="text-3xl">🤝</span>
+                      </div>
+                      <h2 className="text-2xl font-black text-indigo-400 uppercase tracking-widest font-sans">
+                        DRAW
+                      </h2>
+                      {gameState.drawReason ? (
+                        <div className="bg-slate-900/60 border border-slate-700/50 rounded-xl p-3 mt-3 w-full">
+                          <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Reason</p>
+                          <p className="text-sm font-medium text-indigo-300">• {gameState.drawReason}</p>
+                        </div>
+                      ) : (
+                        <p className="text-xs text-slate-350 mt-1.5 font-medium leading-relaxed">
+                          Nobody managed to claim victory. It was a perfectly matched tie round!
+                        </p>
+                      )}
+                    </div>
+                  );
+                } else {
+                  const isResignation = gameState.winReason === 'Resignation';
+                  const isCheckmate = gameState.winReason === 'Checkmate';
+                  
+                  return (
+                    <div className="animate-fade-in flex flex-col items-center">
+                      <div className="relative mb-2">
+                        <Trophy className="w-12 h-12 sm:w-16 sm:h-16 text-yellow-400 mx-auto filter drop-shadow-[0_0_25px_rgba(250,204,21,0.8)] animate-bounce" />
+                        <Sparkles className="w-5 h-5 text-amber-300 absolute -top-1 -right-1 animate-spin" style={{ animationDuration: '4s' }} />
+                      </div>
+                      <h2 className="text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-yellow-300 via-amber-400 to-yellow-500 uppercase tracking-widest font-sans drop-shadow">
+                        {isResignation ? 'RESIGNATION' : isCheckmate ? 'CHECKMATE' : 'VICTORY PODIUM'}
+                      </h2>
+                      {gameState.winReason && !isResignation && !isCheckmate && (
+                         <p className="text-xs text-yellow-400/90 mt-0.5 uppercase tracking-widest font-black">
+                           {gameState.winReason}
+                         </p>
+                      )}
+                    </div>
+                  );
+                }
+              })()}
+
+              {(() => {
+                const entryFee = gameState.entryFee || 0;
+                const joinedColors = (
+                  ["red", "green", "yellow", "blue"] as Color[]
+                ).filter((c) => gameState.players[c] !== null);
+                const totalPlayersCount = joinedColors.length;
+                const totalPool = totalPlayersCount * entryFee;
+
+                return entryFee > 0 ? (
+                  <div className="bg-slate-950/60 px-4 py-2 rounded-2xl border border-yellow-500/20 text-yellow-400 text-[10px] sm:text-xs font-black tracking-widest mt-2 flex justify-between items-center font-mono select-none shadow-inner">
+                    <span className="flex items-center gap-1.5">
+                      🎟️ ENTRY: <span className="text-white font-bold">{entryFee}</span>
+                    </span>
+                    <span className="flex items-center gap-1.5 text-amber-300">
+                      💰 TOTAL POT:{" "}
+                      <span className="text-white font-black">{totalPool}</span>
+                    </span>
+                  </div>
+                ) : (
+                  <div className="bg-emerald-950/40 px-4 py-1.5 rounded-2xl border border-emerald-500/20 text-emerald-400 text-[10px] font-black tracking-widest mt-2 font-sans uppercase text-center shadow-inner">
+                    🎮 Friendly Match (Local Play)
+                  </div>
+                );
+              })()}
+
+              {/* 3D OLYMPIC VICTORY PODIUM */}
+              {(() => {
+                const entryFee = gameState.entryFee || 500;
+                const joinedColors = (
+                  ["red", "green", "yellow", "blue"] as Color[]
+                ).filter((c) => gameState.players[c] !== null);
+
+                const matchWinners =
+                  gameState.winners && gameState.winners.length > 0
+                    ? [...gameState.winners]
+                    : gameState.winner
+                      ? [gameState.winner]
+                      : [];
+                
+                joinedColors.forEach(c => {
+                  if (!matchWinners.includes(c)) {
+                    matchWinners.push(c);
+                  }
+                });
+                const totalPlayersCount = joinedColors.length;
+                const isDraw = Boolean(
+                  gameState.isDraw ||
+                  (!gameState.winner && (!gameState.winners || gameState.winners.length === 0))
+                );
+
+                const handleWinnerProfileClick = (color: Color) => {
+                  const p = gameState.players[color];
+                  if (!p) return;
+                  setClickedProfile({
+                    uid: p.uid || p.id,
+                    name: p.name,
+                    username: p.username || p.name,
+                    photoURL: p.photoURL,
+                    countryFlag: p.countryFlag,
+                    countryName: p.countryName,
+                    exp: p.exp || 0,
+                    gender: p.gender || '',
+                    bio: p.bio || '',
+                    gamesPlayed: p.gamesPlayed || 0,
+                    wins: p.wins || p.gamesWon || 0,
+                    coins: p.coins || 500,
+                    titleSelected: p.titleSelected || '',
+                    selectedBadgeKey: p.selectedBadgeKey || 'rookie'
+                  });
+                  setShowProfileModal(true);
+                };
+
+                const p1 = matchWinners[0] ? gameState.players[matchWinners[0]] : null;
+                const p2 = matchWinners[1] ? gameState.players[matchWinners[1]] : null;
+                const p3 = matchWinners[2] ? gameState.players[matchWinners[2]] : null;
+                const p4 = matchWinners[3] ? gameState.players[matchWinners[3]] : null;
+
+                const r1 = getVictoryChaseRewards(totalPlayersCount, 0, entryFee, isDraw);
+                const r2 = getVictoryChaseRewards(totalPlayersCount, 1, entryFee, isDraw);
+                const r3 = getVictoryChaseRewards(totalPlayersCount, 2, entryFee, isDraw);
+                const r4 = getVictoryChaseRewards(totalPlayersCount, 3, entryFee, isDraw);
+
+                return (
+                  <div className="mt-4 w-full">
+                    {/* PODIUM COLUMNS (2nd Place | 1st Place | 3rd Place) */}
+                    <div className="flex items-end justify-center gap-2 sm:gap-4 pt-4 pb-2 px-1">
+                      
+                      {/* 2ND PLACE (SILVER PEDESTAL) */}
+                      {p2 && (
+                        <div className="flex-1 max-w-[130px] sm:max-w-[160px] flex flex-col items-center">
+                          {/* Crown / Medal */}
+                          <div className="text-xl sm:text-2xl mb-1 filter drop-shadow">🥈</div>
+                          
+                          {/* Avatar */}
+                          <div 
+                            onClick={() => handleWinnerProfileClick(matchWinners[1])}
+                            className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-slate-800 border-2 border-slate-300 ring-2 ring-slate-400/40 p-0.5 shadow-lg cursor-pointer hover:scale-105 transition-transform flex items-center justify-center overflow-hidden"
+                            title="View profile"
+                          >
+                            {p2.photoURL ? (
+                              <img src={p2.photoURL} alt={p2.name} className="w-full h-full object-cover rounded-xl" referrerPolicy="no-referrer" />
+                            ) : (
+                              <span className="text-lg font-black text-slate-300 uppercase">{p2.name?.slice(0, 2)}</span>
+                            )}
+                            {p2.countryFlag && (
+                              <span className="absolute bottom-0.5 right-0.5 text-xs select-none drop-shadow">{p2.countryFlag}</span>
+                            )}
+                          </div>
+
+                          {/* Name */}
+                          <span 
+                            onClick={() => handleWinnerProfileClick(matchWinners[1])}
+                            className="text-[11px] sm:text-xs font-bold text-slate-200 mt-1 truncate max-w-full text-center cursor-pointer hover:underline"
+                          >
+                            {p2.name}
+                          </span>
+
+                          {/* Coins / Reward */}
+                          <div className="flex items-center gap-1 text-[10px] font-mono font-bold text-slate-300 bg-slate-900/80 px-2 py-0.5 rounded-full border border-slate-700 mt-0.5">
+                            <NjMoneyIcon className="w-3 h-3" />
+                            <span>+{r2.coins}</span>
+                          </div>
+
+                          {/* 3D Pedestal Base */}
+                          <div className="w-full h-20 sm:h-24 bg-gradient-to-b from-slate-400 via-slate-600 to-slate-800 rounded-t-2xl border-t-2 border-slate-200 shadow-[0_10px_20px_rgba(0,0,0,0.6)] flex flex-col items-center justify-center mt-2 relative overflow-hidden">
+                            <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/10 to-transparent pointer-events-none" />
+                            <span className="text-2xl sm:text-3xl font-black text-white/90 drop-shadow-md font-display">2</span>
+                            <span className="text-[8px] font-black uppercase tracking-widest text-slate-200">Runner-Up</span>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* 1ST PLACE (GOLD CHAMPION PEDESTAL) */}
+                      {p1 && (
+                        <div className="flex-1 max-w-[140px] sm:max-w-[180px] flex flex-col items-center -mt-4 z-10">
+                          {/* Crown */}
+                          <div className="text-2xl sm:text-3xl mb-1 filter drop-shadow animate-bounce">👑</div>
+                          
+                          {/* Avatar */}
+                          <div 
+                            onClick={() => handleWinnerProfileClick(matchWinners[0])}
+                            className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-tr from-amber-500 to-yellow-300 border-3 border-yellow-300 ring-4 ring-yellow-400/50 p-0.5 shadow-[0_0_25px_rgba(250,204,21,0.7)] cursor-pointer hover:scale-105 transition-transform flex items-center justify-center overflow-hidden"
+                            title="View profile"
+                          >
+                            {p1.photoURL ? (
+                              <img src={p1.photoURL} alt={p1.name} className="w-full h-full object-cover rounded-xl" referrerPolicy="no-referrer" />
+                            ) : (
+                              <span className="text-xl sm:text-2xl font-black text-amber-950 uppercase">{p1.name?.slice(0, 2)}</span>
+                            )}
+                            {p1.countryFlag && (
+                              <span className="absolute bottom-0.5 right-0.5 text-sm select-none drop-shadow">{p1.countryFlag}</span>
+                            )}
+                          </div>
+
+                          {/* Name */}
+                          <span 
+                            onClick={() => handleWinnerProfileClick(matchWinners[0])}
+                            className="text-xs sm:text-sm font-black text-yellow-300 mt-1 truncate max-w-full text-center cursor-pointer hover:underline font-display tracking-wide"
+                          >
+                            {p1.name}
+                          </span>
+
+                          {/* Coins / Reward */}
+                          <div className="flex items-center gap-1 text-[11px] sm:text-xs font-mono font-black text-yellow-400 bg-yellow-950/80 px-2.5 py-0.5 rounded-full border border-yellow-500/50 shadow-md mt-0.5">
+                            <NjMoneyIcon className="w-3.5 h-3.5" />
+                            <span>+{r1.coins}</span>
+                          </div>
+
+                          {/* 3D Pedestal Base */}
+                          <div className="w-full h-28 sm:h-32 bg-gradient-to-b from-amber-400 via-yellow-500 to-amber-700 rounded-t-2xl border-t-3 border-yellow-200 shadow-[0_15px_30px_rgba(234,179,8,0.4)] flex flex-col items-center justify-center mt-2 relative overflow-hidden">
+                            <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/20 to-transparent pointer-events-none" />
+                            <span className="text-3xl sm:text-4xl font-black text-yellow-950 drop-shadow-md font-display">1</span>
+                            <span className="text-[9px] font-black uppercase tracking-widest text-amber-950">Champion</span>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* 3RD PLACE (BRONZE PEDESTAL) */}
+                      {p3 ? (
+                        <div className="flex-1 max-w-[130px] sm:max-w-[160px] flex flex-col items-center">
+                          {/* Medal */}
+                          <div className="text-xl sm:text-2xl mb-1 filter drop-shadow">🥉</div>
+                          
+                          {/* Avatar */}
+                          <div 
+                            onClick={() => handleWinnerProfileClick(matchWinners[2])}
+                            className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-slate-800 border-2 border-amber-600 ring-2 ring-amber-700/40 p-0.5 shadow-lg cursor-pointer hover:scale-105 transition-transform flex items-center justify-center overflow-hidden"
+                            title="View profile"
+                          >
+                            {p3.photoURL ? (
+                              <img src={p3.photoURL} alt={p3.name} className="w-full h-full object-cover rounded-xl" referrerPolicy="no-referrer" />
+                            ) : (
+                              <span className="text-lg font-black text-amber-300 uppercase">{p3.name?.slice(0, 2)}</span>
+                            )}
+                            {p3.countryFlag && (
+                              <span className="absolute bottom-0.5 right-0.5 text-xs select-none drop-shadow">{p3.countryFlag}</span>
+                            )}
+                          </div>
+
+                          {/* Name */}
+                          <span 
+                            onClick={() => handleWinnerProfileClick(matchWinners[2])}
+                            className="text-[11px] sm:text-xs font-bold text-amber-200/90 mt-1 truncate max-w-full text-center cursor-pointer hover:underline"
+                          >
+                            {p3.name}
+                          </span>
+
+                          {/* Coins / Reward */}
+                          <div className="flex items-center gap-1 text-[10px] font-mono font-bold text-amber-300 bg-amber-950/80 px-2 py-0.5 rounded-full border border-amber-800/60 mt-0.5">
+                            <NjMoneyIcon className="w-3 h-3" />
+                            <span>+{r3.coins}</span>
+                          </div>
+
+                          {/* 3D Pedestal Base */}
+                          <div className="w-full h-16 sm:h-20 bg-gradient-to-b from-amber-600 via-amber-700 to-amber-900 rounded-t-2xl border-t-2 border-amber-400 shadow-[0_10px_20px_rgba(0,0,0,0.6)] flex flex-col items-center justify-center mt-2 relative overflow-hidden">
+                            <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/10 to-transparent pointer-events-none" />
+                            <span className="text-2xl sm:text-3xl font-black text-amber-200 drop-shadow-md font-display">3</span>
+                            <span className="text-[8px] font-black uppercase tracking-widest text-amber-300/80">3rd Place</span>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex-1 max-w-[130px] sm:max-w-[160px]" />
+                      )}
+                    </div>
+
+                    {/* 4TH PLACE STRIP (if 4 players joined) */}
+                    {p4 && (
+                      <div className="mt-3 p-2.5 bg-slate-900/90 rounded-xl border border-slate-800 flex items-center justify-between shadow-md">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-mono font-black text-slate-400 bg-slate-800 w-5 h-5 rounded-full flex items-center justify-center">4</span>
+                          <span 
+                            onClick={() => handleWinnerProfileClick(matchWinners[3])}
+                            className="text-xs font-bold text-slate-300 hover:underline cursor-pointer"
+                          >
+                            {p4.name} {p4.countryFlag}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1 font-mono text-xs font-bold text-slate-400">
+                          <NjMoneyIcon className="w-3 h-3" />
+                          <span>+{r4.coins}</span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
+              <div className="flex flex-col gap-2 mt-5 w-full">
+                {isHost || gameState.isOffline ? (
+                  <button
+                    onClick={handleRestart}
+                    className="w-full py-3.5 bg-gradient-to-r from-amber-500 via-rose-500 to-indigo-600 hover:from-amber-400 hover:to-indigo-500 text-white font-black text-sm uppercase tracking-wider rounded-2xl shadow-xl shadow-indigo-950/50 cursor-pointer active:scale-95 transition-all flex items-center justify-center gap-2"
+                  >
+                    <RotateCcw className="w-4 h-4" /> Play Again
+                  </button>
+                ) : gameState.status === "waiting" ? (
+                  <button
+                    onClick={() => setShowResultsScreen(false)}
+                    className="w-full py-3.5 bg-indigo-600 hover:bg-indigo-500 text-white font-black text-sm uppercase tracking-wider rounded-2xl shadow-xl cursor-pointer active:scale-95 transition-all flex items-center justify-center gap-2"
+                  >
+                    Join Rematch Lobby
+                  </button>
+                ) : (
+                  <div className="p-3 bg-slate-900 text-slate-400 rounded-xl text-xs font-semibold text-center border border-slate-800">
+                    Waiting for host to initiate rematch...
+                  </div>
+                )}
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => setShowResultsScreen(false)}
+                    className="flex-1 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs rounded-xl border border-slate-700 cursor-pointer active:scale-95 transition-all flex items-center justify-center gap-1.5"
+                  >
+                    👁️ Spectate Board
+                  </button>
+                  <button
+                    onClick={handleLeaveClick}
+                    className="flex-1 py-2.5 bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 font-bold text-xs rounded-xl border border-rose-800/40 cursor-pointer active:scale-95 transition-all flex items-center justify-center gap-1.5"
+                  >
+                    🏠 Main Lobby
+                  </button>
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Generic Confirmation Modal */}
+      <AnimatePresence>
+        {confirmDialog.isOpen && (
+          <motion.div
+            initial={{ scale: 0.9, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            exit={{ scale: 0.9, opacity: 0 }}
+            className="absolute z-50 inset-0 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md"
+          >
+            <div className="w-full max-w-sm bg-slate-900 rounded-3xl border border-indigo-500/35 p-6 text-center shadow-2xl relative select-none">
+              <div className="w-12 h-12 rounded-full bg-indigo-500/10 text-indigo-400 flex items-center justify-center mx-auto mb-3">
+                <AlertTriangle className="w-6 h-6 animate-pulse" />
+              </div>
+              <h2 className="text-xl font-black text-indigo-400 uppercase tracking-wide">
+                {confirmDialog.title}
+              </h2>
+              <p className="text-xs text-slate-300 mt-2 font-medium">
+                {confirmDialog.message}
+              </p>
+
+              <div className="mt-6 flex gap-3">
+                <button
+                  onClick={() => {
+                    confirmDialog.onConfirm();
+                    setConfirmDialog({ ...confirmDialog, isOpen: false });
+                  }}
+                  className="flex-grow py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-2xl cursor-pointer active:scale-95 transition-all outline-none"
+                >
+                  Yes, Confirm
+                </button>
+                <button
+                  onClick={() =>
+                    setConfirmDialog({ ...confirmDialog, isOpen: false })
+                  }
+                  className="flex-grow py-3 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded-2xl border border-slate-700 cursor-pointer active:scale-95 transition-all"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <PermissionChecker />
+
+      {/* IN-GAME TOP-TO-BOTTOM SLIDING INVITATION TOASTS */}
+      <div className="fixed top-4 sm:top-6 left-1/2 -translate-x-1/2 z-[20000] flex flex-col gap-3 w-[calc(100vw-24px)] max-w-md pointer-events-none">
+        <AnimatePresence>
+          {activeToasts.map((toast) => (
+            <motion.div
+              key={toast.id}
+              initial={{ opacity: 0, y: -60, scale: 0.88 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -30, scale: 0.9 }}
+              transition={{ type: "spring", stiffness: 380, damping: 24 }}
+              className={`w-full bg-slate-950/95 backdrop-blur-xl p-4 rounded-3xl shadow-[0_12px_40px_rgba(0,0,0,0.7)] pointer-events-auto flex flex-col gap-3 relative overflow-hidden select-none border ${
+                toast.type === 'gift'
+                  ? 'border-pink-500/50 shadow-pink-950/30'
+                  : 'border-indigo-500/50 shadow-indigo-950/30'
+              }`}
+            >
+              {/* Top Animated Gradient Bar */}
+              <div className={`absolute top-0 left-0 w-full h-1 bg-gradient-to-r ${
+                toast.type === 'gift'
+                  ? 'from-pink-500 via-purple-500 to-amber-400'
+                  : 'from-emerald-400 via-indigo-500 to-amber-400 animate-pulse'
+              }`} />
+
+              {/* Card Header Row: App Logo & Online Status */}
+              <div className="flex items-center justify-between border-b border-slate-800/80 pb-2">
+                <div className="flex items-center gap-2">
+                  <div className="w-6 h-6 rounded-lg overflow-hidden border border-amber-500/40 shadow-sm bg-slate-900 flex items-center justify-center shrink-0">
+                    <img src="/njplay.png" alt="NJ Play Logo" className="w-full h-full object-cover" />
+                  </div>
+                  <span className="text-[11px] font-black tracking-wider uppercase bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-500 bg-clip-text text-transparent">
+                    NJ PLAY
+                  </span>
+                </div>
+
+                {toast.type === 'invite' && (
+                  <div className="flex items-center gap-1.5 bg-emerald-950/70 border border-emerald-500/30 px-2.5 py-0.5 rounded-full">
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping inline-block" />
+                    <span className="text-[9px] font-bold text-emerald-300 tracking-wide uppercase">Friend Online</span>
+                  </div>
+                )}
+                {toast.type === 'gift' && (
+                  <div className="flex items-center gap-1.5 bg-pink-950/70 border border-pink-500/30 px-2.5 py-0.5 rounded-full">
+                    <span className="text-[9px] font-bold text-pink-300 tracking-wide uppercase">Coins Gift 🎁</span>
+                  </div>
+                )}
+                {toast.type === 'friend_request' && (
+                  <div className="flex items-center gap-1.5 bg-indigo-950/70 border border-indigo-500/30 px-2.5 py-0.5 rounded-full">
+                    <span className="text-[9px] font-bold text-indigo-300 tracking-wide uppercase">Friend Request 👥</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Main Notification Body */}
+              <div className="flex items-start gap-3 relative pr-6">
+                {/* Avatar with Logo Overlay */}
+                <div className="relative shrink-0">
+                  <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-slate-800 to-slate-900 border border-slate-700/80 flex items-center justify-center overflow-hidden shadow-inner">
+                    <img src="/njplay.png" alt="App Logo" className="w-9 h-9 object-contain" />
+                  </div>
+                  {toast.type === 'invite' && (
+                    <span className="absolute -bottom-1 -right-1 w-4 h-4 bg-emerald-500 border-2 border-slate-950 rounded-full flex items-center justify-center shadow-md">
+                      <span className="w-1.5 h-1.5 bg-white rounded-full animate-pulse" />
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex-grow flex flex-col min-w-0 text-left">
+                  <span className="text-xs font-medium text-slate-200 leading-snug">
+                    {toast.type === 'invite' ? (
+                      <>
+                        Your friend <span className="text-emerald-400 font-extrabold">{toast.fromUsername}</span> is online and inviting you to play <span className="text-amber-300 font-black underline decoration-amber-500/50 decoration-2">{toast.fullNotif?.gameName || 'a game'}</span>!
+                      </>
+                    ) : toast.type === 'gift' ? (
+                      <>
+                        <span className="text-pink-400 font-extrabold">{toast.fromUsername}</span> sent you a gift of <span className="text-yellow-400 font-black font-mono inline-flex items-center gap-1"><NjMoneyIcon className="w-3.5 h-3.5 shrink-0" />{(toast.fullNotif?.amount || 0).toLocaleString()} NJ Money!</span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="text-amber-300 font-extrabold">{toast.fromUsername}</span> sent you a friend request!
+                      </>
+                    )}
+                  </span>
+
+                  {toast.type !== 'gift' && toast.roomId && (
+                    <div className="mt-1.5 inline-flex items-center gap-1.5 bg-slate-900/90 border border-slate-800 px-2.5 py-1 rounded-lg w-fit">
+                      <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Room Code:</span>
+                      <span className="text-xs font-mono font-black text-amber-400 tracking-wider">{toast.roomId}</span>
+                    </div>
+                  )}
+
+                  {toast.type === 'gift' && toast.fullNotif?.message && (
+                    <span className="text-[10px] text-slate-400 italic mt-1.5 bg-slate-900/80 p-2 rounded-xl border border-slate-800 text-left truncate">
+                      "{toast.fullNotif.message}"
+                    </span>
+                  )}
+                </div>
+
+                {/* Close Button */}
+                <button
+                  onClick={() => setActiveToasts(prev => prev.filter(t => t.id !== toast.id))}
+                  className="absolute -top-1 right-0 text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800/60 transition-colors cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Action Buttons Row */}
+              <div className="flex items-center justify-end gap-2 pt-1 border-t border-slate-900">
+                {toast.type === 'gift' ? (
+                  <button
+                    onClick={() => {
+                      handleAcceptInvite(toast.fullNotif);
+                      setActiveToasts(prev => prev.filter(t => t.id !== toast.id));
+                    }}
+                    className="w-full py-2 bg-gradient-to-r from-pink-600 to-fuchsia-600 hover:from-pink-500 hover:to-fuchsia-500 text-white text-xs font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer shadow-lg shadow-pink-950/40 active:scale-98 flex items-center justify-center gap-1.5"
+                  >
+                    <span>Claim Coins!</span>
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      onClick={() => {
+                        handleRejectInvite(toast.fullNotif);
+                        setActiveToasts(prev => prev.filter(t => t.id !== toast.id));
+                      }}
+                      className="px-4 py-2 bg-slate-900 hover:bg-slate-800 active:scale-95 text-slate-400 hover:text-slate-200 text-xs font-bold uppercase tracking-wider rounded-xl transition-all cursor-pointer border border-slate-800"
+                    >
+                      Decline
+                    </button>
+                    <button
+                      onClick={() => {
+                        handleAcceptInvite(toast.fullNotif);
+                        setActiveToasts(prev => prev.filter(t => t.id !== toast.id));
+                      }}
+                      className="px-5 py-2 bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-500 hover:from-emerald-500 hover:to-teal-400 active:scale-95 text-white text-xs font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer shadow-lg shadow-emerald-950/50 flex items-center gap-1.5"
+                    >
+                      <Play className="w-3.5 h-3.5 fill-current" />
+                      <span>Accept & Play</span>
+                    </button>
+                  </>
+                )}
+              </div>
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
+
+      {/* ROOT LEVEL MODALS (Never trapped in CSS header context) */}
+      <ProfileModal
+        showProfileModal={showProfileModal}
+        setShowProfileModal={setShowProfileModal}
+        clickedProfile={clickedProfile}
+        userId={userId}
+        currentUsername={safeStorage.getItem("ludo_custom_auth_username") || ""}
+        friends={friends}
+        onFriendAdded={() => {
+          if (userId) {
+            getFriendsList(userId)
+              .then((list) => setFriends(list))
+              .catch((err) => console.error("Error updating friends list in App", err));
+          }
+        }}
+      />
+
+      {showAdminControls && gameState && (
+        <AdminControlsModal
+          isOpen={showAdminControls}
+          onClose={() => setShowAdminControls(false)}
+          gameState={gameState}
+          onToggleAdminPause={handleAdminTogglePause}
+          showForceDicePanel={showForceDicePanel}
+          setShowForceDicePanel={setShowForceDicePanel}
+          showMemoryHints={showMemoryHints}
+          setShowMemoryHints={setShowMemoryHints}
+          globalSettings={globalSettings}
+          onUpdateGlobalSettings={handleUpdateGlobalSettings}
+        />
+      )}
+
+      {showSettings && (
+        <Settings
+          showSettings={showSettings}
+          muted={muted}
+          setMuted={setMuted}
+          setLocalMuted={setLocalMuted}
+          volumeLevel={volumeLevel}
+          setVolume={setVolume}
+          setLocalVolumeLevel={setLocalVolumeLevel}
+          soundSettings={soundSettings}
+          updateSoundConfig={updateSoundConfig}
+          userId={userId}
+          onClose={() => setShowSettings(false)}
+          onLogout={async () => {
+            setShowSettings(false);
+            try {
+              safeStorage.setItem('ludo_explicit_logout', 'true');
+              safeStorage.removeItem('ludo_custom_auth_uid');
+              safeStorage.removeItem('ludo_custom_auth_username');
+              safeStorage.removeItem('ludo_custom_auth_email');
+              await logoutUser();
+              window.location.reload();
+            } catch (err) {
+              console.error("Logout failed:", err);
+            }
+          }}
+        />
+      )}
+
+      {/* QUICK CHAT MODAL */}
+      <QuickChatModal
+        isOpen={showQuickChatModal}
+        onClose={() => setShowQuickChatModal(false)}
+        onSelectMessage={(text) => {
+          const sender = myColor || gameState?.turn || 'red';
+          setActiveFlyingChat({
+            text,
+            senderColor: sender,
+            targetColor: quickChatTargetColor,
+            id: Date.now(),
+          });
+          handleSendQuickChat(text, quickChatTargetColor);
+          setShowQuickChatModal(false);
+        }}
+      />
+    </div>
+    </Suspense>
+  );
+}
