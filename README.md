@@ -140,5 +140,6 @@ git push -u origin main
 ---
 
 ## 📄 License
-This project is private and proprietary. All rights reserved.
+This project is open-source and available under the [MIT License](LICENSE).
+Feel free to use, modify, and distribute it for personal and commercial projects!
 
