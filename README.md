@@ -103,13 +103,41 @@ npm start
 
 ---
 
-## 🌐 Public Sharing via Cloudflare Tunnel
+## ⚡ Choose Your Backend: Local WebSockets vs Google Firebase
 
-To share your local server with friends over the internet without port forwarding:
+NJ Play supports **two flexible backend architectures**:
+
+### 🔹 Mode 1: Zero-Config Local WebSockets (Default)
+- **Setup Time**: 0 seconds (Works straight out of the box).
+- **Technology**: Built-in Express backend + High-speed WebSocket server (`ws`).
+- **Best for**: Self-hosting, local LAN multiplayer, or instant global sharing via Cloudflare Tunnel.
+- **Config**: Set `VITE_BACKEND_MODE=local` in `.env` (or leave default).
+
+### 🔹 Mode 2: Cloud Google Firebase Realtime Backend
+- **Setup Time**: ~2 minutes.
+- **Technology**: Google Firebase Authentication + Cloud Firestore & Realtime Database.
+- **Best for**: Serverless hosting on Vercel, Netlify, or Firebase Hosting without running a custom Node.js server.
+- **Config**: Set `VITE_BACKEND_MODE=firebase` in `.env` and fill your Firebase credentials:
+  ```env
+  VITE_BACKEND_MODE=firebase
+  VITE_FIREBASE_API_KEY="AIzaSy..."
+  VITE_FIREBASE_AUTH_DOMAIN="your-app.firebaseapp.com"
+  VITE_FIREBASE_PROJECT_ID="your-app"
+  VITE_FIREBASE_STORAGE_BUCKET="your-app.appspot.com"
+  VITE_FIREBASE_MESSAGING_SENDER_ID="123456789"
+  VITE_FIREBASE_APP_ID="1:123456789:web:abcdef"
+  VITE_FIREBASE_DATABASE_URL="https://your-app-default-rtdb.firebaseio.com"
+  ```
+
+---
+
+## 🌐 Public Sharing via Cloudflare Tunnel (Online Instant Play)
+
+To share your local server with friends worldwide without port forwarding or VPS costs:
 ```bash
 cloudflared tunnel --url http://127.0.0.1:3000
 ```
-This generates a secure `https://*.trycloudflare.com` URL that can be accessed globally on any device.
+This generates a secure, free public `https://*.trycloudflare.com` URL accessible by anyone around the world on mobile, tablet, and PC.
 
 ---
 
