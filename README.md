@@ -141,29 +141,7 @@ This generates a secure, free public `https://*.trycloudflare.com` URL accessibl
 
 ---
 
-## 📤 How to Upload to GitHub
 
-Follow these simple steps in your terminal:
-
-```bash
-# 1. Initialize Git repository
-git init
-
-# 2. Add all project files
-git add .
-
-# 3. Create your first commit
-git commit -m "Initial commit: NJ Play 16-in-1 Multiplayer Arcade Suite"
-
-# 4. Set default branch to main
-git branch -M main
-
-# 5. Link your GitHub repository (replace with your repo URL)
-git remote add origin https://github.com/YOUR_USERNAME/YOUR_REPOSITORY_NAME.git
-
-# 6. Push code to GitHub
-git push -u origin main
-```
 
 ---
 
