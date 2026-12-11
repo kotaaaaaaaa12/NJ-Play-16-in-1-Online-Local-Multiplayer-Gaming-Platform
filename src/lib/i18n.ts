@@ -1531,6 +1531,25 @@ export interface Translations {
   product_wallpaper_candy: string;
   product_wallpaper_lavender: string;
   product_wallpaper_custom: string;
+  game_name_ludo: string;
+  game_name_snakes: string;
+  game_name_bingo: string;
+  game_name_chess: string;
+  game_name_checkers: string;
+  game_name_quoridor: string;
+  game_name_go: string;
+  game_name_reversi: string;
+  game_name_gomoku: string;
+  game_name_connect4: string;
+  game_name_xox: string;
+  game_name_find: string;
+  game_name_word: string;
+  game_name_memory: string;
+  game_name_dots: string;
+  game_name_sos: string;
+  game_arcade_snakes_classic: string;
+  game_arcade_xox_multi: string;
+  game_arcade_xox_glow: string;
 }
 
 // v1.2.22: English is the complete source of truth. Every other language
@@ -3074,6 +3093,25 @@ export const translations: {
     product_wallpaper_candy: "Candy",
     product_wallpaper_lavender: "Lavender",
     product_wallpaper_custom: "Custom",
+    game_name_ludo: "Ludo",
+    game_name_snakes: "Snakes & Ladders",
+    game_name_bingo: "Bingo",
+    game_name_chess: "Chess",
+    game_name_checkers: "Checkers",
+    game_name_quoridor: "Quoridor",
+    game_name_go: "Go",
+    game_name_reversi: "Reversi",
+    game_name_gomoku: "Gomoku",
+    game_name_connect4: "Connect 4",
+    game_name_xox: "Tic-Tac-Toe",
+    game_name_find: "Find Number",
+    game_name_word: "Word Finder",
+    game_name_memory: "Memory Match",
+    game_name_dots: "Dots & Boxes",
+    game_name_sos: "SOS",
+    game_arcade_snakes_classic: "Snakes & Ladders Classic",
+    game_arcade_xox_multi: "XOX / Tic-Tac-Toe Multi",
+    game_arcade_xox_glow: "Tic-Tac-Toe Glow",
   },
   ar: {
     play: "اللعب",
@@ -4751,6 +4789,25 @@ export const translations: {
     product_wallpaper_candy: "キャンディ",
     product_wallpaper_lavender: "ラベンダー",
     product_wallpaper_custom: "カスタム",
+    game_name_ludo: "ルドー",
+    game_name_snakes: "すごろく",
+    game_name_bingo: "ビンゴ",
+    game_name_chess: "チェス",
+    game_name_checkers: "チェッカー",
+    game_name_quoridor: "コリドール",
+    game_name_go: "囲碁",
+    game_name_reversi: "オセロ",
+    game_name_gomoku: "五目並べ",
+    game_name_connect4: "コネクトフォー",
+    game_name_xox: "〇×ゲーム",
+    game_name_find: "数字探し",
+    game_name_word: "ワードファインダー",
+    game_name_memory: "神経衰弱",
+    game_name_dots: "ドッツ＆ボックス",
+    game_name_sos: "SOS",
+    game_arcade_snakes_classic: "すごろくクラシック",
+    game_arcade_xox_multi: "〇×ゲーム マルチ",
+    game_arcade_xox_glow: "〇×ゲーム グロー",
   }
 };
 
@@ -4800,4 +4857,36 @@ export function useLanguage(): { lang: Language; t: Translations } {
 // formatStr(t.toast_wonCoins, { coins: 500 }) for "You won {coins} coins!"
 export function formatStr(template: string, vars: Record<string, string | number>): string {
   return template.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
+}
+
+// Game display names (v1.2.24): one canonical name per game id, translated
+// everywhere a game name is shown (game lists, info modal, arcade, board
+// headers). The English side is unified too — the three game lists used to
+// disagree ('Othello' vs 'Reversi', 'Snake Ladder' vs 'Snakes & Ladders',
+// 'Dot & Box' vs 'Dots & Boxes', 'Find Word' vs 'Word Finder', 'XOX' vs
+// 'Tic-Tac-Toe', 'SOS Game' vs 'SOS'). The server-side game_type enum is
+// untouched; this is display only.
+export const GAME_NAME_KEYS: Record<string, keyof Translations> = {
+  ludo: 'game_name_ludo',
+  snakes: 'game_name_snakes',
+  bingo: 'game_name_bingo',
+  chess: 'game_name_chess',
+  checkers: 'game_name_checkers',
+  quoridor: 'game_name_quoridor',
+  go: 'game_name_go',
+  reversi: 'game_name_reversi',
+  gomoku: 'game_name_gomoku',
+  connect4: 'game_name_connect4',
+  xox: 'game_name_xox',
+  find: 'game_name_find',
+  word: 'game_name_word',
+  memory: 'game_name_memory',
+  dots: 'game_name_dots',
+  sos: 'game_name_sos',
+};
+
+/** Display name of a game in the active language (falls back to the id). */
+export function gameName(t: Translations, gameType: string): string {
+  const key = GAME_NAME_KEYS[gameType];
+  return key ? t[key] : gameType;
 }

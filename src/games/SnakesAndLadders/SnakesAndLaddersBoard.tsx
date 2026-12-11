@@ -1,7 +1,7 @@
 import React from 'react';
 import { Color, GameState } from '../../types';
 import { TrendingUp } from 'lucide-react';
-import { useLanguage } from '../../lib/i18n';
+import { useLanguage, gameName } from '../../lib/i18n';
 
 interface SnakeAndLadderProps {
   gameState: GameState;
@@ -16,7 +16,7 @@ export function SnakeAndLadderGame({ gameState, myColor }: SnakeAndLadderProps) 
         <TrendingUp className="w-8 h-8" />
       </div>
       <h2 className="text-xl font-black text-white uppercase tracking-wider font-sans">
-        Snakes & Ladders
+        {gameName(t, 'snakes')}
       </h2>
       <p className="text-xs text-slate-400 mt-2 max-w-sm mx-auto leading-relaxed font-medium">
         {t.game_snakesDesc}

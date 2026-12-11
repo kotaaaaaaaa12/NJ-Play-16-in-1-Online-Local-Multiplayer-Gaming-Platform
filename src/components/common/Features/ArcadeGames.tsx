@@ -23,7 +23,7 @@ import {
   Handshake
 } from 'lucide-react';
 import { playMenuClickSound, playNotificationSound } from "../../../services/audio";
-import { useLanguage, formatStr } from '../../../lib/i18n';
+import { useLanguage, formatStr, gameName } from '../../../lib/i18n';
 
 // Types for the Games Arcade
 type GameType = 'menu' | 'snakes' | 'xox';
@@ -113,7 +113,7 @@ export function ArcadeGames() {
                 {t.arcade_title}
               </h2>
               <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest font-mono">
-                {activeGame === 'menu' ? t.arcade_subtitleMenu : activeGame === 'snakes' ? 'Snakes & Ladders Classic' : 'XOX / Tic-Tac-Toe Multi'}
+                {activeGame === 'menu' ? t.arcade_subtitleMenu : activeGame === 'snakes' ? t.game_arcade_snakes_classic : t.game_arcade_xox_multi}
               </p>
             </div>
           </div>
@@ -163,7 +163,7 @@ export function ArcadeGames() {
 
                 <div className="space-y-1 relative z-10">
                   <h3 className="text-sm font-black text-white uppercase tracking-wider font-sans group-hover:text-emerald-300 transition-colors">
-                    Snakes & Ladders
+                    {gameName(t, 'snakes')}
                   </h3>
                   <p className="text-xs text-slate-400 font-medium leading-relaxed">
                     {t.arcade_snakesDesc}
@@ -199,7 +199,7 @@ export function ArcadeGames() {
 
                 <div className="space-y-1 relative z-10">
                   <h3 className="text-sm font-black text-white uppercase tracking-wider font-sans group-hover:text-indigo-300 transition-colors">
-                    Tic-Tac-Toe Glow
+                    {t.game_arcade_xox_glow}
                   </h3>
                   <p className="text-xs text-slate-400 font-medium leading-relaxed">
                     {t.arcade_xoxDesc}

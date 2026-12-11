@@ -2,7 +2,7 @@ import React from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { X, BookOpen, Star, HelpCircle, Trophy, Lightbulb, Dices, Worm, Crown, Flag, Circle, Layers, Pencil, Hash, Map, Type, BrickWall, LifeBuoy, Gamepad2, type LucideIcon } from "lucide-react";
 import { playMenuClickSound } from "../../../services/audio";
-import { useLanguage, type Translations } from '../../../lib/i18n';
+import { useLanguage, gameName, type Translations } from '../../../lib/i18n';
 
 interface GameInfoModalProps {
   gameType: string | null;
@@ -21,7 +21,7 @@ interface GameDetail {
 
 const getGameDetails = (t: Translations): Record<string, GameDetail> => ({
   ludo: {
-    title: "Ludo Classic",
+    title: gameName(t, 'ludo'),
     icon: Dices,
     accent: "border-indigo-500 text-indigo-400 bg-indigo-500/10",
     overview: t.gameinfo_ludo_overview,
@@ -44,7 +44,7 @@ const getGameDetails = (t: Translations): Record<string, GameDetail> => ({
     ]
   },
   snakes: {
-    title: "Snakes & Ladders",
+    title: gameName(t, 'snakes'),
     icon: Worm,
     accent: "border-emerald-500 text-emerald-400 bg-emerald-500/10",
     overview: t.gameinfo_snakes_overview,
@@ -66,7 +66,7 @@ const getGameDetails = (t: Translations): Record<string, GameDetail> => ({
     ]
   },
   xox: {
-    title: "XOX / Tic-Tac-Toe",
+    title: gameName(t, 'xox'),
     icon: X,
     accent: "border-rose-500 text-rose-400 bg-rose-500/10",
     overview: t.gameinfo_xox_overview,
@@ -88,7 +88,7 @@ const getGameDetails = (t: Translations): Record<string, GameDetail> => ({
     ]
   },
   chess: {
-    title: "Chess Match",
+    title: gameName(t, 'chess'),
     icon: Crown,
     accent: "border-amber-500 text-amber-400 bg-amber-500/10",
     overview: t.gameinfo_chess_overview,
@@ -108,7 +108,7 @@ const getGameDetails = (t: Translations): Record<string, GameDetail> => ({
     ]
   },
   checkers: {
-    title: "Checkers Game",
+    title: gameName(t, 'checkers'),
     icon: Flag,
     accent: "border-red-500 text-red-400 bg-red-500/10",
     overview: t.gameinfo_checkers_overview,
@@ -129,7 +129,7 @@ const getGameDetails = (t: Translations): Record<string, GameDetail> => ({
     ]
   },
   connect4: {
-    title: "Connect 4",
+    title: gameName(t, 'connect4'),
     icon: Circle,
     accent: "border-blue-500 text-blue-400 bg-blue-500/10",
     overview: t.gameinfo_connect4_overview,
@@ -149,7 +149,7 @@ const getGameDetails = (t: Translations): Record<string, GameDetail> => ({
     ]
   },
   reversi: {
-    title: "Reversi / Othello",
+    title: gameName(t, 'reversi'),
     icon: Circle,
     accent: "border-sky-500 text-sky-400 bg-sky-500/10",
     overview: t.gameinfo_reversi_overview,
@@ -170,7 +170,7 @@ const getGameDetails = (t: Translations): Record<string, GameDetail> => ({
     ]
   },
   gomoku: {
-    title: "Gomoku",
+    title: gameName(t, 'gomoku'),
     icon: Circle,
     accent: "border-purple-500 text-purple-400 bg-purple-500/10",
     overview: t.gameinfo_gomoku_overview,
@@ -187,7 +187,7 @@ const getGameDetails = (t: Translations): Record<string, GameDetail> => ({
     ]
   },
   memory: {
-    title: "Memory Match",
+    title: gameName(t, 'memory'),
     icon: Layers,
     accent: "border-indigo-500 text-indigo-400 bg-indigo-500/10",
     overview: t.gameinfo_memory_overview,
@@ -206,7 +206,7 @@ const getGameDetails = (t: Translations): Record<string, GameDetail> => ({
     ]
   },
   dots: {
-    title: "Dots & Boxes",
+    title: gameName(t, 'dots'),
     icon: Pencil,
     accent: "border-teal-500 text-teal-400 bg-teal-500/10",
     overview: t.gameinfo_dots_overview,
@@ -224,7 +224,7 @@ const getGameDetails = (t: Translations): Record<string, GameDetail> => ({
     ]
   },
   bingo: {
-    title: "Bingo Classic",
+    title: gameName(t, 'bingo'),
     icon: Hash,
     accent: "border-yellow-500 text-yellow-400 bg-yellow-500/10",
     overview: t.gameinfo_bingo_overview,
@@ -242,7 +242,7 @@ const getGameDetails = (t: Translations): Record<string, GameDetail> => ({
     ]
   },
   find: {
-    title: "Find the Path",
+    title: gameName(t, 'find'),
     icon: Map,
     accent: "border-orange-500 text-orange-400 bg-orange-500/10",
     overview: t.gameinfo_find_overview,
@@ -258,7 +258,7 @@ const getGameDetails = (t: Translations): Record<string, GameDetail> => ({
     ]
   },
   go: {
-    title: "Go (Weiqi)",
+    title: gameName(t, 'go'),
     icon: Circle,
     accent: "border-amber-600 text-amber-500 bg-amber-600/10",
     overview: t.gameinfo_go_overview,
@@ -279,7 +279,7 @@ const getGameDetails = (t: Translations): Record<string, GameDetail> => ({
     ]
   },
   word: {
-    title: "Word Finder",
+    title: gameName(t, 'word'),
     icon: Type,
     accent: "border-sky-500 text-sky-400 bg-sky-500/10",
     overview: t.gameinfo_word_overview,
@@ -299,7 +299,7 @@ const getGameDetails = (t: Translations): Record<string, GameDetail> => ({
     ]
   },
   quoridor: {
-    title: "Quoridor Classic",
+    title: gameName(t, 'quoridor'),
     icon: BrickWall,
     accent: "border-orange-500 text-orange-400 bg-orange-500/10",
     overview: t.gameinfo_quoridor_overview,
@@ -321,7 +321,7 @@ const getGameDetails = (t: Translations): Record<string, GameDetail> => ({
     ]
   },
   sos: {
-    title: "SOS Game",
+    title: gameName(t, 'sos'),
     icon: LifeBuoy,
     accent: "border-indigo-500 text-indigo-400 bg-indigo-500/10",
     overview: t.gameinfo_sos_overview,

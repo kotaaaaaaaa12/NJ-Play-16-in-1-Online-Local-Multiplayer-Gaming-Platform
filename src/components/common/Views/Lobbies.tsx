@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { ProfileModal } from '../Modals/ProfileModal';
 import { LevelUpModal } from '../Modals/LevelUpModal';
-import { useLanguage, formatStr } from '../../../lib/i18n';
+import { useLanguage, formatStr, gameName } from '../../../lib/i18n';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Award, 
@@ -4599,26 +4599,26 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   <div className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-3 sm:gap-4 lg:gap-5 w-full">
                     {[
                       // --- CLASSIC BOARD ---
-                      { id: 'ludo', label: 'Ludo Kings', icon: Dices, category: 'board', players: '2-4P', tag: t.game_tagClassic, desc: t.game_descLudo },
-                      { id: 'snakes', label: 'Snake Ladder', icon: Worm, category: 'board', players: '2-4P', tag: t.game_tagClassic, desc: t.game_descSnakes },
-                      { id: 'bingo', label: 'Bingo', icon: CircleDot, category: 'board', players: '2-4P', tag: t.game_tagParty, desc: t.game_descBingo },
+                      { id: 'ludo', label: gameName(t, 'ludo'), icon: Dices, category: 'board', players: '2-4P', tag: t.game_tagClassic, desc: t.game_descLudo },
+                      { id: 'snakes', label: gameName(t, 'snakes'), icon: Worm, category: 'board', players: '2-4P', tag: t.game_tagClassic, desc: t.game_descSnakes },
+                      { id: 'bingo', label: gameName(t, 'bingo'), icon: CircleDot, category: 'board', players: '2-4P', tag: t.game_tagParty, desc: t.game_descBingo },
 
                       // --- STRATEGY & DUO ---
-                      { id: 'chess', label: 'Chess', icon: Crown, category: 'strategy', players: '2P', tag: t.game_tagStrategy, desc: t.game_descChess },
-                      { id: 'checkers', label: 'Checkers', icon: Flag, category: 'strategy', players: '2P', tag: t.game_tagTactics, desc: t.game_descCheckers },
-                      { id: 'quoridor', label: 'Quoridor', icon: BrickWall, category: 'strategy', players: '2P', tag: t.game_tagMaze, desc: t.game_descQuoridor },
-                      { id: 'go', label: 'Go (Weiqi)', icon: Circle, category: 'strategy', players: '2P', tag: t.game_tagMaster, desc: t.game_descGo },
-                      { id: 'reversi', label: 'Othello', icon: Circle, category: 'strategy', players: '2P', tag: t.game_tagTactics, desc: t.game_descReversi },
-                      { id: 'gomoku', label: 'Gomoku', icon: Circle, category: 'strategy', players: '2P', tag: t.game_tagFive, desc: t.game_descGomoku },
-                      { id: 'connect4', label: 'Connect 4', icon: Circle, category: 'strategy', players: '2P', tag: t.game_tagDrop, desc: t.game_descConnect4 },
-                      { id: 'xox', label: 'Tic-Tac-Toe', icon: X, category: 'strategy', players: '2P', tag: t.game_tagQuick, desc: t.game_descXox },
+                      { id: 'chess', label: gameName(t, 'chess'), icon: Crown, category: 'strategy', players: '2P', tag: t.game_tagStrategy, desc: t.game_descChess },
+                      { id: 'checkers', label: gameName(t, 'checkers'), icon: Flag, category: 'strategy', players: '2P', tag: t.game_tagTactics, desc: t.game_descCheckers },
+                      { id: 'quoridor', label: gameName(t, 'quoridor'), icon: BrickWall, category: 'strategy', players: '2P', tag: t.game_tagMaze, desc: t.game_descQuoridor },
+                      { id: 'go', label: gameName(t, 'go'), icon: Circle, category: 'strategy', players: '2P', tag: t.game_tagMaster, desc: t.game_descGo },
+                      { id: 'reversi', label: gameName(t, 'reversi'), icon: Circle, category: 'strategy', players: '2P', tag: t.game_tagTactics, desc: t.game_descReversi },
+                      { id: 'gomoku', label: gameName(t, 'gomoku'), icon: Circle, category: 'strategy', players: '2P', tag: t.game_tagFive, desc: t.game_descGomoku },
+                      { id: 'connect4', label: gameName(t, 'connect4'), icon: Circle, category: 'strategy', players: '2P', tag: t.game_tagDrop, desc: t.game_descConnect4 },
+                      { id: 'xox', label: gameName(t, 'xox'), icon: X, category: 'strategy', players: '2P', tag: t.game_tagQuick, desc: t.game_descXox },
 
                       // --- SPEED & FUN ---
-                      { id: 'find', label: 'Find Number', icon: Search, category: 'speed', players: '2-4P', tag: t.game_tagSpeed, desc: t.game_descFind },
-                      { id: 'word', label: 'Find Word', icon: Type, category: 'speed', players: '2-4P', tag: t.game_tagWord, desc: t.game_descWord },
-                      { id: 'memory', label: 'Memory Match', icon: Brain, category: 'speed', players: '2-4P', tag: t.game_tagBrain, desc: t.game_descMemory },
-                      { id: 'dots', label: 'Dot & Box', icon: Grid2x2, category: 'speed', players: '2-4P', tag: t.game_tagLogic, desc: t.game_descDots },
-                      { id: 'sos', label: 'SOS Game', icon: Type, category: 'speed', players: '2-4P', tag: t.game_tagPattern, desc: t.game_descSos },
+                      { id: 'find', label: gameName(t, 'find'), icon: Search, category: 'speed', players: '2-4P', tag: t.game_tagSpeed, desc: t.game_descFind },
+                      { id: 'word', label: gameName(t, 'word'), icon: Type, category: 'speed', players: '2-4P', tag: t.game_tagWord, desc: t.game_descWord },
+                      { id: 'memory', label: gameName(t, 'memory'), icon: Brain, category: 'speed', players: '2-4P', tag: t.game_tagBrain, desc: t.game_descMemory },
+                      { id: 'dots', label: gameName(t, 'dots'), icon: Grid2x2, category: 'speed', players: '2-4P', tag: t.game_tagLogic, desc: t.game_descDots },
+                      { id: 'sos', label: gameName(t, 'sos'), icon: Type, category: 'speed', players: '2-4P', tag: t.game_tagPattern, desc: t.game_descSos },
                     ]
                       .filter((b) => {
                         if (selectedCategoryFilter !== 'all' && b.category !== selectedCategoryFilter) return false;
@@ -6115,22 +6115,22 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
               {/* Grid of Game Options */}
               <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3 mb-6 max-w-4xl mx-auto">
                 {[
-                  { id: 'xox', label: 'XOX', icon: X, desc: t.game_descXoxAlt },
-                  { id: 'chess', label: 'Chess', icon: Crown, desc: t.game_descChess },
-                  { id: 'checkers', label: 'Checkers', icon: Flag, desc: t.game_descCheckersAlt },
-                  { id: 'reversi', label: 'Othello', icon: Circle, desc: t.game_descReversiAlt },
-                  { id: 'dots', label: 'Dots & Boxes', icon: Grid2x2, desc: t.game_descDots },
-                  { id: 'gomoku', label: 'Gomoku', icon: Circle, desc: t.game_descGomokuAlt },
-                  { id: 'memory', label: 'Memory', icon: Brain, desc: t.game_descMemoryAlt },
-                  { id: 'bingo', label: 'Bingo', icon: CircleDot, desc: t.game_descBingoAlt },
-                  { id: 'find', label: 'Find Number', icon: Search, desc: t.game_descFindAlt },
-                  { id: 'ludo', label: 'Ludo Kings', icon: Dices, desc: t.game_descLudo },
-                  { id: 'connect4', label: 'Connect 4', icon: Circle, desc: t.game_descConnect4 },
-                  { id: 'snakes', label: 'Snakes & Ladders', icon: Worm, desc: t.game_descSnakes },
-                  { id: 'go', label: 'Go', icon: Circle, desc: t.game_descGoAlt },
-                  { id: 'word', label: 'Word Finder', icon: Type, desc: t.game_descWord },
-                  { id: 'quoridor', label: 'Quoridor', icon: BrickWall, desc: t.game_descQuoridor },
-                  { id: 'sos', label: 'SOS Game', icon: Type, desc: t.game_descSosAlt }
+                  { id: 'xox', label: gameName(t, 'xox'), icon: X, desc: t.game_descXoxAlt },
+                  { id: 'chess', label: gameName(t, 'chess'), icon: Crown, desc: t.game_descChess },
+                  { id: 'checkers', label: gameName(t, 'checkers'), icon: Flag, desc: t.game_descCheckersAlt },
+                  { id: 'reversi', label: gameName(t, 'reversi'), icon: Circle, desc: t.game_descReversiAlt },
+                  { id: 'dots', label: gameName(t, 'dots'), icon: Grid2x2, desc: t.game_descDots },
+                  { id: 'gomoku', label: gameName(t, 'gomoku'), icon: Circle, desc: t.game_descGomokuAlt },
+                  { id: 'memory', label: gameName(t, 'memory'), icon: Brain, desc: t.game_descMemoryAlt },
+                  { id: 'bingo', label: gameName(t, 'bingo'), icon: CircleDot, desc: t.game_descBingoAlt },
+                  { id: 'find', label: gameName(t, 'find'), icon: Search, desc: t.game_descFindAlt },
+                  { id: 'ludo', label: gameName(t, 'ludo'), icon: Dices, desc: t.game_descLudo },
+                  { id: 'connect4', label: gameName(t, 'connect4'), icon: Circle, desc: t.game_descConnect4 },
+                  { id: 'snakes', label: gameName(t, 'snakes'), icon: Worm, desc: t.game_descSnakes },
+                  { id: 'go', label: gameName(t, 'go'), icon: Circle, desc: t.game_descGoAlt },
+                  { id: 'word', label: gameName(t, 'word'), icon: Type, desc: t.game_descWord },
+                  { id: 'quoridor', label: gameName(t, 'quoridor'), icon: BrickWall, desc: t.game_descQuoridor },
+                  { id: 'sos', label: gameName(t, 'sos'), icon: Type, desc: t.game_descSosAlt }
                 ].map((item) => (
                   <button
                     key={item.id}

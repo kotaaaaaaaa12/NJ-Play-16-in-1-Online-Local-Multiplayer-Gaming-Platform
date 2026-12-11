@@ -74,7 +74,7 @@ import { PermissionChecker } from "../components/common/System/PermissionChecker
 
 import { Color, GameState, Player } from "../types";
 import { getLevelStyle } from '../utils/gameUtils';
-import { useLanguage, formatStr } from "../lib/i18n";
+import { useLanguage, formatStr, gameName } from "../lib/i18n";
 import type { Translations } from "../lib/i18n";
 import {
   playDiceRollSound,
@@ -1289,22 +1289,22 @@ export default function MainGame() {
                   </div>
                   <div className="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1">
                     {([
-                      { id: 'ludo', name: 'Ludo Kings', icon: Dices, iconClassName: 'text-white' },
-                      { id: 'snakes', name: 'Snakes & Ladders', icon: Worm, iconClassName: 'text-green-400' },
-                      { id: 'chess', name: 'Chess', icon: Crown, iconClassName: 'text-amber-400' },
-                      { id: 'checkers', name: 'Checkers', icon: Flag, iconClassName: 'text-slate-100' },
-                      { id: 'connect4', name: 'Connect 4', icon: Circle, iconClassName: 'text-red-500', fill: 'currentColor' },
-                      { id: 'xox', name: 'Tic-Tac-Toe', icon: X, iconClassName: 'text-red-500' },
-                      { id: 'reversi', name: 'Reversi', icon: Circle, iconClassName: 'text-white', fill: 'currentColor' },
-                      { id: 'gomoku', name: 'Gomoku', icon: Circle, iconClassName: 'text-slate-500', fill: 'currentColor' },
-                      { id: 'memory', name: 'Memory Match', icon: Brain, iconClassName: 'text-pink-400' },
-                      { id: 'dots', name: 'Dots & Boxes', icon: Pencil, iconClassName: 'text-yellow-400' },
-                      { id: 'bingo', name: 'Bingo', icon: Hash, iconClassName: 'text-cyan-400' },
-                      { id: 'find', name: 'Find Number', icon: Search, iconClassName: 'text-sky-400' },
-                      { id: 'go', name: 'Go', icon: Circle, iconClassName: 'text-slate-200', fill: 'currentColor' },
-                      { id: 'word', name: 'Word Finder', icon: Type, iconClassName: 'text-emerald-400' },
-                      { id: 'quoridor', name: 'Quoridor', icon: BrickWall, iconClassName: 'text-orange-400' },
-                      { id: 'sos', name: 'SOS Game', icon: Siren, iconClassName: 'text-red-500' },
+                      { id: 'ludo', name: gameName(t, 'ludo'), icon: Dices, iconClassName: 'text-white' },
+                      { id: 'snakes', name: gameName(t, 'snakes'), icon: Worm, iconClassName: 'text-green-400' },
+                      { id: 'chess', name: gameName(t, 'chess'), icon: Crown, iconClassName: 'text-amber-400' },
+                      { id: 'checkers', name: gameName(t, 'checkers'), icon: Flag, iconClassName: 'text-slate-100' },
+                      { id: 'connect4', name: gameName(t, 'connect4'), icon: Circle, iconClassName: 'text-red-500', fill: 'currentColor' },
+                      { id: 'xox', name: gameName(t, 'xox'), icon: X, iconClassName: 'text-red-500' },
+                      { id: 'reversi', name: gameName(t, 'reversi'), icon: Circle, iconClassName: 'text-white', fill: 'currentColor' },
+                      { id: 'gomoku', name: gameName(t, 'gomoku'), icon: Circle, iconClassName: 'text-slate-500', fill: 'currentColor' },
+                      { id: 'memory', name: gameName(t, 'memory'), icon: Brain, iconClassName: 'text-pink-400' },
+                      { id: 'dots', name: gameName(t, 'dots'), icon: Pencil, iconClassName: 'text-yellow-400' },
+                      { id: 'bingo', name: gameName(t, 'bingo'), icon: Hash, iconClassName: 'text-cyan-400' },
+                      { id: 'find', name: gameName(t, 'find'), icon: Search, iconClassName: 'text-sky-400' },
+                      { id: 'go', name: gameName(t, 'go'), icon: Circle, iconClassName: 'text-slate-200', fill: 'currentColor' },
+                      { id: 'word', name: gameName(t, 'word'), icon: Type, iconClassName: 'text-emerald-400' },
+                      { id: 'quoridor', name: gameName(t, 'quoridor'), icon: BrickWall, iconClassName: 'text-orange-400' },
+                      { id: 'sos', name: gameName(t, 'sos'), icon: Siren, iconClassName: 'text-red-500' },
                     ] as { id: string; name: string; icon: LucideIcon; iconClassName: string; fill?: string }[]).map((g) => (
                       <button
                         key={g.id}
