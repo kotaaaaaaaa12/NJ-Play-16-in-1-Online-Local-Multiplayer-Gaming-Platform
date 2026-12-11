@@ -69,6 +69,7 @@ export function Settings({
   // Language code -> flag country code (en uses GB, ar uses SA, hi uses IN)
   const LANG_FLAG_CODE: Record<string, string> = {
     en: 'gb',
+    ja: 'jp',
     ar: 'sa',
     es: 'es',
     fr: 'fr',
@@ -79,6 +80,7 @@ export function Settings({
 
   const LANGUAGES = [
     { code: 'en', label: 'English', flag: '🇬🇧' },
+    { code: 'ja', label: '日本語', flag: '🇯🇵' },
     { code: 'ar', label: 'العربية', flag: '🇸🇦' },
     { code: 'es', label: 'Español', flag: '🇪🇸' },
     { code: 'fr', label: 'Français', flag: '🇫🇷' },

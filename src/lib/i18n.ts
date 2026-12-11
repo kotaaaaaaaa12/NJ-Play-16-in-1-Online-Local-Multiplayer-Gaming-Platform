@@ -1,4 +1,4 @@
-export type Language = 'en' | 'ar' | 'ph' | 'bn';
+export type Language = 'en' | 'ar' | 'ph' | 'bn' | 'ja';
 
 export interface Translations {
   play: string;
@@ -246,6 +246,55 @@ export const translations: Record<Language, Translations> = {
     joinRoomCode: "রুমে যোগ দিন",
     playOffline: "অফলাইনে খেলুন",
     localVs: "লোকাল বনাম"
+  },
+  ja: {
+    play: "プレイ",
+    stats: "ステータス",
+    shop: "ショップ",
+    friends: "フレンド",
+    spin: "スピン",
+    settings: "設定",
+    volume: "マスターボリューム",
+    music: "音楽",
+    gameSfx: "ゲーム効果音",
+    reactions: "リアクション",
+    touchUi: "タッチUI",
+    accept: "承認",
+    reject: "拒否",
+    cancel: "キャンセル",
+    signIn: "ログイン",
+    logOut: "ログアウト",
+    guestPlay: "ゲストプレイ",
+    chooseColorAndPlay: "色を選んでプレイ",
+    chooseGame: "ゲームを選ぶ",
+    hostOnline: "オンラインでホスト",
+    joinRoom: "ルームに参加",
+    hostCreateRoom: "ホスト / ルーム作成",
+    playNow: "今すぐプレイ",
+    arenaSubtitle: "プレミアム・マルチプレイヤーアリーナ",
+    joinKingdom: "NJ Play キングダムに参加",
+    saveProgressDesc: "進行状況を保存して、ライバルのフレンドとつながり、限定カラーを手に入れよう。",
+    doubleTokenBlock: "ダブルトークン・セーフブロック",
+    requireKill: "ホームに入るにはキルが必要",
+    oneCoinOutside: "ワンコイン・アウトサイドモード",
+    rollAfterSix: "6が出たらもう一度振る",
+    languageLabel: "言語",
+    inbox: "受信箱",
+    newInvites: "保留中のゲーム・フレンド招待",
+    wallet: "ウォレット",
+    tasks: "タスク",
+    gifts: "ギフト",
+    info: "情報",
+    admin: "管理者",
+    menu: "メニュー",
+    navigation: "ナビゲーション",
+    coins: "コイン",
+    inboxNotifications: "受信箱の通知",
+    pushNotifications: "プッシュ通知",
+    createRoom: "ルーム作成",
+    joinRoomCode: "ルームに参加",
+    playOffline: "オフラインでプレイ",
+    localVs: "ローカル対戦"
   }
 };
 
@@ -254,6 +303,12 @@ export function getLanguage(): Language {
     const lang = localStorage.getItem('nj_play_lang') as Language;
     if (lang && translations[lang]) {
       return lang;
+    }
+    // v1.2.17: no stored choice yet — default to Japanese for
+    // Japanese browsers, so first-time players in Japan see 日本語
+    // without opening Settings. Any stored choice always wins.
+    if (typeof navigator !== 'undefined' && (navigator.language || '').toLowerCase().startsWith('ja')) {
+      return 'ja';
     }
   }
   return 'en';
