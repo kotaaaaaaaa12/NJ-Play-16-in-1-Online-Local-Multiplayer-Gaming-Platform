@@ -471,6 +471,13 @@ html[data-theme="liquid-glass"] .lobby-scope [class*="bg-slate-900"] {
   /* CodePen --lg-highlight specular: bright inset edge top-left + glow. */
   box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.75), inset 0 0 12px rgba(255, 255, 255, 0.35), 0 6px 24px rgba(0, 0, 0, 0.12) !important;
 }
+/* The room-creation card must not carry the liquid-glass outer drop
+   shadow: on the light wallpaper it reads as a faint outline hugging
+   the card (Kotaro, 2026-12-11). Same specificity as the rule above,
+   placed after it so it wins; the inset specular highlights stay. */
+html[data-theme="liquid-glass"] .lobby-scope .room-create-card {
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.75), inset 0 0 12px rgba(255, 255, 255, 0.35) !important;
+}
 /* Dark gradient surfaces (hero, modals, rank cards) are opaque near-white
    gradients under the redefined slate scale — flatten them to translucent
    white glass too. Colored via/to stops are intentionally sacrificed: in

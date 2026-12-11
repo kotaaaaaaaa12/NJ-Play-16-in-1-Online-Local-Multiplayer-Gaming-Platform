@@ -4689,7 +4689,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                     <ArrowLeft className="w-4 h-4" /> {t.common_backToGames}
                   </button>
 
-                  <div className="bg-slate-950/90 border border-slate-800/90 rounded-[2.5rem] p-6 sm:p-10 relative overflow-hidden space-y-8">
+                  <div className="room-create-card bg-slate-950/90 border border-slate-800/90 rounded-[2.5rem] p-6 sm:p-10 relative overflow-hidden space-y-8">
                     {/* Glowing background ambient lights */}
                     <div className="absolute -top-40 -left-40 w-96 h-96 bg-indigo-500/15 blur-[120px] rounded-full pointer-events-none" />
                     <div className="absolute -bottom-40 -right-40 w-96 h-96 bg-amber-500/10 blur-[120px] rounded-full pointer-events-none" />
