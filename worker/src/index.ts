@@ -3,6 +3,7 @@
 // wildcard). All API errors use the shape { error: string }.
 
 import type { Env } from './types';
+import { ensureSchema } from './schema';
 import { err, handleAdminResetPassword, handleChangePassword, handleLogin, handleLogout, handleMe, handleRegister, json } from './auth';
 import {
   handleCreateRoom,
@@ -72,6 +73,9 @@ export default {
     const url = new URL(req.url);
     if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
       try {
+        // GitHub-side schema fix: create tables on first API use if the
+        // deploy never applied migrations/ (see worker/src/schema.ts).
+        await ensureSchema(env);
         const res = routeApi(req, env, url);
         if (res === null) return err('not found', 404);
         return await res;

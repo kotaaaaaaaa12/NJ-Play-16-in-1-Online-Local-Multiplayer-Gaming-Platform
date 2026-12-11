@@ -1080,6 +1080,9 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
   const [authLoading, setAuthLoading] = useState(false);
   const [authPasswordConfirm, setAuthPasswordConfirm] = useState('');
   const [authPassword, setAuthPassword] = useState('');
+  // Admin bootstrap password (ADMIN_PASSWORD secret). Only shown when
+  // registering the "admin" username; never stored, cleared after submit.
+  const [authAdminPassword, setAuthAdminPassword] = useState('');
   const [showAuthPassword, setShowAuthPassword] = useState(false);
   const [isRegistering, setIsRegistering] = useState(false);
     const [showBoardSelectionPopup, setShowBoardSelectionPopup] = useState(false);
@@ -1490,7 +1493,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
           setAuthLoading(false);
           return;
         }
-        const res = await register(userName.trim(), authPassword);
+        const res = await register(userName.trim(), authPassword, authAdminPassword || undefined);
         const profile = await getUserProfile(res.uid);
         if (profile) {
           setUserProfile(profile);
@@ -1510,6 +1513,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       setUserName('');
       setAuthPassword('');
       setAuthPasswordConfirm('');
+      setAuthAdminPassword('');
     } catch (err: any) {
       console.error('Auth Error:', err);
       setAuthError(getFriendlyErrorMessage(err));
@@ -3636,6 +3640,18 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                       onChange={(e) => setAuthPasswordConfirm(e.target.value)}
                       className="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-800 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition font-medium"
                       autoComplete="new-password"
+                      required
+                    />
+                  )}
+
+                  {isRegistering && userName.trim().toLowerCase() === 'admin' && (
+                    <input
+                      type={showAuthPassword ? "text" : "password"}
+                      placeholder="Admin Password (ADMIN_PASSWORD secret)"
+                      value={authAdminPassword}
+                      onChange={(e) => setAuthAdminPassword(e.target.value)}
+                      className="w-full px-4 py-3 rounded-xl bg-slate-900 border border-amber-800 text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition font-medium"
+                      autoComplete="off"
                       required
                     />
                   )}

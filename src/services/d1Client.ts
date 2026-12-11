@@ -208,7 +208,8 @@ function toSessionUser(data: any): SessionUser {
 
 export async function register(
   username: string,
-  password: string
+  password: string,
+  adminPassword?: string,
 ): Promise<{ uid: string; username: string; coins: number }> {
   const clean = (username || "").trim().toLowerCase();
   if (!USERNAME_RE.test(clean)) {
@@ -218,9 +219,16 @@ export async function register(
     throw new Error("Password must be at least 8 characters.");
   }
   // passwordConfirm is client-side only and is NEVER sent to the server.
+  // adminPassword is sent ONLY when registering the admin account
+  // (username === ADMIN_USERNAME); the server checks it against the
+  // ADMIN_PASSWORD secret and returns 403 without it.
   const data = await api("/auth/register", {
     method: "POST",
-    body: JSON.stringify({ username: clean, password }),
+    body: JSON.stringify({
+      username: clean,
+      password,
+      ...(adminPassword ? { adminPassword } : {}),
+    }),
   });
   cachedSessionUser = toSessionUser(data);
   return { uid: data.uid, username: data.username, coins: data.coins };
