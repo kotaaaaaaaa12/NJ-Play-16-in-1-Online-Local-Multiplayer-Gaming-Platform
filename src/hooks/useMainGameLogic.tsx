@@ -1364,8 +1364,10 @@ export function useMainGameLogic() {
       if (id) {
         setMyColor(color); // Host gets chosen color
         setActiveRoomId(id);
+        return id;
       } else {
         setError("Failed to create game room.");
+        return null;
       }
     } catch (err: any) {
       if (err instanceof Error && err.message.includes("Insufficient")) {
@@ -1373,6 +1375,7 @@ export function useMainGameLogic() {
       } else {
         setError("Connection failed. Please retry.");
       }
+      return null;
     } finally {
       setIsLoading(false);
     }

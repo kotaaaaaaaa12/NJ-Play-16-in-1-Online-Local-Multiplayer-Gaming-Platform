@@ -93,6 +93,7 @@ import {
   GameInviteNotification,
   searchUserByUsername,
   sendFriendRequest,
+  sendGameInvite,
   acceptFriendRequest,
   rejectFriendRequest,
   cancelFriendRequest,
@@ -131,7 +132,7 @@ interface FloatingCoinAnim {
   endY: number;
 }
 interface LobbiesProps {
-  onCreateRoom: (name: string, color: Color, roomName: string, entryFee: number, requireSixToOpen: boolean, doubleTokenSafeBlock: boolean, requireKillToEnterHome: boolean, oneCoinOutside: boolean, gameType: any, snakeRollAfterSix?: boolean) => void;
+  onCreateRoom: (name: string, color: Color, roomName: string, entryFee: number, requireSixToOpen: boolean, doubleTokenSafeBlock: boolean, requireKillToEnterHome: boolean, oneCoinOutside: boolean, gameType: any, snakeRollAfterSix?: boolean) => Promise<string | null>;
   onJoinRoom: (name: string, code: string, color?: Color) => void;
   onStartOfflineGame: (players: { name: string; color: Color }[], requireSixToOpen?: boolean, doubleTokenSafeBlock?: boolean, requireKillToEnterHome?: boolean, oneCoinOutside?: boolean, gameType?: any) => void;
   isLoading: boolean;
@@ -1803,6 +1804,35 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       setFriendsLoading(false);
       setFriendToDelete(null);
       setShowDeleteFriendWarning(false);
+    }
+  };
+
+  // v1.2.5: Challenge now really challenges — it creates a room and sends
+  // the friend an invite notification (bell + in-game toast, Accept & Play).
+  // Before this it only opened the create-room form and the friend never
+  // heard anything.
+  const handleChallengeFriend = async (friend: FriendItem) => {
+    const myUid = userProfile?.uid || currentUser?.uid;
+    const myUsername = userProfile?.username || currentUser?.displayName || 'Player';
+    if (!myUid || !userProfile) {
+      setFriendError('Please log in to challenge friends.');
+      return;
+    }
+    setFriendsLoading(true);
+    setFriendError(null);
+    setFriendSuccess(null);
+    try {
+      const finalFee = entryFeeType === 'preset' ? selectedEntryFee : (customEntryFee === '' ? 500 : customEntryFee);
+      const roomId = await onCreateRoom(myUsername, 'red', `${myUsername}'s Table`, finalFee, requireSixToOpen, doubleTokenSafeBlock, requireKillToEnterHome, oneCoinOutside, gameType, snakeRollAfterSix);
+      if (!roomId) throw new Error('Failed to create game room.');
+      await sendGameInvite(myUid, myUsername, friend.uid, roomId, gameType);
+      setFriendSuccess(`Challenge sent to ${friend.username}!`);
+      setTimeout(() => setFriendSuccess(null), 4000);
+    } catch (err: any) {
+      console.error("Challenge friend error:", err);
+      setFriendError(err?.message || 'Failed to send challenge.');
+    } finally {
+      setFriendsLoading(false);
     }
   };
 
@@ -3615,11 +3645,10 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                               onClick={() => {
                                 resumeAudioContext();
                                 playMenuClickSound();
-                                setGameType('ludo');
-                                setActionType('create');
-                                setCurrentTab('table');
+                                handleChallengeFriend(friendItem);
                               }}
-                              className="flex-1 py-2 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-black text-[10px] uppercase tracking-wider rounded-xl transition cursor-pointer active:scale-95 shadow-md flex items-center justify-center gap-1.5"
+                              disabled={friendsLoading}
+                              className="flex-1 py-2 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-black text-[10px] uppercase tracking-wider rounded-xl transition cursor-pointer active:scale-95 shadow-md flex items-center justify-center gap-1.5 disabled:opacity-50"
                             >
                               <Swords className="w-3.5 h-3.5 text-amber-300" /> Challenge
                             </button>

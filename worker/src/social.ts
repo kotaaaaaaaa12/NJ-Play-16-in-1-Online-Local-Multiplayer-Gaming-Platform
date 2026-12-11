@@ -243,8 +243,11 @@ export async function handleFavoriteFriend(env: Env, req: Request, uid: string):
 export async function handleListNotifications(env: Env, req: Request): Promise<Response> {
   const me = await requireUser(env, req);
   if (!me) return err('unauthorized', 401);
+  // v1.2.5: unread (pending) notifications first, newest first; read ones
+  // sink below. Before this, read notifications stayed at the top of the
+  // list in pure time order and kept "coming back" on every open.
   const { results } = await env.DB.prepare(
-    'SELECT * FROM notifications WHERE to_uid = ? ORDER BY created_at DESC LIMIT 50',
+    "SELECT * FROM notifications WHERE to_uid = ? ORDER BY (status = 'pending') DESC, created_at DESC LIMIT 50",
   ).bind(me.uid).all<Record<string, unknown>>();
   const notes = await Promise.all((results ?? []).map(async (n) => {
     const from = n.from_uid ? await loadUser(env, n.from_uid as string) : null;
