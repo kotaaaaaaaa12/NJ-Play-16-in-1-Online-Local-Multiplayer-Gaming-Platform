@@ -59,6 +59,8 @@ function publicProfile(u: Record<string, unknown>): Record<string, unknown> {
     selectedBadgeKey: skins.selectedBadgeKey ?? '',
     bio: skins.bio ?? '',
     gender: skins.gender ?? '',
+    countryName: skins.countryName ?? '',
+    countryFlag: skins.countryFlag ?? '',
     titleSelected: skins.titleSelected ?? '',
     ownedDiceSkins: strArr(skins.ownedDiceSkins),
     ownedCoinSkins: strArr(skins.ownedCoinSkins),
@@ -393,6 +395,9 @@ export async function handleClearGifts(env: Env, req: Request): Promise<Response
 const SKIN_FIELDS = new Set([
   'diceSkin', 'coinSkin', 'boardSkin', 'borderSkin', 'themeTemplate',
   'selectedBadgeKey', 'gender', 'bio', 'titleSelected',
+  // v1.2.8: country was sent by the client but dropped here, so the
+  // country select never stuck. Stored in skins_json like the rest.
+  'countryName', 'countryFlag',
 ]);
 const SKIN_LIST_FIELDS: Record<string, string> = {
   ownedDiceSkins: 'dice', ownedCoinSkins: 'coin', ownedBoardSkins: 'board',

@@ -303,21 +303,11 @@ export async function isUsernameAvailable(username: string): Promise<boolean> {
 export async function getUserProfile(uid: string): Promise<UserProfile | null> {
   const me = await getSessionUser();
   if (!me) return null;
-  if (!uid || uid === me.uid) {
-    return {
-      uid: me.uid,
-      username: me.username,
-      coins: me.coins,
-      exp: me.exp ?? 0,
-      level: me.level ?? 1,
-      gamesPlayed: me.gamesPlayed ?? 0,
-      wins: me.wins ?? 0,
-      losses: me.losses ?? 0,
-      is_admin: me.is_admin === true,
-      photoURL: me.photoURL ?? '',
-    };
-  }
-  const data = await api(`/users/${encodeURIComponent(uid)}/profile`, { method: "GET" });
+  // v1.2.8: always fetch the public profile, even for self. The old
+  // self shortcut returned only the session fields, so country (and any
+  // other profile-only field) never showed for your own profile.
+  const target = uid || me.uid;
+  const data = await api(`/users/${encodeURIComponent(target)}/profile`, { method: "GET" });
   const u = data?.user;
   if (!u) return null;
   return {
@@ -325,6 +315,7 @@ export async function getUserProfile(uid: string): Promise<UserProfile | null> {
     level: u.level ?? 1, gamesPlayed: u.gamesPlayed ?? 0, wins: u.wins ?? 0,
     losses: u.losses ?? 0, is_admin: u.is_admin === true,
     photoURL: u.photoURL ?? '',
+    countryName: u.countryName ?? '', countryFlag: u.countryFlag ?? '',
     diceSkin: u.diceSkin, coinSkin: u.coinSkin, boardSkin: u.boardSkin,
     borderSkin: u.borderSkin, themeTemplate: u.themeTemplate,
     selectedBadgeKey: u.selectedBadgeKey, bio: u.bio, gender: u.gender,
@@ -352,7 +343,7 @@ export async function updateUsername(
   _gender?: string,
   _bio?: string
 ): Promise<void> {
-  await api("/users/me/username", { method: "PATCH", body: JSON.stringify({ username: newUsername }) });
+  await api("/users/me/username", { method: "POST", body: JSON.stringify({ username: newUsername }) });
   invalidateSessionUser();
 }
 
@@ -694,7 +685,9 @@ export async function updateUserSettings(_uid: string, fields: Partial<UserProfi
   // Server ignores coins/exp/level/unlockedAchievements/lastClaimedLevel
   // (they change only via the validated endpoints below). Cosmetic and
   // profile fields are stored in skins_json.
-  await api("/users/me/profile", { method: "PATCH", body: JSON.stringify(fields ?? {}) });
+  // v1.2.8: POST, not PATCH — the live static-asset layer answers PATCH
+  // with a non-JSON 501, while POST reaches the Worker fine.
+  await api("/users/me/profile", { method: "POST", body: JSON.stringify(fields ?? {}) });
   invalidateSessionUser();
 }
 
@@ -826,7 +819,7 @@ export async function adminGetAllUsers(): Promise<AdminUserRecord[]> {
 
 export async function adminUpdateUser(uid: string, fields: any): Promise<void> {
   await api(`/admin/users/${encodeURIComponent(uid)}`, {
-    method: "PATCH",
+    method: "POST",
     body: JSON.stringify(fields ?? {}),
   });
 }

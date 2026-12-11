@@ -70,7 +70,9 @@ export function ProfileModal({
   onFriendAdded,
   initialTab = 'profile',
 }: ProfileModalProps) {
-  const [activeTab, setActiveTab] = useState<'profile' | 'settings' | 'badges'>(initialTab);
+  const [activeTab, setActiveTab] = useState<'profile' | 'settings' | 'badges'>(
+    initialTab === 'profile' || initialTab === 'settings' || initialTab === 'badges' ? initialTab : 'profile',
+  );
   const [addState, setAddState] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [errorMessage, setErrorMessage] = useState('');
   const [loadedProfile, setLoadedProfile] = useState<any>(null);
@@ -100,8 +102,18 @@ export function ProfileModal({
   const [saveErrorMsg, setSaveErrorMsg] = useState('');
 
   useEffect(() => {
-    setActiveTab(initialTab);
-  }, [initialTab, showProfileModal]);
+    // v1.2.8: a bad tab can never blank the modal again. The desktop header
+    // once passed the click event as the tab (onClick={openEditProfile}),
+    // so activeTab became the event object and no tab matched — the modal
+    // opened with nothing selected. Clamp to a valid tab, and always open
+    // Overview when the viewed profile is not yours (its Settings tab
+    // doesn't exist).
+    const valid = (t: string): t is 'profile' | 'settings' | 'badges' =>
+      t === 'profile' || t === 'settings' || t === 'badges';
+    const name = clickedProfile?.username || clickedProfile?.name || '';
+    const meNow = !!currentUsername && name.toLowerCase() === currentUsername.toLowerCase();
+    setActiveTab(valid(initialTab as string) && meNow ? (initialTab as 'profile' | 'settings' | 'badges') : 'profile');
+  }, [initialTab, showProfileModal, clickedProfile, currentUsername]);
 
   useEffect(() => {
     if (clickedProfile) {

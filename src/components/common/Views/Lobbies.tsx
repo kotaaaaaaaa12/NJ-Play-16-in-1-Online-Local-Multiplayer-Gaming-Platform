@@ -1470,7 +1470,12 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         if (cancelled) return;
         if (me) {
           setCurrentUser({ uid: me.uid, username: me.username, isAnonymous: false });
-          setUserProfile({
+          setUserName(me.username);
+          // v1.2.8: load the full public profile (country/flag, skins,
+          // photoURL) instead of only the session fields, so the header
+          // and results screens show the flag too. Falls back to the
+          // session fields if the profile fetch fails.
+          const partialProfile = {
             uid: me.uid,
             username: me.username,
             coins: me.coins,
@@ -1480,8 +1485,16 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
             wins: me.wins ?? 0,
             losses: me.losses ?? 0,
             photoURL: me.photoURL ?? '',
-          } as UserProfile);
-          setUserName(me.username);
+          } as UserProfile;
+          getUserProfile(me.uid)
+            .then((full) => {
+              if (cancelled) return;
+              setUserProfile((full ?? partialProfile) as UserProfile);
+            })
+            .catch(() => {
+              if (cancelled) return;
+              setUserProfile(partialProfile);
+            });
         } else {
           setCurrentUser(null);
           setUserProfile(null);
@@ -2570,7 +2583,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
             <div className="flex items-center gap-2">
               {/* Profile Capsule */}
               <div 
-                onClick={openEditProfile}
+                onClick={() => openEditProfile()}
                 className="flex items-center gap-2 bg-slate-900 border border-slate-800 hover:border-indigo-500/50 p-1 pr-2.5 rounded-xl cursor-pointer transition-all shadow-sm group"
                 title="View Profile"
               >

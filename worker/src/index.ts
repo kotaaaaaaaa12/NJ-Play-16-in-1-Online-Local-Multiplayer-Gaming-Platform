@@ -81,7 +81,7 @@ function routeApi(req: Request, env: Env, url: URL): Promise<Response> | Respons
     if (parts[2] === 'reset-password' && method === 'POST') return handleAdminResetPassword(env, req);
     // Admin console (v1.1): session admin only (is_admin = 1).
     if (parts[2] === 'users' && parts.length === 3 && method === 'GET') return handleAdminListUsers(env, req);
-    if (parts[2] === 'users' && parts.length === 4 && method === 'PATCH') return handleAdminUpdateUser(env, req, decodeURIComponent(parts[3] ?? ''));
+    if (parts[2] === 'users' && parts.length === 4 && (method === 'PATCH' || method === 'POST')) return handleAdminUpdateUser(env, req, decodeURIComponent(parts[3] ?? ''));
     if (parts[2] === 'users' && parts.length === 4 && method === 'DELETE') return handleAdminDeleteUser(env, req, decodeURIComponent(parts[3] ?? ''));
     if (parts[2] === 'users' && parts[4] === 'force-logout' && parts.length === 5 && method === 'POST') return handleAdminForceLogoutUser(env, req, decodeURIComponent(parts[3] ?? ''));
     if (parts[2] === 'users' && parts[3] === 'force-logout-all' && method === 'POST') return handleAdminForceLogoutAll(env, req);
@@ -128,8 +128,8 @@ function routeApi(req: Request, env: Env, url: URL): Promise<Response> | Respons
   }
   if (parts[1] === 'users') {
     if (parts[2] === 'search' && method === 'GET') return handleSearchUser(env, req);
-    if (parts[2] === 'me' && parts[3] === 'profile' && method === 'PATCH') return handleUpdateMyProfile(env, req);
-    if (parts[2] === 'me' && parts[3] === 'username' && method === 'PATCH') return handleChangeUsername(env, req);
+    if (parts[2] === 'me' && parts[3] === 'profile' && (method === 'PATCH' || method === 'POST')) return handleUpdateMyProfile(env, req);
+    if (parts[2] === 'me' && parts[3] === 'username' && (method === 'PATCH' || method === 'POST')) return handleChangeUsername(env, req);
     if (parts[2] === 'me' && parts[3] === 'avatar' && method === 'POST') return handleAvatarUpload(env, req);
     if (parts[2] === 'me' && parts[3] === 'avatar' && method === 'DELETE') return handleAvatarDelete(env, req);
     if (parts[2] === 'me' && parts[3] === 'presence' && method === 'POST') return handlePresence(env, req);
