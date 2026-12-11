@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { 
   BookOpen, Trophy, Shield, Star, DollarSign, Award, Target, HelpCircle, 
-  Users, Smartphone, Laptop, Music, Sparkles, ShoppingBag, Settings, Flame 
+  Users, Smartphone, Laptop, Music, Sparkles, ShoppingBag, Settings, Flame,
+  Sprout, Swords, Brain, Crown, Wand, Gem, Zap, Globe, Lock, Wifi, Palette,
+  Dices, Coins, Check, ArrowRight, Scale
 } from 'lucide-react';
 import { NjMoneyIcon } from '../Core/NjMoneyIcon';
 
@@ -38,7 +40,7 @@ export function InfoTab() {
             </div>
           </div>
           <div className="flex items-center gap-2 bg-slate-950/60 border border-slate-800 px-4 py-2 rounded-2xl">
-            <span className="text-amber-400 text-sm">✨</span>
+            <Sparkles className="w-4 h-4 text-amber-400" />
             <span className="text-[11px] font-black uppercase text-slate-300">Version 2.4 (Stable Release)</span>
           </div>
         </div>
@@ -110,17 +112,17 @@ export function InfoTab() {
               </h3>
               <div className="text-xs text-slate-300 space-y-4 leading-relaxed">
                 <div className="bg-slate-950/50 p-3.5 border border-slate-800 rounded-xl">
-                  <span className="font-bold text-white block mb-1">🛡️ The Safe Zone Anchor</span>
+                  <span className="font-bold text-white block mb-1"><Shield className="w-3.5 h-3.5 text-cyan-400 inline-block align-[-2px] mr-1.5" />The Safe Zone Anchor</span>
                   Leave a token parked on a safe star zone near the opponent's path entrance. It acts as an unavoidable hazard that forces opponents to play defensively.
                 </div>
                 
                 <div className="bg-slate-950/50 p-3.5 border border-slate-800 rounded-xl">
-                  <span className="font-bold text-white block mb-1">⚖️ Balanced Distribution</span>
+                  <span className="font-bold text-white block mb-1"><Scale className="w-3.5 h-3.5 text-indigo-300 inline-block align-[-2px] mr-1.5" />Balanced Distribution</span>
                   Instead of rushing one token all the way home, move multiple tokens out to maintain a solid board presence. This lets you seize opportunities or construct blockades easily.
                 </div>
 
                 <div className="bg-slate-950/50 p-3.5 border border-slate-800 rounded-xl">
-                  <span className="font-bold text-white block mb-1">🔥 Blockade Choking</span>
+                  <span className="font-bold text-white block mb-1"><Flame className="w-3.5 h-3.5 text-orange-400 inline-block align-[-2px] mr-1.5" />Blockade Choking</span>
                   Build blockades right before your home path entrance to prevent fast-running opponent tokens from sliding past you or sneaking in.
                 </div>
               </div>
@@ -181,98 +183,98 @@ export function InfoTab() {
 
               <div className="grid grid-cols-2 gap-2 mt-2 pt-2 border-t border-slate-800/50 max-h-[160px] overflow-y-auto scrollbar-thin pr-1">
                 <div className="bg-slate-950/60 p-2 border border-slate-800 rounded-xl flex items-center gap-2">
-                  <span className="text-base">🌱</span>
+                  <Sprout className="w-4 h-4 text-emerald-500 shrink-0" />
                   <div>
                     <div className="font-extrabold text-[10px] text-emerald-500">ROOKIE</div>
                     <div className="text-[9px] text-slate-500">0 Games Played</div>
                   </div>
                 </div>
                 <div className="bg-slate-950/60 p-2 border border-slate-800 rounded-xl flex items-center gap-2">
-                  <span className="text-base">⭐</span>
+                  <Star className="w-4 h-4 text-teal-400 shrink-0" />
                   <div>
                     <div className="font-extrabold text-[10px] text-teal-400">SKILLED</div>
                     <div className="text-[9px] text-slate-500 font-mono">10 Games</div>
                   </div>
                 </div>
                 <div className="bg-slate-950/60 p-2 border border-slate-800 rounded-xl flex items-center gap-2">
-                  <span className="text-base">⚔️</span>
+                  <Swords className="w-4 h-4 text-indigo-400 shrink-0" />
                   <div>
                     <div className="font-extrabold text-[10px] text-indigo-400">PRO</div>
                     <div className="text-[9px] text-slate-500 font-mono">25 Games</div>
                   </div>
                 </div>
                 <div className="bg-slate-950/60 p-2 border border-slate-800 rounded-xl flex items-center gap-2">
-                  <span className="text-base">⭐⭐</span>
+                  <span className="flex gap-0.5 shrink-0"><Star className="w-4 h-4 text-blue-400" /><Star className="w-4 h-4 text-blue-400" /></span>
                   <div>
                     <div className="font-extrabold text-[10px] text-blue-400">VETERAN</div>
                     <div className="text-[9px] text-slate-500 font-mono">50 Games</div>
                   </div>
                 </div>
                 <div className="bg-slate-950/60 p-2 border border-slate-800 rounded-xl flex items-center gap-2">
-                  <span className="text-base">🧠</span>
+                  <Brain className="w-4 h-4 text-purple-400 shrink-0" />
                   <div>
                     <div className="font-extrabold text-[10px] text-purple-400">EXPERT</div>
                     <div className="text-[9px] text-slate-500 font-mono">100 Games</div>
                   </div>
                 </div>
                 <div className="bg-slate-950/60 p-2 border border-slate-800 rounded-xl flex items-center gap-2">
-                  <span className="text-base">⭐⭐⭐</span>
+                  <span className="flex gap-0.5 shrink-0"><Star className="w-4 h-4 text-pink-400" /><Star className="w-4 h-4 text-pink-400" /><Star className="w-4 h-4 text-pink-400" /></span>
                   <div>
                     <div className="font-extrabold text-[10px] text-pink-400">WARRIOR</div>
                     <div className="text-[9px] text-slate-500 font-mono">200 Games</div>
                   </div>
                 </div>
                 <div className="bg-slate-950/60 p-2 border border-slate-800 rounded-xl flex items-center gap-2">
-                  <span className="text-base">🛡️</span>
+                  <Shield className="w-4 h-4 text-cyan-400 shrink-0" />
                   <div>
                     <div className="font-extrabold text-[10px] text-cyan-400">ELITE</div>
                     <div className="text-[9px] text-slate-500 font-mono">350 Games</div>
                   </div>
                 </div>
                 <div className="bg-slate-950/60 p-2 border border-slate-800 rounded-xl flex items-center gap-2">
-                  <span className="text-base">🏆</span>
+                  <Trophy className="w-4 h-4 text-yellow-400 shrink-0" />
                   <div>
                     <div className="font-extrabold text-[10px] text-yellow-400">KNIGHT</div>
                     <div className="text-[9px] text-slate-500 font-mono">500 Games</div>
                   </div>
                 </div>
                 <div className="bg-slate-950/60 p-2 border border-slate-800 rounded-xl flex items-center gap-2">
-                  <span className="text-base">🔥</span>
+                  <Flame className="w-4 h-4 text-orange-500 shrink-0" />
                   <div>
                     <div className="font-extrabold text-[10px] text-orange-500 font-black">CHAMPION</div>
                     <div className="text-[9px] text-slate-500 font-mono">750 Games</div>
                   </div>
                 </div>
                 <div className="bg-slate-950/60 p-2 border border-slate-800 rounded-xl flex items-center gap-2">
-                  <span className="text-base">👑</span>
+                  <Crown className="w-4 h-4 text-amber-500 shrink-0" />
                   <div>
                     <div className="font-extrabold text-[10px] text-amber-500 font-black">MASTER</div>
                     <div className="text-[9px] text-slate-500 font-mono">1,000 Games</div>
                   </div>
                 </div>
                 <div className="bg-slate-950/60 p-2 border border-slate-800 rounded-xl flex items-center gap-2">
-                  <span className="text-base">🧙‍♂️</span>
+                  <Wand className="w-4 h-4 text-violet-400 shrink-0" />
                   <div>
                     <div className="font-extrabold text-[10px] text-violet-400 font-black">GRANDMASTER</div>
                     <div className="text-[9px] text-slate-500 font-mono">2,000 Games</div>
                   </div>
                 </div>
                 <div className="bg-slate-950/60 p-2 border border-slate-800 rounded-xl flex items-center gap-2">
-                  <span className="text-base">💎</span>
+                  <Gem className="w-4 h-4 text-cyan-300 shrink-0" />
                   <div>
                     <div className="font-extrabold text-[10px] text-cyan-300 font-black">LEGENDARY</div>
                     <div className="text-[9px] text-slate-500 font-mono">3,500 Games</div>
                   </div>
                 </div>
                 <div className="bg-slate-950/60 p-2 border border-slate-800 rounded-xl flex items-center gap-2">
-                  <span className="text-base">🌌</span>
+                  <Sparkles className="w-4 h-4 text-fuchsia-400 shrink-0" />
                   <div>
                     <div className="font-extrabold text-[10px] text-fuchsia-400 font-black">COSMIC EMPEROR</div>
                     <div className="text-[9px] text-slate-500 font-mono">5,000 Games</div>
                   </div>
                 </div>
                 <div className="bg-slate-950/60 p-2 border border-slate-800 rounded-xl flex items-center gap-2">
-                  <span className="text-base">⚡</span>
+                  <Zap className="w-4 h-4 text-yellow-300 shrink-0" />
                   <div>
                     <div className="font-extrabold text-[10px] text-yellow-300 font-black">SUPREME GOD</div>
                     <div className="text-[9px] text-slate-500 font-mono font-bold text-yellow-400/80">10,000 Games</div>
@@ -300,7 +302,7 @@ export function InfoTab() {
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="text-indigo-400 font-bold">•</span>
-                  <span><strong>Friend Status Indicator:</strong> See instantly if your friends are <strong>⚪ Offline</strong>, <strong>🟢 Online (Idle)</strong>, or <strong>⚔️ In-Match</strong>.</span>
+                  <span><strong>Friend Status Indicator:</strong> See instantly if your friends are <strong><span className="inline-block w-2.5 h-2.5 rounded-full bg-slate-400 align-middle" /> Offline</strong>, <strong><span className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500 align-middle" /> Online (Idle)</strong>, or <strong><Swords className="w-3 h-3 text-indigo-400 inline-block align-middle" /> In-Match</strong>.</span>
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="text-indigo-400 font-bold">•</span>
@@ -320,17 +322,17 @@ export function InfoTab() {
               </h3>
               <div className="text-xs text-slate-300 space-y-3">
                 <div className="bg-slate-950/40 p-3 border border-slate-800/60 rounded-xl">
-                  <span className="font-bold text-white block">🌐 Public Live Rooms</span>
+                  <span className="font-bold text-white block"><Globe className="w-3.5 h-3.5 text-sky-400 inline-block align-[-2px] mr-1.5" />Public Live Rooms</span>
                   Host a room with customizable player counts (2, 3, or 4 players) and toggle between stakes to allow anyone in the global lobby list to join your table.
                 </div>
                 
                 <div className="bg-slate-950/40 p-3 border border-slate-800/60 rounded-xl">
-                  <span className="font-bold text-white block">🔒 Private Code Matchmaking</span>
+                  <span className="font-bold text-white block"><Lock className="w-3.5 h-3.5 text-amber-400 inline-block align-[-2px] mr-1.5" />Private Code Matchmaking</span>
                   Toggle on the private match option to lock your room. Share your unique auto-generated Room Code with friends via instant messengers. Only players entering the correct code can join!
                 </div>
 
                 <div className="bg-slate-950/40 p-3 border border-slate-800/60 rounded-xl">
-                  <span className="font-bold text-white block">📶 Offline Local Party Mode</span>
+                  <span className="font-bold text-white block"><Wifi className="w-3.5 h-3.5 text-emerald-400 inline-block align-[-2px] mr-1.5" />Offline Local Party Mode</span>
                   No internet? Select the Offline Pass-and-Play mode to play on a single screen. Set individual usernames, colors, and pass the device around!
                 </div>
               </div>
@@ -351,7 +353,7 @@ export function InfoTab() {
               <div className="space-y-2 text-xs">
                 <div className="flex justify-between items-center bg-slate-950/60 border border-slate-800 p-2.5 rounded-xl">
                   <div>
-                    <span className="font-bold text-white">🎨 Board Skins</span>
+                    <span className="font-bold text-white"><Palette className="w-3.5 h-3.5 text-pink-400 inline-block align-[-2px] mr-1.5" />Board Skins</span>
                     <span className="text-[10px] text-slate-500 block">Classic, Neon Purple, Wooden Classic, Cosmic Space, Desert Sands</span>
                   </div>
                   <span className="text-[10px] bg-indigo-950 text-indigo-400 font-extrabold px-2 py-1 rounded">500 - 1500 NJ Money</span>
@@ -359,7 +361,7 @@ export function InfoTab() {
 
                 <div className="flex justify-between items-center bg-slate-950/60 border border-slate-800 p-2.5 rounded-xl">
                   <div>
-                    <span className="font-bold text-white">🎲 Dice Skins</span>
+                    <span className="font-bold text-white"><Dices className="w-3.5 h-3.5 text-indigo-400 inline-block align-[-2px] mr-1.5" />Dice Skins</span>
                     <span className="text-[10px] text-slate-500 block">Classic White, Golden Royal, Cosmic Glow, Fireball Red, Diamond Crystal</span>
                   </div>
                   <span className="text-[10px] bg-pink-950 text-pink-400 font-extrabold px-2 py-1 rounded">250 - 1000 NJ Money</span>
@@ -367,7 +369,7 @@ export function InfoTab() {
 
                 <div className="flex justify-between items-center bg-slate-950/60 border border-slate-800 p-2.5 rounded-xl">
                   <div>
-                    <span className="font-bold text-white">🪙 Token Shapes</span>
+                    <span className="font-bold text-white"><Coins className="w-3.5 h-3.5 text-amber-400 inline-block align-[-2px] mr-1.5" />Token Shapes</span>
                     <span className="text-[10px] text-slate-500 block">Standard Circle, Shield Crest, Star Jewel, Heart Shape, Diamond Gem</span>
                   </div>
                   <span className="text-[10px] bg-amber-950 text-amber-400 font-extrabold px-2 py-1 rounded">300 - 800 NJ Money</span>
@@ -391,7 +393,7 @@ export function InfoTab() {
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="text-pink-400 font-bold">•</span>
-                  <span><strong>Equipping items:</strong> Just click any unlocked skin card in your inventory. A green checkmark <strong>✅ Equipped</strong> indicator will activate.</span>
+                  <span><strong>Equipping items:</strong> Just click any unlocked skin card in your inventory. A green checkmark <strong><Check className="w-3 h-3 text-emerald-400 inline-block align-middle" /> Equipped</strong> indicator will activate.</span>
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="text-pink-400 font-bold">•</span>
@@ -446,11 +448,11 @@ export function InfoTab() {
               <div className="bg-slate-950 p-4 border border-slate-800 rounded-xl font-mono text-[10px] text-slate-300 leading-normal space-y-2">
                 <div>
                   <span className="text-slate-500"># iOS Safari:</span>
-                  <div className="text-cyan-400">Tap Share ➔ "Add to Home Screen"</div>
+                  <div className="text-cyan-400">Tap Share <ArrowRight className="w-3 h-3 inline-block align-middle" /> "Add to Home Screen"</div>
                 </div>
                 <div>
                   <span className="text-slate-500"># Android Chrome:</span>
-                  <div className="text-indigo-400">Tap Menu (⋮) ➔ "Install App" / "Add to Home screen"</div>
+                  <div className="text-indigo-400">Tap Menu (⋮) <ArrowRight className="w-3 h-3 inline-block align-middle" /> "Install App" / "Add to Home screen"</div>
                 </div>
                 <div>
                   <span className="text-slate-500"># Desktop Chrome / Edge:</span>

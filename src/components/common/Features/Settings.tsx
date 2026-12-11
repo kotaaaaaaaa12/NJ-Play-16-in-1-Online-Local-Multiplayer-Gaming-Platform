@@ -22,6 +22,7 @@ import {
   Radio
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { FlagIcon } from '../FlagIcon';
 import { getLanguage, setLanguage, translations } from '../../../lib/i18n';
 import { playDiceRollSound, playNotificationSound, playMenuClickSound } from '../../../services/audio';
 import { safeStorage } from '../../../services/storage';
@@ -64,6 +65,17 @@ export function Settings({
   const [clearedCache, setClearedCache] = useState(false);
   const currentLang = getLanguage();
   const t = translations[currentLang] || translations.en;
+
+  // Language code -> flag country code (en uses GB, ar uses SA, hi uses IN)
+  const LANG_FLAG_CODE: Record<string, string> = {
+    en: 'gb',
+    ar: 'sa',
+    es: 'es',
+    fr: 'fr',
+    de: 'de',
+    tr: 'tr',
+    hi: 'in',
+  };
 
   const LANGUAGES = [
     { code: 'en', label: 'English', flag: '🇬🇧' },
@@ -316,8 +328,8 @@ export function Settings({
                   NJ Play is optimized with hardware accelerated CSS transforms and 60FPS animations.
                 </p>
                 <div className="pt-2">
-                  <span className="text-[10px] font-black uppercase text-emerald-400 bg-emerald-950/60 border border-emerald-800/80 px-3 py-1 rounded-full">
-                    ✓ High-Precision 60FPS Enabled
+                  <span className="text-[10px] font-black uppercase text-emerald-400 bg-emerald-950/60 border border-emerald-800/80 px-3 py-1 rounded-full inline-flex items-center gap-1.5">
+                    <Check className="w-3 h-3" /> High-Precision 60FPS Enabled
                   </span>
                 </div>
               </div>
@@ -347,7 +359,7 @@ export function Settings({
                       }`}
                     >
                       <div className="flex items-center gap-3">
-                        <span className="text-2xl">{lang.flag}</span>
+                        <FlagIcon code={LANG_FLAG_CODE[lang.code] ?? lang.code} className="w-6 h-4 object-cover rounded-[2px] shrink-0" />
                         <span className="text-xs font-black">{lang.label}</span>
                       </div>
                       {isSelected && <Check className="w-4 h-4 text-emerald-400" />}

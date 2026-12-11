@@ -74,109 +74,464 @@
    GLOBAL APP THEMES & SKINS TEMPLATES
 ========================================================= */
 
-/* Light Clean Theme */
-[data-theme="light"],
-[data-theme="light-clean"] body {
-  background-color: #f1f5f9 !important;
+/* =========================================================
+   FROSTED GLASS DESIGN SYSTEM (v1.2.14)
+   Based on the "Frosted Glass User Dashboard" reference:
+   light pastel backdrop + translucent white glass panels
+   (backdrop blur + soft border) + teal accent (#2DD4BF).
+   ---------------------------------------------------------
+   How it works (Tailwind v4): the shop's App Themes set
+   `data-theme` on <html> (see useMainGameLogic / Lobbies).
+   Each theme below redefines the slate + indigo palette
+   variables inside `.lobby-scope` (the lobby branch root in
+   MainGame). Every slate/indigo utility inside the lobby then
+   renders in that theme automatically — no JSX class changes.
+   The game screen is OUTSIDE .lobby-scope on purpose: boards
+   use slate as functional game colors (Ludo light cells,
+   Gomoku white stones, token skins), so the game keeps its
+   original palette and stays readable.
+   ========================================================= */
+
+/* ---------- Frosted Teal (default — the reference look) ---------- */
+html[data-theme="default"] body {
+  background: linear-gradient(135deg, #E0F2F1 0%, #d1fae5 55%, #cffafe 100%) !important;
   color: #0f172a !important;
 }
-[data-theme="light"] .bg-slate-950,
-[data-theme="light-clean"] .bg-slate-950 {
-  background-color: rgba(255, 255, 255, 0.95) !important;
-  border-color: #cbd5e1 !important;
+html[data-theme="default"] .lobby-scope {
+  /* slate scale reversed: dark surfaces -> frosted white, light text -> dark */
+  --color-slate-50: #020617;
+  --color-slate-100: #0f172a;
+  --color-slate-200: #1e293b;
+  --color-slate-300: #334155;
+  --color-slate-400: #475569;
+  --color-slate-500: #64748b;
+  --color-slate-600: #94a3b8;
+  --color-slate-700: #cbd5e1;
+  --color-slate-800: #e2e8f0;
+  --color-slate-900: #f1f5f9;
+  --color-slate-950: #f8fafc;
+  /* indigo accent -> teal accent (#2DD4BF family) */
+  --color-indigo-50: #f0fdfa;
+  --color-indigo-100: #ccfbf1;
+  --color-indigo-200: #99f6e4;
+  --color-indigo-300: #0d9488;
+  --color-indigo-400: #14b8a6;
+  --color-indigo-500: #2dd4bf;
+  --color-indigo-600: #14b8a6;
+  --color-indigo-700: #0d9488;
+  --color-indigo-800: #0f766e;
+  --color-indigo-900: #115e59;
+  --color-indigo-950: #134e4a;
+}
+
+/* ---------- Clean Light (white glass, indigo accent kept) ---------- */
+html[data-theme="light"] body,
+html[data-theme="light-clean"] body {
+  background-color: #f8fafc !important;
+  color: #0f172a !important;
+}
+html[data-theme="light"] .lobby-scope,
+html[data-theme="light-clean"] .lobby-scope {
+  --color-slate-50: #020617;
+  --color-slate-100: #0f172a;
+  --color-slate-200: #1e293b;
+  --color-slate-300: #334155;
+  --color-slate-400: #475569;
+  --color-slate-500: #64748b;
+  --color-slate-600: #94a3b8;
+  --color-slate-700: #cbd5e1;
+  --color-slate-800: #e2e8f0;
+  --color-slate-900: #f1f5f9;
+  --color-slate-950: #ffffff;
+}
+
+/* ---------- Glass UI (saturated frosted teal) ---------- */
+html[data-theme="glass"] body,
+html[data-theme="glass-ui"] body {
+  background: linear-gradient(135deg, #99f6e4 0%, #5eead4 50%, #67e8f9 100%) !important;
+  color: #0f172a !important;
+}
+html[data-theme="glass"] .lobby-scope,
+html[data-theme="glass-ui"] .lobby-scope {
+  --color-slate-50: #020617;
+  --color-slate-100: #0f172a;
+  --color-slate-200: #1e293b;
+  --color-slate-300: #334155;
+  --color-slate-400: #475569;
+  --color-slate-500: #64748b;
+  --color-slate-600: #94a3b8;
+  --color-slate-700: #cbd5e1;
+  --color-slate-800: #e2e8f0;
+  --color-slate-900: #f1f5f9;
+  --color-slate-950: #f8fafc;
+  --color-indigo-50: #f0fdfa;
+  --color-indigo-100: #ccfbf1;
+  --color-indigo-200: #99f6e4;
+  --color-indigo-300: #0d9488;
+  --color-indigo-400: #14b8a6;
+  --color-indigo-500: #2dd4bf;
+  --color-indigo-600: #14b8a6;
+  --color-indigo-700: #0d9488;
+  --color-indigo-800: #0f766e;
+  --color-indigo-900: #115e59;
+  --color-indigo-950: #134e4a;
+}
+
+/* ---------- Frosted panels: blur (light themes) ---------- */
+html[data-theme="default"] .lobby-scope [class*="bg-slate-950"],
+html[data-theme="default"] .lobby-scope [class*="bg-slate-900"],
+html[data-theme="light"] .lobby-scope [class*="bg-slate-950"],
+html[data-theme="light"] .lobby-scope [class*="bg-slate-900"],
+html[data-theme="light-clean"] .lobby-scope [class*="bg-slate-950"],
+html[data-theme="light-clean"] .lobby-scope [class*="bg-slate-900"],
+html[data-theme="glass"] .lobby-scope [class*="bg-slate-950"],
+html[data-theme="glass"] .lobby-scope [class*="bg-slate-900"],
+html[data-theme="glass-ui"] .lobby-scope [class*="bg-slate-950"],
+html[data-theme="glass-ui"] .lobby-scope [class*="bg-slate-900"] {
+  backdrop-filter: blur(18px) saturate(1.4) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(1.4) !important;
+}
+
+/* Solid + 90% panels: frosted translucency so the backdrop shows through */
+html[data-theme="default"] .lobby-scope .bg-slate-950,
+html[data-theme="default"] .lobby-scope .bg-slate-900,
+html[data-theme="default"] .lobby-scope .bg-slate-950\/90,
+html[data-theme="default"] .lobby-scope .bg-slate-900\/90,
+html[data-theme="light"] .lobby-scope .bg-slate-950,
+html[data-theme="light"] .lobby-scope .bg-slate-900,
+html[data-theme="light"] .lobby-scope .bg-slate-950\/90,
+html[data-theme="light"] .lobby-scope .bg-slate-900\/90,
+html[data-theme="light-clean"] .lobby-scope .bg-slate-950,
+html[data-theme="light-clean"] .lobby-scope .bg-slate-900,
+html[data-theme="light-clean"] .lobby-scope .bg-slate-950\/90,
+html[data-theme="light-clean"] .lobby-scope .bg-slate-900\/90,
+html[data-theme="glass"] .lobby-scope .bg-slate-950,
+html[data-theme="glass"] .lobby-scope .bg-slate-900,
+html[data-theme="glass"] .lobby-scope .bg-slate-950\/90,
+html[data-theme="glass"] .lobby-scope .bg-slate-900\/90,
+html[data-theme="glass-ui"] .lobby-scope .bg-slate-950,
+html[data-theme="glass-ui"] .lobby-scope .bg-slate-900,
+html[data-theme="glass-ui"] .lobby-scope .bg-slate-950\/90,
+html[data-theme="glass-ui"] .lobby-scope .bg-slate-900\/90 {
+  background-color: rgba(248, 250, 252, 0.72) !important;
+}
+
+/* ---------- White text inside frosted panels -> dark (light themes) ---------- */
+html[data-theme="default"] .lobby-scope [class*="bg-slate-950"] .text-white,
+html[data-theme="default"] .lobby-scope [class*="bg-slate-900"] .text-white,
+html[data-theme="default"] .lobby-scope [class*="bg-slate-800"] .text-white,
+html[data-theme="default"] .lobby-scope [class*="bg-slate-950"].text-white,
+html[data-theme="default"] .lobby-scope [class*="bg-slate-900"].text-white,
+html[data-theme="default"] .lobby-scope [class*="bg-slate-800"].text-white,
+html[data-theme="light"] .lobby-scope [class*="bg-slate-950"] .text-white,
+html[data-theme="light"] .lobby-scope [class*="bg-slate-900"] .text-white,
+html[data-theme="light"] .lobby-scope [class*="bg-slate-800"] .text-white,
+html[data-theme="light"] .lobby-scope [class*="bg-slate-950"].text-white,
+html[data-theme="light"] .lobby-scope [class*="bg-slate-900"].text-white,
+html[data-theme="light"] .lobby-scope [class*="bg-slate-800"].text-white,
+html[data-theme="light-clean"] .lobby-scope [class*="bg-slate-950"] .text-white,
+html[data-theme="light-clean"] .lobby-scope [class*="bg-slate-900"] .text-white,
+html[data-theme="light-clean"] .lobby-scope [class*="bg-slate-800"] .text-white,
+html[data-theme="light-clean"] .lobby-scope [class*="bg-slate-950"].text-white,
+html[data-theme="light-clean"] .lobby-scope [class*="bg-slate-900"].text-white,
+html[data-theme="light-clean"] .lobby-scope [class*="bg-slate-800"].text-white,
+html[data-theme="glass"] .lobby-scope [class*="bg-slate-950"] .text-white,
+html[data-theme="glass"] .lobby-scope [class*="bg-slate-900"] .text-white,
+html[data-theme="glass"] .lobby-scope [class*="bg-slate-800"] .text-white,
+html[data-theme="glass"] .lobby-scope [class*="bg-slate-950"].text-white,
+html[data-theme="glass"] .lobby-scope [class*="bg-slate-900"].text-white,
+html[data-theme="glass"] .lobby-scope [class*="bg-slate-800"].text-white,
+html[data-theme="glass-ui"] .lobby-scope [class*="bg-slate-950"] .text-white,
+html[data-theme="glass-ui"] .lobby-scope [class*="bg-slate-900"] .text-white,
+html[data-theme="glass-ui"] .lobby-scope [class*="bg-slate-800"] .text-white,
+html[data-theme="glass-ui"] .lobby-scope [class*="bg-slate-950"].text-white,
+html[data-theme="glass-ui"] .lobby-scope [class*="bg-slate-900"].text-white,
+html[data-theme="glass-ui"] .lobby-scope [class*="bg-slate-800"].text-white {
   color: #0f172a !important;
 }
 
-/* Glass UI Theme */
-[data-theme="glass"],
-[data-theme="glass-ui"] body {
-  background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #0284c7 100%) !important;
-}
-[data-theme="glass"] .bg-slate-950,
-[data-theme="glass-ui"] .bg-slate-950 {
-  backdrop-filter: blur(24px) !important;
-  background-color: rgba(15, 23, 42, 0.65) !important;
-  border-color: rgba(255, 255, 255, 0.2) !important;
-  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37) !important;
+/* ...but white text on COLORED buttons/badges stays white.
+   (No data-theme qualifier: in dark themes this is a no-op,
+   and these selectors match the flip's specificity, so they
+   win by source order where both apply.) */
+html[data-theme] .lobby-scope [class*="bg-indigo-"] .text-white,
+html[data-theme] .lobby-scope [class*="bg-indigo-"].text-white,
+html[data-theme] .lobby-scope [class*="from-indigo-"] .text-white,
+html[data-theme] .lobby-scope [class*="from-indigo-"].text-white,
+html[data-theme] .lobby-scope [class*="bg-purple-"] .text-white,
+html[data-theme] .lobby-scope [class*="bg-purple-"].text-white,
+html[data-theme] .lobby-scope [class*="from-purple-"] .text-white,
+html[data-theme] .lobby-scope [class*="from-purple-"].text-white,
+html[data-theme] .lobby-scope [class*="bg-rose-"] .text-white,
+html[data-theme] .lobby-scope [class*="bg-rose-"].text-white,
+html[data-theme] .lobby-scope [class*="from-rose-"] .text-white,
+html[data-theme] .lobby-scope [class*="from-rose-"].text-white,
+html[data-theme] .lobby-scope [class*="bg-emerald-"] .text-white,
+html[data-theme] .lobby-scope [class*="bg-emerald-"].text-white,
+html[data-theme] .lobby-scope [class*="from-emerald-"] .text-white,
+html[data-theme] .lobby-scope [class*="from-emerald-"].text-white,
+html[data-theme] .lobby-scope [class*="bg-pink-"] .text-white,
+html[data-theme] .lobby-scope [class*="bg-pink-"].text-white,
+html[data-theme] .lobby-scope [class*="from-pink-"] .text-white,
+html[data-theme] .lobby-scope [class*="from-pink-"].text-white,
+html[data-theme] .lobby-scope [class*="bg-teal-"] .text-white,
+html[data-theme] .lobby-scope [class*="bg-teal-"].text-white,
+html[data-theme] .lobby-scope [class*="from-teal-"] .text-white,
+html[data-theme] .lobby-scope [class*="from-teal-"].text-white,
+html[data-theme] .lobby-scope [class*="bg-red-"] .text-white,
+html[data-theme] .lobby-scope [class*="bg-red-"].text-white,
+html[data-theme] .lobby-scope [class*="from-red-"] .text-white,
+html[data-theme] .lobby-scope [class*="from-red-"].text-white,
+html[data-theme] .lobby-scope [class*="bg-amber-"] .text-white,
+html[data-theme] .lobby-scope [class*="bg-amber-"].text-white,
+html[data-theme] .lobby-scope [class*="from-amber-"] .text-white,
+html[data-theme] .lobby-scope [class*="from-amber-"].text-white,
+html[data-theme] .lobby-scope [class*="bg-blue-"] .text-white,
+html[data-theme] .lobby-scope [class*="bg-blue-"].text-white,
+html[data-theme] .lobby-scope [class*="from-blue-"] .text-white,
+html[data-theme] .lobby-scope [class*="from-blue-"].text-white,
+html[data-theme] .lobby-scope [class*="bg-fuchsia-"] .text-white,
+html[data-theme] .lobby-scope [class*="bg-fuchsia-"].text-white,
+html[data-theme] .lobby-scope [class*="from-fuchsia-"] .text-white,
+html[data-theme] .lobby-scope [class*="from-fuchsia-"].text-white,
+html[data-theme] .lobby-scope [class*="bg-green-"] .text-white,
+html[data-theme] .lobby-scope [class*="bg-green-"].text-white,
+html[data-theme] .lobby-scope [class*="from-green-"] .text-white,
+html[data-theme] .lobby-scope [class*="from-green-"].text-white,
+html[data-theme] .lobby-scope [class*="bg-cyan-"] .text-white,
+html[data-theme] .lobby-scope [class*="bg-cyan-"].text-white,
+html[data-theme] .lobby-scope [class*="from-cyan-"] .text-white,
+html[data-theme] .lobby-scope [class*="from-cyan-"].text-white,
+html[data-theme] .lobby-scope [class*="bg-orange-"] .text-white,
+html[data-theme] .lobby-scope [class*="bg-orange-"].text-white,
+html[data-theme] .lobby-scope [class*="from-orange-"] .text-white,
+html[data-theme] .lobby-scope [class*="from-orange-"].text-white,
+html[data-theme] .lobby-scope [class*="bg-yellow-"] .text-white,
+html[data-theme] .lobby-scope [class*="bg-yellow-"].text-white,
+html[data-theme] .lobby-scope [class*="from-yellow-"] .text-white,
+html[data-theme] .lobby-scope [class*="from-yellow-"].text-white,
+html[data-theme] .lobby-scope [class*="bg-sky-"] .text-white,
+html[data-theme] .lobby-scope [class*="bg-sky-"].text-white,
+html[data-theme] .lobby-scope [class*="from-sky-"] .text-white,
+html[data-theme] .lobby-scope [class*="from-sky-"].text-white,
+html[data-theme] .lobby-scope [class*="bg-violet-"] .text-white,
+html[data-theme] .lobby-scope [class*="bg-violet-"].text-white,
+html[data-theme] .lobby-scope [class*="from-violet-"] .text-white,
+html[data-theme] .lobby-scope [class*="from-violet-"].text-white,
+html[data-theme] .lobby-scope [class*="bg-lime-"] .text-white,
+html[data-theme] .lobby-scope [class*="bg-lime-"].text-white,
+html[data-theme] .lobby-scope [class*="from-lime-"] .text-white,
+html[data-theme] .lobby-scope [class*="from-lime-"].text-white {
+  color: #ffffff !important;
 }
 
-/* Cyber Neon Theme */
-[data-theme="cyber"],
-[data-theme="cyber-neon"] body {
+/* hover:text-white on slate hover backgrounds -> dark (light themes);
+   on colored hover backgrounds it stays white. */
+html[data-theme="default"] .lobby-scope [class*="hover:bg-slate-"][class*="hover:text-white"]:hover,
+html[data-theme="light"] .lobby-scope [class*="hover:bg-slate-"][class*="hover:text-white"]:hover,
+html[data-theme="light-clean"] .lobby-scope [class*="hover:bg-slate-"][class*="hover:text-white"]:hover,
+html[data-theme="glass"] .lobby-scope [class*="hover:bg-slate-"][class*="hover:text-white"]:hover,
+html[data-theme="glass-ui"] .lobby-scope [class*="hover:bg-slate-"][class*="hover:text-white"]:hover {
+  color: #0f172a !important;
+}
+html[data-theme="default"] .lobby-scope [class*="hover:bg-indigo-"][class*="hover:text-white"]:hover,
+html[data-theme="default"] .lobby-scope [class*="hover:bg-rose-"][class*="hover:text-white"]:hover,
+html[data-theme="light"] .lobby-scope [class*="hover:bg-indigo-"][class*="hover:text-white"]:hover,
+html[data-theme="light"] .lobby-scope [class*="hover:bg-rose-"][class*="hover:text-white"]:hover,
+html[data-theme="light-clean"] .lobby-scope [class*="hover:bg-indigo-"][class*="hover:text-white"]:hover,
+html[data-theme="light-clean"] .lobby-scope [class*="hover:bg-rose-"][class*="hover:text-white"]:hover,
+html[data-theme="glass"] .lobby-scope [class*="hover:bg-indigo-"][class*="hover:text-white"]:hover,
+html[data-theme="glass"] .lobby-scope [class*="hover:bg-rose-"][class*="hover:text-white"]:hover,
+html[data-theme="glass-ui"] .lobby-scope [class*="hover:bg-indigo-"][class*="hover:text-white"]:hover,
+html[data-theme="glass-ui"] .lobby-scope [class*="hover:bg-rose-"][class*="hover:text-white"]:hover {
+  color: #ffffff !important;
+}
+
+/* ---------- Cyber Neon (dark glass, cyan accent) ---------- */
+html[data-theme="cyber"] body,
+html[data-theme="cyber-neon"] body {
   background-color: #030014 !important;
   color: #e0e7ff !important;
 }
-[data-theme="cyber"] .bg-slate-950,
-[data-theme="cyber-neon"] .bg-slate-950 {
-  background-color: rgba(6, 0, 26, 0.95) !important;
-  border-color: rgba(6, 182, 212, 0.4) !important;
+html[data-theme="cyber"] .lobby-scope,
+html[data-theme="cyber-neon"] .lobby-scope {
+  --color-indigo-50: #ecfeff;
+  --color-indigo-100: #cffafe;
+  --color-indigo-200: #a5f3fc;
+  --color-indigo-300: #67e8f9;
+  --color-indigo-400: #22d3ee;
+  --color-indigo-500: #06b6d4;
+  --color-indigo-600: #0891b2;
+  --color-indigo-700: #0e7490;
+  --color-indigo-800: #155e75;
+  --color-indigo-900: #164e63;
+  --color-indigo-950: #083344;
+}
+html[data-theme="cyber"] .lobby-scope [class*="bg-slate-950"],
+html[data-theme="cyber"] .lobby-scope [class*="bg-slate-900"],
+html[data-theme="cyber-neon"] .lobby-scope [class*="bg-slate-950"],
+html[data-theme="cyber-neon"] .lobby-scope [class*="bg-slate-900"] {
+  backdrop-filter: blur(18px) saturate(1.4) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(1.4) !important;
   box-shadow: 0 0 25px rgba(6, 182, 212, 0.2) !important;
 }
 
-/* Royal Gold Theme */
-[data-theme="royal"],
-[data-theme="royal-gold"] body {
+/* ---------- Royal Gold (dark glass, gold accent) ---------- */
+html[data-theme="royal"] body,
+html[data-theme="royal-gold"] body {
   background-color: #0a0802 !important;
   color: #fef08a !important;
 }
-[data-theme="royal"] .bg-slate-950,
-[data-theme="royal-gold"] .bg-slate-950 {
-  background-color: rgba(18, 14, 4, 0.95) !important;
-  border-color: rgba(234, 179, 8, 0.45) !important;
+html[data-theme="royal"] .lobby-scope,
+html[data-theme="royal-gold"] .lobby-scope {
+  --color-indigo-50: #fffbeb;
+  --color-indigo-100: #fef3c7;
+  --color-indigo-200: #fde68a;
+  --color-indigo-300: #fcd34d;
+  --color-indigo-400: #fbbf24;
+  --color-indigo-500: #f59e0b;
+  --color-indigo-600: #d97706;
+  --color-indigo-700: #b45309;
+  --color-indigo-800: #92400e;
+  --color-indigo-900: #78350f;
+  --color-indigo-950: #451a03;
+}
+html[data-theme="royal"] .lobby-scope [class*="bg-slate-950"],
+html[data-theme="royal"] .lobby-scope [class*="bg-slate-900"],
+html[data-theme="royal-gold"] .lobby-scope [class*="bg-slate-950"],
+html[data-theme="royal-gold"] .lobby-scope [class*="bg-slate-900"] {
+  backdrop-filter: blur(18px) saturate(1.4) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(1.4) !important;
   box-shadow: 0 0 25px rgba(234, 179, 8, 0.2) !important;
 }
 
-/* Classic Oak Wood Theme */
-[data-theme="wooden-oak"] body {
+/* ---------- Wooden themes (warm dark glass; slate -> warm wood tones) ---------- */
+html[data-theme="wooden-oak"] body {
   background: radial-gradient(circle at center, #5c3a21 0%, #362013 100%) !important;
   color: #ffebcd !important;
 }
-[data-theme="wooden-oak"] .bg-slate-950 {
-  background-color: rgba(74, 47, 27, 0.92) !important;
-  border-color: #8b5a2b !important;
-  box-shadow: 0 10px 30px rgba(0,0,0,0.7) !important;
+html[data-theme="wooden-oak"] .lobby-scope {
+  --color-slate-50: #fff8e7;
+  --color-slate-100: #ffebcd;
+  --color-slate-200: #f0d9b5;
+  --color-slate-300: #e8c39e;
+  --color-slate-400: #d2a679;
+  --color-slate-500: #cd853f;
+  --color-slate-600: #a0522d;
+  --color-slate-700: #8b5a2b;
+  --color-slate-800: #5c3a21;
+  --color-slate-900: #4a2f1b;
+  --color-slate-950: #362013;
+  --color-indigo-300: #fcd34d;
+  --color-indigo-400: #fbbf24;
+  --color-indigo-500: #f59e0b;
+  --color-indigo-600: #d97706;
+  --color-indigo-700: #b45309;
 }
 
-/* Dark Walnut Wood Theme */
-[data-theme="wooden-walnut"] body {
+html[data-theme="wooden-walnut"] body {
   background: radial-gradient(circle at center, #3d2315 0%, #1e110a 100%) !important;
   color: #eeddc5 !important;
 }
-[data-theme="wooden-walnut"] .bg-slate-950 {
-  background-color: rgba(43, 25, 15, 0.94) !important;
-  border-color: #50311e !important;
-  box-shadow: 0 10px 30px rgba(0,0,0,0.8) !important;
+html[data-theme="wooden-walnut"] .lobby-scope {
+  --color-slate-50: #faf3e3;
+  --color-slate-100: #eeddc5;
+  --color-slate-200: #dcc7a8;
+  --color-slate-300: #c4a882;
+  --color-slate-400: #a07850;
+  --color-slate-500: #8b5a2b;
+  --color-slate-600: #6e3b1f;
+  --color-slate-700: #50311e;
+  --color-slate-800: #3d2315;
+  --color-slate-900: #2b190f;
+  --color-slate-950: #1e110a;
+  --color-indigo-300: #fcd34d;
+  --color-indigo-400: #fbbf24;
+  --color-indigo-500: #f59e0b;
+  --color-indigo-600: #d97706;
+  --color-indigo-700: #b45309;
 }
 
-/* Royal Mahogany Theme */
-[data-theme="wooden-mahogany"] body {
+html[data-theme="wooden-mahogany"] body {
   background: radial-gradient(circle at center, #4d1818 0%, #290a0a 100%) !important;
   color: #faebd7 !important;
 }
-[data-theme="wooden-mahogany"] .bg-slate-950 {
-  background-color: rgba(59, 20, 20, 0.94) !important;
-  border-color: #732222 !important;
-  box-shadow: 0 10px 30px rgba(0,0,0,0.8) !important;
+html[data-theme="wooden-mahogany"] .lobby-scope {
+  --color-slate-50: #fdf6ec;
+  --color-slate-100: #faebd7;
+  --color-slate-200: #ecc0c0;
+  --color-slate-300: #d98c8c;
+  --color-slate-400: #c05a5a;
+  --color-slate-500: #a03030;
+  --color-slate-600: #8b2525;
+  --color-slate-700: #732222;
+  --color-slate-800: #591515;
+  --color-slate-900: #3b1414;
+  --color-slate-950: #290a0a;
+  --color-indigo-300: #fcd34d;
+  --color-indigo-400: #fbbf24;
+  --color-indigo-500: #f59e0b;
+  --color-indigo-600: #d97706;
+  --color-indigo-700: #b45309;
 }
 
-/* Rustic Pine Wood Theme */
-[data-theme="wooden-pine"] body {
+html[data-theme="wooden-pine"] body {
   background: radial-gradient(circle at center, #6b4e2f 0%, #3d2c1a 100%) !important;
   color: #fffdd0 !important;
 }
-[data-theme="wooden-pine"] .bg-slate-950 {
-  background-color: rgba(85, 62, 37, 0.93) !important;
-  border-color: #8b7355 !important;
-  box-shadow: 0 10px 30px rgba(0,0,0,0.7) !important;
+html[data-theme="wooden-pine"] .lobby-scope {
+  --color-slate-50: #fffef5;
+  --color-slate-100: #fffdd0;
+  --color-slate-200: #e6d9b8;
+  --color-slate-300: #d4c096;
+  --color-slate-400: #c2a878;
+  --color-slate-500: #b08d5f;
+  --color-slate-600: #a0784a;
+  --color-slate-700: #8b7355;
+  --color-slate-800: #6b4e2f;
+  --color-slate-900: #553e25;
+  --color-slate-950: #3d2c1a;
+  --color-indigo-300: #fcd34d;
+  --color-indigo-400: #fbbf24;
+  --color-indigo-500: #f59e0b;
+  --color-indigo-600: #d97706;
+  --color-indigo-700: #b45309;
 }
 
-/* Ebony Timber Theme */
-[data-theme="wooden-ebony"] body {
+html[data-theme="wooden-ebony"] body {
   background: radial-gradient(circle at center, #262525 0%, #0d0d0d 100%) !important;
   color: #e5e5e5 !important;
 }
-[data-theme="wooden-ebony"] .bg-slate-950 {
-  background-color: rgba(26, 25, 25, 0.95) !important;
-  border-color: #404040 !important;
-  box-shadow: 0 10px 30px rgba(0,0,0,0.9) !important;
+html[data-theme="wooden-ebony"] .lobby-scope {
+  --color-slate-50: #fafafa;
+  --color-slate-100: #e5e5e5;
+  --color-slate-200: #d4d4d4;
+  --color-slate-300: #a3a3a3;
+  --color-slate-400: #737373;
+  --color-slate-500: #525252;
+  --color-slate-600: #404040;
+  --color-slate-700: #333232;
+  --color-slate-800: #262525;
+  --color-slate-900: #1a1919;
+  --color-slate-950: #0d0d0d;
+  --color-indigo-300: #fcd34d;
+  --color-indigo-400: #fbbf24;
+  --color-indigo-500: #f59e0b;
+  --color-indigo-600: #d97706;
+  --color-indigo-700: #b45309;
+}
+
+/* Wooden / cyber / royal panels: frosted blur (dark glass) */
+html[data-theme="wooden-oak"] .lobby-scope [class*="bg-slate-950"],
+html[data-theme="wooden-oak"] .lobby-scope [class*="bg-slate-900"],
+html[data-theme="wooden-walnut"] .lobby-scope [class*="bg-slate-950"],
+html[data-theme="wooden-walnut"] .lobby-scope [class*="bg-slate-900"],
+html[data-theme="wooden-mahogany"] .lobby-scope [class*="bg-slate-950"],
+html[data-theme="wooden-mahogany"] .lobby-scope [class*="bg-slate-900"],
+html[data-theme="wooden-pine"] .lobby-scope [class*="bg-slate-950"],
+html[data-theme="wooden-pine"] .lobby-scope [class*="bg-slate-900"],
+html[data-theme="wooden-ebony"] .lobby-scope [class*="bg-slate-950"],
+html[data-theme="wooden-ebony"] .lobby-scope [class*="bg-slate-900"] {
+  backdrop-filter: blur(18px) saturate(1.4) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(1.4) !important;
 }

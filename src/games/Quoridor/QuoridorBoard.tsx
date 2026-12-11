@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { GameState, Color } from '../../types';
 import { playGomokuMoveSound } from "../../services/audio";
-import { Compass } from 'lucide-react';
+import { Compass, BrickWall } from 'lucide-react';
 
 interface QuoridorProps {
   gameState: GameState;
@@ -278,7 +278,7 @@ export default function QuoridorBoard({ gameState, myColor, onQuoridorMove, acti
             exit={{ opacity: 0, y: -10, scale: 0.95 }}
             className="absolute top-4 left-4 right-4 bg-rose-950/95 border-2 border-rose-500/80 text-rose-200 text-xs sm:text-sm font-bold p-3 rounded-2xl flex items-center gap-2 shadow-2xl z-50 text-center justify-center backdrop-blur-md"
           >
-            <span className="text-base">🧱</span>
+            <BrickWall className="w-4 h-4 text-rose-300 shrink-0" />
             <span>{errorMsg}</span>
           </motion.div>
         )}

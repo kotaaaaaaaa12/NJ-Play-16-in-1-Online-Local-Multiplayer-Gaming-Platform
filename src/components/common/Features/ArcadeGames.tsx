@@ -13,7 +13,14 @@ import {
   ChevronRight, 
   Dice5, 
   Sparkles, 
-  Volume2 
+  Volume2,
+  Bot,
+  Rocket,
+  Crown,
+  TrendingUp,
+  Worm,
+  PartyPopper,
+  Handshake
 } from 'lucide-react';
 import { playMenuClickSound, playNotificationSound } from "../../../services/audio";
 
@@ -145,7 +152,7 @@ export function ArcadeGames() {
 
                 <div className="flex items-start justify-between relative z-10">
                   <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center text-emerald-400 group-hover:scale-110 transition-transform duration-300">
-                    <span className="text-2xl">🪜</span>
+                    <TrendingUp className="w-6 h-6 text-emerald-400" />
                   </div>
                   <span className="text-[9px] font-mono font-extrabold bg-emerald-500/10 text-emerald-300 border border-emerald-500/20 px-2 py-0.5 rounded-full uppercase tracking-wider">
                     2-4 Players
@@ -321,13 +328,13 @@ function SnakesGame({ triggerSound }: { triggerSound: (t: any) => void }) {
 
       if (newPos > 100) {
         // Must roll exact to reach 100
-        setGameLog(prev => [`🎲 ${p.name} rolled a ${roll} but needs exact roll to reach 100.`, ...prev]);
+        setGameLog(prev => [`${p.name} rolled a ${roll} but needs exact roll to reach 100.`, ...prev]);
         nextTurn();
         return prevPlayers;
       }
 
       p.position = newPos;
-      let logMsg = `🎲 ${p.name} rolled a ${roll} and moved to tile ${newPos}.`;
+      let logMsg = `${p.name} rolled a ${roll} and moved to tile ${newPos}.`;
 
       // Check for Snakes or Ladders
       const pathHit = BOARD_PATHS.find(path => path.start === newPos);
@@ -335,10 +342,10 @@ function SnakesGame({ triggerSound }: { triggerSound: (t: any) => void }) {
         p.position = pathHit.end;
         if (pathHit.type === 'ladder') {
           triggerSound('ladder');
-          logMsg += ` 🪜 JACKPOT! Climbed a ladder to tile ${pathHit.end}!`;
+          logMsg += ` JACKPOT! Climbed a ladder to tile ${pathHit.end}!`;
         } else {
           triggerSound('snake');
-          logMsg += ` 🐍 Ouch! Bitten by a snake! Slipped down to tile ${pathHit.end}.`;
+          logMsg += ` Ouch! Bitten by a snake! Slipped down to tile ${pathHit.end}.`;
         }
       }
 
@@ -428,7 +435,7 @@ function SnakesGame({ triggerSound }: { triggerSound: (t: any) => void }) {
         <div className="w-full max-w-md mx-auto bg-slate-950/50 p-6 rounded-3xl border border-slate-800/80 space-y-5 text-left">
           <div className="space-y-1">
             <h3 className="text-sm font-black text-white uppercase tracking-wider">
-              🎮 Setup Snakes & Ladders
+              <Gamepad2 className="w-4 h-4 text-emerald-400 inline-block align-[-2px] mr-1.5" />Setup Snakes &amp; Ladders
             </h3>
             <p className="text-xs text-slate-400 font-medium">
               Choose player configurations to start. You can play completely offline against AI bots, or pass-and-play with friends.
@@ -494,9 +501,9 @@ function SnakesGame({ triggerSound }: { triggerSound: (t: any) => void }) {
             {/* Confirm Start Button */}
             <button
               onClick={handleStartGame}
-              className="w-full py-4 bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 rounded-2xl text-xs font-black uppercase tracking-widest hover:scale-[1.02] active:scale-[0.98] transition-all shadow-[0_0_20px_rgba(16,185,129,0.3)] cursor-pointer text-center"
+              className="w-full py-4 bg-gradient-to-r from-emerald-500 to-teal-500 text-black rounded-2xl text-xs font-black uppercase tracking-widest hover:scale-[1.02] active:scale-[0.98] transition-all shadow-[0_0_20px_rgba(16,185,129,0.3)] cursor-pointer text-center"
             >
-              🚀 Start Arcade Race
+              <Rocket className="w-4 h-4 inline-block align-[-2px] mr-1.5" />Start Arcade Race
             </button>
           </div>
         </div>
@@ -550,13 +557,13 @@ function SnakesGame({ triggerSound }: { triggerSound: (t: any) => void }) {
                     )}
                     {tileNum === 100 && (
                       <span className="text-[7px] text-amber-400 font-black absolute bottom-1 right-1 font-mono uppercase tracking-tighter animate-pulse">
-                        👑 GOAL
+                        <Crown className="w-2 h-2 inline-block align-[-1px] text-amber-400" /> GOAL
                       </span>
                     )}
 
                     {/* Small symbol hints inside the cell */}
-                    {hasLadderStart && <span className="absolute bottom-1 right-1 text-[8px]" title="Ladder Start">🪜</span>}
-                    {hasSnakeStart && <span className="absolute top-1 right-1 text-[8px]" title="Snake Start">🐍</span>}
+                    {hasLadderStart && <span className="absolute bottom-1 right-1 text-[8px] flex" title="Ladder Start"><TrendingUp className="w-2 h-2 text-emerald-400" /></span>}
+                    {hasSnakeStart && <span className="absolute top-1 right-1 text-[8px] flex" title="Snake Start"><Worm className="w-2 h-2 text-rose-400" /></span>}
 
                     {/* Rendering player pieces inside this tile */}
                     <div className="flex flex-wrap gap-0.5 justify-center items-center p-1 relative z-20">
@@ -572,7 +579,7 @@ function SnakesGame({ triggerSound }: { triggerSound: (t: any) => void }) {
                             title={p.name}
                           >
                             <span className="text-[6px] xs:text-[7px] text-white font-black">
-                              {p.isComputer ? '🤖' : p.id}
+                              {p.isComputer ? <Bot className="w-2 h-2 text-white" /> : p.id}
                             </span>
                             {/* Piece floating ring */}
                             <div className="absolute inset-0 rounded-full border border-white/20 animate-ping opacity-45 pointer-events-none" />
@@ -620,7 +627,7 @@ function SnakesGame({ triggerSound }: { triggerSound: (t: any) => void }) {
               >
                 <div className="flex items-center gap-2">
                   <div className="w-6 h-6 rounded-full flex items-center justify-center text-white text-xs font-black" style={{ backgroundColor: activePlayer.color }}>
-                    {activePlayer.isComputer ? '🤖' : activePlayer.id}
+                    {activePlayer.isComputer ? <Bot className="w-3.5 h-3.5 text-white" /> : activePlayer.id}
                   </div>
                   <div>
                     <span className="text-xs font-black text-white block capitalize">
@@ -684,7 +691,7 @@ function SnakesGame({ triggerSound }: { triggerSound: (t: any) => void }) {
                 animate={{ opacity: 1, scale: 1 }}
                 className="bg-emerald-950/60 border border-emerald-500/30 p-3 rounded-xl flex flex-col gap-2 text-center"
               >
-                <div className="text-xl">🏆👑🎉</div>
+                <div className="flex items-center justify-center gap-1.5"><Trophy className="w-5 h-5 text-amber-400" /><Crown className="w-5 h-5 text-yellow-300" /><PartyPopper className="w-5 h-5 text-pink-400" /></div>
                 <div>
                   <span className="text-[10px] font-black uppercase tracking-wider text-emerald-400 block font-mono">
                     We Have A Winner!
@@ -698,7 +705,7 @@ function SnakesGame({ triggerSound }: { triggerSound: (t: any) => void }) {
                     triggerSound('click');
                     setIsPlaying(false);
                   }}
-                  className="w-full mt-1 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-lg text-[9px] font-black uppercase tracking-wider transition-all"
+                  className="w-full mt-1 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-black rounded-lg text-[9px] font-black uppercase tracking-wider transition-all"
                 >
                   Configure New Race
                 </button>
@@ -918,7 +925,7 @@ function XoxGame({ triggerSound }: { triggerSound: (t: any) => void }) {
         <div className="w-full max-w-md mx-auto bg-slate-950/50 p-6 rounded-3xl border border-slate-800/80 space-y-5 text-left">
           <div className="space-y-1">
             <h3 className="text-sm font-black text-white uppercase tracking-wider">
-              🎮 Setup Tic-Tac-Toe
+              <Gamepad2 className="w-4 h-4 text-indigo-400 inline-block align-[-2px] mr-1.5" />Setup Tic-Tac-Toe
             </h3>
             <p className="text-xs text-slate-400 font-medium">
               A futuristic take on XOX. Play in Local PvP (Pass & Play) or face off against the smart computing algorithm.
@@ -998,7 +1005,7 @@ function XoxGame({ triggerSound }: { triggerSound: (t: any) => void }) {
               onClick={handleStartGame}
               className="w-full py-4 bg-gradient-to-r from-indigo-500 to-purple-500 text-white rounded-2xl text-xs font-black uppercase tracking-widest hover:scale-[1.02] active:scale-[0.98] transition-all shadow-[0_0_20px_rgba(99,102,241,0.3)] cursor-pointer text-center"
             >
-              🚀 Launch Cyber Arena
+              <Rocket className="w-4 h-4 inline-block align-[-2px] mr-1.5" />Launch Cyber Arena
             </button>
           </div>
         </div>
@@ -1107,8 +1114,12 @@ function XoxGame({ triggerSound }: { triggerSound: (t: any) => void }) {
                         : 'bg-rose-950/40 border-rose-500/30'
                   }`}
                 >
-                  <div className="text-xl">
-                    {winnerSymbol === 'DRAW' ? '🤝🤝' : '🏆🎉👑'}
+                  <div className="flex items-center justify-center gap-1.5">
+                    {winnerSymbol === 'DRAW' ? (
+                      <><Handshake className="w-5 h-5 text-slate-300" /><Handshake className="w-5 h-5 text-slate-300" /></>
+                    ) : (
+                      <><Trophy className="w-5 h-5 text-amber-400" /><PartyPopper className="w-5 h-5 text-pink-400" /><Crown className="w-5 h-5 text-yellow-300" /></>
+                    )}
                   </div>
                   <div>
                     <span className="text-[9px] uppercase font-black tracking-wider text-slate-400 font-mono block">

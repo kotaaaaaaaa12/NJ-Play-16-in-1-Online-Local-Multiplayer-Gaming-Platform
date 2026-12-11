@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Sparkles, Trophy, Zap, ShieldCheck, ChevronRight, X } from 'lucide-react';
+import { Sparkles, Trophy, Zap, ShieldCheck, ChevronRight, X, PartyPopper, ArrowRight } from 'lucide-react';
 import { playLuckyWinFanfareSound, triggerClaimSound } from '../../../services/audio';
 import { NjMoneyIcon } from '../Core/NjMoneyIcon';
 
@@ -264,9 +264,10 @@ export const LevelUpModal: React.FC<LevelUpModalProps> = ({
                 LEVEL UP!
               </h2>
               <div className="mt-2 text-xs sm:text-sm font-bold text-slate-100 bg-amber-500/15 border border-amber-500/30 px-3.5 py-2 rounded-2xl inline-flex items-center gap-1.5 shadow-sm">
-                <span>🎉 Congratulations! You reached</span>
+                <PartyPopper className="w-4 h-4 text-amber-300 shrink-0" />
+                <span>Congratulations! You reached</span>
                 <span className="text-yellow-400 font-black">Level {oldLevel}</span>
-                <span className="text-amber-400 font-bold">➔</span>
+                <ArrowRight className="w-4 h-4 text-amber-400 shrink-0" />
                 <span className="text-emerald-400 font-black">Level {newLevel}</span>
               </div>
             </motion.div>
@@ -352,7 +353,7 @@ export const LevelUpModal: React.FC<LevelUpModalProps> = ({
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.96 }}
               onClick={handleClaim}
-              className="w-full py-3.5 bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-600 hover:brightness-110 text-slate-950 font-black tracking-widest rounded-2xl shadow-xl shadow-amber-500/25 cursor-pointer text-sm uppercase transition-all flex items-center justify-center gap-2 border border-yellow-300/50"
+              className="w-full py-3.5 bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-600 hover:brightness-110 text-black font-black tracking-widest rounded-2xl shadow-xl shadow-amber-500/25 cursor-pointer text-sm uppercase transition-all flex items-center justify-center gap-2 border border-yellow-300/50"
             >
               <Sparkles className="w-4 h-4 fill-slate-950" />
               <span>Claim & Close</span>

@@ -442,7 +442,7 @@ export function AdminConsole() {
               <button
                 onClick={handleAdminForceLogoutAll}
                 disabled={adminUsersLoading}
-                className="w-full py-3 px-4 bg-amber-500/10 hover:bg-amber-500 hover:text-slate-950 border border-amber-500/30 text-amber-400 font-extrabold text-xs uppercase tracking-wider rounded-xl transition-all flex items-center justify-between cursor-pointer active:scale-95"
+                className="w-full py-3 px-4 bg-amber-500/10 hover:bg-amber-500 hover:text-black border border-amber-500/30 text-amber-400 font-extrabold text-xs uppercase tracking-wider rounded-xl transition-all flex items-center justify-between cursor-pointer active:scale-95"
               >
                 <span className="flex items-center gap-2"><LogOut className="w-4 h-4" /> Terminate All User Sessions</span>
                 <span className="text-[10px] font-mono font-bold">ALL</span>
@@ -602,7 +602,7 @@ export function AdminConsole() {
                           <div className="flex gap-2 justify-end">
                             <button
                               onClick={() => handleAdminForceLogout(user.uid, user.username || 'Player')}
-                              className="p-2 bg-amber-500/10 hover:bg-amber-500 hover:text-slate-950 border border-amber-500/30 text-amber-400 rounded-xl transition cursor-pointer"
+                              className="p-2 bg-amber-500/10 hover:bg-amber-500 hover:text-black border border-amber-500/30 text-amber-400 rounded-xl transition cursor-pointer"
                               title="Force Logout Player"
                             >
                               <LogOut className="w-4 h-4" />

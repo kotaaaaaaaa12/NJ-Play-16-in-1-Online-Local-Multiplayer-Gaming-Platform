@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, Sparkles, Trophy, Clock, Coins } from 'lucide-react';
+import { X, Sparkles, Trophy, Clock, Coins, PartyPopper } from 'lucide-react';
 import * as confettiModule from 'canvas-confetti';
 const confetti = (confettiModule as any).default || confettiModule;
 import { playMenuClickSound, playWheelTickSound, playLuckyWinFanfareSound } from '../../../services/audio';
@@ -29,8 +29,8 @@ const SECTORS: Sector[] = [
   { label: '50', subtext: 'NJ Coins', coins: 50, color: '#06b6d4', textColor: '#ffffff' },
   { label: '500', subtext: 'NJ Coins', coins: 500, color: '#ec4899', textColor: '#ffffff' },
   { label: '200', subtext: 'NJ Coins', coins: 200, color: '#10b981', textColor: '#ffffff' },
-  { label: '1,000', subtext: 'JACKPOT! 💎', coins: 1000, color: '#f59e0b', textColor: '#0f172a', isJackpot: true },
-  { label: '300', subtext: 'Mystery Box 🎁', coins: 300, color: '#a855f7', textColor: '#ffffff' },
+  { label: '1,000', subtext: 'JACKPOT!', coins: 1000, color: '#f59e0b', textColor: '#0f172a', isJackpot: true },
+  { label: '300', subtext: 'Mystery Box', coins: 300, color: '#a855f7', textColor: '#ffffff' },
   { label: '150', subtext: 'NJ Coins', coins: 150, color: '#f97316', textColor: '#ffffff' },
 ];
 
@@ -275,7 +275,7 @@ export const DailySpinModal: React.FC<DailySpinModalProps> = ({
 
           {/* Center Hub / NJ Medallion */}
           <div className="absolute inset-0 m-auto w-16 h-16 rounded-full bg-gradient-to-tr from-amber-600 via-yellow-400 to-amber-300 border-4 border-slate-950 shadow-[0_0_15px_rgba(0,0,0,0.9)] flex items-center justify-center z-20 pointer-events-none">
-            <span className="font-black text-slate-950 text-sm tracking-tighter drop-shadow">
+            <span className="font-black text-black text-sm tracking-tighter drop-shadow">
               NJ
             </span>
           </div>
@@ -290,8 +290,10 @@ export const DailySpinModal: React.FC<DailySpinModalProps> = ({
               exit={{ opacity: 0 }}
               className="my-2 p-3 rounded-2xl bg-amber-500/20 border border-amber-400/50 text-center w-full shadow-lg"
             >
-              <span className="text-[11px] font-black text-amber-300 uppercase tracking-widest block">
-                🎉 YOU WON! 🎉
+              <span className="text-[11px] font-black text-amber-300 uppercase tracking-widest flex items-center justify-center gap-1.5">
+                <PartyPopper className="w-4 h-4" />
+                YOU WON!
+                <PartyPopper className="w-4 h-4" />
               </span>
               <div className="flex items-center justify-center gap-1.5 mt-1">
                 <Coins className="w-5 h-5 text-amber-400" />
@@ -310,7 +312,7 @@ export const DailySpinModal: React.FC<DailySpinModalProps> = ({
             <button
               onClick={handleSpin}
               disabled={isSpinning}
-              className="w-full py-3.5 rounded-2xl font-black text-sm uppercase tracking-wider text-slate-950 bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 hover:from-amber-300 hover:to-amber-400 shadow-[0_0_25px_rgba(245,158,11,0.5)] active:scale-95 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              className="w-full py-3.5 rounded-2xl font-black text-sm uppercase tracking-wider text-black bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 hover:from-amber-300 hover:to-amber-400 shadow-[0_0_25px_rgba(245,158,11,0.5)] active:scale-95 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
               <Sparkles className={`w-4 h-4 ${isSpinning ? 'animate-spin' : ''}`} />
               {isSpinning ? 'Spinning Wheel...' : 'SPIN FOR FREE!'}

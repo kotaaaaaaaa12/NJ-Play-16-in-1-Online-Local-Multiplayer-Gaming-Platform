@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react';
+import { Check, Dices, Coins, Palette, TreePine, Sparkles, RotateCcw, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import { UserProfile } from "../../../services/d1Client";
 import { formatCoins } from '../../../utils/gameUtils';
@@ -83,24 +83,26 @@ export function SkinsStore({
   const dynamicThemeTemplates = [
     {
       key: 'default',
-      name: 'App Default Theme',
-      desc: 'The original NJLUDO dark theme with premium gradients and elegant shadows.',
+      name: 'Frosted Teal Theme',
+      desc: 'The new frosted-glass look: soft mint backdrop, translucent white panels and a teal accent.',
       price: 0,
-      previewClass: 'bg-slate-950 border-slate-800 text-white'
+      // v1.2.14: explicit colors — slate classes would be palette-inverted
+      // inside the lobby and render the swatch wrong.
+      previewClass: 'bg-[#E0F2F1] border-white text-[#0f766e]'
     },
     {
       key: 'light',
       name: 'Clean Light Theme',
       desc: 'Bright minimal interface with excellent readability. Changes the entire application overlay.',
       price: 10000,
-      previewClass: 'bg-slate-50 border-slate-300 text-slate-900'
+      previewClass: 'bg-white border-[#e2e8f0] text-[#0f172a]'
     },
     {
       key: 'glass',
       name: 'Glass UI Theme',
-      desc: 'Modern frosted glass panels with smooth transparency effects. Changes the entire application overlay.',
+      desc: 'Saturated frosted teal — the reference look turned up. Changes the entire application overlay.',
       price: 15000,
-      previewClass: 'bg-cyan-100 border-white text-slate-900'
+      previewClass: 'bg-[#5eead4] border-white text-[#134e4a]'
     },
     {
       key: 'cyber',
@@ -251,19 +253,20 @@ export function SkinsStore({
   const getCategoryInfo = () => {
     switch(activeCategory) {
       case 'dice':
-        return { title: '🎲 Premium Dice Themes', color: 'indigo' };
+        return { title: 'Premium Dice Themes', icon: Dices as LucideIcon, color: 'indigo' };
       case 'coin':
-        return { title: '🪙 Metallic Token Themes', color: 'rose' };
+        return { title: 'Metallic Token Themes', icon: Coins as LucideIcon, color: 'rose' };
       case 'board':
-        return { title: '🎨 Client Board Themes', color: 'emerald' };
+        return { title: 'Client Board Themes', icon: Palette as LucideIcon, color: 'emerald' };
       case 'boarder':
-        return { title: '🪵 Premium Border Themes', color: 'amber' };
+        return { title: 'Premium Border Themes', icon: TreePine as LucideIcon, color: 'amber' };
       case 'theme':
-        return { title: '✨ Web Page App Themes', color: 'fuchsia' };
+        return { title: 'Web Page App Themes', icon: Sparkles as LucideIcon, color: 'fuchsia' };
     }
   };
 
   const categoryInfo = getCategoryInfo();
+  const CategoryIcon = categoryInfo.icon;
 
   return (
     <div className="bg-slate-950/75 backdrop-blur-xl rounded-3xl border border-slate-900 overflow-hidden shadow-2xl p-4 sm:p-6 lg:p-8 select-none w-full max-w-[1750px] mx-auto space-y-8 animate-fade-in font-sans">
@@ -275,7 +278,7 @@ export function SkinsStore({
           NJLUDO PREMIUM SKIN SHOP
         </span>
         <h2 className="text-xl sm:text-2xl font-black text-white uppercase tracking-widest flex items-center justify-center gap-1.5 font-display">
-          Customize Your Battle Themes 🎨
+          Customize Your Battle Themes
         </h2>
         <p className="text-xs text-slate-400 mt-1 max-w-xl mx-auto leading-relaxed">
           Unlock and equip premium 3D dice themes, luxury high-contrast tokens, and stunning game board layouts to make your matches uniquely yours.
@@ -300,7 +303,7 @@ export function SkinsStore({
           onClick={handleResetSkins}
           className="flex items-center justify-center gap-2 px-5 py-4 bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 hover:border-rose-500/50 text-rose-300 hover:text-white rounded-2xl w-full sm:w-auto text-xs font-black uppercase tracking-widest shadow-md transition-all duration-300 active:scale-95 cursor-pointer"
         >
-          <span>🔄 Reset All to Default</span>
+          <RotateCcw className="w-4 h-4" /><span>Reset All to Default</span>
         </button>
       </div>
 
@@ -318,7 +321,7 @@ export function SkinsStore({
                 : 'bg-slate-900/60 border-slate-850 text-slate-400 hover:text-slate-200 hover:border-slate-700'
             }`}
           >
-            🎲 Dice Themes
+            <span className="flex items-center gap-1.5"><Dices className="w-4 h-4" /> Dice Themes</span>
           </button>
           
           <button
@@ -329,7 +332,7 @@ export function SkinsStore({
                 : 'bg-slate-900/60 border-slate-850 text-slate-400 hover:text-slate-200 hover:border-slate-700'
             }`}
           >
-            <span>🪙 Token Themes</span>
+            <span className="flex items-center gap-1.5"><Coins className="w-4 h-4" /> Token Themes</span>
           </button>
           
           <button
@@ -340,7 +343,7 @@ export function SkinsStore({
                 : 'bg-slate-900/60 border-slate-850 text-slate-400 hover:text-slate-200 hover:border-slate-700'
             }`}
           >
-            🎨 Board Themes
+            <span className="flex items-center gap-1.5"><Palette className="w-4 h-4" /> Board Themes</span>
           </button>
 
           <button
@@ -351,7 +354,7 @@ export function SkinsStore({
                 : 'bg-slate-900/60 border-slate-850 text-slate-400 hover:text-slate-200 hover:border-slate-700'
             }`}
           >
-            🪵 Boarder Themes
+            <span className="flex items-center gap-1.5"><TreePine className="w-4 h-4" /> Boarder Themes</span>
           </button>
 
           <button
@@ -362,16 +365,16 @@ export function SkinsStore({
                 : 'bg-slate-900/60 border-slate-850 text-slate-400 hover:text-slate-200 hover:border-slate-700'
             }`}
           >
-            ✨ App Themes
+            <span className="flex items-center gap-1.5"><Sparkles className="w-4 h-4" /> App Themes</span>
           </button>
           
           <div className="mt-4 p-3 bg-slate-950/40 border border-slate-900 rounded-xl">
             <p className="text-[9px] text-slate-500 font-bold uppercase text-center leading-relaxed">
-              {activeCategory === 'dice' && '🎲 Unlock high roller 3D dice rolling animations'}
-              {activeCategory === 'coin' && '🪙 Equip exclusive status tokens to flex in game'}
-              {activeCategory === 'board' && '🎨 Customize the board visual aesthetics'}
-              {activeCategory === 'boarder' && '🪵 Premium heavy timber borders and golden frames'}
-              {activeCategory === 'theme' && '✨ Equip gorgeous overlays that restyle the entire app'}
+              {activeCategory === 'dice' && 'Unlock high roller 3D dice rolling animations'}
+              {activeCategory === 'coin' && 'Equip exclusive status tokens to flex in game'}
+              {activeCategory === 'board' && 'Customize the board visual aesthetics'}
+              {activeCategory === 'boarder' && 'Premium heavy timber borders and golden frames'}
+              {activeCategory === 'theme' && 'Equip gorgeous overlays that restyle the entire app'}
             </p>
           </div>
         </div>
@@ -385,7 +388,7 @@ export function SkinsStore({
               activeCategory === 'board' ? 'text-emerald-400 border-emerald-500' :
               activeCategory === 'boarder' ? 'text-amber-400 border-amber-500' : 'text-fuchsia-400 border-fuchsia-500'
             }`}>
-              {categoryInfo.title}
+              <CategoryIcon className="w-4 h-4 inline-block align-[-2px] mr-1.5" />{categoryInfo.title}
             </h3>
             {(activeCategory === 'board' || activeCategory === 'boarder') && (
               <p className="text-[9px] text-slate-500 font-extrabold uppercase bg-slate-950 px-2 py-1 rounded">Local-Only View</p>
@@ -432,7 +435,7 @@ export function SkinsStore({
                   ) : (
                     <button
                       onClick={() => handlePurchaseItem(item.key, item.price, item.type)}
-                      className="px-4 py-2 bg-gradient-to-r from-amber-500 to-yellow-600 hover:from-amber-400 hover:to-yellow-500 text-slate-950 font-black rounded-xl text-[9px] uppercase tracking-widest shadow-lg cursor-pointer transition select-none flex items-center gap-1 border border-amber-400/30 active:scale-[0.98]"
+                      className="px-4 py-2 bg-gradient-to-r from-amber-500 to-yellow-600 hover:from-amber-400 hover:to-yellow-500 text-black font-black rounded-xl text-[9px] uppercase tracking-widest shadow-lg cursor-pointer transition select-none flex items-center gap-1 border border-amber-400/30 active:scale-[0.98]"
                     >
                       <span>Unlock</span>
                       <NjMoneyIcon className="w-3.5 h-3.5 shrink-0" />
@@ -458,7 +461,7 @@ export function SkinsStore({
                 : 'bg-transparent border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
-            🎲 Dice
+            <Dices className="w-3.5 h-3.5 inline-block align-[-2px] mr-1" /> Dice
           </button>
           
           <button
@@ -469,7 +472,7 @@ export function SkinsStore({
                 : 'bg-transparent border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
-            🪙 Token
+            <Coins className="w-3.5 h-3.5 inline-block align-[-2px] mr-1" /> Token
           </button>
           
           <button
@@ -480,7 +483,7 @@ export function SkinsStore({
                 : 'bg-transparent border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
-            🎨 Board
+            <Palette className="w-3.5 h-3.5 inline-block align-[-2px] mr-1" /> Board
           </button>
 
           <button
@@ -491,7 +494,7 @@ export function SkinsStore({
                 : 'bg-transparent border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
-            🪵 Frame
+            <TreePine className="w-3.5 h-3.5 inline-block align-[-2px] mr-1" /> Frame
           </button>
 
           <button
@@ -502,7 +505,7 @@ export function SkinsStore({
                 : 'bg-transparent border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
-            ✨ Theme
+            <Sparkles className="w-3.5 h-3.5 inline-block align-[-2px] mr-1" /> Theme
           </button>
         </div>
 
@@ -515,7 +518,7 @@ export function SkinsStore({
               activeCategory === 'board' ? 'text-emerald-400 border-emerald-500' :
               activeCategory === 'boarder' ? 'text-amber-400 border-amber-500' : 'text-fuchsia-400 border-fuchsia-500'
             }`}>
-              {categoryInfo.title}
+              <CategoryIcon className="w-4 h-4 inline-block align-[-2px] mr-1.5" />{categoryInfo.title}
             </h3>
           </div>
           
@@ -563,7 +566,7 @@ export function SkinsStore({
                   ) : (
                     <button
                       onClick={() => handlePurchaseItem(item.key, item.price, item.type)}
-                      className="px-3 py-1.5 bg-gradient-to-r from-amber-500 to-yellow-600 hover:from-amber-400 hover:to-yellow-500 text-slate-950 font-black rounded-lg text-[7px] uppercase tracking-wider shadow cursor-pointer transition select-none flex items-center gap-1 border border-amber-400/30"
+                      className="px-3 py-1.5 bg-gradient-to-r from-amber-500 to-yellow-600 hover:from-amber-400 hover:to-yellow-500 text-black font-black rounded-lg text-[7px] uppercase tracking-wider shadow cursor-pointer transition select-none flex items-center gap-1 border border-amber-400/30"
                     >
                       <span>Unlock</span>
                       <NjMoneyIcon className="w-3 h-3 shrink-0" />

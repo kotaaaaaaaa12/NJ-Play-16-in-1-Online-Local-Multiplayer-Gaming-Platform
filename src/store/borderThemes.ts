@@ -1,7 +1,7 @@
 export const BORDER_SKINS_LIST = [
   {
     key: 'classic',
-    name: 'Classic Border Frame 🔘',
+    name: 'Classic Border Frame',
     price: 0,
     desc: 'The original default game frame.',
     previewClass: 'bg-slate-900 border-slate-700 text-slate-300',
@@ -9,7 +9,7 @@ export const BORDER_SKINS_LIST = [
   },
   {
     key: 'wooden-oak',
-    name: 'Classic Oak Wood 🪵',
+    name: 'Classic Oak Wood',
     price: 1500,
     desc: 'Warm honey-gold oak timber theme with golden brass borders.',
     previewClass: 'bg-[#4a2f1b] border-[#8b5a2b] text-[#ffebcd]',
@@ -17,7 +17,7 @@ export const BORDER_SKINS_LIST = [
   },
   {
     key: 'wooden-walnut',
-    name: 'Dark Walnut Wood 🪓',
+    name: 'Dark Walnut Wood',
     price: 1800,
     desc: 'Rich deep chocolate walnut timber theme with premium copper borders.',
     previewClass: 'bg-[#2b190f] border-[#50311e] text-[#eeddc5]',
@@ -25,7 +25,7 @@ export const BORDER_SKINS_LIST = [
   },
   {
     key: 'wooden-mahogany',
-    name: 'Royal Mahogany 🪵',
+    name: 'Royal Mahogany',
     price: 2200,
     desc: 'Regal reddish-brown mahogany wood theme with gold boundaries.',
     previewClass: 'bg-[#3b1414] border-[#732222] text-[#faebd7]',
@@ -33,7 +33,7 @@ export const BORDER_SKINS_LIST = [
   },
   {
     key: 'wooden-pine',
-    name: 'Rustic Pine Wood 🌲',
+    name: 'Rustic Pine Wood',
     price: 2500,
     desc: 'Cozy honey-amber forest pine timber theme with soft wooden boundaries.',
     previewClass: 'bg-[#553e25] border-[#8b7355] text-[#fffdd0]',
@@ -41,7 +41,7 @@ export const BORDER_SKINS_LIST = [
   },
   {
     key: 'wooden-ebony',
-    name: 'Ebony Timber 🖤',
+    name: 'Ebony Timber',
     price: 3000,
     desc: 'Mystical charcoal-black polished ebony wood theme with dark boundaries.',
     previewClass: 'bg-[#1a1919] border-[#333232] text-[#e5e5e5]',

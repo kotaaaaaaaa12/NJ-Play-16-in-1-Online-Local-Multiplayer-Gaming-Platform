@@ -6,12 +6,18 @@ interface AnimatedBackgroundProps {
   pageTheme?: string;
 }
 
+// v1.2.14: frosted-glass redesign. pageTheme now receives the SHOP theme
+// (activeThemeTemplate) from MainGame — the old 'dark' default is gone.
+// Light themes (default / light / glass) get the reference look: a soft
+// pastel mint backdrop with gentle teal/emerald/sky blobs. Dark themes
+// (cyber / royal / wooden-*) keep their neon/warm glow.
 export const AnimatedBackground: React.FC<AnimatedBackgroundProps> = ({
   intensity = 'medium',
   theme = 'lobby',
-  pageTheme = 'dark',
+  pageTheme = 'default',
 }) => {
   const isLobby = theme === 'lobby';
+  const isLight = pageTheme === 'default' || pageTheme === 'light' || pageTheme === 'light-clean' || pageTheme === 'glass' || pageTheme === 'glass-ui';
 
   let baseBgClass = isLobby ? 'bg-[#0b0f19]' : 'bg-[#0d1222]';
   let orb1 = 'bg-rose-600';
@@ -19,18 +25,25 @@ export const AnimatedBackground: React.FC<AnimatedBackgroundProps> = ({
   let orb3 = 'bg-amber-500';
   let orb4 = 'bg-indigo-600';
 
-  if (pageTheme === 'light' || pageTheme === 'light-clean') {
-    baseBgClass = 'bg-[#f1f5f9]';
-    orb1 = 'bg-rose-400 opacity-20';
-    orb2 = 'bg-emerald-400 opacity-20';
-    orb3 = 'bg-amber-300 opacity-20';
-    orb4 = 'bg-blue-400 opacity-20';
+  if (pageTheme === 'default') {
+    // Frosted Teal — the reference: pastel mint + soft teal blobs.
+    baseBgClass = 'bg-[#E0F2F1]';
+    orb1 = 'bg-teal-300';
+    orb2 = 'bg-emerald-300';
+    orb3 = 'bg-cyan-300';
+    orb4 = 'bg-sky-300';
+  } else if (pageTheme === 'light' || pageTheme === 'light-clean') {
+    baseBgClass = 'bg-[#f8fafc]';
+    orb1 = 'bg-teal-200';
+    orb2 = 'bg-sky-200';
+    orb3 = 'bg-emerald-200';
+    orb4 = 'bg-indigo-200';
   } else if (pageTheme === 'glass' || pageTheme === 'glass-ui') {
-    baseBgClass = 'bg-gradient-to-br from-slate-950 via-indigo-950 to-sky-950';
-    orb1 = 'bg-cyan-500';
-    orb2 = 'bg-blue-600';
-    orb3 = 'bg-indigo-500';
-    orb4 = 'bg-purple-600';
+    baseBgClass = 'bg-gradient-to-br from-[#99f6e4] via-[#5eead4] to-[#67e8f9]';
+    orb1 = 'bg-white';
+    orb2 = 'bg-teal-200';
+    orb3 = 'bg-cyan-200';
+    orb4 = 'bg-emerald-200';
   } else if (pageTheme === 'cyber' || pageTheme === 'cyber-neon' || pageTheme === 'neon') {
     baseBgClass = 'bg-[#030014]';
     orb1 = 'bg-fuchsia-600';
@@ -81,13 +94,19 @@ export const AnimatedBackground: React.FC<AnimatedBackgroundProps> = ({
     orb4 = 'bg-lime-600';
   }
 
+  // Light themes: normal blending + softer opacity so the pastel blobs
+  // tint the mint backdrop instead of washing out (screen blend on a
+  // light background would disappear). Dark themes keep screen blend.
+  const orbBlend = isLight ? '' : 'mix-blend-screen';
+  const orbOpacity = isLight ? 'opacity-[0.45]' : 'opacity-[0.25]';
+
   return (
     <div 
       className="fixed inset-0 overflow-hidden pointer-events-none select-none" 
       style={{ zIndex: -10 }}
       id="animated-dynamic-background"
     >
-      {/* Deep Space Base Layer */}
+      {/* Base Layer */}
       <div className={`absolute inset-0 transition-colors duration-1000 ${baseBgClass}`} />
 
       {/* Grid Overlay */}
@@ -101,14 +120,17 @@ export const AnimatedBackground: React.FC<AnimatedBackgroundProps> = ({
         }}
       />
 
-      {/* Radial center ambient lighting */}
-      <div className="absolute inset-0 bg-radial-gradient from-transparent via-transparent to-[#05070a]/90" />
+      {/* Radial center ambient lighting (dark themes only — a dark
+          vignette would muddy the frosted light backdrop) */}
+      {!isLight && (
+        <div className="absolute inset-0 bg-radial-gradient from-transparent via-transparent to-[#05070a]/90" />
+      )}
 
-      {/* Interactive Floating Neon Orbs */}
+      {/* Interactive Floating Blobs */}
       <div className="absolute inset-0 overflow-hidden">
         {/* Orb 1 */}
         <div 
-          className={`absolute rounded-full filter blur-[100px] sm:blur-[140px] opacity-[0.25] mix-blend-screen ${orb1} animate-float-slow-1`}
+          className={`absolute rounded-full filter blur-[100px] sm:blur-[140px] ${orbOpacity} ${orbBlend} ${orb1} animate-float-slow-1`}
           style={{
             width: '320px',
             height: '320px',
@@ -119,7 +141,7 @@ export const AnimatedBackground: React.FC<AnimatedBackgroundProps> = ({
 
         {/* Orb 2 */}
         <div 
-          className={`absolute rounded-full filter blur-[110px] sm:blur-[160px] opacity-[0.2] mix-blend-screen ${orb2} animate-float-slow-2`}
+          className={`absolute rounded-full filter blur-[110px] sm:blur-[160px] opacity-[0.2] ${orbBlend} ${orb2} animate-float-slow-2`}
           style={{
             width: '380px',
             height: '380px',
@@ -130,7 +152,7 @@ export const AnimatedBackground: React.FC<AnimatedBackgroundProps> = ({
 
         {/* Orb 3 */}
         <div 
-          className={`absolute rounded-full filter blur-[100px] sm:blur-[130px] opacity-[0.22] mix-blend-screen ${orb3} animate-float-yellow`}
+          className={`absolute rounded-full filter blur-[100px] sm:blur-[130px] opacity-[0.22] ${orbBlend} ${orb3} animate-float-yellow`}
           style={{
             width: '300px',
             height: '300px',
@@ -141,7 +163,7 @@ export const AnimatedBackground: React.FC<AnimatedBackgroundProps> = ({
 
         {/* Orb 4 */}
         <div 
-          className={`absolute rounded-full filter blur-[110px] sm:blur-[150px] opacity-[0.25] mix-blend-screen ${orb4} animate-float-slow-3`}
+          className={`absolute rounded-full filter blur-[110px] sm:blur-[150px] ${orbOpacity} ${orbBlend} ${orb4} animate-float-slow-3`}
           style={{
             width: '360px',
             height: '360px',
@@ -164,15 +186,18 @@ export const AnimatedBackground: React.FC<AnimatedBackgroundProps> = ({
         )}
       </div>
 
-      {/* Tiny Sparkling Cosmic Constellations */}
-      <div className="absolute inset-0 opacity-[0.4]">
-        <div className="absolute w-1 h-1 bg-white rounded-full top-[15%] left-[20%] animate-ping" style={{ animationDuration: '4s' }} />
-        <div className="absolute w-1.5 h-1.5 bg-white rounded-full top-[55%] left-[10%] animate-pulse" style={{ animationDuration: '3s' }} />
-        <div className="absolute w-1 h-1 bg-amber-300 rounded-full top-[30%] right-[15%] animate-ping" style={{ animationDuration: '5s' }} />
-        <div className="absolute w-1.5 h-1.5 bg-indigo-300 rounded-full bottom-[25%] right-[30%] animate-pulse" style={{ animationDuration: '6s' }} />
-        <div className="absolute w-1 h-1 bg-white rounded-full bottom-[10%] left-[45%] animate-pulse" style={{ animationDuration: '4.5s' }} />
-        <div className="absolute w-1.5 h-1.5 bg-rose-300 rounded-full top-[8%] right-[40%] animate-ping" style={{ animationDuration: '7s' }} />
-      </div>
+      {/* Tiny Sparkling Dots (dark themes only — white dots are
+          invisible on the light mint backdrop) */}
+      {!isLight && (
+        <div className="absolute inset-0 opacity-[0.4]">
+          <div className="absolute w-1 h-1 bg-white rounded-full top-[15%] left-[20%] animate-ping" style={{ animationDuration: '4s' }} />
+          <div className="absolute w-1.5 h-1.5 bg-white rounded-full top-[55%] left-[10%] animate-pulse" style={{ animationDuration: '3s' }} />
+          <div className="absolute w-1 h-1 bg-amber-300 rounded-full top-[30%] right-[15%] animate-ping" style={{ animationDuration: '5s' }} />
+          <div className="absolute w-1.5 h-1.5 bg-indigo-300 rounded-full bottom-[25%] right-[30%] animate-pulse" style={{ animationDuration: '6s' }} />
+          <div className="absolute w-1 h-1 bg-white rounded-full bottom-[10%] left-[45%] animate-pulse" style={{ animationDuration: '4.5s' }} />
+          <div className="absolute w-1.5 h-1.5 bg-rose-300 rounded-full top-[8%] right-[40%] animate-ping" style={{ animationDuration: '7s' }} />
+        </div>
+      )}
     </div>
   );
 };

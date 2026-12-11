@@ -2,7 +2,12 @@ import React, { useState, useEffect } from 'react';
 import { playMemoryMoveSound, playMoveSound } from "../../services/audio";
 import { motion, AnimatePresence } from 'motion/react';
 import { GameState, Color } from '../../types';
-import { Sparkles, Brain, Eye } from 'lucide-react';
+import {
+  Sparkles, Brain, Eye,
+  Apple, Banana, Cherry, Citrus, Grape, Pizza, IceCreamCone, Candy,
+  Cookie, CakeSlice, Popcorn, Sandwich, Carrot, Croissant, Donut,
+  IceCreamBowl, Leaf, Smile, Star, Heart, Music, Trophy, Gamepad2, Coffee,
+} from 'lucide-react';
 
 interface MemoryProps {
   gameState: GameState;
@@ -12,7 +17,11 @@ interface MemoryProps {
   showMemoryHints?: boolean;
 }
 
-const emojis = ['🍎','🍌','🍇','🍉','🍊','🍓','🍒','🍍','🥝','🥑','🌽','🥕','🍔','🍕','🍩','🍦','🍭','🍫','🍿','🍟','🍰','🌮','🌯','🍣','🤡'];
+const CARD_ICONS = [
+  Apple, Banana, Cherry, Citrus, Grape, Pizza, IceCreamCone, Candy,
+  Cookie, CakeSlice, Popcorn, Sandwich, Carrot, Croissant, Donut,
+  IceCreamBowl, Leaf, Smile, Star, Heart, Music, Trophy, Gamepad2, Coffee,
+];
 
 export default function MemoryGame({ gameState, myColor, onMemoryMove, timeLeft, showMemoryHints }: MemoryProps) {
   const cards = gameState.memoryCards || [];
@@ -60,7 +69,7 @@ export default function MemoryGame({ gameState, myColor, onMemoryMove, timeLeft,
               <Brain className="w-5 h-5 text-amber-300 animate-pulse" />
               <div className="flex flex-col">
                 <span className="text-xs sm:text-sm font-black uppercase tracking-wider text-amber-200">
-                  Memorize All Items! 🧠
+                  Memorize All Items!
                 </span>
                 <span className="text-[9px] sm:text-[10px] text-amber-100/80 font-bold uppercase tracking-widest">
                   Cards will hide when time finishes
@@ -105,7 +114,7 @@ export default function MemoryGame({ gameState, myColor, onMemoryMove, timeLeft,
                 }`}
               >
                 {isVisible ? (
-                  /* REVEALED EMOJI FACE */
+                  /* REVEALED ICON FACE */
                   <div className={`w-full h-full rounded-lg sm:rounded-xl flex items-center justify-center transition-all ${
                     isRevealed
                       ? 'bg-gradient-to-br from-emerald-950 via-slate-900 to-emerald-900 border-2 border-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.5)]'
@@ -113,9 +122,17 @@ export default function MemoryGame({ gameState, myColor, onMemoryMove, timeLeft,
                         ? 'bg-gradient-to-br from-indigo-950 via-slate-900 to-purple-950 border border-indigo-500/50 shadow-inner'
                         : 'bg-gradient-to-br from-amber-100 via-white to-amber-50 border-2 border-amber-400 shadow-[0_0_15px_rgba(251,191,36,0.6)]'
                   }`}>
-                    <span className="text-xl xs:text-2xl sm:text-3xl filter drop-shadow-md select-none">
-                      {emojis[cardVal] || '🍎'}
-                    </span>
+                    {(() => {
+                      const Icon = CARD_ICONS[cardVal] ?? Apple;
+                      const iconColor = isRevealed
+                        ? 'text-emerald-300'
+                        : isPreview
+                          ? 'text-indigo-300'
+                          : 'text-amber-600';
+                      return (
+                        <Icon className={`w-6 h-6 xs:w-7 xs:h-7 sm:w-8 sm:h-8 ${iconColor} drop-shadow-md select-none`} />
+                      );
+                    })()}
                     {isRevealed && (
                       <div className="absolute top-0.5 right-0.5 pointer-events-none">
                         <Sparkles className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 text-emerald-400 animate-spin" style={{ animationDuration: '6s' }} />

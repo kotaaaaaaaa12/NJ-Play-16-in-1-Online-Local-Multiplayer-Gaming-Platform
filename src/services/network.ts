@@ -1073,16 +1073,16 @@ export async function leaveRoom(roomId: string, color: Color, isKicked: boolean 
 }
 
 const BOT_NAMES = [
-  "AlphaBot 🤖",
-  "NexusAI ⚡",
-  "NovaBot 🌟",
-  "VortexAI 🌀",
-  "CyberBot 🦾",
-  "PixelBot 👾",
-  "EchoAI 🎯",
-  "ShadowBot 🥷",
-  "QuantumAI 🔮",
-  "TitanBot 🛡️",
+  "AlphaBot",
+  "NexusAI",
+  "NovaBot",
+  "VortexAI",
+  "CyberBot",
+  "PixelBot",
+  "EchoAI",
+  "ShadowBot",
+  "QuantumAI",
+  "TitanBot",
 ];
 
 export async function addBotToRoom(roomId: string, targetColor?: Color): Promise<{ error?: string; success?: boolean }> {

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { GameState, Color } from '../../types';
 import { playGomokuMoveSound } from "../../services/audio";
 import { isValidLinePrefix, isValidWordLine } from './WordFinderLogic';
+import { PenLine } from 'lucide-react';
 
 interface WordFinderProps {
   gameState: GameState;
@@ -75,7 +76,8 @@ export default function WordFinderBoard({ gameState, myColor, onWordFind }: Word
         {selectedIndices.length > 0 && (
           <div className="w-full flex items-center justify-center px-1.5 text-[8px] xs:text-[9px] sm:text-xs font-mono font-black text-indigo-400 uppercase tracking-wider">
             <span className="text-emerald-400 font-black animate-pulse flex items-center gap-1">
-              <span>✍️ Spelling:</span>
+              <PenLine className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+              <span>Spelling:</span>
               <span className="font-mono bg-emerald-500/10 border border-emerald-500/20 px-1 py-0.5 rounded text-emerald-300 tracking-wider">
                 {currentSpelled}
               </span>

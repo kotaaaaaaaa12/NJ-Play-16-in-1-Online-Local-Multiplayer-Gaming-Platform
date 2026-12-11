@@ -580,20 +580,20 @@ export async function listLobby(gameType?: string): Promise<D1Room[]> {
 // ---------------- Pure display helpers (no backend) ----------------
 
 export const ALL_BADGES_LIST = [
-  { key: "rookie", emoji: "🌱", icon: "/badges/rookie.png", label: "Rookie", gamesRequired: 0, colorClass: "text-emerald-500" },
-  { key: "challenger", emoji: "⭐", icon: "/badges/skilled.png", label: "Skilled", gamesRequired: 10, colorClass: "text-sky-400" },
-  { key: "warrior", emoji: "⚔️", icon: "/badges/pro.png", label: "Pro", gamesRequired: 25, colorClass: "text-red-400" },
-  { key: "veteran", emoji: "⭐⭐", icon: "/badges/veteran.png", label: "Veteran", gamesRequired: 50, colorClass: "text-teal-400" },
-  { key: "tactician", emoji: "🧠", icon: "/badges/expert.png", label: "Expert", gamesRequired: 100, colorClass: "text-blue-400" },
-  { key: "elite", emoji: "⭐⭐⭐", icon: "/badges/warrior.png", label: "Warrior", gamesRequired: 200, colorClass: "text-indigo-400" },
-  { key: "conqueror", emoji: "🛡️", icon: "/badges/elite.png", label: "Elite", gamesRequired: 350, colorClass: "text-orange-400" },
-  { key: "champion", emoji: "🏆", icon: "/badges/knight.png", label: "Knight", gamesRequired: 500, colorClass: "text-yellow-400" },
-  { key: "immortal", emoji: "🔥", icon: "/badges/champion.png", label: "Champion", gamesRequired: 750, colorClass: "text-rose-500" },
-  { key: "grandmaster", emoji: "👑", icon: "/badges/master.png", label: "Master", gamesRequired: 1000, colorClass: "text-amber-400" },
-  { key: "sovereign", emoji: "🧙‍♂️", icon: "/badges/grandmaster.png", label: "Grandmaster", gamesRequired: 2000, colorClass: "text-purple-400" },
-  { key: "ludo_legend", emoji: "💎", icon: "/badges/legendary.png", label: "Legendary", gamesRequired: 3500, colorClass: "text-cyan-400" },
-  { key: "cosmic_emperor", emoji: "🌌", icon: "/badges/emperor.png", label: "Cosmic Emperor", gamesRequired: 5000, colorClass: "text-pink-400" },
-  { key: "supreme_god", emoji: "⚡", icon: "/badges/god.png", label: "Supreme God", gamesRequired: 10000, colorClass: "text-fuchsia-400 animate-pulse" },
+  { key: "rookie", icon: "/badges/rookie.png", label: "Rookie", gamesRequired: 0, colorClass: "text-emerald-500" },
+  { key: "challenger", icon: "/badges/skilled.png", label: "Skilled", gamesRequired: 10, colorClass: "text-sky-400" },
+  { key: "warrior", icon: "/badges/pro.png", label: "Pro", gamesRequired: 25, colorClass: "text-red-400" },
+  { key: "veteran", icon: "/badges/veteran.png", label: "Veteran", gamesRequired: 50, colorClass: "text-teal-400" },
+  { key: "tactician", icon: "/badges/expert.png", label: "Expert", gamesRequired: 100, colorClass: "text-blue-400" },
+  { key: "elite", icon: "/badges/warrior.png", label: "Warrior", gamesRequired: 200, colorClass: "text-indigo-400" },
+  { key: "conqueror", icon: "/badges/elite.png", label: "Elite", gamesRequired: 350, colorClass: "text-orange-400" },
+  { key: "champion", icon: "/badges/knight.png", label: "Knight", gamesRequired: 500, colorClass: "text-yellow-400" },
+  { key: "immortal", icon: "/badges/champion.png", label: "Champion", gamesRequired: 750, colorClass: "text-rose-500" },
+  { key: "grandmaster", icon: "/badges/master.png", label: "Master", gamesRequired: 1000, colorClass: "text-amber-400" },
+  { key: "sovereign", icon: "/badges/grandmaster.png", label: "Grandmaster", gamesRequired: 2000, colorClass: "text-purple-400" },
+  { key: "ludo_legend", icon: "/badges/legendary.png", label: "Legendary", gamesRequired: 3500, colorClass: "text-cyan-400" },
+  { key: "cosmic_emperor", icon: "/badges/emperor.png", label: "Cosmic Emperor", gamesRequired: 5000, colorClass: "text-pink-400" },
+  { key: "supreme_god", icon: "/badges/god.png", label: "Supreme God", gamesRequired: 10000, colorClass: "text-fuchsia-400 animate-pulse" },
 ];
 
 const BADGE_ICON_MAP: Record<string, string> = {

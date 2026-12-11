@@ -15,10 +15,10 @@ const CHAT_CATEGORIES = [
     icon: Sparkles,
     color: 'text-cyan-400',
     messages: [
-      'Good luck! 🍀',
-      'Hello everyone! 👋',
-      'Thanks! 🙏',
-      'Have fun! ✨',
+      'Good luck!',
+      'Hello everyone!',
+      'Thanks!',
+      'Have fun!',
     ],
   },
   {
@@ -26,10 +26,10 @@ const CHAT_CATEGORIES = [
     icon: Flame,
     color: 'text-amber-400',
     messages: [
-      'Nice move! 🔥',
-      'Well played! 👏',
-      'Unbelievable! 😱',
-      'Pro gamer! 👑',
+      'Nice move!',
+      'Well played!',
+      'Unbelievable!',
+      'Pro gamer!',
     ],
   },
   {
@@ -37,10 +37,10 @@ const CHAT_CATEGORIES = [
     icon: Clock,
     color: 'text-rose-400',
     messages: [
-      'Hurry up! ⏰',
-      'Thinking... 🧠',
-      'Oops, my bad! 😅',
-      'Let\'s go! 🚀',
+      'Hurry up!',
+      'Thinking...',
+      'Oops, my bad!',
+      'Let\'s go!',
     ],
   },
   {
@@ -48,10 +48,10 @@ const CHAT_CATEGORIES = [
     icon: Trophy,
     color: 'text-purple-400',
     messages: [
-      'Good game (GG)! 🏆',
-      'Rematch? 🔄',
-      'Close match! ⚔️',
-      'Victory is mine! 😎',
+      'Good game (GG)!',
+      'Rematch?',
+      'Close match!',
+      'Victory is mine!',
     ],
   },
 ];

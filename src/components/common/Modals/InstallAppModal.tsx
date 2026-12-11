@@ -1,6 +1,6 @@
 ﻿import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
-import { X, Download, Share, PlusSquare, Smartphone, Monitor, CheckCircle } from 'lucide-react';
+import { X, Download, Share, PlusSquare, Smartphone, Monitor, CheckCircle, Zap } from 'lucide-react';
 import { playMenuClickSound } from '../../../services/audio';
 
 interface InstallAppModalProps {
@@ -79,11 +79,11 @@ export const InstallAppModal: React.FC<InstallAppModalProps> = ({
         {/* App benefits */}
         <div className="grid grid-cols-2 gap-2 my-2">
           <div className="bg-slate-800/50 border border-slate-700/60 rounded-xl p-2.5 text-center">
-            <span className="text-[11px] font-bold text-slate-200 block">⚡ Instant Launch</span>
+            <span className="text-[11px] font-bold text-slate-200 flex items-center justify-center gap-1"><Zap className="w-3.5 h-3.5 text-amber-400" /> Instant Launch</span>
             <span className="text-[10px] text-slate-400">Play with 0 latency</span>
           </div>
           <div className="bg-slate-800/50 border border-slate-700/60 rounded-xl p-2.5 text-center">
-            <span className="text-[11px] font-bold text-slate-200 block">📱 Fullscreen Mode</span>
+            <span className="text-[11px] font-bold text-slate-200 flex items-center justify-center gap-1"><Smartphone className="w-3.5 h-3.5 text-indigo-400" /> Fullscreen Mode</span>
             <span className="text-[10px] text-slate-400">No browser borders</span>
           </div>
         </div>

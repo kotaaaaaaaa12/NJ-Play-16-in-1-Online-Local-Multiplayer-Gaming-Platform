@@ -1,4 +1,5 @@
 import React from 'react';
+import { Star, Gem, Crown, Heart, Sparkle, Zap, Settings, Snowflake, Flame, TreePine } from 'lucide-react';
 import { Color } from '../../../types';
 
 export const COIN_SKIN_MAP = {
@@ -129,7 +130,7 @@ export function TokenRenderer({ coinSkin, tokenBg }: TokenRendererProps) {
           <div className={`absolute inset-0 rounded-lg rotate-0 border-[4px] shadow-[0_4px_10px_rgba(0,0,0,0.35)] ${tokenBg}`} />
           <div className={`absolute inset-0 rounded-lg rotate-45 border-[4px] ${tokenBg}`} />
           <div className="relative z-10 flex items-center justify-center w-full h-full">
-            <span className="text-[9px] md:text-[11px] text-yellow-100 font-black">★</span>
+            <Star className="w-3 h-3 md:w-3.5 md:h-3.5 text-yellow-100" fill="currentColor" />
           </div>
         </>
       )}
@@ -160,7 +161,7 @@ export function TokenRenderer({ coinSkin, tokenBg }: TokenRendererProps) {
           {/* Flawless Diamond Cut */}
           <div className={`absolute inset-0.5 rotate-45 rounded-md border-[4px] shadow-[0_0_15px_rgba(6,182,212,0.6)] ${tokenBg}`} />
           <div className="relative z-10 flex items-center justify-center w-full h-full">
-            <span className="text-[10px] md:text-[12px] text-cyan-600 font-bold drop-shadow">💎</span>
+            <Gem className="w-3.5 h-3.5 md:w-4 md:h-4 text-cyan-600 drop-shadow" fill="currentColor" />
           </div>
         </>
       )}
@@ -170,7 +171,7 @@ export function TokenRenderer({ coinSkin, tokenBg }: TokenRendererProps) {
           {/* Dragon Soul Orb */}
           <div className={`absolute inset-0.5 rounded-full border-[4px] shadow-[0_0_15px_rgba(249,115,22,0.7)] ${tokenBg}`} />
           <div className="relative z-10 flex items-center justify-center w-full h-full">
-            <span className="text-[10px] md:text-[12px] text-orange-200 font-bold animate-pulse">🐉</span>
+            <Crown className="w-3.5 h-3.5 md:w-4 md:h-4 text-orange-200 animate-pulse" fill="currentColor" />
           </div>
         </>
       )}
@@ -181,7 +182,7 @@ export function TokenRenderer({ coinSkin, tokenBg }: TokenRendererProps) {
           <div className={`absolute inset-0.5 rounded-t-full border-[4px] shadow-[0_4px_10px_rgba(0,0,0,0.35)] ${tokenBg}`} style={{ borderRadius: '50% 50% 0 0' }} />
           <div className={`absolute inset-0.5 rounded-b-full border-[4px] ${tokenBg}`} style={{ borderRadius: '0 0 50% 50%' }} />
           <div className="relative z-10 flex items-center justify-center w-full h-full">
-            <span className="text-[10px] md:text-[12px] text-rose-300 font-black leading-none">♥</span>
+            <Heart className="w-3.5 h-3.5 md:w-4 md:h-4 text-rose-300" fill="currentColor" />
           </div>
         </>
       )}
@@ -191,7 +192,7 @@ export function TokenRenderer({ coinSkin, tokenBg }: TokenRendererProps) {
           {/* Sapphire Diamond */}
           <div className={`absolute inset-0.5 rotate-45 border-[4px] shadow-[0_4px_10px_rgba(0,0,0,0.35)] ${tokenBg}`} />
           <div className="relative z-10 flex items-center justify-center w-full h-full">
-            <span className="text-[9px] md:text-[11px] text-cyan-200 font-bold">💎</span>
+            <Gem className="w-3 h-3 md:w-3.5 md:h-3.5 text-cyan-200" fill="currentColor" />
           </div>
         </>
       )}
@@ -201,7 +202,7 @@ export function TokenRenderer({ coinSkin, tokenBg }: TokenRendererProps) {
           {/* Emerald Star */}
           <div className={`absolute inset-0.5 rounded-full border-[4px] shadow-[0_4px_10px_rgba(0,0,0,0.35)] ${tokenBg}`} />
           <div className="relative z-10 flex items-center justify-center w-full h-full">
-            <span className="text-[9px] md:text-[11px] text-emerald-200 font-bold">✦</span>
+            <Sparkle className="w-3 h-3 md:w-3.5 md:h-3.5 text-emerald-200" fill="currentColor" />
           </div>
         </>
       )}
@@ -231,7 +232,7 @@ export function TokenRenderer({ coinSkin, tokenBg }: TokenRendererProps) {
           {/* Cyber Ring */}
           <div className={`absolute inset-0.5 rounded-md rotate-45 border-[4px] shadow-[0_4px_10px_rgba(0,0,0,0.35)] ${tokenBg}`} />
           <div className="relative z-10 flex items-center justify-center w-full h-full">
-            <span className="text-[9px] md:text-[11px] text-cyan-300 font-bold animate-pulse">⚡</span>
+            <Zap className="w-3 h-3 md:w-3.5 md:h-3.5 text-cyan-300 animate-pulse" fill="currentColor" />
           </div>
         </>
       )}
@@ -241,7 +242,7 @@ export function TokenRenderer({ coinSkin, tokenBg }: TokenRendererProps) {
           {/* Copper Gear */}
           <div className={`absolute inset-0.5 rounded-full border-[4px] shadow-[0_4px_10px_rgba(0,0,0,0.35)] ${tokenBg}`} />
           <div className="relative z-10 flex items-center justify-center w-full h-full animate-spin" style={{ animationDuration: '8s' }}>
-            <span className="text-[9px] md:text-[11px] text-amber-200 font-bold">⚙</span>
+            <Settings className="w-3 h-3 md:w-3.5 md:h-3.5 text-amber-200" />
           </div>
         </>
       )}
@@ -251,7 +252,7 @@ export function TokenRenderer({ coinSkin, tokenBg }: TokenRendererProps) {
           {/* Quartz Sparkle */}
           <div className={`absolute inset-0.5 rounded-full border-[4px] shadow-[0_4px_10px_rgba(0,0,0,0.35)] ${tokenBg}`} />
           <div className="relative z-10 flex items-center justify-center w-full h-full">
-            <span className="text-[9px] md:text-[11px] text-pink-200 font-bold">💖</span>
+            <Heart className="w-3 h-3 md:w-3.5 md:h-3.5 text-pink-200" fill="currentColor" />
           </div>
         </>
       )}
@@ -261,7 +262,7 @@ export function TokenRenderer({ coinSkin, tokenBg }: TokenRendererProps) {
           {/* Snowflake */}
           <div className={`absolute inset-0.5 rounded-full border-[4px] shadow-[0_4px_10px_rgba(0,0,0,0.35)] ${tokenBg}`} />
           <div className="relative z-10 flex items-center justify-center w-full h-full">
-            <span className="text-[9px] md:text-[11px] text-sky-200 font-bold">❄</span>
+            <Snowflake className="w-3 h-3 md:w-3.5 md:h-3.5 text-sky-200" />
           </div>
         </>
       )}
@@ -271,7 +272,7 @@ export function TokenRenderer({ coinSkin, tokenBg }: TokenRendererProps) {
           {/* Plasma Core */}
           <div className={`absolute inset-0.5 rounded-full border-[4px] shadow-[0_4px_10px_rgba(0,0,0,0.35)] ${tokenBg}`} />
           <div className="relative z-10 flex items-center justify-center w-full h-full">
-            <span className="text-[9px] md:text-[11px] text-yellow-100 font-bold animate-pulse">🔥</span>
+            <Flame className="w-3 h-3 md:w-3.5 md:h-3.5 text-yellow-100 animate-pulse" fill="currentColor" />
           </div>
         </>
       )}
@@ -281,7 +282,7 @@ export function TokenRenderer({ coinSkin, tokenBg }: TokenRendererProps) {
           {/* Wood Ring */}
           <div className={`absolute inset-0.5 rounded-full border-[4px] shadow-[0_4px_10px_rgba(0,0,0,0.35)] ${tokenBg}`} />
           <div className="relative z-10 flex items-center justify-center w-full h-full">
-            <span className="text-[9px] md:text-[11px] text-amber-700 font-bold">🪵</span>
+            <TreePine className="w-3 h-3 md:w-3.5 md:h-3.5 text-amber-700" />
           </div>
         </>
       )}

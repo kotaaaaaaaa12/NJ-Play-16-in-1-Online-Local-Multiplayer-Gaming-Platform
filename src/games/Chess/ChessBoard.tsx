@@ -27,21 +27,21 @@ interface ChessProps {
   timeLeft?: number;
 }
 
-// Unicode Chess Symbols (White: ♔♕♖♗♘♙, Black: ♚♛♜♝♞♟)
+// Chess piece SVGs (public/chess/, Cburnett set) — White: *lt45, Black: *dt45
 const CHESS_SYMBOLS: Record<string, string> = {
-  'white_k': '♔',
-  'white_q': '♕',
-  'white_r': '♖',
-  'white_b': '♗',
-  'white_n': '♘',
-  'white_p': '♙',
+  'white_k': '/chess/Chess_klt45.svg',
+  'white_q': '/chess/Chess_qlt45.svg',
+  'white_r': '/chess/Chess_rlt45.svg',
+  'white_b': '/chess/Chess_blt45.svg',
+  'white_n': '/chess/Chess_nlt45.svg',
+  'white_p': '/chess/Chess_plt45.svg',
 
-  'black_k': '♚',
-  'black_q': '♛',
-  'black_r': '♜',
-  'black_b': '♝',
-  'black_n': '♞',
-  'black_p': '♟',
+  'black_k': '/chess/Chess_kdt45.svg',
+  'black_q': '/chess/Chess_qdt45.svg',
+  'black_r': '/chess/Chess_rdt45.svg',
+  'black_b': '/chess/Chess_bdt45.svg',
+  'black_n': '/chess/Chess_ndt45.svg',
+  'black_p': '/chess/Chess_pdt45.svg',
 };
 
 export function ChessBoardComponent({ gameState, playingColor, onChessMove, canMove, timeLeft }: ChessProps) {
@@ -246,24 +246,23 @@ export function ChessBoardComponent({ gameState, playingColor, onChessMove, canM
                   <div className="absolute inset-1 rounded-full border-[3.5px] border-rose-500/80 bg-rose-500/20 z-10 pointer-events-none animate-pulse" />
                 )}
 
-                {/* CHESS UNICODE SYMBOL */}
+                {/* CHESS PIECE SVG */}
                 {pieceSymbol && (
-                  <span
-                    className={`text-4xl sm:text-5xl lg:text-6xl select-none leading-none flex items-center justify-center relative z-10 transition-transform duration-200 ${
+                  <img
+                    src={pieceSymbol}
+                    alt={piece ?? 'chess piece'}
+                    draggable={false}
+                    className={`w-[85%] h-[85%] object-contain select-none relative z-10 transition-transform duration-200 ${
                       isSelected ? 'scale-115 -translate-y-1' : 'hover:scale-105'
                     } ${
                       isWhitePiece
-                        ? 'text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]'
-                        : 'text-slate-950 drop-shadow-[0_1px_3px_rgba(255,255,255,0.4)]'
+                        ? 'drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]'
+                        : 'drop-shadow-[0_1px_3px_rgba(255,255,255,0.4)]'
                     }`}
                     style={{
                       transform: isBlackPlayer ? 'rotate(180deg)' : undefined,
-                      WebkitTextStroke: isWhitePiece ? '1px #000000' : '0.6px #FFFFFF',
-                      fontFamily: '"Segoe UI Symbol", "Apple Symbols", "Arial Unicode MS", "DejaVu Sans", sans-serif',
                     }}
-                  >
-                    {pieceSymbol}
-                  </span>
+                  />
                 )}
               </div>
             );
@@ -291,22 +290,19 @@ export function ChessBoardComponent({ gameState, playingColor, onChessMove, canM
                     { type: 'n', label: 'Knight' },
                   ].map((p) => {
                     const symKey = `${myChessColor}_${p.type}`;
-                    const sym = CHESS_SYMBOLS[symKey] || '♕';
+                    const sym = CHESS_SYMBOLS[symKey] || '/chess/Chess_qlt45.svg';
                     return (
                       <button
                         key={p.type}
                         onClick={() => handleSelectPromotion(p.type as any)}
                         className="p-3 bg-slate-950 hover:bg-amber-500/20 border border-slate-800 hover:border-amber-500/50 rounded-2xl transition flex flex-col items-center gap-1 cursor-pointer active:scale-95 shadow-md"
                       >
-                        <span 
-                          className="text-3xl leading-none"
-                          style={{
-                            color: myChessColor === 'white' ? '#FFFFFF' : '#111827',
-                            WebkitTextStroke: myChessColor === 'white' ? '1px #000' : '0.6px #FFF'
-                          }}
-                        >
-                          {sym}
-                        </span>
+                        <img
+                          src={sym}
+                          alt={p.label}
+                          draggable={false}
+                          className="w-9 h-9 object-contain"
+                        />
                         <span className="text-[9px] font-black uppercase text-slate-300">{p.label}</span>
                       </button>
                     );

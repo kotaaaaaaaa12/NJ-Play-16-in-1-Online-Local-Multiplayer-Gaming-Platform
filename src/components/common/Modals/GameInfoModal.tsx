@@ -1,6 +1,6 @@
 import React from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { X, BookOpen, Star, HelpCircle, Trophy, Lightbulb } from "lucide-react";
+import { X, BookOpen, Star, HelpCircle, Trophy, Lightbulb, Dices, Worm, Crown, Flag, Circle, Layers, Pencil, Hash, Map, Type, BrickWall, LifeBuoy, Gamepad2, type LucideIcon } from "lucide-react";
 import { playMenuClickSound } from "../../../services/audio";
 
 interface GameInfoModalProps {
@@ -11,7 +11,7 @@ interface GameInfoModalProps {
 const GAME_DETAILS = {
   ludo: {
     title: "Ludo Classic",
-    emoji: "🎲",
+    icon: Dices,
     accent: "border-indigo-500 text-indigo-400 bg-indigo-500/10",
     overview: "Ludo is a strategy board game for 2 to 4 players, in which players race their four tokens from start to finish according to rolls of a single die.",
     howToPlay: [
@@ -34,7 +34,7 @@ const GAME_DETAILS = {
   },
   snakes: {
     title: "Snakes & Ladders",
-    emoji: "🐍",
+    icon: Worm,
     accent: "border-emerald-500 text-emerald-400 bg-emerald-500/10",
     overview: "An ancient Indian classic board game where players race to the 100th square. It is a pure race of speed, climbing ladders to advance rapidly and avoiding slippery snakes that slide you backward.",
     howToPlay: [
@@ -56,7 +56,7 @@ const GAME_DETAILS = {
   },
   xox: {
     title: "XOX / Tic-Tac-Toe",
-    emoji: "❌⭕",
+    icon: X,
     accent: "border-rose-500 text-rose-400 bg-rose-500/10",
     overview: "The ultimate 3x3 grid alignment game. Fast-paced, tactical, and requires strategic planning to outsmart your opponent.",
     howToPlay: [
@@ -78,7 +78,7 @@ const GAME_DETAILS = {
   },
   chess: {
     title: "Chess Match",
-    emoji: "👑",
+    icon: Crown,
     accent: "border-amber-500 text-amber-400 bg-amber-500/10",
     overview: "The royal game of strategy. Command your army, coordinate your pieces, and trap the enemy King while protecting your own.",
     howToPlay: [
@@ -98,7 +98,7 @@ const GAME_DETAILS = {
   },
   checkers: {
     title: "Checkers Game",
-    emoji: "🏁",
+    icon: Flag,
     accent: "border-red-500 text-red-400 bg-red-500/10",
     overview: "The classic game of diagonal leaps. Leap over opponent pieces to capture them, promote your checkers to Kings, and clear the board.",
     howToPlay: [
@@ -120,7 +120,7 @@ const GAME_DETAILS = {
 
   connect4: {
     title: "Connect 4",
-    emoji: "🔵",
+    icon: Circle,
     accent: "border-blue-500 text-blue-400 bg-blue-500/10",
     overview: "A beloved vertical grid connection game. Drop gravity-bound discs to outmaneuver your opponent's defensive blocks.",
     howToPlay: [
@@ -140,7 +140,7 @@ const GAME_DETAILS = {
   },
   reversi: {
     title: "Reversi / Othello",
-    emoji: "⚪⚫",
+    icon: Circle,
     accent: "border-sky-500 text-sky-400 bg-sky-500/10",
     overview: "The strategic game of trapping and flipping opponent disks. Flip your opponent's disks by trapping them between your own to take over the board.",
     howToPlay: [
@@ -161,7 +161,7 @@ const GAME_DETAILS = {
   },
   gomoku: {
     title: "Gomoku",
-    emoji: "🔴🔵",
+    icon: Circle,
     accent: "border-purple-500 text-purple-400 bg-purple-500/10",
     overview: "An elegant abstract strategy game where players alternate turns placing stones to create a continuous line of five.",
     howToPlay: [
@@ -178,7 +178,7 @@ const GAME_DETAILS = {
   },
   memory: {
     title: "Memory Match",
-    emoji: "🎴",
+    icon: Layers,
     accent: "border-indigo-500 text-indigo-400 bg-indigo-500/10",
     overview: "Test your focus and memory! Flip cards to find matching pairs under the tiles.",
     howToPlay: [
@@ -197,7 +197,7 @@ const GAME_DETAILS = {
   },
   dots: {
     title: "Dots & Boxes",
-    emoji: "✏️",
+    icon: Pencil,
     accent: "border-teal-500 text-teal-400 bg-teal-500/10",
     overview: "Connect dots to form boxes. Claim as many boxes as you can to dominate the grid!",
     howToPlay: [
@@ -215,7 +215,7 @@ const GAME_DETAILS = {
   },
   bingo: {
     title: "Bingo Classic",
-    emoji: "🔢",
+    icon: Hash,
     accent: "border-yellow-500 text-yellow-400 bg-yellow-500/10",
     overview: "The classic game of numbers and lines. Complete rows, columns, or diagonals on your card to call BINGO!",
     howToPlay: [
@@ -233,7 +233,7 @@ const GAME_DETAILS = {
   },
   find: {
     title: "Find the Path",
-    emoji: "🗺️",
+    icon: Map,
     accent: "border-orange-500 text-orange-400 bg-orange-500/10",
     overview: "A fast-paced puzzle race to find the correct path or hidden treasures.",
     howToPlay: [
@@ -249,7 +249,7 @@ const GAME_DETAILS = {
   },
   go: {
     title: "Go (Weiqi)",
-    emoji: "⚫⚪",
+    icon: Circle,
     accent: "border-amber-600 text-amber-500 bg-amber-600/10",
     overview: "Go is an ancient 9x9 board game of strategy. Players take turns placing stones, aiming to surround more empty territory than their opponent.",
     howToPlay: [
@@ -270,7 +270,7 @@ const GAME_DETAILS = {
   },
   word: {
     title: "Word Finder",
-    emoji: "🔤",
+    icon: Type,
     accent: "border-sky-500 text-sky-400 bg-sky-500/10",
     overview: "A competitive grid search game. Find hidden words within a 10x10 matrix of letters to claim points and win.",
     howToPlay: [
@@ -290,7 +290,7 @@ const GAME_DETAILS = {
   },
   quoridor: {
     title: "Quoridor Classic",
-    emoji: "🧱",
+    icon: BrickWall,
     accent: "border-orange-500 text-orange-400 bg-orange-500/10",
     overview: "A tense maze-building board game. Guide your pawn to the opposite side of the board, placing wooden walls to block your opponents' path.",
     howToPlay: [
@@ -312,7 +312,7 @@ const GAME_DETAILS = {
   },
   sos: {
     title: "SOS Game",
-    emoji: "🆘",
+    icon: LifeBuoy,
     accent: "border-indigo-500 text-indigo-400 bg-indigo-500/10",
     overview: "SOS is a classic tactical connection game. Players take turns placing 'S' or 'O' letters to form continuous SOS sequences on a 10x10 board.",
     howToPlay: [
@@ -337,7 +337,7 @@ export const GameInfoModal: React.FC<GameInfoModalProps> = ({ gameType, onClose 
   if (!gameType) return null;
   const detail = GAME_DETAILS[gameType as keyof typeof GAME_DETAILS] || {
     title: gameType,
-    emoji: "🎮",
+    icon: Gamepad2 as LucideIcon,
     accent: "border-slate-500 text-slate-400 bg-slate-500/10",
     overview: "Classic strategic turn-based game.",
     howToPlay: ["Take turns making your moves according to the board rules."],
@@ -367,7 +367,7 @@ export const GameInfoModal: React.FC<GameInfoModalProps> = ({ gameType, onClose 
           {/* Header */}
           <div className="flex items-center justify-between pb-3 border-b border-slate-800 shrink-0">
             <div className="flex items-center gap-2.5">
-              <span className="text-2xl sm:text-3xl">{detail.emoji}</span>
+              <span className="text-2xl sm:text-3xl flex items-center justify-center">{(() => { const DetailIcon = detail.icon as LucideIcon; return <DetailIcon className="w-8 h-8" />; })()}</span>
               <div>
                 <h3 className="text-base sm:text-lg font-black uppercase tracking-wide text-white font-display">
                   {detail.title}
@@ -426,7 +426,7 @@ export const GameInfoModal: React.FC<GameInfoModalProps> = ({ gameType, onClose 
                 {detail.rules.map((item, idx) => (
                   <li key={idx} className="flex gap-2">
                     <span className="flex items-center justify-center w-4 h-4 rounded-full bg-rose-500/10 text-rose-400 text-[9px] font-black shrink-0 mt-0.5">
-                      ★
+                      <Star className="w-2.5 h-2.5 fill-current" />
                     </span>
                     <span className="text-[11px]">{item}</span>
                   </li>
@@ -444,7 +444,7 @@ export const GameInfoModal: React.FC<GameInfoModalProps> = ({ gameType, onClose 
                 {detail.tips.map((item, idx) => (
                   <li key={idx} className="flex gap-2">
                     <span className="flex items-center justify-center w-4 h-4 rounded-full bg-amber-500/10 text-amber-400 text-[9px] font-black shrink-0 mt-0.5">
-                      💡
+                      <Lightbulb className="w-2.5 h-2.5" />
                     </span>
                     <span className="text-[11px]">{item}</span>
                   </li>

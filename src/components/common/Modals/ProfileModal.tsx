@@ -30,6 +30,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { FlagIcon } from '../FlagIcon';
 import { 
   getPlayerBadge, 
   getPlayerLevel, 
@@ -571,7 +572,7 @@ export function ProfileModal({
 
               {/* LEVEL CREST BADGE */}
               <div 
-                className="absolute -bottom-2 -right-2 min-w-[28px] h-7 px-2 bg-gradient-to-r from-amber-500 to-yellow-400 border-2 border-slate-950 rounded-full flex items-center justify-center text-xs font-black text-slate-950 shadow-lg font-mono z-10"
+                className="absolute -bottom-2 -right-2 min-w-[28px] h-7 px-2 bg-gradient-to-r from-amber-500 to-yellow-400 border-2 border-slate-950 rounded-full flex items-center justify-center text-xs font-black text-black shadow-lg font-mono z-10"
                 title={`Level ${lvlInfo.level}`}
               >
                 Lvl {lvlInfo.level}
@@ -585,7 +586,7 @@ export function ProfileModal({
                   {profileUsername}
                 </h2>
                 {activeProfile.countryFlag && (
-                  <span className="text-xl" title={activeProfile.countryName}>{activeProfile.countryFlag}</span>
+                  <FlagIcon code={activeProfile.countryFlag} alt={activeProfile.countryName} className="w-6 h-5 object-cover rounded-[2px] inline-block" />
                 )}
                 {isAdmin && (
                   <span className="bg-rose-500/20 text-rose-300 border border-rose-500/40 text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full flex items-center gap-1">
@@ -843,7 +844,7 @@ export function ProfileModal({
                     >
                       <option value="">Select Country</option>
                       {COUNTRIES_LIST.map((c) => (
-                        <option key={c.name} value={c.name}>{c.flag} {c.name}</option>
+                        <option key={c.name} value={c.name}>{c.name}</option>
                       ))}
                     </select>
                   </div>

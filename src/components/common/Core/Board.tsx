@@ -11,7 +11,7 @@ import {
   playerPaths,
   baseYardSpots
 } from "../../../games/Ludo/LudoLogic";
-import { Star } from 'lucide-react';
+import { Star, Medal } from 'lucide-react';
 import { safeStorage } from "../../../services/storage";
 import { playChessMoveSound, playCheckersMoveSound } from "../../../services/audio";
 const XoxGame = React.lazy(() => import('../../../games/XOX/XOXBoard').then(m => ({ default: m.XoxGame })));
@@ -1172,18 +1172,18 @@ export function Board({
     const winnerIdx = winnersList.indexOf(color);
     if (winnerIdx === -1) return null;
 
-    let emoji = '🥇';
+    let medalColor = 'text-yellow-400';
     let badgeText = '1st Winner';
     let badgeBg = 'from-amber-400 to-yellow-500 text-slate-950';
     let ringColor = 'border-yellow-300 shadow-yellow-500/30';
 
     if (winnerIdx === 1) {
-      emoji = '🥈';
+      medalColor = 'text-slate-300';
       badgeText = '2nd Winner';
       badgeBg = 'from-slate-350 to-slate-200 text-slate-950';
       ringColor = 'border-slate-300 shadow-slate-400/30';
     } else if (winnerIdx === 2) {
-      emoji = '🥉';
+      medalColor = 'text-amber-600';
       badgeText = '3rd Winner';
       badgeBg = 'from-amber-600 to-amber-700 text-white';
       ringColor = 'border-amber-600 shadow-amber-900/30';
@@ -1198,9 +1198,9 @@ export function Board({
         <motion.span 
           animate={{ scale: [1, 1.15, 1], rotate: [0, 8, -8, 0] }}
           transition={{ repeat: Infinity, duration: 2.5, ease: 'easeInOut' }}
-          className="text-4xl md:text-5xl lg:text-6xl filter drop-shadow-[0_4px_8px_rgba(0,0,0,0.5)] select-none"
+          className="filter drop-shadow-[0_4px_8px_rgba(0,0,0,0.5)] select-none"
         >
-          {emoji}
+          <Medal className={`w-9 h-9 md:w-12 md:h-12 lg:w-14 lg:h-14 ${medalColor}`} fill="currentColor" />
         </motion.span>
         
         <div className={`px-2.5 py-1 md:px-4 md:py-1.5 rounded-full bg-gradient-to-r ${badgeBg} border ${ringColor} text-[10px] md:text-sm shadow-lg tracking-wider uppercase font-black`}>

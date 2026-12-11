@@ -9,6 +9,8 @@ import {
   ShieldAlert, 
   Gauge, 
   Server,
+  TriangleAlert,
+  Circle,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { 
@@ -79,7 +81,7 @@ export function QuotaDashboard() {
           <div>
             <div className="flex items-center gap-2">
               <h2 className="text-xl font-black uppercase tracking-wider text-white">Real-Time Quota Monitor</h2>
-              <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-widest border ${
+              <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-widest border inline-flex items-center gap-1 ${
                 healthState === 'exhausted'
                   ? 'bg-red-500/20 text-red-300 border-red-500/40 animate-pulse'
                   : healthState === 'critical'
@@ -88,10 +90,10 @@ export function QuotaDashboard() {
                   ? 'bg-yellow-500/20 text-yellow-300 border-yellow-500/40'
                   : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
               }`}>
-                {healthState === 'exhausted' && '⚠️ QUOTA EXHAUSTED'}
-                {healthState === 'critical' && '⚠️ 80%+ LIMIT ALERT'}
-                {healthState === 'warning' && '🟡 MODERATE CONSUMPTION'}
-                {healthState === 'optimal' && '🟢 NORMAL'}
+                {healthState === 'exhausted' && (<><TriangleAlert className="w-3 h-3" /> QUOTA EXHAUSTED</>)}
+                {healthState === 'critical' && (<><TriangleAlert className="w-3 h-3" /> 80%+ LIMIT ALERT</>)}
+                {healthState === 'warning' && (<><Circle className="w-3 h-3 text-yellow-400" fill="currentColor" /> MODERATE CONSUMPTION</>)}
+                {healthState === 'optimal' && (<><Circle className="w-3 h-3 text-emerald-400" fill="currentColor" /> NORMAL</>)}
               </span>
             </div>
             <p className="text-xs text-slate-400 mt-1">
@@ -142,7 +144,7 @@ export function QuotaDashboard() {
             <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border ${
               writePercent >= 80 ? 'bg-amber-500/20 text-amber-300 border-amber-500/50 animate-pulse' : 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30'
             }`}>
-              {writePercent >= 80 ? `⚠️ ${writePercent}% (ALERT)` : `${writePercent}%`}
+              {writePercent >= 80 ? (<span className="inline-flex items-center gap-1"><TriangleAlert className="w-3 h-3" />{writePercent}% (ALERT)</span>) : `${writePercent}%`}
             </span>
           </div>
 
@@ -191,7 +193,7 @@ export function QuotaDashboard() {
             <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border ${
               readPercent >= 80 ? 'bg-amber-500/20 text-amber-300 border-amber-500/50 animate-pulse' : 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30'
             }`}>
-              {readPercent >= 80 ? `⚠️ ${readPercent}% (ALERT)` : `${readPercent}%`}
+              {readPercent >= 80 ? (<span className="inline-flex items-center gap-1"><TriangleAlert className="w-3 h-3" />{readPercent}% (ALERT)</span>) : `${readPercent}%`}
             </span>
           </div>
 
@@ -240,7 +242,7 @@ export function QuotaDashboard() {
             <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border ${
               deletePercent >= 80 ? 'bg-amber-500/20 text-amber-300 border-amber-500/50 animate-pulse' : 'bg-rose-500/20 text-rose-300 border-rose-500/30'
             }`}>
-              {deletePercent >= 80 ? `⚠️ ${deletePercent}% (ALERT)` : `${deletePercent}%`}
+              {deletePercent >= 80 ? (<span className="inline-flex items-center gap-1"><TriangleAlert className="w-3 h-3" />{deletePercent}% (ALERT)</span>) : `${deletePercent}%`}
             </span>
           </div>
 

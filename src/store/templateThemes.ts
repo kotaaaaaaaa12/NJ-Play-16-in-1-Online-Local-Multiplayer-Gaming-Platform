@@ -1,24 +1,26 @@
 export const TEMPLATE_THEMES_LIST = [
   {
     key: 'default',
-    name: 'App Default Identity',
-    desc: 'The original NJLUDO dark theme with premium gradients and elegant shadows.',
+    name: 'Frosted Teal',
+    desc: 'The new frosted-glass look: soft mint backdrop, translucent white panels and a teal accent.',
     price: 0,
-    previewClass: 'bg-slate-950 border-slate-800 text-white'
+    // v1.2.14: preview classes use explicit colors — slate classes would
+    // be palette-inverted inside the lobby and render the swatch wrong.
+    previewClass: 'bg-[#E0F2F1] border-white text-[#0f766e]'
   },
   {
     key: 'light',
     name: 'Clean Light',
-    desc: 'Bright minimal interface with excellent readability.',
+    desc: 'Bright minimal white glass with excellent readability.',
     price: 10000,
-    previewClass: 'bg-slate-50 border-slate-300 text-slate-900'
+    previewClass: 'bg-white border-[#e2e8f0] text-[#0f172a]'
   },
   {
     key: 'glass',
     name: 'Glass UI',
-    desc: 'Modern frosted glass panels with smooth transparency effects.',
+    desc: 'Saturated frosted teal — the reference look turned up, with deeper glass tints.',
     price: 15000,
-    previewClass: 'bg-cyan-100 border-white text-slate-900'
+    previewClass: 'bg-[#5eead4] border-white text-[#134e4a]'
   },
   {
     key: 'cyber',
