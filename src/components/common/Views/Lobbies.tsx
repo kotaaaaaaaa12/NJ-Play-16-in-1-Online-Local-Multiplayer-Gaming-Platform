@@ -2510,7 +2510,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                 playMenuClickSound();
                 setShowAdminModal(true);
               }}
-              className="p-1.5 xs:p-2 bg-rose-950/80 border border-rose-500/50 text-rose-300 hover:text-rose-200 rounded-xl flex items-center justify-center active:scale-90 transition-transform cursor-pointer shadow-sm shadow-rose-950/50"
+              className="p-1.5 xs:p-2 bg-slate-900 border border-slate-800 rounded-xl flex items-center justify-center active:scale-90 transition-transform cursor-pointer"
               title={t.common_adminPanel}
             >
               <Shield className="w-3.5 h-3.5 xs:w-4 xs:h-4 text-rose-400" />
@@ -2695,7 +2695,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                       playMenuClickSound();
                       setShowAdminModal(true);
                     }}
-                    className="p-1.5 lg:p-2 bg-rose-950/80 hover:bg-rose-900 border border-rose-500/50 text-rose-300 hover:text-rose-200 rounded-xl transition cursor-pointer flex items-center justify-center select-none shadow-sm shadow-rose-950/50"
+                    className="p-1.5 lg:p-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-xl transition cursor-pointer flex items-center justify-center select-none"
                     title={t.common_adminPanel}
                   >
                     <Shield className="w-3.5 h-3.5 lg:w-4 lg:h-4 text-rose-400" />

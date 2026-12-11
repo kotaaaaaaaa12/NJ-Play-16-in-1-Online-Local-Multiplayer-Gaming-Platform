@@ -295,7 +295,7 @@ export function AdminConsole() {
     <div className="w-full max-w-[1750px] mx-auto select-none font-sans text-slate-100 pb-12 animate-fade-in space-y-6">
       
       {/* LUXURY ADMIN HERO COMMAND BAR */}
-      <div className="relative rounded-[2rem] p-6 sm:p-8 bg-gradient-to-r from-slate-950 via-indigo-950/80 to-purple-950/90 border border-indigo-500/30 shadow-[0_20px_50px_rgba(0,0,0,0.8)] overflow-hidden">
+      <div className="admin-command-card relative rounded-[2rem] p-6 sm:p-8 bg-gradient-to-r from-slate-950 via-indigo-950/80 to-purple-950/90 border border-indigo-500/30 shadow-[0_20px_50px_rgba(0,0,0,0.8)] overflow-hidden">
         <div className="absolute top-0 right-0 w-96 h-96 bg-indigo-500/10 blur-3xl rounded-full pointer-events-none" />
         <div className="absolute -bottom-10 -left-10 w-80 h-80 bg-purple-500/10 blur-3xl rounded-full pointer-events-none" />
         
@@ -306,7 +306,7 @@ export function AdminConsole() {
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-[10px] font-black uppercase tracking-widest text-rose-400 bg-rose-950/60 border border-rose-800/80 px-2.5 py-0.5 rounded-full flex items-center gap-1">
+                <span className="text-[10px] font-black uppercase tracking-widest text-rose-400 bg-slate-900/90 border border-slate-800 px-2.5 py-0.5 rounded-full flex items-center gap-1">
                   <Radio className="w-2.5 h-2.5 text-rose-400 animate-pulse" /> {t.admin_liveConsole}
                 </span>
                 <span className="text-[10px] font-mono font-bold text-slate-400">{t.admin_versionTag}</span>
