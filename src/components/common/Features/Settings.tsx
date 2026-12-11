@@ -66,27 +66,24 @@ export function Settings({
   const currentLang = getLanguage();
   const t = translations[currentLang] || translations.en;
 
-  // Language code -> flag country code (en uses GB, ar uses SA, hi uses IN)
+  // Language code -> flag country code (en uses GB, ar uses SA).
+  // v1.2.18: only languages with actual translation data are listed —
+  // es/fr/de/tr/hi had no translations, so picking one silently reverted
+  // to English on reload; ph/bn had translations but were missing here.
   const LANG_FLAG_CODE: Record<string, string> = {
     en: 'gb',
     ja: 'jp',
     ar: 'sa',
-    es: 'es',
-    fr: 'fr',
-    de: 'de',
-    tr: 'tr',
-    hi: 'in',
+    ph: 'ph',
+    bn: 'bd',
   };
 
   const LANGUAGES = [
     { code: 'en', label: 'English', flag: '🇬🇧' },
     { code: 'ja', label: '日本語', flag: '🇯🇵' },
     { code: 'ar', label: 'العربية', flag: '🇸🇦' },
-    { code: 'es', label: 'Español', flag: '🇪🇸' },
-    { code: 'fr', label: 'Français', flag: '🇫🇷' },
-    { code: 'de', label: 'Deutsch', flag: '🇩🇪' },
-    { code: 'tr', label: 'Türkçe', flag: '🇹🇷' },
-    { code: 'hi', label: 'हिन्दी', flag: '🇮🇳' },
+    { code: 'ph', label: 'Filipino', flag: '🇵🇭' },
+    { code: 'bn', label: 'বাংলা', flag: '🇧🇩' },
   ];
 
   const handleTestSound = () => {
