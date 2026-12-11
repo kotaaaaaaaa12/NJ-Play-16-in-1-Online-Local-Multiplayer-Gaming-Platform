@@ -39,3 +39,9 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 .idea/
+
+# D1 v1 local dev (never commit secrets or local state)
+.dev.vars
+.wrangler/
+tsconfig.tsbuildinfo
+worker/tsconfig.tsbuildinfo

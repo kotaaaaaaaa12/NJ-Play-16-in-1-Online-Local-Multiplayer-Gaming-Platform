@@ -1,6 +1,6 @@
 import { Check } from 'lucide-react';
 import { useState } from 'react';
-import { UserProfile } from "../../../services/firebase";
+import { UserProfile } from "../../../services/d1Client";
 import { formatCoins } from '../../../utils/gameUtils';
 import { NjMoneyIcon } from '../Core/NjMoneyIcon';
 import { DICE_SKINS_LIST } from '../../../store/diceThemes';

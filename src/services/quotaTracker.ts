@@ -1,35 +1,31 @@
-// Quota Tracker Service for Firestore and Gemini API usage
+// Quota Tracker Service for D1 usage (local counters only — D1 v1).
+//
+// The old quota tracking was removed with the previous backend.
+// These counters now only track local D1 API calls; nothing calls the track
+// functions in v1, so the dashboard shows zeros until wired to d1Client.
 
 export interface QuotaOperationLog {
   id: string;
   timestamp: number;
-  type: 'read' | 'write' | 'delete' | 'gemini' | 'error';
-  category: 'Firestore Read' | 'Firestore Write' | 'Firestore Delete' | 'Gemini API' | 'Quota Error';
+  type: 'read' | 'write' | 'delete' | 'error';
+  category: 'D1 Read' | 'D1 Write' | 'D1 Delete' | 'Quota Error';
   description: string;
   count: number;
-  tokens?: number;
 }
 
 export interface QuotaMetrics {
-  // Daily Firestore
-  firestoreReadsToday: number;
-  firestoreReadsLimit: number; // 50,000
-  firestoreWritesToday: number;
-  firestoreWritesLimit: number; // 20,000
-  firestoreDeletesToday: number;
-  firestoreDeletesLimit: number; // 20,000
-
-  // Gemini API
-  geminiRequestsToday: number;
-  geminiRequestsLimit: number; // 1,500
-  geminiRpmCurrent: number;
-  geminiRpmLimit: number; // 15
-  geminiTotalTokensToday: number;
+  // Daily D1
+  d1ReadsToday: number;
+  d1ReadsLimit: number; // 50,000
+  d1WritesToday: number;
+  d1WritesLimit: number; // 20,000
+  d1DeletesToday: number;
+  d1DeletesLimit: number; // 20,000
 
   // Rate metrics (operations in last 60 seconds)
   writesLastMinute: number;
   readsLastMinute: number;
-  
+
   // Status
   isQuotaExhausted: boolean;
   exhaustedReason?: string;
@@ -39,21 +35,15 @@ export interface QuotaMetrics {
   recentLogs: QuotaOperationLog[];
 }
 
-const STORAGE_KEY = 'ludo_quota_metrics_v1';
+const STORAGE_KEY = 'nj_quota_metrics_v1';
 
 const DEFAULT_METRICS: QuotaMetrics = {
-  firestoreReadsToday: 0,
-  firestoreReadsLimit: 50000,
-  firestoreWritesToday: 0,
-  firestoreWritesLimit: 20000,
-  firestoreDeletesToday: 0,
-  firestoreDeletesLimit: 20000,
-
-  geminiRequestsToday: 0,
-  geminiRequestsLimit: 1500,
-  geminiRpmCurrent: 0,
-  geminiRpmLimit: 15,
-  geminiTotalTokensToday: 0,
+  d1ReadsToday: 0,
+  d1ReadsLimit: 50000,
+  d1WritesToday: 0,
+  d1WritesLimit: 20000,
+  d1DeletesToday: 0,
+  d1DeletesLimit: 20000,
 
   writesLastMinute: 0,
   readsLastMinute: 0,
@@ -68,7 +58,7 @@ const DEFAULT_METRICS: QuotaMetrics = {
 // Internal state
 let currentMetrics: QuotaMetrics = loadMetricsFromStorage();
 let listeners: Array<(metrics: QuotaMetrics) => void> = [];
-let timestampsMinuteWindow: Array<{ type: 'read' | 'write' | 'gemini'; time: number }> = [];
+let timestampsMinuteWindow: Array<{ type: 'read' | 'write'; time: number }> = [];
 
 function getTodayString(): string {
   const d = new Date();
@@ -100,11 +90,9 @@ function saveMetricsToStorage() {
     const payload = {
       savedDate: getTodayString(),
       metrics: {
-        firestoreReadsToday: currentMetrics.firestoreReadsToday,
-        firestoreWritesToday: currentMetrics.firestoreWritesToday,
-        firestoreDeletesToday: currentMetrics.firestoreDeletesToday,
-        geminiRequestsToday: currentMetrics.geminiRequestsToday,
-        geminiTotalTokensToday: currentMetrics.geminiTotalTokensToday,
+        d1ReadsToday: currentMetrics.d1ReadsToday,
+        d1WritesToday: currentMetrics.d1WritesToday,
+        d1DeletesToday: currentMetrics.d1DeletesToday,
         isQuotaExhausted: currentMetrics.isQuotaExhausted,
         exhaustedReason: currentMetrics.exhaustedReason,
         recentLogs: currentMetrics.recentLogs.slice(0, 30)
@@ -133,15 +121,13 @@ function cleanMinuteWindow() {
   timestampsMinuteWindow = timestampsMinuteWindow.filter(t => t.time >= cutoff);
   currentMetrics.writesLastMinute = timestampsMinuteWindow.filter(t => t.type === 'write').length;
   currentMetrics.readsLastMinute = timestampsMinuteWindow.filter(t => t.type === 'read').length;
-  currentMetrics.geminiRpmCurrent = timestampsMinuteWindow.filter(t => t.type === 'gemini').length;
 }
 
 function addLog(
   type: QuotaOperationLog['type'],
   category: QuotaOperationLog['category'],
   description: string,
-  count: number,
-  tokens?: number
+  count: number
 ) {
   const log: QuotaOperationLog = {
     id: Math.random().toString(36).substring(2, 9),
@@ -149,56 +135,44 @@ function addLog(
     type,
     category,
     description,
-    count,
-    tokens
+    count
   };
   currentMetrics.recentLogs = [log, ...currentMetrics.recentLogs].slice(0, 50);
 }
 
 // Exported Tracking Methods
-export function trackFirestoreRead(count: number = 1, description: string = 'Firestore Document Read') {
+export function trackD1Read(count: number = 1, description: string = 'D1 Read') {
   cleanMinuteWindow();
   const now = Date.now();
   for (let i = 0; i < count; i++) {
     timestampsMinuteWindow.push({ type: 'read', time: now });
   }
-  currentMetrics.firestoreReadsToday += count;
-  addLog('read', 'Firestore Read', description, count);
+  currentMetrics.d1ReadsToday += count;
+  addLog('read', 'D1 Read', description, count);
   cleanMinuteWindow();
   notifyListeners();
 }
 
-export function trackFirestoreWrite(count: number = 1, description: string = 'Firestore Document Write') {
+export function trackD1Write(count: number = 1, description: string = 'D1 Write') {
   cleanMinuteWindow();
   const now = Date.now();
   for (let i = 0; i < count; i++) {
     timestampsMinuteWindow.push({ type: 'write', time: now });
   }
-  currentMetrics.firestoreWritesToday += count;
-  addLog('write', 'Firestore Write', description, count);
+  currentMetrics.d1WritesToday += count;
+  addLog('write', 'D1 Write', description, count);
   cleanMinuteWindow();
   notifyListeners();
 }
 
-export function trackFirestoreDelete(count: number = 1, description: string = 'Firestore Document Delete') {
+export function trackD1Delete(count: number = 1, description: string = 'D1 Delete') {
   cleanMinuteWindow();
-  currentMetrics.firestoreDeletesToday += count;
-  addLog('delete', 'Firestore Delete', description, count);
+  currentMetrics.d1DeletesToday += count;
+  addLog('delete', 'D1 Delete', description, count);
   notifyListeners();
 }
 
-export function trackGeminiCall(tokensUsed: number = 0, modelName: string = 'gemini-2.5-flash', description: string = 'Gemini AI Prompt Generation') {
-  cleanMinuteWindow();
-  const now = Date.now();
-  timestampsMinuteWindow.push({ type: 'gemini', time: now });
-  currentMetrics.geminiRequestsToday += 1;
-  currentMetrics.geminiTotalTokensToday += tokensUsed;
-  addLog('gemini', 'Gemini API', `${description} (${modelName})`, 1, tokensUsed);
-  cleanMinuteWindow();
-  notifyListeners();
-}
-
-export function trackQuotaError(category: string = 'Firestore', errorMessage: string = 'Quota limit exceeded') {
+export function trackQuotaError(category: string = 'D1', errorMessage: string = 'Quota limit exceeded') {
   currentMetrics.isQuotaExhausted = true;
   currentMetrics.exhaustedReason = `${category}: ${errorMessage}`;
   addLog('error', 'Quota Error', `${category} Failure - ${errorMessage}`, 0);

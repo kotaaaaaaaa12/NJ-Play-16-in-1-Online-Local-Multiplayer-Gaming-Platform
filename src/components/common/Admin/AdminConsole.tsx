@@ -40,7 +40,7 @@ import {
   adminGetGlobalSettings, 
   adminUpdateGlobalSettings, 
   getPlayerLevel 
-} from "../../../services/firebase";
+} from "../../../services/d1Client";
 import { ProfileModal } from '../Modals/ProfileModal';
 import { formatCoins } from '../../../utils/gameUtils';
 import { NjMoneyIcon } from '../Core/NjMoneyIcon';
@@ -62,8 +62,6 @@ export function AdminConsole() {
 
   const [editingUserRecord, setEditingUserRecord] = useState<AdminUserRecord | null>(null);
   const [adminEditName, setAdminEditName] = useState('');
-  const [adminEditEmail, setAdminEditEmail] = useState('');
-  const [adminEditPassword, setAdminEditPassword] = useState('');
   const [adminEditCoins, setAdminEditCoins] = useState<number>(500);
   const [adminEditWins, setAdminEditWins] = useState<number>(0);
   const [adminEditLosses, setAdminEditLosses] = useState<number>(0);
@@ -150,16 +148,14 @@ export function AdminConsole() {
     setAdminActionError(null);
     setAdminActionSuccess(null);
     try {
-      await adminUpdateUser(
-        editingUserRecord.uid, 
-        adminEditName, 
-        adminEditEmail, 
-        adminEditPassword, 
-        adminEditCoins,
-        adminEditWins,
-        adminEditLosses,
-        adminEditExp
-      );
+      // D1 v1: adminUpdateUser throws — admin user management is server-side only.
+      await adminUpdateUser(editingUserRecord.uid, {
+        username: adminEditName,
+        coins: adminEditCoins,
+        wins: adminEditWins,
+        losses: adminEditLosses,
+        exp: adminEditExp,
+      });
       showMessage("Player record updated successfully.", 'success');
       setEditingUserRecord(null);
       loadAdminUsers();
@@ -261,7 +257,6 @@ export function AdminConsole() {
     const term = adminSearchTerm.toLowerCase();
     return (
       (user.username && user.username.toLowerCase().includes(term)) ||
-      (user.email && user.email.toLowerCase().includes(term)) ||
       (user.uid && user.uid.toLowerCase().includes(term))
     );
   });
@@ -478,16 +473,12 @@ export function AdminConsole() {
             </h3>
             <div className="space-y-3 text-xs">
               <div className="flex justify-between items-center bg-slate-950/60 p-3 rounded-xl border border-slate-850">
-                <span className="text-slate-400 font-bold">Local Database Engine:</span>
-                <span className="text-emerald-400 font-mono font-black">JSON-DB (Persistence OK)</span>
+                <span className="text-slate-400 font-bold">Database Engine:</span>
+                <span className="text-emerald-400 font-mono font-black">Cloudflare D1</span>
               </div>
               <div className="flex justify-between items-center bg-slate-950/60 p-3 rounded-xl border border-slate-850">
-                <span className="text-slate-400 font-bold">Real-time WebSockets:</span>
-                <span className="text-emerald-400 font-mono font-black">ACTIVE (/ws)</span>
-              </div>
-              <div className="flex justify-between items-center bg-slate-950/60 p-3 rounded-xl border border-slate-850">
-                <span className="text-slate-400 font-bold">VAPID Push Notifications:</span>
-                <span className="text-indigo-400 font-mono font-black">READY</span>
+                <span className="text-slate-400 font-bold">Real-time Sync:</span>
+                <span className="text-emerald-400 font-mono font-black">1.5s Polling</span>
               </div>
             </div>
           </div>
@@ -537,7 +528,7 @@ export function AdminConsole() {
                 <thead>
                   <tr className="bg-slate-900/90 border-b border-slate-800 text-[10px] font-black uppercase text-slate-400 tracking-widest">
                     <th className="p-4">Player Handle</th>
-                    <th className="p-4">Email & Role</th>
+                    <th className="p-4">Role</th>
                     <th className="p-4">NJ Money</th>
                     <th className="p-4">Performance (W / L / Level)</th>
                     <th className="p-4 text-right">Quick Actions</th>
@@ -545,7 +536,7 @@ export function AdminConsole() {
                 </thead>
                 <tbody className="divide-y divide-slate-800/60">
                   {filteredAdminUsers.map((user) => {
-                    const isSuperUser = user.email === 'anpv100@gmail.com' || user.email === 'admin@admin.com' || user.uid === 'admin';
+                    const isSuperUser = user.uid === 'admin';
                     const userWins = user.wins ?? 0;
                     const userLosses = user.losses ?? Math.max(0, (user.gamesPlayed || 0) - userWins);
                     const userExp = user.exp ?? 0;
@@ -567,7 +558,6 @@ export function AdminConsole() {
                           <span className="text-[9px] text-slate-500 font-mono block mt-0.5">UID: {user.uid}</span>
                         </td>
                         <td className="p-4">
-                          <span className="text-slate-300 font-semibold">{user.email || 'Guest Account'}</span>
                           <span className={`inline-block ml-2 text-[8px] font-black tracking-widest uppercase px-2 py-0.5 rounded ${
                             isSuperUser ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30' : 'bg-slate-800 text-slate-400'
                           }`}>
@@ -600,12 +590,10 @@ export function AdminConsole() {
                               onClick={() => {
                                 setEditingUserRecord(user);
                                 setAdminEditName(user.username || '');
-                                setAdminEditEmail(user.email || '');
                                 setAdminEditCoins(user.coins !== undefined ? user.coins : 500);
                                 setAdminEditWins(user.wins !== undefined ? user.wins : 0);
                                 setAdminEditLosses(user.losses !== undefined ? user.losses : 0);
                                 setAdminEditExp(user.exp !== undefined ? user.exp : 0);
-                                setAdminEditPassword(user.savedPassword || '');
                               }}
                               className="p-2 bg-indigo-500/10 hover:bg-indigo-600 hover:text-white border border-indigo-500/30 text-indigo-400 rounded-xl transition cursor-pointer"
                               title="Edit Player Details"
@@ -780,16 +768,6 @@ export function AdminConsole() {
                   <div>
                     <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Username</label>
                     <input type="text" required value={adminEditName} onChange={(e) => setAdminEditName(e.target.value)} className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs font-semibold text-white focus:outline-none focus:border-indigo-500" />
-                  </div>
-                  <div>
-                    <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Email</label>
-                    <input type="email" required value={adminEditEmail} onChange={(e) => setAdminEditEmail(e.target.value)} className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs font-semibold text-white focus:outline-none focus:border-indigo-500" />
-                  </div>
-                  <div>
-                    <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1 flex items-center gap-1">
-                      <Key className="w-3 h-3" /> Password
-                    </label>
-                    <input type="text" required value={adminEditPassword} onChange={(e) => setAdminEditPassword(e.target.value)} className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white font-mono" />
                   </div>
                   <div>
                     <label className="text-[10px] uppercase font-bold text-yellow-400 block mb-1">Coins Balance</label>

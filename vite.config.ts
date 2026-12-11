@@ -13,11 +13,11 @@ export default defineConfig(() => {
       },
     },
     server: {
-      allowedHosts: true,
+      allowedHosts: true as const,
       host: true,
       hmr: process.env.DISABLE_HMR !== 'true',
       watch: {
-        ignored: ['**/data/**', '**/data/db.json', '**/dist/**', '**/.git/**'],
+        ignored: ['**/dist/**', '**/.git/**'],
       },
     },
   };

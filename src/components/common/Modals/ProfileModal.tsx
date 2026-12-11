@@ -39,7 +39,7 @@ import {
   getUserProfile, 
   ALL_BADGES_LIST, 
   updateUserPassword 
-} from "../../../services/firebase";
+} from "../../../services/d1Client";
 import { getLevelStyle, formatCoins } from "../../../utils/gameUtils";
 import { playNotificationSound, playMenuClickSound } from "../../../services/audio";
 import { COUNTRIES_LIST } from "../../../utils/countries";
@@ -83,19 +83,10 @@ export function ProfileModal({
   const [editCountryFlag, setEditCountryFlag] = useState('');
   const [editBio, setEditBio] = useState('');
   
-  // Email Verification State
-  const [newEmail, setNewEmail] = useState('');
-  const [emailCodeSent, setEmailCodeSent] = useState(false);
-  const [generatedEmailCode, setGeneratedEmailCode] = useState('');
-  const [enteredEmailCode, setEnteredEmailCode] = useState('');
-  const [emailSuccessMsg, setEmailSuccessMsg] = useState('');
-  const [emailErrorMsg, setEmailErrorMsg] = useState('');
+  // D1 v1: no email on accounts — the email-change flow was removed.
 
-  // Password Verification State
-  const [pwdCodeSent, setPwdCodeSent] = useState(false);
-  const [generatedPwdCode, setGeneratedPwdCode] = useState('');
-  const [enteredPwdCode, setEnteredPwdCode] = useState('');
-  const [pwdVerified, setPwdVerified] = useState(false);
+  // Password Change State (D1 v1: current password required, no email codes)
+  const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [pwdSuccessMsg, setPwdSuccessMsg] = useState('');
@@ -120,7 +111,7 @@ export function ProfileModal({
       setEditBio(clickedProfile.bio || '');
 
       const targetUid = clickedProfile.uid || clickedProfile.id;
-      if (targetUid && typeof targetUid === 'string' && !targetUid.startsWith('bot_') && !targetUid.startsWith('guest_') && targetUid.length > 5) {
+      if (targetUid && typeof targetUid === 'string' && !targetUid.startsWith('bot_') && targetUid.length > 5 && targetUid === userId) {
         getUserProfile(targetUid).then((full) => {
           if (full) {
             setLoadedProfile((prev: any) => ({
@@ -162,7 +153,7 @@ export function ProfileModal({
     (f) => f.username?.toLowerCase() === profileUsername.toLowerCase() || f.uid === activeProfile.uid
   );
   const isOffline = activeProfile.gender === 'couch';
-  const isAdmin = activeProfile.email === 'anpv100@gmail.com' || activeProfile.email === 'admin@admin.com';
+  const isAdmin = false; // D1 v1: no admin-by-email; admin is server-side.
 
   const handleAvatarFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -182,83 +173,30 @@ export function ProfileModal({
     }
   };
 
-  const handleSendEmailVerificationCode = () => {
-    if (!newEmail || !newEmail.includes('@')) {
-      setEmailErrorMsg("Please enter a valid email address.");
-      return;
-    }
-    setEmailErrorMsg('');
-    const code = Math.floor(100000 + Math.random() * 900000).toString();
-    setGeneratedEmailCode(code);
-    setEmailCodeSent(true);
-    playNotificationSound();
-    setEmailSuccessMsg(`Verification code generated: ${code}`);
-  };
-
-  const handleVerifyAndChangeEmail = async () => {
-    if (enteredEmailCode.trim() !== generatedEmailCode) {
-      setEmailErrorMsg("Invalid 6-digit code.");
-      return;
-    }
-    const targetUid = userId || activeProfile.uid;
-    if (!targetUid) return;
-
-    setSavingSettings(true);
-    try {
-      await updateUserSettings(targetUid, { email: newEmail.trim() });
-      setEmailSuccessMsg("Email successfully verified and updated!");
-      setEmailErrorMsg('');
-      setLoadedProfile((prev: any) => ({ ...prev, email: newEmail.trim() }));
-      setEmailCodeSent(false);
-      setEnteredEmailCode('');
-      setNewEmail('');
-    } catch (err: any) {
-      setEmailErrorMsg(err?.message || "Failed to update email.");
-    } finally {
-      setSavingSettings(false);
-    }
-  };
-
-  const handleSendPasswordVerificationCode = () => {
-    setPwdErrorMsg('');
-    const code = Math.floor(100000 + Math.random() * 900000).toString();
-    setGeneratedPwdCode(code);
-    setPwdCodeSent(true);
-    playNotificationSound();
-    setPwdSuccessMsg(`Verification code: ${code}`);
-  };
-
-  const handleVerifyPasswordCode = () => {
-    if (enteredPwdCode.trim() !== generatedPwdCode) {
-      setPwdErrorMsg("Invalid 6-digit verification code.");
-      return;
-    }
-    setPwdVerified(true);
-    setPwdErrorMsg('');
-    setPwdSuccessMsg("Code verified! Set your new password below.");
-  };
-
   const handleUpdatePasswordSubmit = async () => {
-    if (!newPassword || newPassword.length < 6) {
-      setPwdErrorMsg("Password must be at least 6 characters.");
+    // D1 v1: password change goes through POST /api/auth/password with the
+    // current password — no email verification codes.
+    if (!currentPassword) {
+      setPwdErrorMsg("Please enter your current password.");
+      return;
+    }
+    if (!newPassword || newPassword.length < 8) {
+      setPwdErrorMsg("Password must be at least 8 characters.");
       return;
     }
     if (newPassword !== confirmPassword) {
       setPwdErrorMsg("Passwords do not match.");
       return;
     }
-    const targetUid = userId || activeProfile.uid;
-    if (!targetUid) return;
 
     setSavingSettings(true);
     try {
-      await updateUserPassword(targetUid, newPassword);
+      await updateUserPassword(currentPassword, newPassword);
       setPwdSuccessMsg("Password successfully updated!");
       setPwdErrorMsg('');
+      setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-      setPwdCodeSent(false);
-      setPwdVerified(false);
     } catch (err: any) {
       setPwdErrorMsg(err?.message || "Failed to update password.");
     } finally {
@@ -411,7 +349,7 @@ export function ProfileModal({
               <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-400">
                 <span className="text-indigo-300 bg-indigo-950/60 border border-indigo-800 px-2.5 py-0.5 rounded-lg flex items-center gap-1.5">
                   <Award className="w-3.5 h-3.5 text-amber-400" />
-                  {activeBadge ? activeBadge.name : 'Arcade Champion'}
+                  {activeBadge ? activeBadge.label : 'Arcade Champion'}
                 </span>
                 
                 {activeProfile.uid && (
@@ -597,8 +535,8 @@ export function ProfileModal({
                           <div className="w-12 h-12 flex items-center justify-center">
                             <BadgeSvg badgeKey={badge.key} className="w-10 h-10" />
                           </div>
-                          <span className="text-xs font-black text-white">{badge.name}</span>
-                          <span className="text-[10px] text-slate-400 font-medium">{badge.description}</span>
+                          <span className="text-xs font-black text-white">{badge.label}</span>
+                          <span className="text-[10px] text-slate-400 font-medium">{badge.gamesRequired > 0 ? `${badge.gamesRequired} games to unlock` : 'Unlocked from the start'}</span>
                           {isEquipped && (
                             <span className="text-[9px] font-black uppercase text-amber-400 bg-amber-500/20 px-2 py-0.5 rounded-full mt-1">
                               Equipped
@@ -684,55 +622,36 @@ export function ProfileModal({
                 {pwdSuccessMsg && <p className="text-xs text-emerald-400 font-bold">{pwdSuccessMsg}</p>}
                 {pwdErrorMsg && <p className="text-xs text-rose-400 font-bold">{pwdErrorMsg}</p>}
 
-                {!pwdCodeSent && !pwdVerified && (
+                <div className="space-y-3">
+                  <input
+                    type="password"
+                    placeholder="Current password"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    className="w-full px-3.5 py-2 bg-slate-900 border border-slate-800 rounded-xl text-xs text-white"
+                  />
+                  <input
+                    type="password"
+                    placeholder="New password (min 8 characters)"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    className="w-full px-3.5 py-2 bg-slate-900 border border-slate-800 rounded-xl text-xs text-white"
+                  />
+                  <input
+                    type="password"
+                    placeholder="Confirm new password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    className="w-full px-3.5 py-2 bg-slate-900 border border-slate-800 rounded-xl text-xs text-white"
+                  />
                   <button
-                    onClick={handleSendPasswordVerificationCode}
-                    className="px-4 py-2 bg-slate-900 hover:bg-slate-850 border border-slate-700 text-slate-200 text-xs font-bold rounded-xl uppercase transition cursor-pointer"
+                    onClick={handleUpdatePasswordSubmit}
+                    disabled={savingSettings}
+                    className="px-5 py-2.5 bg-emerald-600 text-white font-black text-xs uppercase rounded-xl shadow-lg cursor-pointer"
                   >
-                    Request Security Verification Code
+                    {savingSettings ? 'Updating...' : 'Set New Password'}
                   </button>
-                )}
-
-                {pwdCodeSent && !pwdVerified && (
-                  <div className="flex gap-2">
-                    <input 
-                      type="text" 
-                      placeholder="Enter 6-digit code" 
-                      value={enteredPwdCode} 
-                      onChange={(e) => setEnteredPwdCode(e.target.value)} 
-                      className="px-3.5 py-2 bg-slate-900 border border-slate-800 rounded-xl text-xs text-white font-mono" 
-                    />
-                    <button onClick={handleVerifyPasswordCode} className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-xs font-bold uppercase">
-                      Verify
-                    </button>
-                  </div>
-                )}
-
-                {pwdVerified && (
-                  <div className="space-y-3">
-                    <input 
-                      type="password" 
-                      placeholder="New password (min 6 characters)" 
-                      value={newPassword} 
-                      onChange={(e) => setNewPassword(e.target.value)} 
-                      className="w-full px-3.5 py-2 bg-slate-900 border border-slate-800 rounded-xl text-xs text-white" 
-                    />
-                    <input 
-                      type="password" 
-                      placeholder="Confirm new password" 
-                      value={confirmPassword} 
-                      onChange={(e) => setConfirmPassword(e.target.value)} 
-                      className="w-full px-3.5 py-2 bg-slate-900 border border-slate-800 rounded-xl text-xs text-white" 
-                    />
-                    <button 
-                      onClick={handleUpdatePasswordSubmit} 
-                      disabled={savingSettings}
-                      className="px-5 py-2.5 bg-emerald-600 text-white font-black text-xs uppercase rounded-xl shadow-lg cursor-pointer"
-                    >
-                      {savingSettings ? 'Updating...' : 'Set New Password'}
-                    </button>
-                  </div>
-                )}
+                </div>
               </div>
             </div>
           )}

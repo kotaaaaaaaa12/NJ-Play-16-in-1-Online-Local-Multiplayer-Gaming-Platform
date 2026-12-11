@@ -1,0 +1,96 @@
+# NJ Play D1 v1 — Build Notes
+
+Fork of [anpvin/NJ-Play-16-in-1-Online-Local-Multiplayer-Gaming-Platform](https://github.com/anpvin/NJ-Play-16-in-1-Online-Local-Multiplayer-Gaming-Platform) (MIT), rebuilt to run **entirely on Cloudflare**: one Worker serves the static Vite build + `/api/*`, backed by a single D1 database. No Express server, no WebSockets, no Firebase, no Gemini, no Web Push, no Containers, no Durable Objects.
+
+## What was built
+
+- **Worker + D1** (`wrangler.jsonc`, `migrations/0001_schema.sql`, `worker/src/`)
+  - `wrangler.jsonc`: Worker `nj-play-d1`, one `d1_databases` binding `DB` (`database_name nj-play-d1`, `migrations_dir migrations`), `[assets]` from `./dist`, `[vars] ADMIN_USERNAME = "admin"`. **`database_id` は書いていない** — Wrangler 4.45+ の自動プロビジョニングで、初回 `wrangler deploy` 時に D1 が自動作成され、ID が設定ファイルに書き戻される。`wrangler deploy --dry-run` で `env.DB (nj-play-d1) D1 Database` と表示されることを確認済み（2026-12-11）。
+  - D1 schema (plan §4): `users` (no email), `rooms` (`state_json TEXT` holding the whole generic `GameState`, plus indexed `game_type/status/turn/version/updated_at`), `moves` (`payload_json`, `state_after_json`), `sessions`, plus `chats`, `friends`, `notifications`, `gifts` (tables created, APIs deferred to v2).
+  - Auth (`worker/src/auth.ts`): PBKDF2-SHA256 via WebCrypto, 100k iterations, 16-byte per-user salt + `PASSWORD_PEPPER` secret. Sessions are HttpOnly cookies (30 days), token = `token.HMAC`, SHA-256(token) stored in `sessions`. `POST /api/auth/register|login|logout`, `GET /api/auth/me`, `POST /api/auth/password`, `POST /api/admin/reset-password` (timingSafeEqual, deletes all user sessions). No `/api/users` list endpoint.
+  - Rooms (`worker/src/rooms.ts`): create / join / start / move / sync / patch / leave / dice, get by id (`?since=<version>` → 304 when unchanged) and by code / lobby list. Optimistic lock `WHERE version=?` + D1 `batch()` everywhere. Entry fee deducted at create **and** join (same as original `network.ts`); insufficient coins → 402. Dice are server-side only (`crypto.getRandomValues`, 1–6). `POST /api/rooms/:id/patch` has a strict allowlist (display/meta fields, color swap, disconnect flags, finish with named winner or agreed draw); board state may not change via patch. Host leaving a waiting room transfers host to the next player; leaving a playing room forfeits and runs rewards. `POST /api/rooms/:id/leave` refunds the entry fee in a waiting room.
+  - Rewards (`worker/src/rewards.ts`): faithful port of `getVictoryChaseRewards`/`getPlayerLevel`. **Correction to the original brief:** rewards are NOT winner-takes-all — the entry-fee pool is distributed across ranks (see table below). Runs in the same D1 batch as the room update, gated by `rewards_processed=1` + version lock, so a double claim cannot double-pay.
+  - Initial states (`worker/src/state.ts`): `buildInitialState` / `buildStartState` for all 16 games, ported from original `network.ts` `createRoom()`/`startGame()`, including the word-grid generator.
+- **Frontend** (`src/services/d1Client.ts`, `src/services/network.ts`, auth UI)
+  - `d1Client.ts` is the only backend client (all fetches `credentials:"include"`). `network.ts` keeps the original function names; validated moves go through `POST /api/rooms/:id/move`, unvalidated games through `/sync`, meta changes through `/patch`.
+  - `subscribeToRoom` is a 1.5s polling loop (`GET /api/rooms/:id?since=<version>`, skips on 304).
+  - Login screen is username (ID, lowercase `[a-z0-9_]`, max 15) + password (min 8) + password-confirm (client-side only, never sent). No email input, no Google/Apple buttons, no guest mode, no auto Guest profile. Logged-out users are forced to the login tab.
+  - Deleted: `server.ts`, `server/`, `src/services/firebase.ts`, `src/services/localClient.ts`, `src/services/push.ts`, `.env.example`, `security_spec.md` (obsolete Firestore spec). Removed from `package.json`: `@google/genai`, `express`, `ws`, `web-push`, `dotenv`, `tsx`, `@types/*`. `public/sw.js` push listener is now a no-op (Web Push cut in v1).
+  - Leaderboard is empty in v1 (no users-list endpoint); daily-spin coin rewards are disabled in v1 (no credit endpoint, prize shows a note); friends / notifications / gifts / chat / cosmetics store / daily quests are throwing stubs (`"… is not available in v1"`).
+  - Reversi Pass button: shown on your turn when you have no legal moves (the server validator enforces pass-only-with-zero-moves; a Pass is required to finish a no-move position).
+- **Per-game validation** (`worker/src/games/`): `validateMove(gameType, state, payload, color)`; success returns a cloned new state with turn advanced; on finish also `status:'finished'`, `isDraw`, `winner`. Validators never touch coins/players/rewards.
+
+## Per-game validation status
+
+| Game | Status | Notes |
+|---|---|---|
+| Reversi | ✅ validated | 8-direction flips; pass only with zero legal moves; turn stays with mover when opponent has no moves; ends on board-full / zero discs / neither has moves; winner by disc count. Frontend Pass button added. |
+| Tic-Tac-Toe (XOX) | ✅ validated | 3-in-a-row; draw on full board. |
+| Connect 4 | ✅ validated | Drops to lowest empty row; 4-in-a-row any direction; draw on full board. |
+| Gomoku | ✅ validated | 15×15, 5-in-a-row; draw on full board. |
+| Chess | ✅ validated | Via `chess.js`; checkmate → mover wins; stalemate / 50-move / threefold / insufficient material → draw. Payload `{from,to,promotion?}` as squares (`"e2","e4"`). |
+| Checkers | ✅ validated | Single step or jump, king promotion; win on zero opponent pieces or opponent with no legal moves. No mandatory capture, no multi-jump chains (matches the client). |
+| Go | ✅ validated | 9×9; suicide forbidden unless it captures; ends on N consecutive passes / board-full / next player with no moves; full area scoring, no komi. **No ko rule** (the original `GoLogic.ts` has none and the schema has no previous-board field). |
+| SOS | ✅ validated | 10×10; scoring keeps the turn; board-full → highest score wins, tie/0-0 → draw. Payload `{idx, letter:'S'|'O'}`. |
+| Ludo | ⚠️ `/sync` only | Server-side dice (`POST /api/rooms/:id/dice`); token movement is still client-sent via `/sync` (cheat prevention incomplete). |
+| Snakes & Ladders | ⚠️ `/sync` only | Dice server-side; token movement client-sent. |
+| Bingo | ⚠️ `/sync` only | Number draws must come from the Worker before this can be validated. |
+| Quoridor | ⚠️ `/sync` only | Wall placement needs a path-existence check (not written). |
+| Find Number | ⚠️ `/sync` only | Claim-order rules not written. |
+| Word Finder | ⚠️ `/sync` only | Grid/word validation not written. |
+| Memory | ⚠️ `/sync` only | Shuffle must come from the Worker before this can be validated. |
+| Dots & Boxes | ⚠️ `/sync` only | Validator not written. |
+
+Unvalidated games are playable through `/sync` (common checks only: participant, own turn, `status=playing`, version match) and are marked as cheat-prevention incomplete in code and here.
+
+## Rewards (pool distributed by rank — NOT winner-takes-all)
+
+From the original code (`firebase.ts getVictoryChaseRewards`), ported faithfully. Entry fee defaults to 500 only when `undefined` (0 stays 0). Draw: everyone gets `{coins: entryFee, exp: 25}` (refund).
+
+| Players | 1st | 2nd | 3rd | 4th |
+|---|---|---|---|---|
+| 2 | 2.0× fee, 75 EXP | 0, 25 EXP | — | — |
+| 3 | 1.8× fee, 100 EXP | 1.2× fee, 50 EXP | 0, 25 EXP | — |
+| 4 | 2.0× fee, 125 EXP | 1.2× fee, 75 EXP | 0.8× fee, 50 EXP | 0, 25 EXP |
+
+4-player payouts sum to exactly `entryFee × 4` (the pool). Rank order = `state.winners` (else `[winner]`), then all other joined colors appended. Draws count as neither win nor loss. `guest_`/`bot_` ids are skipped by the payout code (no guest accounts can be created; bots use `bot_` ids). Level uses `getPlayerLevel`'s sqrt formula (note: the original code also had a conflicting `floor(exp/100)+1` in `processMatchRewards` — the `getPlayerLevel` formula was used).
+
+## Verification (all run locally on this VM, 2026-12-11)
+
+- `npx tsc --noEmit` (root): **0 errors**. `npx tsc --noEmit -p tsconfig.json` in `worker/`: **0 errors**.
+- `npm run build` (`tsc -b && vite build`): **PASS** — built in ~6.2s, `dist/index.html` emitted (16 game-board chunks; only a 684 kB chunk-size warning).
+- Validation self-test (`~/workspace/big-tmp/njplay/test-games.ts`, tsx): **50 passed, 0 failed** (legal/illegal/winning moves per validated game, pass rules, Fool's Mate, stalemate rejection, Go suicide/capture/scoring, SOS scoring, dispatcher guards, input-state immutability).
+- Migration: `npx wrangler d1 execute nj-play-d1 --local --file=migrations/0001_schema.sql` — applies; all 8 tables + 2 indexes present (re-run reports "table users already exists" because local state persists).
+- **End-to-end HTTP test** (`~/workspace/big-tmp/njplay/e2e-test.sh`, against `npx wrangler dev --local` on port 8787, dev-only secrets in a temporary `.dev.vars`, deleted afterwards): **51 passed, 0 failed**. Verified: register (201, 5000 coins, HttpOnly session cookie) / duplicate username 409 / short password 400 / uppercase username 400 / email field ignored / wrong-password login 401 / `/me` without session 401 / login 200 / create Reversi room 201 (entry fee deducted: alice 4500) / join (bob 4500) / start / out-of-turn move 403 / illegal Reversi move 400 / stale version 409 / legal move flips disc (board[28] → red) and bumps version / poll `since=current` → 304, `since=old` → 200 / `/sync` rejected for validated Reversi 400 / `/patch` boardTheme OK, `reversiBoard` rejected 400 / XOX full game to a red win (top row) → alice 5000 coins (+1000 = 2.0×500) and 75 EXP, bob 4000 coins and 25 EXP / leaving a finished room does **not** double-pay (alice still 5000) / move on finished game 409 / Ludo server dice 1–6, second roll 409, `/sync` turn advance works / admin password reset (old password 401, new password 200, wrong admin password 403) / logout then `/me` 401.
+- Banned-term grep over the new tree (`savedPassword`, `GEMINI_API_KEY`, `genai`, `firebase`, `guest_`, `anpv100`, `VITE_BACKEND_MODE`, `web-push`, `VAPID`, email login, `onSnapshot`, `doc(db`): **only intentional hits remain** — comments documenting the removals (`worker/src/auth.ts`, `public/sw.js`), source citations in `worker/src/rewards.ts` comments, the `getVictoryChaseRewards` function name (faithful port), and the defensive `guest_`/`bot_` skip in the payout code.
+
+## Not verified (needs Kotaro's accounts / real device)
+
+- No `wrangler deploy`, no remote D1, no GitHub push — all intentionally not done here.
+- No real-device play-through (iPhone/Android) of the built frontend; the E2E test above is API-level only.
+- No live check that the deployed Worker serves `dist/` correctly (local `wrangler dev --local` served `/` with 200, but that is not a deployed check).
+
+## Run locally
+
+```bash
+npm install
+npm run build
+npx wrangler d1 execute nj-play-d1 --local --file=migrations/0001_schema.sql
+npx wrangler dev --local        # http://localhost:8787
+```
+
+For local testing with admin reset, create a temporary `.dev.vars` (dev-only values, never real secrets — it is gitignored):
+```
+SESSION_SECRET=dev-only-session-secret
+PASSWORD_PEPPER=dev-only-pepper
+ADMIN_PASSWORD=dev-only-admin-password
+```
+Delete it when done. The E2E script used for verification is at `~/workspace/big-tmp/njplay/e2e-test.sh` (reset the local DB first with the DELETE statement in "Run locally" — `wrangler d1 execute nj-play-d1 --local --command "DELETE FROM moves; DELETE FROM rooms; DELETE FROM sessions; DELETE FROM users;"`).
+
+## What Kotaro must do himself
+
+1. Create the GitHub repo **`kotaaaaaaaa12/nj-play-d1`** in the web UI, then push this tree (`~/workspace/nj-play-d1/`, no `.git` yet) to it.
+2. `wrangler deploy` — D1 は `wrangler.jsonc` の自動プロビジョニングで初回に作られ、ID が設定ファイルに書き戻される。手動で `wrangler d1 create` して ID を貼る必要はない。デプロイ後にリモートへマイグレーションを適用する：`wrangler d1 migrations apply nj-play-d1 --remote`（`migrations_dir` を設定済み）。
+3. Set the three secrets (real values, never in code): `wrangler secret put SESSION_SECRET`, `wrangler secret put PASSWORD_PEPPER`, `wrangler secret put ADMIN_PASSWORD`. `ADMIN_USERNAME` is the plain var `admin` in `wrangler.toml`.
+4. `wrangler deploy`.
+5. Decide on the rewards question: the original code distributes the entry-fee pool across ranks (table above), it is **not** winner-takes-all as the brief assumed. The v1 build ports the original behaviour faithfully; if winner-takes-all is wanted instead, `worker/src/rewards.ts` `getVictoryChaseRewards` is the one function to change.

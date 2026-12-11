@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { playMemoryMoveSound, playCoinMoveSound } from "../../services/audio";
+import { playMemoryMoveSound, playMoveSound } from "../../services/audio";
 import { motion, AnimatePresence } from 'motion/react';
 import { GameState, Color } from '../../types';
 import { Sparkles, Brain, Eye } from 'lucide-react';

@@ -407,10 +407,10 @@ export function InfoTab() {
             {/* Local hosting instructions */}
             <div className="bg-slate-900 border border-slate-800/60 rounded-3xl p-6 shadow-xl space-y-4">
               <h3 className="text-sm font-black text-cyan-400 uppercase tracking-widest flex items-center gap-2 border-b border-slate-800 pb-3">
-                <Laptop className="w-4 h-4 text-cyan-400" /> 100% Local & LAN Web Hosting
+                <Laptop className="w-4 h-4 text-cyan-400" /> Cloudflare Hosting
               </h3>
               <p className="text-xs text-slate-300 leading-relaxed">
-                NJ Play runs completely locally with an embedded Express server and real-time WebSockets with persistent JSON database storage:
+                NJ Play runs on Cloudflare Workers with a D1 database:
               </p>
               <div className="bg-slate-950 p-4 border border-slate-800 rounded-xl font-mono text-[10px] text-slate-300 leading-normal space-y-2">
                 <div>
@@ -422,16 +422,16 @@ export function InfoTab() {
                   <div className="text-cyan-400">npm run dev</div>
                 </div>
                 <div>
-                  <span className="text-slate-500"># 3. Access in any browser or device on LAN</span>
-                  <div className="text-cyan-400">http://localhost:3000</div>
+                  <span className="text-slate-500"># 3. Access in any browser</span>
+                  <div className="text-cyan-400">http://localhost:5173</div>
                 </div>
                 <div>
                   <span className="text-slate-500"># 4. Build for standalone production</span>
-                  <div className="text-cyan-400">npm run build &amp;&amp; npm start</div>
+                  <div className="text-cyan-400">npm run build &amp;&amp; npm run preview</div>
                 </div>
               </div>
               <p className="text-[10px] text-slate-400 leading-relaxed">
-                All accounts, friends, coins, skins, and 16 multiplayer arcade games work completely offline and on local networks without any cloud or Firebase dependencies!
+                All accounts, coins, skins, and 16 multiplayer arcade games run on Cloudflare Workers + D1.
               </p>
             </div>
 

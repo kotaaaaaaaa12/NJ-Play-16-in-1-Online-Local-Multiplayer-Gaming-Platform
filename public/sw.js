@@ -36,16 +36,13 @@ self.addEventListener('activate', (event) => {
 
 // Fetch Event - Network first, fallback to Cache
 self.addEventListener('fetch', (event) => {
-  // Bypass Firestore, auth, and external APIs to avoid caching network-dependent routes/services
+  // Bypass /api/*, auth, and external APIs to avoid caching network-dependent routes/services
   const url = event.request.url;
   const isAudio = url.endsWith('.mp3') || url.endsWith('.wav') || url.includes('/sounds/');
   const hasRangeHeader = event.request.headers.get('range');
 
   if (
-    url.includes('firestore.googleapis.com') ||
-    url.includes('identitytoolkit.googleapis.com') ||
-    url.includes('securetoken.googleapis.com') ||
-    url.includes('firebase') ||
+    url.includes('/api/') ||
     isAudio ||
     hasRangeHeader ||
     event.request.method !== 'GET'
@@ -82,31 +79,11 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
-// Push Notification Event
-self.addEventListener('push', (event) => {
-  let data = { title: 'NJ Play 🎲', body: 'You received a new notification!' };
-  if (event.data) {
-    try {
-      data = event.data.json();
-    } catch (e) {
-      data = { title: 'NJ Play 🎲', body: event.data.text() };
-    }
-  }
-
-  const options = {
-    body: data.body,
-    icon: '/njplay.png',
-    badge: '/njplay.png',
-    vibrate: [100, 50, 100],
-    data: {
-      url: data.url || '/'
-    }
-  };
-
-  event.waitUntil(
-    self.registration.showNotification(data.title, options)
-  );
-});
+// Push notifications are NOT supported in D1 v1 (Web Push / VAPID was
+// removed; turn updates arrive via 1.5s polling). This listener is kept
+// as a no-op so an old installed service worker does not show stale
+// notifications from the previous build.
+self.addEventListener('push', () => {});
 
 // Notification Click Event
 self.addEventListener('notificationclick', (event) => {

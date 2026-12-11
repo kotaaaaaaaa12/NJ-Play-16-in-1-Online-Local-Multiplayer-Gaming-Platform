@@ -1,22 +1,18 @@
-import { 
-  runTransaction, 
-  doc, 
-  setDoc, 
-  getDoc, 
-  updateDoc, 
-  onSnapshot,
-  collection,
-  addDoc,
-  query,
-  orderBy,
-  limit,
-  where,
-  deleteDoc,
-  getDocs
-} from './localClient';
-import { db, ensureSignedIn, OperationType, handleFirestoreError, getVictoryChaseRewards } from './firebase';
+import {
+  ensureSignedIn,
+  getSessionUser,
+  createRoom as d1CreateRoom,
+  joinRoom as d1JoinRoom,
+  startRoom as d1StartRoom,
+  leaveRoom as d1LeaveRoom,
+  syncRoom,
+  sendMove as d1SendMove,
+  patchRoom as d1PatchRoom,
+  rollDice as d1RollDice,
+  fetchRoom,
+  fetchRoomByCode,
+} from './d1Client';
 import { safeStorage } from './storage';
-import { trackFirestoreRead, trackFirestoreWrite, trackFirestoreDelete, trackQuotaError } from './quotaTracker';
 import { detectCountry } from '../utils/gameUtils';
 import { Color, Player, GameState, ChatMessage } from '../types';
 import { isSafeCell, playerPaths, getTokenCoordinate } from "../games/Ludo/LudoLogic";
@@ -25,9 +21,72 @@ import { getCheckersValidMoves } from "../games/Checkers/CheckersLogic";
 import { hasAnyGoLegalMove, calculateGoWinnerAndScore } from '../games/Go/GoLogic';
 import { generateWordGrid, generateRandomAnimalWords, calculateWordFinderWinner, isValidWordLine } from '../games/WordFinder/WordFinderLogic';
 
+export { generateWordGrid };
+
 const ROOMS_COLLECTION = 'rooms';
 
-export { generateWordGrid };
+/** Polling interval for room sync (D1 v1 has no realtime subscription). */
+export const POLL_INTERVAL_MS = 1500;
+
+function logRoomError(error: unknown, context: string): void {
+  console.error(`[network] ${context}:`, error);
+}
+
+// Load the current room state + version from the Worker.
+async function loadRoomState(roomId: string): Promise<{ state: GameState; version: number }> {
+  const { room, version } = await fetchRoom(roomId);
+  if (!room || !room.state) throw new Error("Room not found");
+  return { state: room.state as GameState, version };
+}
+
+// Apply a dotted-key partial update (including dotted keys like
+// `players.red.adminPaused`) onto a loaded GameState object.
+function applyRoomUpdates(target: any, updates: Record<string, any>): void {
+  for (const [key, value] of Object.entries(updates)) {
+    if (key.includes(".")) {
+      const parts = key.split(".");
+      let cur = target;
+      for (let i = 0; i < parts.length - 1; i++) {
+        if (cur[parts[i]] == null) cur[parts[i]] = {};
+        cur = cur[parts[i]];
+      }
+      cur[parts[parts.length - 1]] = value;
+    } else {
+      target[key] = value;
+    }
+  }
+}
+
+// Merge a partial update into the already-loaded state and sync the whole
+// state back via POST /api/rooms/:id/sync (generic sync, Phase 2).
+async function commitRoomUpdate(
+  roomId: string,
+  state: GameState,
+  version: number,
+  updates: Record<string, any>
+): Promise<void> {
+  applyRoomUpdates(state, updates);
+  await syncRoom(roomId, version, state);
+}
+
+// Meta-state patch (NOT a move): loads the state, diffs `updates` against
+// it, and sends only the changed keys to POST /api/rooms/:id/patch, where
+// the Worker enforces a strict allowlist (host transfer, bots, disconnect
+// flags, pause, theme, draw offers, ...). Dotted keys (e.g.
+// `players.red.isBusy`) pass through as-is. Whole-state callers (draw
+// handlers) pass the full new state; only the diff is sent.
+// Exported for useMainGameLogic's direct room patches (busy/pause/draw).
+export async function patchRoom(roomId: string, updates: Record<string, any>): Promise<void> {
+  const { state, version } = await loadRoomState(roomId);
+  const diff: Record<string, any> = {};
+  for (const [key, value] of Object.entries(updates)) {
+    if (key.includes('.')) { diff[key] = value; continue; }
+    if (JSON.stringify((state as any)[key]) !== JSON.stringify(value)) diff[key] = value;
+  }
+  if (Object.keys(diff).length === 0) return;
+  await d1PatchRoom(roomId, version, diff);
+}
+
 
 export const SNAKES_LADDERS: Record<number, number> = {
   // Ladders (bottom -> top)
@@ -50,291 +109,25 @@ export const SNAKES_LADDERS: Record<number, number> = {
   99: 78
 };
 
-// Helper to update player statistics and daily quests progress on match end
+// D1 v1: coins / EXP / stats are updated server-side by the Worker when a
+// match ends (see plan §3/§8). Kept as a no-op so callers don't change.
 export async function updatePlatformUserStats(
-  userId: string, 
-  gameType: string, 
-  isWinner: boolean, 
+  userId: string,
+  gameType: string,
+  isWinner: boolean,
   players: Record<string, any>
 ) {
-  try {
-    const uRef = doc(db, 'users', userId);
-    const uSnap = await getDoc(uRef);
-    if (uSnap.exists()) {
-      const uData = uSnap.data();
-      const curGames = uData.gamesPlayed ?? 0;
-      const curWins = uData.wins ?? 0;
-      const curExp = uData.exp ?? 0;
-      
-      const expGain = isWinner ? 80 : 30;
-
-      // Check if it's a friend match
-      let isFriendMatch = false;
-      const participantKeys = Object.keys(players);
-      for (const key of participantKeys) {
-        const otherP = players[key];
-        if (otherP && otherP.id && otherP.id !== userId) {
-          const friendSnap = await getDoc(doc(db, 'users', userId, 'friends', otherP.id));
-          if (friendSnap.exists()) {
-            isFriendMatch = true;
-            break;
-          }
-        }
-      }
-
-      // Daily Reset Check
-      const d = new Date();
-      const getTodayStr = () => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-      const todayStr = getTodayStr();
-      const needsDailyReset = (uData.lastQuestResetDay ?? '') !== todayStr;
-
-      let gamesPlayedToday = needsDailyReset ? 0 : (uData.gamesPlayedToday ?? 0);
-      let winsToday = needsDailyReset ? 0 : (uData.winsToday ?? 0);
-      let friendGamesToday = needsDailyReset ? 0 : (uData.friendGamesToday ?? 0);
-      let gamesPlayedTodayGames = needsDailyReset ? [] : (uData.gamesPlayedTodayGames ?? []);
-      let specialActionToday = needsDailyReset ? false : (uData.specialActionToday ?? false);
-      let unlockedAchievements = needsDailyReset 
-        ? (uData.unlockedAchievements || uData.claimedAchievements || []).filter((id: string) => !id.startsWith('daily_'))
-        : (uData.unlockedAchievements || uData.claimedAchievements || []);
-
-      // Increment values
-      gamesPlayedToday += 1;
-      if (!gamesPlayedTodayGames.includes(gameType)) {
-        gamesPlayedTodayGames.push(gameType);
-      }
-      if (isWinner) {
-        winsToday += 1;
-      }
-      if (isFriendMatch) {
-        friendGamesToday += 1;
-      }
-      // Any game completion is a special action / skill master today
-      specialActionToday = true;
-
-      // Streaks
-      let currentWinStreak = uData.currentWinStreak ?? 0;
-      let maxWinStreak = uData.maxWinStreak ?? 0;
-      if (isWinner) {
-        currentWinStreak += 1;
-        if (currentWinStreak > maxWinStreak) {
-          maxWinStreak = currentWinStreak;
-        }
-      } else {
-        currentWinStreak = 0;
-      }
-
-      // Lifetime counters
-      const totalMatches = (uData.totalMatches ?? curGames) + 1;
-      const totalWins = (uData.totalWins ?? curWins) + (isWinner ? 1 : 0);
-      const friendGamesPlayed = (uData.friendGamesPlayed ?? 0) + (isFriendMatch ? 1 : 0);
-
-      const updatePayload = {
-        gamesPlayed: curGames + 1,
-        wins: isWinner ? curWins + 1 : curWins,
-        losses: !isWinner ? (uData.losses ?? 0) + 1 : (uData.losses ?? 0),
-        exp: curExp + expGain,
-
-        // Quests and stats fields
-        gamesPlayedToday,
-        winsToday,
-        friendGamesToday,
-        gamesPlayedTodayGames,
-        specialActionToday,
-        lastQuestResetDay: todayStr,
-        unlockedAchievements,
-
-        currentWinStreak,
-        maxWinStreak,
-        totalMatches,
-        totalWins,
-        friendGamesPlayed
-      };
-
-      await setDoc(uRef, updatePayload, { merge: true });
-    }
-  } catch (err) {
-    console.error(`Error updating platform user stats for ${userId}:`, err);
-  }
+  return;
 }
 
-// Authoritative Victory Chase & Match Rewards Processor
+// D1 v1: match rewards run server-side in the Worker (idempotent via
+// rewards_processed + version optimistic locking). Kept as a no-op so
+// callers (moveToken, leaveRoom, handleDisconnectTimeout, hooks) don't change.
 export async function processMatchRewards(
   roomId: string,
   state: GameState
 ): Promise<void> {
-  if (!roomId || !state) return;
-  const roomRef = doc(db, ROOMS_COLLECTION, roomId);
-
-  try {
-    let shouldProcess = false;
-    await runTransaction(db, async (transaction) => {
-      const roomSnap = await transaction.get(roomRef);
-      if (!roomSnap.exists()) return;
-      const roomData = roomSnap.data();
-      if (roomData.rewardsProcessed) {
-        return;
-      }
-      shouldProcess = true;
-      transaction.update(roomRef, {
-        rewardsProcessed: true,
-        updatedAt: Date.now()
-      });
-    });
-
-    if (!shouldProcess) {
-      return;
-    }
-  } catch (e) {
-    console.warn("processMatchRewards transaction check:", e);
-  }
-
-  const entryFee = state.entryFee !== undefined ? state.entryFee : 500;
-  const joinedColors = (['red', 'green', 'yellow', 'blue'] as Color[]).filter(
-    (c) => state.players && state.players[c] !== null
-  );
-  const totalPlayersCount = joinedColors.length;
-
-  const matchWinners =
-    state.winners && state.winners.length > 0
-      ? [...state.winners]
-      : state.winner
-      ? [state.winner]
-      : [];
-
-  joinedColors.forEach((c) => {
-    if (!matchWinners.includes(c)) {
-      matchWinners.push(c);
-    }
-  });
-
-  const isDraw = Boolean(
-    state.isDraw ||
-      (state.status === 'finished' &&
-        !state.winner &&
-        (!state.winners || state.winners.length === 0))
-  );
-
-  for (let rankIdx = 0; rankIdx < matchWinners.length; rankIdx++) {
-    const color = matchWinners[rankIdx];
-    const player = state.players ? state.players[color] : null;
-    if (!player) continue;
-
-    const userId = player.id || player.uid;
-    if (!userId || userId.startsWith('guest_') || userId.startsWith('bot_')) {
-      continue;
-    }
-
-    const rewards = getVictoryChaseRewards(
-      totalPlayersCount,
-      rankIdx,
-      entryFee,
-      isDraw
-    );
-    const isWinner = rankIdx === 0 && !isDraw;
-
-    try {
-      const userRef = doc(db, 'users', userId);
-      const userSnap = await getDoc(userRef);
-      if (userSnap.exists()) {
-        const uData = userSnap.data();
-
-        const curCoins = uData.coins ?? 500;
-        const curExp = uData.exp ?? 0;
-        const curGames = uData.gamesPlayed ?? 0;
-        const curWins = uData.wins ?? 0;
-        const curLosses = uData.losses ?? 0;
-
-        const newCoins = Math.max(0, curCoins + rewards.coins);
-        const newExp = curExp + rewards.exp;
-        const newLevel = Math.floor(newExp / 100) + 1;
-
-        const newGamesPlayed = curGames + 1;
-        const newWins = curWins + (isWinner ? 1 : 0);
-        const newLosses = curLosses + (!isWinner && !isDraw ? 1 : 0);
-
-        // Victory Chase statistics
-        const vcGamesPlayed = (uData.vcGamesPlayed || 0) + 1;
-        const vcWins = (uData.vcWins || 0) + (isWinner ? 1 : 0);
-        const vcFirstPlace = (uData.vcFirstPlace || 0) + (rankIdx === 0 && !isDraw ? 1 : 0);
-        const vcSecondPlace = (uData.vcSecondPlace || 0) + (rankIdx === 1 && !isDraw ? 1 : 0);
-        const vcThirdPlace = (uData.vcThirdPlace || 0) + (rankIdx === 2 && !isDraw ? 1 : 0);
-
-        // Daily Quest resets check
-        const d = new Date();
-        const todayStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-        const needsDailyReset = (uData.lastQuestResetDay ?? '') !== todayStr;
-
-        let gamesPlayedToday = needsDailyReset ? 0 : (uData.gamesPlayedToday ?? 0);
-        let winsToday = needsDailyReset ? 0 : (uData.winsToday ?? 0);
-        let gamesPlayedTodayGames = needsDailyReset ? [] : (uData.gamesPlayedTodayGames ?? []);
-
-        gamesPlayedToday += 1;
-        const gameType = state.gameType || 'ludo';
-        if (!gamesPlayedTodayGames.includes(gameType)) {
-          gamesPlayedTodayGames.push(gameType);
-        }
-        if (isWinner) winsToday += 1;
-
-        // Streaks
-        let currentWinStreak = uData.currentWinStreak ?? 0;
-        let maxWinStreak = uData.maxWinStreak ?? 0;
-        if (isWinner) {
-          currentWinStreak += 1;
-          if (currentWinStreak > maxWinStreak) maxWinStreak = currentWinStreak;
-        } else if (!isDraw) {
-          currentWinStreak = 0;
-        }
-
-        await setDoc(
-          userRef,
-          {
-            coins: newCoins,
-            exp: newExp,
-            level: newLevel,
-            gamesPlayed: newGamesPlayed,
-            wins: newWins,
-            losses: newLosses,
-            totalMatches: (uData.totalMatches ?? curGames) + 1,
-            totalWins: (uData.totalWins ?? curWins) + (isWinner ? 1 : 0),
-            vcGamesPlayed,
-            vcWins,
-            vcFirstPlace,
-            vcSecondPlace,
-            vcThirdPlace,
-            gamesPlayedToday,
-            winsToday,
-            gamesPlayedTodayGames,
-            lastQuestResetDay: todayStr,
-            currentWinStreak,
-            maxWinStreak,
-            updatedAt: Date.now()
-          },
-          { merge: true }
-        );
-      }
-    } catch (err) {
-      console.error(`Failed updating rewards for user ${userId}:`, err);
-    }
-  }
-
-  // Save completed match history record
-  try {
-    const matchId = 'match_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6);
-    const winnerPlayer = matchWinners[0] ? state.players[matchWinners[0]] : null;
-    const winnerName = isDraw ? 'Draw' : (winnerPlayer?.name || 'Winner');
-
-    await setDoc(doc(db, 'rooms_histories', matchId), {
-      roomId,
-      winnerName,
-      entryFee,
-      totalPlayersCount,
-      isDraw,
-      rankings: matchWinners.map((c) => state.players[c]?.name || c),
-      timestamp: Date.now()
-    });
-  } catch (err) {
-    console.error('Log match history error:', err);
-  }
+  return;
 }
 
 // Helper to generate a random 4-digit room code
@@ -386,35 +179,20 @@ export async function createRoom(
     }
     
     // Check if host has sufficient coins in their player document
-    const userRef = doc(db, 'users', hostId);
-    let myCoins = 500;
-    let hostGamesPlayed = 0;
+    const me = await getSessionUser();
+    let myCoins = me?.coins ?? 5000;
+    let hostGamesPlayed = me?.gamesPlayed ?? 0;
     // Fetch skins
     const defaultDiceSkin = safeStorage.getItem('diceSkinSelected') || 'classic';
     const defaultCoinSkin = safeStorage.getItem('coinSkinSelected') || 'classic';
     let pDiceSkin = defaultDiceSkin;
     let pCoinSkin = defaultCoinSkin;
     let pPhotoURL = '';
-    let hostExp = 0;
+    let hostExp = me?.exp ?? 0;
 
     let pCountryFlag = '';
     let pCountryName = '';
 
-    try {
-      const userSnap = await getDoc(userRef);
-      if (userSnap.exists()) {
-        myCoins = userSnap.data().coins ?? 500;
-        hostGamesPlayed = userSnap.data().gamesPlayed ?? 0;
-        hostExp = userSnap.data().exp ?? 0;
-        if (userSnap.data().diceSkin) pDiceSkin = userSnap.data().diceSkin;
-        if (userSnap.data().coinSkin) pCoinSkin = userSnap.data().coinSkin;
-        if (userSnap.data().photoURL) pPhotoURL = userSnap.data().photoURL;
-        pCountryFlag = userSnap.data().countryFlag || '';
-        pCountryName = userSnap.data().countryName || '';
-      }
-    } catch (e) {
-      console.warn("Could not fetch host user record, proceeding with default stats:", e);
-    }
 
     if (!pCountryFlag) {
       const detected = detectCountry();
@@ -426,138 +204,32 @@ export async function createRoom(
       throw new Error(`Insufficient NJ Money. You need ${entryFee} NJ Money to create this room, but you only have ${myCoins} NJ Money.`);
     }
 
-    // Deduct entry fee immediately (unrefundable)
-    try {
-      await setDoc(userRef, { coins: Math.max(0, myCoins - entryFee) }, { merge: true });
-    } catch (e) {
-      console.warn("Could not update host coins in user record:", e);
-    }
+    // D1 v1: the Worker deducts the entry fee server-side when the room is created.
 
-    const roomId = generateRoomCode();
-    
-    const initialPlayers: Record<Color, Player | null> = {
-      red: null,
-      green: null,
-      yellow: null,
-      blue: null,
-      };
-    initialPlayers[hostColor] = { 
-      id: hostId, 
-      name: hostName, 
-      color: hostColor, 
-      isHost: true, 
-      gamesPlayed: hostGamesPlayed, 
-      diceSkin: pDiceSkin, 
-      coinSkin: pCoinSkin,
-      hasKilled: false,
-      photoURL: pPhotoURL,
-      exp: hostExp,
-      countryFlag: pCountryFlag,
-      countryName: pCountryName
-    };
-
-    const initialTokenState = gameType === 'snakes' ? [1, -1, -1, -1] : (oneCoinOutside ? [0, -1, -1, -1] : [-1, -1, -1, -1]);
-    const initialTokens: Record<Color, number[]> = {
-      red: hostColor === 'red' ? [...initialTokenState] : [-1, -1, -1, -1],
-      green: hostColor === 'green' ? [...initialTokenState] : [-1, -1, -1, -1],
-      yellow: hostColor === 'yellow' ? [...initialTokenState] : [-1, -1, -1, -1],
-      blue: hostColor === 'blue' ? [...initialTokenState] : [-1, -1, -1, -1],
-    };
-
-    const state: GameState = {
-      roomId,
-      inviteCode: roomId,
-      status: 'waiting',
-      players: initialPlayers,
-      turn: hostColor,
-      diceValue: 1,
-      hasRolled: false,
-      tokens: initialTokens,
-      winner: null,
-      lastAction: `${hostName} created room "${roomName}" with entry fee of ${entryFee} NJ Money!`,
-      updatedAt: Date.now(),
+    // The Worker creates the room (and its id) and deducts the entry fee.
+    // The Worker creates the room (and its id), builds the initial
+    // GameState server-side, and deducts the entry fee. The client never
+    // builds or syncs its own initial state.
+    const created = await d1CreateRoom(gameType, entryFee, {
+      hostColor,
       roomName,
-      entryFee,
+      diceSkin: pDiceSkin,
+      coinSkin: pCoinSkin,
+      photoURL: pPhotoURL,
+      countryFlag: pCountryFlag,
+      countryName: pCountryName,
       requireSixToOpen,
       doubleTokenSafeBlock,
       requireKillToEnterHome,
       oneCoinOutside,
-      gameType,
       snakeRollAfterSix,
-    };
-
-    if (gameType === 'xox') {
-      state.xoxBoard = Array(9).fill(null);
-      state.xoxScores = { x: 0, o: 0, draws: 0 };
-    } else if (gameType === 'connect4') {
-      state.connect4Board = Array(42).fill(null);
-    } else if (gameType === 'chess') {
-      state.chessBoard = Array(64).fill(null);
-    } else if (gameType === 'checkers') {
-      const bottomColor = hostColor;
-      const topColor = hostColor === 'blue' ? 'red' : 'blue';
-      const initialCheckersBoard = Array(64).fill(null);
-      for (let r = 0; r < 8; r++) {
-        for (let c = 0; c < 8; c++) {
-          if ((r + c) % 2 === 1) {
-            if (r < 3) {
-              initialCheckersBoard[r * 8 + c] = topColor + '_p';
-            } else if (r > 4) {
-              initialCheckersBoard[r * 8 + c] = bottomColor + '_p';
-            }
-          }
-        }
-      }
-      state.checkersBoard = initialCheckersBoard;
-    } else if (gameType === 'reversi') {
-      const b = Array(64).fill(null);
-      b[27] = 'red'; b[28] = 'blue'; b[35] = 'blue'; b[36] = 'red';
-      state.reversiBoard = b;
-    } else if (gameType === 'gomoku') {
-      state.gomokuBoard = Array(225).fill(null);
-    } else if (gameType === 'memory') {
-      const cards = [];
-      for (let i = 0; i < 18; i++) { cards.push(i, i); }
-      // Fisher-Yates shuffle
-      for (let i = cards.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [cards[i], cards[j]] = [cards[j], cards[i]];
-      }
-      state.memoryCards = cards;
-      state.memoryRevealed = Array(36).fill(false);
-      state.memoryFlipped = [];
-      state.memoryScores = { red: 0, green: 0, yellow: 0, blue: 0 };
-    } else if (gameType === 'dots') {
-      state.dotsHorizontal = Array(30).fill(null);
-      state.dotsVertical = Array(30).fill(null);
-      state.dotsBoxes = Array(25).fill(null);
-      state.dotsScores = { red: 0, green: 0, yellow: 0, blue: 0 };
-    } else if (gameType === 'bingo') {
-      const generateBingoCard = () => {
-        const nums = Array.from({ length: 100 }, (_, i) => i + 1);
-        for (let i = nums.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [nums[i], nums[j]] = [nums[j], nums[i]];
-        }
-        return nums;
-      };
-      state.bingoCards = {
-        [hostColor]: generateBingoCard()
-      };
-      state.bingoDrawn = [];
-      state.hasRolled = false;
-    } else if (gameType === 'sos') {
-      state.sosBoard = Array(100).fill(null);
-      state.sosScores = { red: 0, green: 0, yellow: 0, blue: 0 };
-      state.sosLines = [];
-    }
-    await setDoc(doc(db, ROOMS_COLLECTION, roomId), state);
-    return roomId;
+    });
+    return created.id;
   } catch (error) {
-    if (error instanceof Error && error.message.includes('Insufficient Coins')) {
+    if (error instanceof Error && error.message.includes('Insufficient')) {
       throw error;
     }
-    handleFirestoreError(error, OperationType.CREATE, `rooms/NEW`);
+    logRoomError(error, `rooms/NEW`);
     return '';
   }
 }
@@ -565,12 +237,12 @@ export async function createRoom(
 // Update board theme for a room
 export async function setBoardThemeInDb(roomId: string, theme: string): Promise<void> {
   try {
-    await updateDoc(doc(db, ROOMS_COLLECTION, roomId), {
+    await patchRoom(roomId, {
       boardTheme: theme,
       updatedAt: Date.now()
     });
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `rooms/${roomId}/boardTheme`);
+    logRoomError(error, `rooms/${roomId}/boardTheme`);
   }
 }
 
@@ -581,26 +253,23 @@ export async function joinRoom(
   preferredColor?: Color
 ): Promise<{ color: Color | null; error?: string; roomId?: string }> {
   const upperRoomId = (roomIdOrInvite || '').toUpperCase().trim();
-  let roomRef = doc(db, ROOMS_COLLECTION, upperRoomId);
   let resolvedRoomId = upperRoomId;
   
   try {
     const userId = await ensureSignedIn();
-    let docSnap = await getDoc(roomRef);
-    
-    if (!docSnap.exists()) {
-      // Query by inviteCode
-      const q = query(collection(db, ROOMS_COLLECTION), where("inviteCode", "==", upperRoomId));
-      const querySnapshot = await getDocs(q);
-      if (querySnapshot.empty) {
+    // Resolve the room by id, falling back to invite-code lookup.
+    let fetched: { room: any; version: number } | null = await fetchRoom(upperRoomId).catch(() => null);
+    let state: GameState | null = (fetched?.room?.state as GameState | undefined) ?? null;
+    let roomVersion = fetched?.version ?? 0;
+    if (!state) {
+      const byCode = await fetchRoomByCode(upperRoomId);
+      if (!byCode || !byCode.state) {
         return { color: null, error: 'Room does not exist' };
       }
-      docSnap = querySnapshot.docs[0];
-      roomRef = docSnap.ref;
-      resolvedRoomId = docSnap.id;
+      resolvedRoomId = byCode.id;
+      state = byCode.state as GameState;
+      roomVersion = byCode.version;
     }
-
-    const state = docSnap.data() as GameState;
 
     if (state.bannedUsers?.includes(userId)) {
       return { color: null, error: 'You cannot rejoin a game you have left.' };
@@ -630,11 +299,8 @@ export async function joinRoom(
         if ('leftAt' in updatedPlayers[existingColor]!) {
           delete updatedPlayers[existingColor]!.leftAt;
         }
-        await updateDoc(roomRef, {
-          players: updatedPlayers,
-          lastAction: `${playerName} returned to the game!`,
-          updatedAt: Date.now()
-        });
+        // The Worker clears isLeft on rejoin (POST /api/rooms/:id/join).
+        await d1JoinRoom(resolvedRoomId);
       }
       return { color: existingColor, roomId: resolvedRoomId };
     }
@@ -645,30 +311,19 @@ export async function joinRoom(
 
     // Verify coins for new joining player
     const entryFee = state.entryFee || 0;
-    let joinerGamesPlayed = 0;
-    const userRef = doc(db, 'users', userId);
-    const userSnap = await getDoc(userRef);
-    let myCoins = 500;
+    const me = await getSessionUser();
+    let joinerGamesPlayed = me?.gamesPlayed ?? 0;
+    let myCoins = me?.coins ?? 5000;
     
     const defaultDiceSkin = safeStorage.getItem('diceSkinSelected') || 'classic';
     const defaultCoinSkin = safeStorage.getItem('coinSkinSelected') || 'classic';
     let pDiceSkin = defaultDiceSkin;
     let pCoinSkin = defaultCoinSkin;
     let pPhotoURL = '';
-    let joinerExp = 0;
+    let joinerExp = me?.exp ?? 0;
     let pCountryFlag = '';
     let pCountryName = '';
 
-    if (userSnap.exists()) {
-      myCoins = userSnap.data().coins ?? 500;
-      joinerGamesPlayed = userSnap.data().gamesPlayed ?? 0;
-      joinerExp = userSnap.data().exp ?? 0;
-      if (userSnap.data().diceSkin) pDiceSkin = userSnap.data().diceSkin;
-      if (userSnap.data().coinSkin) pCoinSkin = userSnap.data().coinSkin;
-      if (userSnap.data().photoURL) pPhotoURL = userSnap.data().photoURL;
-      pCountryFlag = userSnap.data().countryFlag || '';
-      pCountryName = userSnap.data().countryName || '';
-    }
 
     if (!pCountryFlag) {
       const detected = detectCountry();
@@ -681,266 +336,58 @@ export async function joinRoom(
         return { color: null, error: `Insufficient NJ Money. Entry requires ${entryFee} NJ Money, but you only have ${myCoins} NJ Money.` };
       }
 
-      // Deduct entry fee immediately (unrefundable)
-      await setDoc(userRef, { coins: myCoins - entryFee }, { merge: true });
+      // D1 v1: the Worker deducts the entry fee server-side on join.
     }
 
-    // Assign color
-    let assignedColor: Color | null = null;
-    
-    if (preferredColor && !state.players[preferredColor]) {
-      assignedColor = preferredColor;
-    } else {
-      // Find first empty slot
-      const colorsOrder: Color[] = ['red', 'green', 'yellow', 'blue'];
-      for (const col of colorsOrder) {
-        if (!state.players[col]) {
-          assignedColor = col;
-          break;
-        }
-      }
-    }
-
-    if (!assignedColor) {
-      return { color: null, error: 'Room is full (4 players maximum)' };
-    }
-
-    // Add player to state
-    const updatedPlayers = { ...state.players };
-    updatedPlayers[assignedColor] = {
-      id: userId,
-      name: playerName,
-      color: assignedColor,
-      isHost: false,
-      gamesPlayed: joinerGamesPlayed,
+    // The Worker assigns a free color and deducts the entry fee server-side.
+    // (preferredColor cannot be honoured: POST /api/rooms/:id/join takes no body.)
+    const joined = await d1JoinRoom(resolvedRoomId, {
+      preferredColor,
+      playerName,
       diceSkin: pDiceSkin,
       coinSkin: pCoinSkin,
-      hasKilled: false,
       photoURL: pPhotoURL,
-      exp: joinerExp,
       countryFlag: pCountryFlag,
-      countryName: pCountryName
-    };
-
-    const updatedTokens = { ...state.tokens };
-    if (state.gameType === 'snakes') {
-      updatedTokens[assignedColor] = [-1, -1, -1, -1];
-    } else if (state.oneCoinOutside) {
-      updatedTokens[assignedColor] = [0, -1, -1, -1];
-    } else {
-      updatedTokens[assignedColor] = [-1, -1, -1, -1];
-    }
-
-    await updateDoc(roomRef, {
-      players: updatedPlayers,
-      tokens: updatedTokens,
-      lastAction: `${playerName} joined as ${assignedColor.toUpperCase()}!`,
-      updatedAt: Date.now()
+      countryName: pCountryName,
     });
+    let joinedState = joined?.state as GameState | undefined;
+    let joinedVersion = joined?.version ?? 0;
+    if (!joinedState) {
+      const refetched = await fetchRoom(resolvedRoomId);
+      joinedState = refetched.room?.state as GameState | undefined;
+      joinedVersion = refetched.version;
+    }
+    if (!joinedState) {
+      return { color: null, error: 'Failed to join room' };
+    }
+    let serverColor: Color | null = null;
+    (Object.keys(joinedState.players) as Color[]).forEach((key) => {
+      if (joinedState!.players[key]?.id === userId) serverColor = key;
+    });
+    if (!serverColor) {
+      return { color: null, error: 'Failed to join room' };
+    }
+    // The Worker already seated the player with the profile fields above;
+    // no client-side enrichment sync is needed (and /sync would reject a
+    // waiting-room state that does not advance the turn).
 
-    return { color: assignedColor, roomId: resolvedRoomId };
+    return { color: serverColor, roomId: resolvedRoomId };
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `rooms/${resolvedRoomId}`);
+    logRoomError(error, `rooms/${resolvedRoomId}`);
     return { color: null, error: 'Failed to join room' };
   }
 }
 
 // Start game (can only be triggered by host)
 export async function startGame(roomId: string): Promise<void> {
-  const roomRef = doc(db, ROOMS_COLLECTION, roomId);
   try {
-    const docSnap = await getDoc(roomRef);
-    if (!docSnap.exists()) return;
-    const state = docSnap.data() as GameState;
-
-    const gameType = state.gameType || 'ludo';
-    const initialTokenState = gameType === 'snakes' ? [1, -1, -1, -1] : (state.oneCoinOutside ? [0, -1, -1, -1] : [-1, -1, -1, -1]);
-    const initialTokens: Record<Color, number[]> = {
-      red: state.players.red ? [...initialTokenState] : [-1, -1, -1, -1],
-      green: state.players.green ? [...initialTokenState] : [-1, -1, -1, -1],
-      yellow: state.players.yellow ? [...initialTokenState] : [-1, -1, -1, -1],
-      blue: state.players.blue ? [...initialTokenState] : [-1, -1, -1, -1],
-    };
-
-    let startingTurn: Color = 'red';
-    const players = { ...state.players };
-
-    Object.keys(players).forEach((key) => {
-      const p = players[key as Color];
-      if (p) {
-        players[key as Color] = {
-          ...p,
-          isLeft: false, // reset left state so they remain active participants on restart
-          hasKilled: false
-        };
-        if (p.isHost) {
-          startingTurn = key as Color;
-        }
-      }
-    });
-
-    const activeColors = (['red', 'green', 'yellow', 'blue'] as Color[]).filter(c => players[c] !== null);
-    const bottomColor = activeColors[0] || 'red';
-    const topColor = activeColors[1] || 'blue';
-
-    // Randomize first turn for all games to ensure fair play
-    if (activeColors.length > 0) {
-      const randomIndex = Math.floor(Math.random() * activeColors.length);
-      startingTurn = activeColors[randomIndex];
-      if (gameType === 'chess' || gameType === 'checkers') {
-        startingTurn = bottomColor; // Bottom Color always goes first
-      }
-    }
-
-
-    const isXox = gameType === 'xox';
-    const isChess = gameType === 'chess';
-    const isConnect4 = gameType === 'connect4';
-    const isCheckers = gameType === 'checkers';
-    const isReversi = gameType === 'reversi';
-    const isGomoku = gameType === 'gomoku';
-    const isMemory = gameType === 'memory';
-    const isDots = gameType === 'dots';
-    const isGo = gameType === 'go';
-    const isWord = gameType === 'word';
-    const isQuoridor = gameType === 'quoridor';
-
-
-    let lastAction = '';
-    if (isXox) lastAction = 'The Tic-Tac-Toe game has started!';
-    else if (isChess) lastAction = 'The Chess game has started!';
-    else if (isConnect4) lastAction = 'The Connect 4 game has started!';
-    else if (isCheckers) lastAction = 'The Checkers game has started!';
-    else if (isReversi) lastAction = 'The Reversi game has started!';
-    else if (isGomoku) lastAction = 'The Gomoku game has started!';
-    else if (isMemory) lastAction = 'The Memory Match game has started!';
-    else if (isDots) lastAction = 'The Dots & Boxes game has started!';
-    else if (isGo) lastAction = 'The Go game has started!';
-    else if (isWord) lastAction = 'The Word Finder game has started!';
-    else if (isQuoridor) lastAction = 'The Quoridor game has started!';
-    else if (gameType === 'snakes') lastAction = 'The Snakes & Ladders game has started!';
-    else if (gameType === 'find') lastAction = 'The Find Number game has started!';
-    else lastAction = 'The Ludo game has started!';
-
-    let initialChessFen: string | undefined = undefined;
-    if (isChess) {
-      initialChessFen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
-    }
-
-
-    const initialCheckersBoard = Array(64).fill(null);
-    if (isCheckers) {
-      for (let r = 0; r < 8; r++) {
-        for (let c = 0; c < 8; c++) {
-          if ((r + c) % 2 === 1) {
-            if (r < 3) {
-              initialCheckersBoard[r * 8 + c] = topColor + '_p';
-            } else if (r > 4) {
-              initialCheckersBoard[r * 8 + c] = bottomColor + '_p';
-            }
-          }
-        }
-      }
-    }
-    
-    let reversiBoard = undefined;
-    if (isReversi) {
-      reversiBoard = Array(64).fill(null);
-      reversiBoard[27] = bottomColor; reversiBoard[28] = topColor; reversiBoard[35] = topColor; reversiBoard[36] = bottomColor;
-    }
-    
-    const memoryCards = [];
-    if (isMemory) {
-      for (let i = 0; i < 18; i++) { memoryCards.push(i, i); }
-      for (let i = memoryCards.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [memoryCards[i], memoryCards[j]] = [memoryCards[j], memoryCards[i]];
-      }
-    }
-
-    const initialWordList = isWord ? generateRandomAnimalWords() : [];
-
-
-    await updateDoc(roomRef, {
-      status: 'playing',
-      turn: startingTurn,
-      diceValue: 1,
-      hasRolled: false,
-      adminForcedValue: null,
-      tokens: initialTokens,
-      players,
-      winners: [],
-      winner: null,
-      lastAction,
-      updatedAt: Date.now(),
-      xoxBoard: isXox ? Array(9).fill(null) : null,
-      xoxXPlayer: isXox ? startingTurn : null,
-      chessFen: initialChessFen || null,
-      connect4Board: isConnect4 ? Array(42).fill(null) : null,
-      checkersBoard: isCheckers ? initialCheckersBoard : null,
-      reversiBoard: isReversi ? reversiBoard : null,
-      gomokuBoard: isGomoku ? Array(225).fill(null) : null,
-      memoryCards: isMemory ? memoryCards : null,
-      memoryRevealed: isMemory ? Array(36).fill(false) : null,
-      memoryFlipped: isMemory ? [] : null,
-            memoryScores: isMemory ? { red: 0, green: 0, yellow: 0, blue: 0 } : null,
-      dotsHorizontal: isDots ? Array(30).fill(null) : null,
-      dotsVertical: isDots ? Array(30).fill(null) : null,
-      dotsBoxes: isDots ? Array(25).fill(null) : null,
-      dotsScores: isDots ? { red: 0, green: 0, yellow: 0, blue: 0 } : null,
-      bingoCards: state.gameType === 'bingo' ? (() => {
-         const obj: any = {};
-         Object.keys(players).forEach(c => {
-           if (players[c as Color]) {
-             const nums = Array.from({ length: 25 }, (_, i) => i + 1);
-             for (let i = nums.length - 1; i > 0; i--) {
-               const j = Math.floor(Math.random() * (i + 1));
-               [nums[i], nums[j]] = [nums[j], nums[i]];
-             }
-             obj[c] = nums;
-           }
-         });
-         return obj;
-      })() : null,
-      bingoScores: state.gameType === 'bingo' ? { red: 0, green: 0, yellow: 0, blue: 0 } : null,
-      bingoDrawn: state.gameType === 'bingo' ? [] : null,
-      findBoard: state.gameType === 'find' ? (() => {
-         const nums = Array.from({ length: 100 }, (_, i) => i + 1);
-         for (let i = nums.length - 1; i > 0; i--) {
-           const j = Math.floor(Math.random() * (i + 1));
-           [nums[i], nums[j]] = [nums[j], nums[i]];
-         }
-         return nums;
-      })() : null,
-      findCurrentNumber: state.gameType === 'find' ? Math.floor(Math.random() * 100) + 1 : null,
-      findScores: state.gameType === 'find' ? { red: 0, green: 0, yellow: 0, blue: 0 } : null,
-      findClaimed: state.gameType === 'find' ? {} : null,
-      goBoard: isGo ? Array(81).fill(null) : null,
-      goCaptures: isGo ? { red: 0, green: 0, yellow: 0, blue: 0 } : null,
-      wordGrid: isWord ? generateWordGrid(initialWordList) : null,
-      wordList: isWord ? initialWordList : null,
-      wordFound: isWord ? {} : null,
-      wordScores: isWord ? { red: 0, green: 0, yellow: 0, blue: 0 } : null,
-      wordCurrentWord: isWord ? initialWordList[0] : null,
-      wordClaimedCells: isWord ? {} : null,
-      quoridorPawns: isQuoridor ? (() => {
-        const sortedActive = (['red', 'green', 'yellow', 'blue'] as Color[]).filter(c => activeColors.includes(c));
-        return sortedActive.length === 2 
-          ? { 
-              [sortedActive[0]]: 76, 
-              [sortedActive[1]]: 4, 
-              ...((['red', 'green', 'yellow', 'blue'] as Color[]).filter(c => !sortedActive.includes(c)).reduce((acc, c) => ({ ...acc, [c]: -1 }), {})) 
-            }
-          : { red: 76, yellow: 4, green: 36, blue: 44 };
-      })() : null,
-      quoridorWalls: isQuoridor ? [] : null,
-      sosBoard: state.gameType === 'sos' ? Array(100).fill(null) : null,
-      sosScores: state.gameType === 'sos' ? { red: 0, green: 0, yellow: 0, blue: 0 } : null,
-      sosLines: state.gameType === 'sos' ? [] : null,
-      quoridorWallsLeft: isQuoridor ? { red: 10, green: 10, yellow: 10, blue: 10 } : null
-    });
+    // The Worker flips the room to playing and picks the starting turn.
+    // The Worker flips the room to playing, picks the starting turn, and
+    // (re)builds every per-game board server-side (buildStartState). The
+    // client must not rebuild or sync its own start state.
+    await d1StartRoom(roomId);
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `rooms/${roomId}`);
+    logRoomError(error, `rooms/${roomId}`);
   }
 }
 
@@ -977,53 +424,35 @@ export function hasPossibleMoves(tokens: number[], diceValue: number, state?: Ga
 }
 
 export async function setAdminForcedValue(roomId: string, value: number | null): Promise<void> {
-  const roomRef = doc(db, ROOMS_COLLECTION, roomId);
   try {
-    await updateDoc(roomRef, {
+    await patchRoom(roomId, {
       adminForcedValue: value,
       updatedAt: Date.now()
     });
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `rooms/${roomId}`);
+    logRoomError(error, `rooms/${roomId}`);
   }
 }
 
-// Roll dice
+// Roll dice — the Worker rolls server-side (clients must not choose the value).
+// forcedVal / adminForcedValue are ignored in D1 v1 unless the Worker
+// honours them; the new dice value arrives via the room poller.
 export async function rollDice(roomId: string, color: Color, forcedVal?: number): Promise<void> {
-  const roomRef = doc(db, ROOMS_COLLECTION, roomId);
   try {
-    const docSnap = await getDoc(roomRef);
-    if (!docSnap.exists()) return;
-    
-    const state = docSnap.data() as GameState;
+    const { state } = await loadRoomState(roomId);
     if (state.turn !== color || state.hasRolled || !state.players[color]) return;
     if (state.players[color]?.isPaused || state.players[color]?.adminPaused || state.adminPaused) return;
-
-    const val = state.adminForcedValue || forcedVal || Math.floor(Math.random() * 6) + 1;
-    const is6 = val === 6;
-    const nextConsecSixes = is6 ? (state.consecutiveSixes || 0) + 1 : 0;
-
-    await updateDoc(roomRef, {
-      diceValue: val,
-      hasRolled: true,
-      consecutiveSixes: nextConsecSixes,
-      lastAction: `${color.toUpperCase()} rolled a ${val}!`,
-      updatedAt: Date.now(),
-      adminForcedValue: null
-    });
+    await d1RollDice(roomId);
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `rooms/${roomId}`);
+    logRoomError(error, `rooms/${roomId}`);
   }
 }
 
 // Pass turn manually on no move or consecutive sixes (after visual rolling is over)
 export async function passTurn(roomId: string, color: Color): Promise<void> {
-  const roomRef = doc(db, ROOMS_COLLECTION, roomId);
   try {
-    const docSnap = await getDoc(roomRef);
-    if (!docSnap.exists()) return;
+    const { state, version: roomVersion } = await loadRoomState(roomId);
     
-    const state = docSnap.data() as GameState;
     if (state.turn !== color || !state.hasRolled) return;
     if (state.players[color]?.isPaused || state.players[color]?.adminPaused || state.adminPaused) return;
 
@@ -1040,7 +469,7 @@ export async function passTurn(roomId: string, color: Color): Promise<void> {
       actionLabel = `${color.toUpperCase()} rolled a ${state.diceValue} (no possible moves). Turn passed to ${nextT.toUpperCase()}.`;
     }
 
-    await updateDoc(roomRef, {
+    await commitRoomUpdate(roomId, state, roomVersion, {
       hasRolled: false,
       turn: nextT,
       consecutiveSixes: mustPassThreeSixes ? 0 : consec,
@@ -1048,7 +477,7 @@ export async function passTurn(roomId: string, color: Color): Promise<void> {
       updatedAt: Date.now()
     });
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `rooms/${roomId}/pass-turn`);
+    logRoomError(error, `rooms/${roomId}/pass-turn`);
   }
 }
 
@@ -1058,12 +487,9 @@ export async function passTurn(roomId: string, color: Color): Promise<void> {
   color: Color, 
   tokenId: number
 ): Promise<void> {
-  const roomRef = doc(db, ROOMS_COLLECTION, roomId);
   try {
-    const docSnap = await getDoc(roomRef);
-    if (!docSnap.exists()) return;
+    const { state, version: roomVersion } = await loadRoomState(roomId);
 
-    const state = docSnap.data() as GameState;
     if (state.turn !== color || !state.hasRolled) return;
     if (state.players[color]?.isPaused || state.players[color]?.adminPaused || state.adminPaused) return;
 
@@ -1145,19 +571,14 @@ export async function passTurn(roomId: string, color: Color): Promise<void> {
             const firstP = state.players[updatedWinners[0]];
             if (firstP && firstP.id) {
               try {
-                const uRef = doc(db, 'users', firstP.id);
-                const uSnap = await getDoc(uRef);
-                if (uSnap.exists()) {
-                  const curCoins = uSnap.data().coins ?? 500;
-                  await setDoc(uRef, { coins: curCoins + firstReward }, { merge: true });
-                }
+                // D1 v1: coin rewards/refunds are applied server-side by the Worker.
               } catch (e) {}
             }
           }
         }
       }
 
-      await updateDoc(roomRef, {
+      await commitRoomUpdate(roomId, state, roomVersion, {
         tokens,
         turn: nextTurnColor,
         hasRolled: false,
@@ -1316,7 +737,7 @@ export async function passTurn(roomId: string, color: Color): Promise<void> {
       });
     }
 
-    await updateDoc(roomRef, {
+    await commitRoomUpdate(roomId, state, roomVersion, {
       tokens,
       players,
       turn: nextTurnColor,
@@ -1333,18 +754,15 @@ export async function passTurn(roomId: string, color: Color): Promise<void> {
       // Keep the room alive after finishing so players can review scores and host can initiate a rematch
     }
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `rooms/${roomId}`);
+    logRoomError(error, `rooms/${roomId}`);
   }
 }
 
 // Reset / play again action
 export async function resetGame(roomId: string): Promise<void> {
-  const roomRef = doc(db, ROOMS_COLLECTION, roomId);
   try {
-    const docSnap = await getDoc(roomRef);
-    if (!docSnap.exists()) return;
+    const { state, version: roomVersion } = await loadRoomState(roomId);
 
-    const state = docSnap.data() as GameState;
     if (state.status === 'waiting') return;
 
     // Remove any players who left the game
@@ -1356,32 +774,29 @@ export async function resetGame(roomId: string): Promise<void> {
       }
     });
 
-    await updateDoc(roomRef, {
+    // Room reset: /patch (host only). The invite code stays the room id.
+    await patchRoom(roomId, {
       status: 'waiting',
       players,
-      inviteCode: generateRoomCode(),
       lastAction: 'Waiting for host to start the next match.',
       updatedAt: Date.now()
     });
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `rooms/${roomId}`);
+    logRoomError(error, `rooms/${roomId}`);
   }
 }
 
 // Automatically skip player's turn if they haven't rolled on timeout
 export async function skipTurn(roomId: string, currentColor: Color): Promise<void> {
-  const roomRef = doc(db, ROOMS_COLLECTION, roomId);
   try {
-    const docSnap = await getDoc(roomRef);
-    if (!docSnap.exists()) return;
+    const { state, version: roomVersion } = await loadRoomState(roomId);
 
-    const state = docSnap.data() as GameState;
     if (state.turn !== currentColor || state.status !== 'playing' || state.winner) return;
 
     // Safety check: if color has no connected player, fast-forward turn
     if (!state.players[currentColor] || state.players[currentColor]?.isLeft) {
       const nextT = getNextTurn(currentColor, state.players, state.winners || []);
-      await updateDoc(roomRef, {
+      await commitRoomUpdate(roomId, state, roomVersion, {
         turn: nextT,
         hasRolled: false,
         updatedAt: Date.now()
@@ -1393,31 +808,28 @@ export async function skipTurn(roomId: string, currentColor: Color): Promise<voi
 
     const nextT = getNextTurn(currentColor, state.players, state.winners || []);
 
-    await updateDoc(roomRef, {
+    await commitRoomUpdate(roomId, state, roomVersion, {
       turn: nextT,
       hasRolled: false,
       lastAction: `${currentColor.toUpperCase()} ran out of time! Turn auto-skipped.`,
       updatedAt: Date.now()
     });
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `rooms/${roomId}`);
+    logRoomError(error, `rooms/${roomId}`);
   }
 }
 
 // Automatically choose a movable token and move it on timeout (prioritizing outside coins)
 export async function autoMoveToken(roomId: string, currentColor: Color): Promise<void> {
-  const roomRef = doc(db, ROOMS_COLLECTION, roomId);
   try {
-    const docSnap = await getDoc(roomRef);
-    if (!docSnap.exists()) return;
+    const { state, version: roomVersion } = await loadRoomState(roomId);
 
-    const state = docSnap.data() as GameState;
     if (state.turn !== currentColor || state.status !== 'playing' || state.winner) return;
 
     // Safety check: if color has no connected player, fast-forward turn
     if (!state.players[currentColor] || state.players[currentColor]?.isLeft || state.players[currentColor]?.isPaused || state.players[currentColor]?.adminPaused || state.adminPaused) {
       const nextT = getNextTurn(currentColor, state.players, state.winners || []);
-      await updateDoc(roomRef, {
+      await commitRoomUpdate(roomId, state, roomVersion, {
         turn: nextT,
         hasRolled: false,
         updatedAt: Date.now()
@@ -1436,7 +848,7 @@ export async function autoMoveToken(roomId: string, currentColor: Color): Promis
         await moveToken(roomId, currentColor, 0);
       } else {
         const nextT = getNextTurn(currentColor, state.players, state.winners || []);
-        await updateDoc(roomRef, {
+        await commitRoomUpdate(roomId, state, roomVersion, {
           turn: nextT,
           hasRolled: false,
           lastAction: `${currentColor.toUpperCase()} had no playable moves in Snakes & Ladders (Rolled ${dice}). Turn passed.`,
@@ -1481,7 +893,7 @@ export async function autoMoveToken(roomId: string, currentColor: Color): Promis
     } else {
       // If none can move, pass the turn
       const nextT = getNextTurn(currentColor, state.players, state.winners || []);
-      await updateDoc(roomRef, {
+      await commitRoomUpdate(roomId, state, roomVersion, {
         turn: nextT,
         hasRolled: false,
         lastAction: `${currentColor.toUpperCase()} had no playable moves. Turn auto-skipped.`,
@@ -1489,17 +901,14 @@ export async function autoMoveToken(roomId: string, currentColor: Color): Promis
       });
     }
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `rooms/${roomId}`);
+    logRoomError(error, `rooms/${roomId}`);
   }
 }
 
 // Transfer host to another player
 export async function transferHost(roomId: string, newHostColor: Color): Promise<void> {
-  const roomRef = doc(db, ROOMS_COLLECTION, roomId);
   try {
-    const docSnap = await getDoc(roomRef);
-    if (!docSnap.exists()) return;
-    const state = docSnap.data() as GameState;
+    const { state, version: roomVersion } = await loadRoomState(roomId);
     const players = { ...state.players };
 
     let currentHostColor: Color | null = null;
@@ -1516,14 +925,14 @@ export async function transferHost(roomId: string, newHostColor: Color): Promise
 
     if (players[newHostColor]) {
       players[newHostColor] = { ...players[newHostColor]!, isHost: true };
-      await updateDoc(roomRef, {
+      await patchRoom(roomId, {
         players,
         lastAction: `Host transferred to ${players[newHostColor]!.name}`,
         updatedAt: Date.now()
       });
     }
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `rooms/${roomId}`);
+    logRoomError(error, `rooms/${roomId}`);
   }
 }
 
@@ -1532,18 +941,15 @@ export async function kickPlayer(roomId: string, color: Color): Promise<void> {
   return leaveRoom(roomId, color, true); // Pass true to ban them
 }
 export async function autoRollAndMove(roomId: string, currentColor: Color): Promise<void> {
-  const roomRef = doc(db, ROOMS_COLLECTION, roomId);
   try {
-    const docSnap = await getDoc(roomRef);
-    if (!docSnap.exists()) return;
+    const { state, version: roomVersion } = await loadRoomState(roomId);
 
-    const state = docSnap.data() as GameState;
     if (state.turn !== currentColor || state.status !== 'playing' || state.winner) return;
 
     // Safety check: if color has no connected player, fast-forward turn
     if (!state.players[currentColor] || state.players[currentColor]?.isLeft || state.players[currentColor]?.isPaused || state.players[currentColor]?.adminPaused || state.adminPaused) {
       const nextT = getNextTurn(currentColor, state.players, state.winners || []);
-      await updateDoc(roomRef, {
+      await commitRoomUpdate(roomId, state, roomVersion, {
         turn: nextT,
         hasRolled: false,
         updatedAt: Date.now()
@@ -1560,7 +966,7 @@ export async function autoRollAndMove(roomId: string, currentColor: Color): Prom
     if (is6 && nextConsecSixes === 3) {
       // 3 consecutive 6s! Skip move and fast forward turn
       const nextT = getNextTurn(currentColor, state.players, state.winners || []);
-      await updateDoc(roomRef, {
+      await commitRoomUpdate(roomId, state, roomVersion, {
         diceValue: diceVal,
         hasRolled: false,
         turn: nextT,
@@ -1578,7 +984,7 @@ export async function autoRollAndMove(roomId: string, currentColor: Color): Prom
     if (!canMove) {
       // No possible moves, pass turn immediately using winners-aware getNextTurn
       const nextT = getNextTurn(currentColor, state.players, state.winners || []);
-      await updateDoc(roomRef, {
+      await commitRoomUpdate(roomId, state, roomVersion, {
         diceValue: diceVal,
         hasRolled: false,
         turn: nextT,
@@ -1615,8 +1021,8 @@ export async function autoRollAndMove(roomId: string, currentColor: Color): Prom
       }
 
       if (tokenIdToMove !== null) {
-        // Roll dice first in Firestore so others see the number
-        await updateDoc(roomRef, {
+        // Roll dice first so others see the number
+        await commitRoomUpdate(roomId, state, roomVersion, {
           diceValue: diceVal,
           hasRolled: true,
           consecutiveSixes: nextConsecSixes,
@@ -1636,7 +1042,7 @@ export async function autoRollAndMove(roomId: string, currentColor: Color): Prom
       } else {
         // Safety turn skip
         const nextT = getNextTurn(currentColor, state.players, state.winners || []);
-        await updateDoc(roomRef, {
+        await commitRoomUpdate(roomId, state, roomVersion, {
           diceValue: diceVal,
           hasRolled: false,
           turn: nextT,
@@ -1646,134 +1052,21 @@ export async function autoRollAndMove(roomId: string, currentColor: Color): Prom
       }
     }
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `rooms/${roomId}`);
+    logRoomError(error, `rooms/${roomId}`);
   }
 }
 
 // Let a player leave/exit the room
 export async function leaveRoom(roomId: string, color: Color, isKicked: boolean = false): Promise<void> {
-  const roomRef = doc(db, ROOMS_COLLECTION, roomId);
+  // The Worker owns leave: host transfer (or room delete when empty) in the
+  // lobby, forfeit + rewards while playing, entry-fee refund while waiting.
+  // Kicking (ban) is not supported in D1 v1 — a kick just removes the player.
+  void color;
+  void isKicked;
   try {
-    const docSnap = await getDoc(roomRef);
-    if (!docSnap.exists()) return;
-
-    const state = docSnap.data() as GameState;
-    const players = { ...state.players };
-    const player = players[color];
-    if (!player) return;
-
-    const playerName = player.name;
-    const newInviteCode = generateRoomCode();
-    
-    // Determine whether to remove entirely or mark as left
-    if (state.status === 'waiting' || state.status === 'finished') {
-      players[color] = null;
-      // Refund entry fee if left during waiting
-      if (state.status === 'waiting' && (state.entryFee || 0) > 0 && player.id && !player.id.startsWith('guest_') && !player.id.startsWith('bot_')) {
-        try {
-          const uRef = doc(db, 'users', player.id);
-          const uSnap = await getDoc(uRef);
-          if (uSnap.exists()) {
-            const curCoins = uSnap.data().coins ?? 500;
-            await setDoc(uRef, { coins: curCoins + (state.entryFee || 0) }, { merge: true });
-          }
-        } catch (e) {
-          console.error("Refund entry fee on waiting leave error:", e);
-        }
-      }
-    } else {
-      players[color] = {
-        ...player,
-        isLeft: true,
-        leftAt: Date.now()
-      };
-    }
-
-    const colorsOrder: Color[] = ['red', 'green', 'yellow', 'blue'];
-    const activeRemaining = colorsOrder.filter(c => players[c] !== null && !players[c]?.isLeft);
-    const totalRemaining = colorsOrder.filter(c => players[c] !== null);
-
-    if (totalRemaining.length === 0) {
-      // No players remaining at all
-      await deleteDoc(roomRef);
-      return;
-    }
-    
-    // Assign a new host if the host is leaving
-    if (player.isHost) {
-      // make the first available active player the host, or fallback to any remaining
-      const nextHostColor = activeRemaining.length > 0 ? activeRemaining[0] : totalRemaining[0];
-      if (nextHostColor && players[nextHostColor]) {
-        players[nextHostColor] = { ...players[nextHostColor], isHost: true };
-      }
-      if (state.status === 'playing' && players[color]) {
-          players[color] = { ...players[color], isHost: false };
-      }
-    }
-
-
-
-    const updates: any = {
-      players,
-      inviteCode: newInviteCode,
-      updatedAt: Date.now()
-    };
-
-    if (isKicked) {
-      const bannedUsers = state.bannedUsers || [];
-      bannedUsers.push(player.id);
-      updates.bannedUsers = bannedUsers;
-    }
-
-    if (state.status === 'playing') {
-      let gameStatus: 'waiting' | 'playing' | 'finished' = state.status;
-      let winners = [...(state.winners || [])];
-      let finalWinner = state.winner;
-
-      const activelyPlaying = activeRemaining.filter(c => !winners.includes(c));
-
-      if (gameStatus === 'playing' && activelyPlaying.length <= 1) {
-        gameStatus = 'finished';
-        if (activelyPlaying.length === 1) {
-          const lastPlayer = activelyPlaying[0];
-          if (!winners.includes(lastPlayer)) {
-            winners.push(lastPlayer);
-          }
-        }
-        finalWinner = winners[0] || finalWinner;
-      }
-
-      let nextTurn = state.turn;
-      if (state.turn === color && gameStatus === 'playing') {
-        nextTurn = getNextTurn(color, players, winners);
-      }
-
-      updates.turn = nextTurn;
-      updates.status = gameStatus;
-      updates.winners = winners;
-      updates.hasRolled = false;
-      updates.lastAction = `${playerName} (${color.toUpperCase()}) left the match!`;
-
-      if (finalWinner) {
-        updates.winner = finalWinner;
-      }
-
-      if (gameStatus === 'finished') {
-        await processMatchRewards(roomId, {
-          ...state,
-          status: 'finished',
-          winners,
-          winner: finalWinner,
-          players
-        });
-      }
-    } else {
-      updates.lastAction = `${playerName} left the room.`;
-    }
-
-    await updateDoc(roomRef, updates);
+    await d1LeaveRoom(roomId);
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `rooms/${roomId}`);
+    logRoomError(error, `rooms/${roomId}`);
   }
 }
 
@@ -1792,11 +1085,8 @@ const BOT_NAMES = [
 
 export async function addBotToRoom(roomId: string, targetColor?: Color): Promise<{ error?: string; success?: boolean }> {
   if (!roomId) return { error: "Room ID is required." };
-  const roomRef = doc(db, ROOMS_COLLECTION, roomId);
   try {
-    const docSnap = await getDoc(roomRef);
-    if (!docSnap.exists()) return { error: "Room not found." };
-    const state = docSnap.data() as GameState;
+    const { state, version: roomVersion } = await loadRoomState(roomId);
     if (state.status !== 'waiting') return { error: "Cannot add bot once game has started." };
 
     const colorsOrder: Color[] = ['red', 'green', 'yellow', 'blue'];
@@ -1826,7 +1116,7 @@ export async function addBotToRoom(roomId: string, targetColor?: Color): Promise
     };
 
     const players = { ...state.players, [chosenColor]: botPlayer };
-    await updateDoc(roomRef, {
+    await patchRoom(roomId, {
       players,
       updatedAt: Date.now(),
       lastAction: `${botName} joined the room!`,
@@ -1840,18 +1130,15 @@ export async function addBotToRoom(roomId: string, targetColor?: Color): Promise
 
 export async function removeBotFromRoom(roomId: string, color: Color): Promise<void> {
   if (!roomId || !color) return;
-  const roomRef = doc(db, ROOMS_COLLECTION, roomId);
   try {
-    const docSnap = await getDoc(roomRef);
-    if (!docSnap.exists()) return;
-    const state = docSnap.data() as GameState;
+    const { state, version: roomVersion } = await loadRoomState(roomId);
     if (state.status !== 'waiting') return;
 
     const players = { ...state.players };
     const p = players[color];
     if (p && p.id?.startsWith('bot_')) {
       players[color] = null;
-      await updateDoc(roomRef, {
+      await patchRoom(roomId, {
         players,
         updatedAt: Date.now(),
         lastAction: `${p.name} was removed from the room.`,
@@ -1873,17 +1160,10 @@ export async function sendQuickChatMessage(roomId: string, color: Color, text: s
   };
 
   try {
-    const { sendWsMessage } = await import("./localClient");
-    sendWsMessage({
-      type: "send_quick_chat",
-      roomId: upperId,
-      quickChat: chatObj,
-    });
-  } catch (e) {}
+} catch (e) {}
 
-  const roomRef = doc(db, ROOMS_COLLECTION, upperId);
   try {
-    await updateDoc(roomRef, {
+    await patchRoom(roomId, {
       quickChat: chatObj,
       updatedAt: Date.now(),
     });
@@ -1895,12 +1175,9 @@ export async function sendQuickChatMessage(roomId: string, color: Color, text: s
 // Mark player as disconnected (offline)
 export async function markPlayerDisconnected(roomId: string, color: Color): Promise<void> {
   if (!roomId || !color) return;
-  const roomRef = doc(db, ROOMS_COLLECTION, roomId);
   try {
-    const docSnap = await getDoc(roomRef);
-    if (!docSnap.exists()) return;
+    const { state, version: roomVersion } = await loadRoomState(roomId);
 
-    const state = docSnap.data() as GameState;
     if (state.status !== 'playing' && state.status !== 'waiting') return;
 
     const players = { ...state.players };
@@ -1949,7 +1226,7 @@ export async function markPlayerDisconnected(roomId: string, color: Color): Prom
       }
     }
 
-    await updateDoc(roomRef, updates);
+    await patchRoom(roomId, updates);
   } catch (error) {
     console.error("markPlayerDisconnected error:", error);
   }
@@ -1958,12 +1235,9 @@ export async function markPlayerDisconnected(roomId: string, color: Color): Prom
 // Reconnect player back to active match
 export async function reconnectPlayer(roomId: string, userId: string, preferredColor?: Color): Promise<GameState | null> {
   if (!roomId) return null;
-  const roomRef = doc(db, ROOMS_COLLECTION, roomId);
   try {
-    const docSnap = await getDoc(roomRef);
-    if (!docSnap.exists()) return null;
+    const { state, version: roomVersion } = await loadRoomState(roomId);
 
-    const state = docSnap.data() as GameState;
     const players = { ...state.players };
     let targetColor: Color | null = null;
 
@@ -1977,10 +1251,10 @@ export async function reconnectPlayer(roomId: string, userId: string, preferredC
       });
     }
 
-    // 2. If not matched by userId, check preferredColor (e.g. guest auth refreshed on reload)
+    // 2. If not matched by userId, check preferredColor (e.g. after a reload)
     if (!targetColor && preferredColor && players[preferredColor]) {
       const p = players[preferredColor]!;
-      if (p.isLeft || !p.id || p.id.startsWith('guest_') || (userId && p.id === userId)) {
+      if (p.isLeft || !p.id || (userId && p.id === userId)) {
         targetColor = preferredColor;
       }
     }
@@ -2017,7 +1291,7 @@ export async function reconnectPlayer(roomId: string, userId: string, preferredC
       updates.reconnectTimeoutColor = null;
     }
 
-    await updateDoc(roomRef, updates);
+    await patchRoom(roomId, updates);
     return { ...state, ...updates };
   } catch (error) {
     console.error("reconnectPlayer error:", error);
@@ -2028,12 +1302,9 @@ export async function reconnectPlayer(roomId: string, userId: string, preferredC
 // Handle 60s reconnect timeout expiration
 export async function handleDisconnectTimeout(roomId: string, color: Color): Promise<void> {
   if (!roomId || !color) return;
-  const roomRef = doc(db, ROOMS_COLLECTION, roomId);
   try {
-    const docSnap = await getDoc(roomRef);
-    if (!docSnap.exists()) return;
+    const { state, version: roomVersion } = await loadRoomState(roomId);
 
-    const state = docSnap.data() as GameState;
     if (state.status !== 'playing') return;
 
     const players = { ...state.players };
@@ -2081,7 +1352,7 @@ export async function handleDisconnectTimeout(roomId: string, color: Color): Pro
       updates.winReason = 'opponent_forfeit';
       updates.lastAction = `${p.name} failed to reconnect in 60s and lost by forfeit!`;
 
-      await updateDoc(roomRef, updates);
+      await patchRoom(roomId, updates);
 
       // Process match rewards permanently
       await processMatchRewards(roomId, {
@@ -2101,48 +1372,57 @@ export async function handleDisconnectTimeout(roomId: string, color: Color): Pro
       updates.lastAction = `${p.name} timed out after 60s and was removed from the match.`;
       
       // Update loss for the forfeited player in database
-      if (p.id && !p.id.startsWith('guest_') && !p.id.startsWith('bot_')) {
+      if (p.id && !p.id.startsWith('bot_')) {
         updatePlatformUserStats(p.id, state.gameType || 'ludo', false, players).catch(() => {});
       }
 
-      await updateDoc(roomRef, updates);
+      await patchRoom(roomId, updates);
     }
   } catch (error) {
     console.error("handleDisconnectTimeout error:", error);
   }
 }
 
-// Heartbeat ping (throttled to at most once per 3 minutes to conserve Firestore write quota)
+// Heartbeat ping (throttled to at most once per 3 minutes to conserve write quota)
 const lastPingMap = new Map<string, number>();
 
 export async function pingPlayerHeartbeat(_roomId: string, _color: Color): Promise<void> {
   return;
 }
 
-// Subscribe to room updates
+// Subscribe to room updates via 1.5s polling (D1 v1 has no realtime
+// subscription). Fetches with ?since=<lastVersion>; a 304 means unchanged
+// and is skipped. Returns an unsubscribe that stops the interval.
 export function subscribeToRoom(
-  roomId: string, 
+  roomId: string,
   callback: (state: GameState | null) => void,
   errorCallback?: (error: any) => void
 ) {
-  const roomRef = doc(db, ROOMS_COLLECTION, roomId);
-  return onSnapshot(roomRef, (snapshot) => {
-    trackFirestoreRead(1, `Room sync snapshot (${roomId.substring(0, 6)})`);
-    if (snapshot.exists()) {
-      callback(snapshot.data() as GameState);
-    } else {
-      callback(null);
+  let lastVersion: number | undefined = undefined;
+  let stopped = false;
+  let timer: ReturnType<typeof setInterval> | null = null;
+  const poll = async () => {
+    if (stopped) return;
+    try {
+      const { room, version, unchanged } = await fetchRoom(roomId, lastVersion);
+      if (stopped) return;
+      if (unchanged || !room || !room.state) return;
+      lastVersion = version;
+      callback(room.state as GameState);
+    } catch (error) {
+      if (errorCallback) {
+        errorCallback(error);
+      } else {
+        console.error(`[network] room poll ${roomId}:`, error);
+      }
     }
-  }, (error) => {
-    const msg = String(error?.message || error).toLowerCase();
-    if (msg.includes('quota') || msg.includes('resource-exhausted')) {
-      trackQuotaError('Firestore Read', error?.message || 'Quota limit exceeded');
-    }
-    if (errorCallback) {
-      errorCallback(error);
-    }
-    handleFirestoreError(error, OperationType.GET, `rooms/${roomId}`);
-  });
+  };
+  void poll();
+  timer = setInterval(poll, POLL_INTERVAL_MS);
+  return () => {
+    stopped = true;
+    if (timer) clearInterval(timer);
+  };
 }
 
 // ---------------- COLOR SWAPPING FEATURE ----------------
@@ -2156,8 +1436,7 @@ export async function requestColorSwap(
   toName: string
 ) {
   try {
-    const roomRef = doc(db, ROOMS_COLLECTION, roomId);
-    await updateDoc(roomRef, {
+    await patchRoom(roomId, {
       colorSwapRequest: {
         fromColor,
         toColor,
@@ -2168,31 +1447,27 @@ export async function requestColorSwap(
       updatedAt: Date.now()
     });
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `rooms/${roomId}/swap-request`);
+    logRoomError(error, `rooms/${roomId}/swap-request`);
   }
 }
 
 // Reject color swap appeal
 export async function rejectColorSwap(roomId: string) {
   try {
-    const roomRef = doc(db, ROOMS_COLLECTION, roomId);
-    await updateDoc(roomRef, {
+    await patchRoom(roomId, {
       colorSwapRequest: null,
       updatedAt: Date.now()
     });
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `rooms/${roomId}/swap-reject`);
+    logRoomError(error, `rooms/${roomId}/swap-reject`);
   }
 }
 
 // Accept color swap appeal - interchange players
 export async function acceptColorSwap(roomId: string) {
   try {
-    const roomRef = doc(db, ROOMS_COLLECTION, roomId);
-    const docSnap = await getDoc(roomRef);
-    if (!docSnap.exists()) return;
+    const { state, version: roomVersion } = await loadRoomState(roomId);
 
-    const state = docSnap.data() as GameState;
     const req = state.colorSwapRequest;
     if (!req || !state.players) return;
 
@@ -2216,7 +1491,7 @@ export async function acceptColorSwap(roomId: string) {
       }
     });
 
-    await updateDoc(roomRef, {
+    await patchRoom(roomId, {
       players,
       turn: hostColor,
       colorSwapRequest: null,
@@ -2224,15 +1499,14 @@ export async function acceptColorSwap(roomId: string) {
       updatedAt: Date.now()
     });
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `rooms/${roomId}/swap-accept`);
+    logRoomError(error, `rooms/${roomId}/swap-accept`);
   }
 }
 
 // Send funny reaction sticker
 export async function sendReaction(roomId: string, color: Color, senderColor: Color, stickerId: string, emoji: string) {
   try {
-    const roomRef = doc(db, ROOMS_COLLECTION, roomId);
-    await updateDoc(roomRef, {
+    await patchRoom(roomId, {
       [`reactions.${color}`]: {
         stickerId,
         emoji,
@@ -2241,579 +1515,133 @@ export async function sendReaction(roomId: string, color: Color, senderColor: Co
       }
     });
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `rooms/${roomId}/send-reaction`);
+    logRoomError(error, `rooms/${roomId}/send-reaction`);
   }
 }
 
-// Send chat message in room
+// Room chat is not available in v1 (no Worker endpoint yet — planned v1 later).
 export async function sendChatMessage(
-  roomId: string, 
-  senderName: string, 
-  senderColor: Color, 
+  roomId: string,
+  senderName: string,
+  senderColor: Color,
   text: string
 ): Promise<void> {
-  try {
-    const chatCollRef = collection(db, ROOMS_COLLECTION, roomId, 'chats');
-    await addDoc(chatCollRef, {
-      senderName,
-      senderColor,
-      text,
-      timestamp: Date.now()
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, `rooms/${roomId}/chats`);
-  }
+  throw new Error("room chat is not available in v1");
 }
 
-// Subscribe to real-time chat messages
+// Room chat is not available in v1 (no Worker endpoint yet — planned v1 later).
 export function subscribeToChat(
   roomId: string,
   limitCount: number,
   callback: (messages: ChatMessage[]) => void
 ) {
-  const chatCollRef = collection(db, ROOMS_COLLECTION, roomId, 'chats');
-  const chatQuery = query(
-    chatCollRef,
-    orderBy('timestamp', 'desc'),
-    limit(limitCount)
-  );
-  
-  return onSnapshot(chatQuery, (snapshot) => {
-    const messages: ChatMessage[] = [];
-    snapshot.forEach((snapDoc) => {
-      const data = snapDoc.data();
-      messages.push({
-        id: snapDoc.id,
-        senderName: data.senderName || 'Anonymous',
-        senderColor: data.senderColor || 'red',
-        text: data.text || '',
-        timestamp: data.timestamp || Date.now()
-      });
-    });
-    // Since we queried desc limit, reverse it to show chronological ascending order in UI
-    callback(messages.reverse());
-  }, (error) => {
-    handleFirestoreError(error, OperationType.LIST, `rooms/${roomId}/chats`);
-  });
+  throw new Error("room chat is not available in v1");
 }
 
 // Play a move on the Tic-Tac-Toe board
 export async function makeXoxMove(roomId: string, color: Color, cellIndex: number): Promise<void> {
-  const roomRef = doc(db, ROOMS_COLLECTION, roomId);
   try {
-    const docSnap = await getDoc(roomRef);
-    if (!docSnap.exists()) return;
-
-    const state = docSnap.data() as GameState;
+    const { state, version } = await loadRoomState(roomId);
     if (state.turn !== color || state.status !== 'playing' || state.winner) return;
-
-    const xoxBoard = [...(state.xoxBoard || Array(9).fill(null))];
-    if (xoxBoard[cellIndex] !== null) return; // already occupied
-
-    xoxBoard[cellIndex] = color;
-
-    // Check for win
-    const winPatterns = [
-      [0, 1, 2], [3, 4, 5], [6, 7, 8], // Rows
-      [0, 3, 6], [1, 4, 7], [2, 5, 8], // Columns
-      [0, 4, 8], [2, 4, 6]             // Diagonals
-    ];
-
-    let hasWon = false;
-    for (const pattern of winPatterns) {
-      if (
-        xoxBoard[pattern[0]] === color &&
-        xoxBoard[pattern[1]] === color &&
-        xoxBoard[pattern[2]] === color
-      ) {
-        hasWon = true;
-        break;
-      }
-    }
-
-    const isDraw = !hasWon && xoxBoard.every(cell => cell !== null);
-
-    let gameStatus: 'waiting' | 'playing' | 'finished' = state.status;
-    let finalWinner = state.winner;
-    const updatedWinners = [...(state.winners || [])];
-
-    if (hasWon) {
-      gameStatus = 'finished';
-      finalWinner = color;
-      updatedWinners.push(color);
-
-      // Reward points/coins for XOX win
-      const participantColors = Object.keys(state.players) as Color[];
-      for (const pColor of participantColors) {
-        const p = state.players[pColor];
-        if (p && p.id) {
-          try {
-            const isWinner = pColor === color;
-            await updatePlatformUserStats(p.id, 'xox', isWinner, state.players);
-          } catch (e) {}
-        }
-      }
-
-      // Coin entry fee rewards
-      const entryFee = state.entryFee || 0;
-      if (entryFee > 0) {
-        const joinedColors = (['red', 'green', 'yellow', 'blue'] as Color[]).filter(c => state.players[c] !== null);
-        const totalPool = joinedColors.length * entryFee;
-        const reward = Math.floor(totalPool * 0.85);
-
-        const winnerPlayer = state.players[color];
-        if (winnerPlayer && winnerPlayer.id) {
-          try {
-            const uRef = doc(db, 'users', winnerPlayer.id);
-            const uSnap = await getDoc(uRef);
-            if (uSnap.exists()) {
-              const curCoins = uSnap.data().coins ?? 500;
-              await setDoc(uRef, { coins: curCoins + reward }, { merge: true });
-            }
-          } catch (e) {}
-        }
-      }
-    } else if (isDraw) {
-      gameStatus = 'finished';
-      const participantColors = Object.keys(state.players) as Color[];
-      for (const pColor of participantColors) {
-        const p = state.players[pColor];
-        if (p && p.id) {
-          try {
-            await updatePlatformUserStats(p.id, 'xox', false, state.players);
-          } catch (e) {}
-        }
-      }
-    }
-
-    const nextTurnColor = (hasWon || isDraw) 
-      ? color 
-      : getNextTurn(color, state.players, updatedWinners);
-
-    await updateDoc(roomRef, {
-      xoxBoard,
-      turn: nextTurnColor,
-      winner: finalWinner,
-      status: gameStatus,
-      winners: updatedWinners,
-      lastAction: hasWon 
-        ? `${color.toUpperCase()} got 3-in-a-row and won the match!` 
-        : (isDraw ? `The match ended in a draw!` : `${color.toUpperCase()} placed marker on grid cell ${cellIndex + 1}`),
-      updatedAt: Date.now()
-    });
+    // Validated server-side (worker/src/games/xox.ts): /move only.
+    await d1SendMove(roomId, version, { idx: cellIndex });
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `rooms/${roomId}/xox-move`);
+    logRoomError(error, `rooms/${roomId}/xox-move`);
   }
 }
-
-// Play a move on the Chess board
 export async function makeChessMove(roomId: string, color: Color, fromIndex: number, toIndex: number, promotionPiece?: 'q' | 'r' | 'b' | 'n'): Promise<void> {
-  const roomRef = doc(db, ROOMS_COLLECTION, roomId);
   try {
-    const docSnap = await getDoc(roomRef);
-    if (!docSnap.exists()) return;
-
-    const state = docSnap.data() as GameState;
+    const { state, version } = await loadRoomState(roomId);
     if (state.turn !== color || state.status !== 'playing' || state.winner) return;
-
     if (!state.chessFen) return;
-    
-    // Check if player's color matches their chess turn
-    const activeColors = (['red', 'green', 'yellow', 'blue'] as Color[]).filter(c => state.players[c] !== null);
-    const bottomColor = activeColors[0] || 'red'; // White
-    const topColor = activeColors[1] || 'blue'; // Black
-    
-    const currentChessTurn = getChessTurnColor(state.chessFen);
-    if ((currentChessTurn === 'w' && color !== bottomColor) || (currentChessTurn === 'b' && color !== topColor)) {
-      return; // Not their turn in chess logic
-    }
-
-    const moveRes = makeChessMoveFromIndices(state.chessFen, fromIndex, toIndex, promotionPiece || 'q');
-    if (!moveRes) return;
-    const newFen = moveRes.newFen;
-
-    const isGameOver = isChessGameOver(newFen);
-    const chessWinner = getChessWinner(newFen);
-
-    let gameStatus: 'waiting' | 'playing' | 'finished' = state.status;
-    let finalWinner = state.winner;
-    const updatedWinners = [...(state.winners || [])];
-    
-    let isDraw = false;
-    let winReason = state.winReason || null;
-    let drawReason = state.drawReason || null;
-
-    if (isGameOver) {
-      const endReason = getChessEndReason(newFen);
-      gameStatus = 'finished';
-      if (chessWinner === 'w') {
-        finalWinner = bottomColor;
-        updatedWinners.push(bottomColor);
-        winReason = endReason || 'Checkmate';
-      } else if (chessWinner === 'b') {
-        finalWinner = topColor;
-        updatedWinners.push(topColor);
-        winReason = endReason || 'Checkmate';
-      } else {
-        isDraw = true;
-        drawReason = endReason || 'Draw';
-      }
-
-      if (finalWinner && !isDraw) {
-        const participantColors = Object.keys(state.players) as Color[];
-        for (const pColor of participantColors) {
-          const p = state.players[pColor];
-          if (p && p.id) {
-            try {
-              const isWinner = pColor === finalWinner;
-              await updatePlatformUserStats(p.id, 'chess', isWinner, state.players);
-            } catch (e) {}
-          }
-        }
-
-        const entryFee = state.entryFee || 0;
-        if (entryFee > 0) {
-          const joinedColors = (['red', 'green', 'yellow', 'blue'] as Color[]).filter(c => state.players[c] !== null);
-          const totalPool = joinedColors.length * entryFee;
-          const reward = Math.floor(totalPool * 0.85);
-          const winnerPlayer = state.players[finalWinner];
-          if (winnerPlayer && winnerPlayer.id) {
-            try {
-              const uRef = doc(db, 'users', winnerPlayer.id);
-              const uSnap = await getDoc(uRef);
-              if (uSnap.exists()) {
-                const coins = uSnap.data().coins || 0;
-                await setDoc(uRef, { coins: coins + reward }, { merge: true });
-              }
-            } catch (e) {}
-          }
-        }
-      } else if (isDraw) {
-        const participantColors = Object.keys(state.players) as Color[];
-        for (const pColor of participantColors) {
-          const p = state.players[pColor];
-          if (p && p.id) {
-            try {
-              await updatePlatformUserStats(p.id, 'chess', false, state.players);
-            } catch (e) {}
-          }
-        }
-      }
-    }
-
-    const nextT = color === bottomColor ? topColor : bottomColor;
-
-    const hasWon = !!finalWinner && !isDraw;
-    await updateDoc(roomRef, {
-      chessFen: newFen,
-      chessLastMove: { from: fromIndex, to: toIndex },
-      turn: nextT,
-      status: gameStatus,
-      winner: finalWinner,
-      winners: updatedWinners,
-      winReason,
-      drawReason,
-      drawOffer: null, // clear any draw offer when a move is made
-      lastAction: hasWon 
-        ? `${finalWinner.toUpperCase()} won by ${winReason}!` 
-        : (isDraw ? `Match ended in a draw by ${drawReason}` : `${color.toUpperCase()} made a move in Chess${moveRes.isCapture ? ' (Capture)' : ''}${moveRes.isCheck ? ' (CHECK!)' : ''}.`),
-      updatedAt: Date.now()
-    });
+    const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+    const toSquare = (idx: number) => `${files[idx % 8]}${8 - Math.floor(idx / 8)}`;
+    // Validated server-side with chess.js (worker/src/games/chess.ts).
+    await d1SendMove(roomId, version, { from: toSquare(fromIndex), to: toSquare(toIndex), promotion: promotionPiece || 'q' });
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `rooms/${roomId}`);
+    logRoomError(error, `rooms/${roomId}/chess-move`);
   }
 }
 
 
 
 export async function makeConnect4Move(roomId: string, color: Color, colIndex: number): Promise<void> {
-  const roomRef = doc(db, ROOMS_COLLECTION, roomId);
   try {
-    const docSnap = await getDoc(roomRef);
-    if (!docSnap.exists()) return;
-    const state = docSnap.data() as GameState;
+    const { state, version } = await loadRoomState(roomId);
     if (state.turn !== color || state.status !== 'playing' || state.winner) return;
-
-    const board = [...(state.connect4Board || Array(42).fill(null))];
-    let row = -1;
-    for (let r = 5; r >= 0; r--) {
-      if (board[r * 7 + colIndex] === null) {
-        row = r;
-        break;
-      }
-    }
-    if (row === -1) return; 
-
-    board[row * 7 + colIndex] = color;
-    let hasWon = checkConnect4Win(board, color);
-    let isDraw = !hasWon && board.every(cell => cell !== null);
-
-    let gameStatus: 'waiting' | 'playing' | 'finished' = state.status;
-    let finalWinner = state.winner;
-    const updatedWinners: Color[] = [];
-
-    if (hasWon) {
-      gameStatus = 'finished';
-      finalWinner = color;
-      
-      const activeColors = Object.keys(state.players).filter(c => state.players[c as Color] !== null) as Color[];
-      const otherColors = activeColors.filter(c => c !== color);
-      updatedWinners.push(color, ...otherColors);
-      
-      // Reward points/coins
-      const participantColors = Object.keys(state.players) as Color[];
-      for (const pColor of participantColors) {
-        const p = state.players[pColor];
-        if (p && p.id) {
-          try {
-            const isWinner = pColor === finalWinner;
-            await updatePlatformUserStats(p.id, 'connect4', isWinner, state.players);
-          } catch (e) {}
-        }
-      }
-
-      // Coin entry fee rewards
-      const entryFee = state.entryFee || 0;
-      if (entryFee > 0) {
-        const joinedColors = (['red', 'green', 'yellow', 'blue'] as Color[]).filter(c => state.players[c] !== null);
-        const totalPool = joinedColors.length * entryFee;
-        const reward = Math.floor(totalPool * 0.85);
-        const winnerPlayer = state.players[finalWinner];
-        if (winnerPlayer && winnerPlayer.id) {
-          try {
-            const uRef = doc(db, 'users', winnerPlayer.id);
-            const uSnap = await getDoc(uRef);
-            if (uSnap.exists()) {
-              const coins = uSnap.data().coins || 0;
-              await setDoc(uRef, { coins: coins + reward }, { merge: true });
-            }
-          } catch (e) {}
-        }
-      }
-
-    } else if (isDraw) {
-      gameStatus = 'finished';
-      const activeColors = Object.keys(state.players).filter(c => state.players[c as Color] !== null) as Color[];
-      updatedWinners.push(...activeColors);
-      
-      const participantColors = Object.keys(state.players) as Color[];
-      for (const pColor of participantColors) {
-        const p = state.players[pColor];
-        if (p && p.id) {
-          try {
-            await updatePlatformUserStats(p.id, 'connect4', false, state.players);
-          } catch (e) {}
-        }
-      }
-    }
-
-    const nextT = getNextTurn(color, state.players, updatedWinners);
-    await updateDoc(roomRef, {
-      connect4Board: board,
-      turn: nextT,
-      status: gameStatus,
-      winner: finalWinner,
-      winners: updatedWinners,
-      lastAction: `${color.toUpperCase()} made a move in Connect 4.`,
-      updatedAt: Date.now()
-    });
+    // Validated server-side (worker/src/games/connect4.ts): /move only.
+    await d1SendMove(roomId, version, { col: colIndex });
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `rooms/${roomId}`);
+    logRoomError(error, `rooms/${roomId}/connect4-move`);
   }
 }
 
 
-export async function makeReversiMove(roomId: string, color: Color, idx: number): Promise<void> {
-  const roomRef = doc(db, ROOMS_COLLECTION, roomId);
-  try {
-    const docSnap = await getDoc(roomRef);
-    if (!docSnap.exists()) return;
+const REVERSI_DIRS = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]] as const;
 
-    const state = docSnap.data() as GameState;
-    if (state.turn !== color || state.status !== 'playing' || state.winner) return;
-
-    const board = [...(state.reversiBoard || Array(64).fill(null))];
-    if (board[idx] !== null) return;
-    
-    const opponentColors = (['red', 'green', 'yellow', 'blue'] as Color[]).filter(c => state.players[c] !== null && c !== color);
-    const opColor = opponentColors[0];
-    
-    const dirs = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
-    let flippedAny = false;
-    
+/** Legal Reversi cells for `color` on `board` (shared with the Pass button). */
+export function getReversiLegalMoves(board: (Color | null)[], color: Color): number[] {
+  const moves: number[] = [];
+  for (let idx = 0; idx < 64; idx++) {
+    if (board[idx] !== null) continue;
     const r = Math.floor(idx / 8);
     const c = idx % 8;
-    
-    for (let [dr, dc] of dirs) {
+    for (const [dr, dc] of REVERSI_DIRS) {
       let nr = r + dr;
       let nc = c + dc;
-      let toFlip = [];
+      let seenOpponent = false;
+      let legal = false;
       while (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
-        const nidx = nr * 8 + nc;
-        if (board[nidx] === opColor) {
-          toFlip.push(nidx);
-        } else if (board[nidx] === color) {
-          if (toFlip.length > 0) {
-            toFlip.forEach(i => { board[i] = color; });
-            flippedAny = true;
-          }
-          break;
-        } else {
-          break;
-        }
+        const cell = board[nr * 8 + nc];
+        if (cell !== null && cell !== color) { seenOpponent = true; }
+        else if (cell === color && seenOpponent) { legal = true; break; }
+        else break;
         nr += dr;
         nc += dc;
       }
+      if (legal) { moves.push(idx); break; }
     }
-    
-    if (!flippedAny) return; 
-    
-    board[idx] = color;
-    
-    let myC = 0, opC = 0, empty = 0;
-    board.forEach(c => {
-      if (c === color) myC++;
-      else if (c === opColor) opC++;
-      else empty++;
-    });
-    
-    let gameStatus: 'waiting' | 'playing' | 'finished' = state.status;
-    let finalWinner = state.winner;
-    const updatedWinners = [...(state.winners || [])];
-    
-    if (empty === 0 || myC === 0 || opC === 0) {
-      gameStatus = 'finished';
-      if (myC > opC) { finalWinner = color; updatedWinners.push(color); }
-      else if (opC > myC) { finalWinner = opColor; updatedWinners.push(opColor); }
+  }
+  return moves;
+}
 
-      // Update statistics
-      const participantColors = Object.keys(state.players) as Color[];
-      for (const pColor of participantColors) {
-        const p = state.players[pColor];
-        if (p && p.id) {
-          try {
-            const isWinner = pColor === finalWinner;
-            await updatePlatformUserStats(p.id, 'reversi', isWinner, state.players);
-          } catch (e) {}
-        }
-      }
-    }
-    
-    const nextT = getNextTurn(color, state.players, updatedWinners);
-    await updateDoc(roomRef, {
-      reversiBoard: board,
-      turn: nextT,
-      status: gameStatus,
-      winner: finalWinner,
-      winners: updatedWinners,
-      lastAction: `${color.toUpperCase()} made a move in Reversi.`,
-      updatedAt: Date.now()
-    });
+export async function makeReversiMove(roomId: string, color: Color, idx: number): Promise<void> {
+  try {
+    const { state, version } = await loadRoomState(roomId);
+    if (state.turn !== color || state.status !== 'playing' || state.winner) return;
+    // Validated server-side (worker/src/games/reversi.ts): /move only.
+    await d1SendMove(roomId, version, { idx });
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `rooms/${roomId}/reversi-move`);
+    logRoomError(error, `rooms/${roomId}/reversi-move`);
+  }
+}
+
+/** Pass when the player has no legal moves (the server enforces this). */
+export async function makeReversiPass(roomId: string, color: Color): Promise<void> {
+  try {
+    const { state, version } = await loadRoomState(roomId);
+    if (state.turn !== color || state.status !== 'playing' || state.winner) return;
+    await d1SendMove(roomId, version, { pass: true });
+  } catch (error) {
+    logRoomError(error, `rooms/${roomId}/reversi-pass`);
   }
 }
 
 export async function makeGomokuMove(roomId: string, color: Color, idx: number): Promise<void> {
-  const roomRef = doc(db, ROOMS_COLLECTION, roomId);
   try {
-    const docSnap = await getDoc(roomRef);
-    if (!docSnap.exists()) return;
-
-    const state = docSnap.data() as GameState;
+    const { state, version } = await loadRoomState(roomId);
     if (state.turn !== color || state.status !== 'playing' || state.winner) return;
-
-    const board = [...(state.gomokuBoard || Array(225).fill(null))];
-    if (board[idx] !== null) return;
-    board[idx] = color;
-    
-    const r = Math.floor(idx / 15);
-    const c = idx % 15;
-    const dirs = [[1,0], [0,1], [1,1], [1,-1]];
-    let hasWon = false;
-    
-    for (let [dr, dc] of dirs) {
-      let count = 1;
-      for (let step = 1; step <= 4; step++) {
-        let nr = r + dr * step, nc = c + dc * step;
-        if (nr >= 0 && nr < 15 && nc >= 0 && nc < 15 && board[nr * 15 + nc] === color) count++;
-        else break;
-      }
-      for (let step = 1; step <= 4; step++) {
-        let nr = r - dr * step, nc = c - dc * step;
-        if (nr >= 0 && nr < 15 && nc >= 0 && nc < 15 && board[nr * 15 + nc] === color) count++;
-        else break;
-      }
-      if (count >= 5) {
-        hasWon = true;
-        break;
-      }
-    }
-    
-    let gameStatus: 'waiting' | 'playing' | 'finished' = state.status;
-    let finalWinner = state.winner;
-    const updatedWinners: Color[] = [];
-    
-    if (hasWon) {
-      gameStatus = 'finished';
-      finalWinner = color;
-      
-      const activeColors = Object.keys(state.players).filter(c => state.players[c as Color] !== null) as Color[];
-      const otherColors = activeColors.filter(c => c !== color);
-      updatedWinners.push(color, ...otherColors);
-
-      // Update statistics
-      const participantColors = Object.keys(state.players) as Color[];
-      for (const pColor of participantColors) {
-        const p = state.players[pColor];
-        if (p && p.id) {
-          try {
-            const isWinner = pColor === finalWinner;
-            await updatePlatformUserStats(p.id, 'gomoku', isWinner, state.players);
-          } catch (e) {}
-        }
-      }
-    } else {
-      const boardFull = board.every(cell => cell !== null);
-      if (boardFull) {
-        gameStatus = 'finished';
-        const activeColors = Object.keys(state.players).filter(c => state.players[c as Color] !== null) as Color[];
-        updatedWinners.push(...activeColors);
-        
-        const participantColors = Object.keys(state.players) as Color[];
-        for (const pColor of participantColors) {
-          const p = state.players[pColor];
-          if (p && p.id) {
-            try {
-              await updatePlatformUserStats(p.id, 'gomoku', false, state.players);
-            } catch (e) {}
-          }
-        }
-      }
-    }
-    
-    const nextT = getNextTurn(color, state.players, updatedWinners);
-    await updateDoc(roomRef, {
-      gomokuBoard: board,
-      turn: nextT,
-      status: gameStatus,
-      winner: finalWinner,
-      winners: updatedWinners,
-      lastAction: `${color.toUpperCase()} placed a stone in Gomoku.`,
-      updatedAt: Date.now()
-    });
+    // Validated server-side (worker/src/games/gomoku.ts): /move only.
+    await d1SendMove(roomId, version, { idx });
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `rooms/${roomId}/gomoku-move`);
+    logRoomError(error, `rooms/${roomId}/gomoku-move`);
   }
 }
 
 export async function makeMemoryMove(roomId: string, color: Color, idx: number): Promise<void> {
-  const roomRef = doc(db, ROOMS_COLLECTION, roomId);
   try {
-    const docSnap = await getDoc(roomRef);
-    if (!docSnap.exists()) return;
+    const { state, version: roomVersion } = await loadRoomState(roomId);
 
-    const state = docSnap.data() as GameState;
     if (state.turn !== color || state.status !== 'playing' || state.winner) return;
 
     const flipped = [...(state.memoryFlipped || [])];
@@ -2877,7 +1705,7 @@ export async function makeMemoryMove(roomId: string, color: Color, idx: number):
       }
     }
     
-    await updateDoc(roomRef, {
+    await commitRoomUpdate(roomId, state, roomVersion, {
       memoryFlipped: newFlipped,
       memoryRevealed: revealed,
       memoryScores: scores,
@@ -2893,13 +1721,11 @@ export async function makeMemoryMove(roomId: string, color: Color, idx: number):
     if (isMismatch && !hasWon) {
       setTimeout(async () => {
         try {
-          const freshSnap = await getDoc(roomRef);
-          if (!freshSnap.exists()) return;
-          const freshState = freshSnap.data() as GameState;
+          const { state: freshState, version: freshVersion } = await loadRoomState(roomId);
           if (freshState.status !== 'playing' || freshState.winner) return;
           const freshWinners = [...(freshState.winners || [])];
           const freshNextTurn = getNextTurn(color, freshState.players, freshWinners);
-          await updateDoc(roomRef, {
+          await commitRoomUpdate(roomId, freshState, freshVersion, {
             memoryFlipped: [],
             turn: freshNextTurn,
             lastAction: `${color.toUpperCase()}'s turn ended. Passed to ${freshNextTurn.toUpperCase()}.`,
@@ -2909,17 +1735,14 @@ export async function makeMemoryMove(roomId: string, color: Color, idx: number):
       }, 1200);
     }
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `rooms/${roomId}/memory-move`);
+    logRoomError(error, `rooms/${roomId}/memory-move`);
   }
 }
 
 
 export async function makeBingoMove(roomId: string, color: Color, numberPicked: number): Promise<void> {
-  const roomRef = doc(db, ROOMS_COLLECTION, roomId);
   try {
-    const docSnap = await getDoc(roomRef);
-    if (!docSnap.exists()) return;
-    const state = docSnap.data() as GameState;
+    const { state, version: roomVersion } = await loadRoomState(roomId);
     if (state.turn !== color || state.status !== 'playing' || state.winner) return;
     if (state.players[color]?.isPaused || state.players[color]?.adminPaused || state.adminPaused) return;
     
@@ -2983,7 +1806,7 @@ export async function makeBingoMove(roomId: string, color: Color, numberPicked: 
     }
 
     const nextT = getNextTurn(color, state.players, isWin ? updatedWinners : (state.winners || []));
-    await updateDoc(roomRef, {
+    await commitRoomUpdate(roomId, state, roomVersion, {
       bingoDrawn: newDrawn,
       bingoScores: newScores,
       turn: nextT,
@@ -3007,17 +1830,14 @@ export async function makeBingoMove(roomId: string, color: Color, numberPicked: 
       }
     }
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `rooms/${roomId}/bingo-move`);
+    logRoomError(error, `rooms/${roomId}/bingo-move`);
   }
 }
 
 export async function makeDotsMove(roomId: string, color: Color, isHorizontal: boolean, idx: number): Promise<void> {
-  const roomRef = doc(db, ROOMS_COLLECTION, roomId);
   try {
-    const docSnap = await getDoc(roomRef);
-    if (!docSnap.exists()) return;
+    const { state, version: roomVersion } = await loadRoomState(roomId);
 
-    const state = docSnap.data() as GameState;
     if (state.turn !== color || state.status !== 'playing' || state.winner) return;
 
     const h = [...(state.dotsHorizontal || Array(30).fill(null))];
@@ -3084,7 +1904,7 @@ export async function makeDotsMove(roomId: string, color: Color, isHorizontal: b
       }
     }
     
-    await updateDoc(roomRef, {
+    await commitRoomUpdate(roomId, state, roomVersion, {
       dotsHorizontal: h,
       dotsVertical: v,
       dotsBoxes: boxes,
@@ -3097,118 +1917,23 @@ export async function makeDotsMove(roomId: string, color: Color, isHorizontal: b
       updatedAt: Date.now()
     });
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `rooms/${roomId}/dots-move`);
+    logRoomError(error, `rooms/${roomId}/dots-move`);
   }
 }
 export async function makeCheckersMove(roomId: string, color: Color, fromIndex: number, toIndex: number): Promise<void> {
-  const roomRef = doc(db, ROOMS_COLLECTION, roomId);
   try {
-    const docSnap = await getDoc(roomRef);
-    if (!docSnap.exists()) return;
-    const state = docSnap.data() as GameState;
+    const { state, version } = await loadRoomState(roomId);
     if (state.turn !== color || state.status !== 'playing' || state.winner) return;
-
-    const checkersBoard = [...(state.checkersBoard || Array(64).fill(null))];
-    const piece = checkersBoard[fromIndex];
-    if (!piece || !piece.startsWith(color)) return;
-
-    const activeC = (['red', 'green', 'yellow', 'blue'] as Color[]).filter(c => state.players[c] !== null);
-    const bottomC = activeC[0] || 'red';
-    const validMoves = getCheckersValidMoves(fromIndex, checkersBoard, bottomC);
-    if (!validMoves.includes(toIndex)) return;
-
-    checkersBoard[toIndex] = piece;
-    checkersBoard[fromIndex] = null;
-
-    let row = Math.floor(toIndex / 8);
-    // King promotion
-    const isTop = color === (activeC[1] || 'blue');
-    if ((isTop && row === 7) || (!isTop && row === 0)) {
-      if (!checkersBoard[toIndex]!.endsWith('_k')) {
-        checkersBoard[toIndex] = `${color}_k`;
-      }
-    }
-
-    // Capture logic
-    if (Math.abs(fromIndex - toIndex) > 13) { // it's a jump
-      const captureIdx = fromIndex + Math.floor((toIndex - fromIndex) / 2);
-      checkersBoard[captureIdx] = null;
-    }
-
-    // Check win
-    const opponentColors = (['red', 'green', 'yellow', 'blue'] as Color[]).filter(c => state.players[c] !== null && c !== color);
-    const opColor = opponentColors[0];
-    let opPieces = 0;
-    for (let cell of checkersBoard) {
-      if (cell && cell.startsWith(opColor)) {
-        opPieces++;
-      }
-    }
-
-    let hasWon = opPieces === 0;
-    let gameStatus: 'waiting' | 'playing' | 'finished' = state.status;
-    let finalWinner = state.winner;
-    const updatedWinners = [...(state.winners || [])];
-
-    if (hasWon) {
-      gameStatus = 'finished';
-      finalWinner = color;
-      updatedWinners.push(color);
-      
-      // Reward points/coins
-      const participantColors = Object.keys(state.players) as Color[];
-      for (const pColor of participantColors) {
-        const p = state.players[pColor];
-        if (p && p.id) {
-          try {
-            const isWinner = pColor === finalWinner;
-            await updatePlatformUserStats(p.id, 'checkers', isWinner, state.players);
-          } catch (e) {}
-        }
-      }
-
-      // Coin entry fee rewards
-      const entryFee = state.entryFee || 0;
-      if (entryFee > 0) {
-        const joinedColors = (['red', 'green', 'yellow', 'blue'] as Color[]).filter(c => state.players[c] !== null);
-        const totalPool = joinedColors.length * entryFee;
-        const reward = Math.floor(totalPool * 0.85);
-        const winnerPlayer = state.players[finalWinner];
-        if (winnerPlayer && winnerPlayer.id) {
-          try {
-            const uRef = doc(db, 'users', winnerPlayer.id);
-            const uSnap = await getDoc(uRef);
-            if (uSnap.exists()) {
-              const coins = uSnap.data().coins || 0;
-              await setDoc(uRef, { coins: coins + reward }, { merge: true });
-            }
-          } catch (e) {}
-        }
-      }
-
-    }
-
-    const nextT = getNextTurn(color, state.players, updatedWinners);
-    await updateDoc(roomRef, {
-      checkersBoard,
-      turn: nextT,
-      status: gameStatus,
-      winner: finalWinner,
-      winners: updatedWinners,
-      lastAction: `${color.toUpperCase()} made a move in Checkers.`,
-      updatedAt: Date.now()
-    });
+    // Validated server-side (worker/src/games/checkers.ts): /move only.
+    await d1SendMove(roomId, version, { from: fromIndex, to: toIndex });
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `rooms/${roomId}`);
+    logRoomError(error, `rooms/${roomId}/checkers-move`);
   }
 }
 
 export async function autoPassTurnNonDice(roomId: string, currentColor: Color): Promise<void> {
-  const roomRef = doc(db, ROOMS_COLLECTION, roomId);
   try {
-    const docSnap = await getDoc(roomRef);
-    if (!docSnap.exists()) return;
-    const state = docSnap.data() as GameState;
+    const { state, version: roomVersion } = await loadRoomState(roomId);
     if (state.turn !== currentColor || state.status !== 'playing' || state.winner) return;
 
     let nextT = getNextTurn(currentColor, state.players, state.winners || []);
@@ -3218,25 +1943,24 @@ export async function autoPassTurnNonDice(roomId: string, currentColor: Color): 
       const topC = activeColors[1] || 'blue';
       nextT = currentColor === bottomC ? topC : bottomC;
     }
-    await updateDoc(roomRef, {
+    await commitRoomUpdate(roomId, state, roomVersion, {
       turn: nextT,
       lastAction: `${currentColor.toUpperCase()} ran out of time. Turn passed.`,
       updatedAt: Date.now()
     });
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `rooms/${roomId}`);
+    logRoomError(error, `rooms/${roomId}`);
   }
 }
 
 
 export async function toggleAdminPause(roomId: string, color: Color | null, isPaused: boolean): Promise<void> {
-  const roomRef = doc(db, ROOMS_COLLECTION, roomId);
   if (color) {
-    await updateDoc(roomRef, {
+    await patchRoom(roomId, {
       [`players.${color}.adminPaused`]: isPaused
     });
   } else {
-    await updateDoc(roomRef, {
+    await patchRoom(roomId, {
       adminPaused: isPaused
     });
   }
@@ -3309,111 +2033,32 @@ export function checkGoMove(board: (Color | null)[], idx: number, color: Color):
 }
 
 export async function makeGoMove(roomId: string, color: Color, idx: number): Promise<void> {
-  const roomRef = doc(db, ROOMS_COLLECTION, roomId);
   try {
-    const docSnap = await getDoc(roomRef);
-    if (!docSnap.exists()) return;
-
-    const state = docSnap.data() as GameState;
+    const { state, version } = await loadRoomState(roomId);
     if (state.turn !== color || state.status !== 'playing' || state.winner) return;
-
-    const board = [...(state.goBoard || Array(81).fill(null))];
-    if (board[idx] !== null) return;
-
-    const { captures, isSuicide } = checkGoMove(board, idx, color);
-    if (isSuicide) return;
-
-    board[idx] = color;
-    
-    const currentCaptures = { ...(state.goCaptures || { red: 0, green: 0, yellow: 0, blue: 0 }) };
-    for (const s of captures) {
-      board[s] = null;
-    }
-    currentCaptures[color] = (currentCaptures[color] || 0) + captures.size;
-
-    const nextT = getNextTurn(color, state.players, state.winners || []);
-    const boardIsFull = board.every(c => c !== null);
-    const nextPlayerHasMoves = hasAnyGoLegalMove(board, nextT);
-
-    if (boardIsFull || !nextPlayerHasMoves) {
-      const { winner, scores, lastAction } = calculateGoWinnerAndScore(board, currentCaptures, state.players);
-      const activeColors = Object.keys(state.players).filter(c => state.players[c as Color] !== null) as Color[];
-      const rankedWinners = [...activeColors].sort((a, b) => (scores[b] || 0) - (scores[a] || 0));
-
-      await updateDoc(roomRef, {
-        goBoard: board,
-        goCaptures: currentCaptures,
-        goPassCount: 0,
-        status: 'finished',
-        winner: winner === 'draw' ? null : winner,
-        winners: rankedWinners,
-        lastAction,
-        updatedAt: Date.now()
-      });
-    } else {
-      await updateDoc(roomRef, {
-        goBoard: board,
-        goCaptures: currentCaptures,
-        goPassCount: 0,
-        turn: nextT,
-        lastAction: `${color.toUpperCase()} placed a Go stone at intersection ${idx}.`,
-        updatedAt: Date.now()
-      });
-    }
+    // Validated server-side (worker/src/games/go.ts): /move only.
+    await d1SendMove(roomId, version, { idx });
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `rooms/${roomId}/go-move`);
+    logRoomError(error, `rooms/${roomId}/go-move`);
   }
 }
 
 export async function makeGoPass(roomId: string, color: Color): Promise<void> {
-  const roomRef = doc(db, ROOMS_COLLECTION, roomId);
   try {
-    const docSnap = await getDoc(roomRef);
-    if (!docSnap.exists()) return;
-
-    const state = docSnap.data() as GameState;
+    const { state, version } = await loadRoomState(roomId);
     if (state.turn !== color || state.status !== 'playing' || state.winner) return;
-
-    const nextT = getNextTurn(color, state.players, state.winners || []);
-    const activeColors = Object.keys(state.players).filter(c => state.players[c as Color]) as Color[];
-    const newPassCount = (state.goPassCount || 0) + 1;
-
-    if (newPassCount >= activeColors.length) {
-      const board = state.goBoard || Array(81).fill(null);
-      const captures = state.goCaptures || { red: 0, green: 0, yellow: 0, blue: 0 };
-      const { winner, scores, lastAction } = calculateGoWinnerAndScore(board, captures, state.players);
-      const rankedWinners = [...activeColors].sort((a, b) => (scores[b] || 0) - (scores[a] || 0));
-
-      await updateDoc(roomRef, {
-        goPassCount: newPassCount,
-        status: 'finished',
-        winner: winner === 'draw' ? null : winner,
-        winners: rankedWinners,
-        lastAction,
-        updatedAt: Date.now()
-      });
-    } else {
-      await updateDoc(roomRef, {
-        turn: nextT,
-        goPassCount: newPassCount,
-        lastAction: `${color.toUpperCase()} passed their turn in Go.`,
-        updatedAt: Date.now()
-      });
-    }
+    // Validated server-side (worker/src/games/go.ts): /move only.
+    await d1SendMove(roomId, version, { pass: true });
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `rooms/${roomId}/go-pass`);
+    logRoomError(error, `rooms/${roomId}/go-pass`);
   }
 }
 
 export async function makeWordFindMove(roomId: string, color: Color, word: string, cellIndices: number[]): Promise<void> {
-  const roomRef = doc(db, ROOMS_COLLECTION, roomId);
   try {
-    await runTransaction(db, async (transaction) => {
-      const docSnap = await transaction.get(roomRef);
-      if (!docSnap.exists()) return;
+      const { state, version: roomVersion } = await loadRoomState(roomId);
 
-      const state = docSnap.data() as GameState;
-      if (state.status !== 'playing' || state.winner) return;
+        if (state.status !== 'playing' || state.winner) return;
 
       const currentTarget = state.wordCurrentWord;
       if (!currentTarget || word.toUpperCase() !== currentTarget.toUpperCase()) return;
@@ -3493,7 +2138,7 @@ export async function makeWordFindMove(roomId: string, color: Color, word: strin
         actionMessage = `${color.toUpperCase()} found the last word! A new word grid has been generated! Keep playing to reach ${targetScore} points!`;
       }
 
-      transaction.update(roomRef, {
+      await commitRoomUpdate(roomId, state, roomVersion, {
         wordFound: currentWordFound,
         wordScores,
         wordGrid: currentGrid,
@@ -3506,9 +2151,8 @@ export async function makeWordFindMove(roomId: string, color: Color, word: strin
         lastAction: actionMessage,
         updatedAt: Date.now()
       });
-    });
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `rooms/${roomId}/word-move`);
+    logRoomError(error, `rooms/${roomId}/word-move`);
   }
 }
 
@@ -3517,12 +2161,9 @@ export async function makeQuoridorMove(
   color: Color,
   action: { type: 'move' | 'wall'; position: number; wallDir?: 'h' | 'v'; wallX?: number; wallY?: number }
 ): Promise<void> {
-  const roomRef = doc(db, ROOMS_COLLECTION, roomId);
   try {
-    const docSnap = await getDoc(roomRef);
-    if (!docSnap.exists()) return;
+    const { state, version: roomVersion } = await loadRoomState(roomId);
 
-    const state = docSnap.data() as GameState;
     if (state.turn !== color || state.status !== 'playing' || state.winner) return;
 
     const pawns = { ...(state.quoridorPawns || { red: 76, blue: 4, green: 36, yellow: 44 }) };
@@ -3605,7 +2246,7 @@ export async function makeQuoridorMove(
 
      const nextT = getNextTurn(color, state.players, updatedWinners);
 
-     await updateDoc(roomRef, {
+     await commitRoomUpdate(roomId, state, roomVersion, {
        quoridorPawns: pawns,
        quoridorWalls: walls,
        quoridorWallsLeft: wallsLeft,
@@ -3617,18 +2258,14 @@ export async function makeQuoridorMove(
        updatedAt: Date.now()
      });
    } catch (error) {
-     handleFirestoreError(error, OperationType.UPDATE, `rooms/${roomId}/quoridor-move`);
+     logRoomError(error, `rooms/${roomId}/quoridor-move`);
    }
 }
 
 export async function makeFindMove(roomId: string, color: Color, numberPicked: number): Promise<void> {
-  const roomRef = doc(db, ROOMS_COLLECTION, roomId);
   try {
-    await runTransaction(db, async (transaction) => {
-      const docSnap = await transaction.get(roomRef);
-      if (!docSnap.exists()) return;
-      const state = docSnap.data() as GameState;
-      if (state.status !== 'playing' || state.winner) return;
+      const { state, version: roomVersion } = await loadRoomState(roomId);
+        if (state.status !== 'playing' || state.winner) return;
       
       if (String(state.findCurrentNumber) !== String(numberPicked)) return; 
       if (state.findClaimed && (state.findClaimed[numberPicked] || state.findClaimed[String(numberPicked)])) return; 
@@ -3668,7 +2305,7 @@ export async function makeFindMove(roomId: string, color: Color, numberPicked: n
         }
       }
 
-      transaction.update(roomRef, {
+      await commitRoomUpdate(roomId, state, roomVersion, {
         findScores: newScores,
         findClaimed: newClaimed,
         findCurrentNumber: nextCurrentNumber,
@@ -3691,100 +2328,28 @@ export async function makeFindMove(roomId: string, color: Color, numberPicked: n
           }
         }
       }
-    });
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `rooms/${roomId}/find-move`);
+    logRoomError(error, `rooms/${roomId}/find-move`);
   }
 }
 
 // Change the game type of an active room
 export async function changeRoomGameType(roomId: string, newGameType: import('../types').GameType): Promise<void> {
-  try {
-    const roomRef = doc(db, ROOMS_COLLECTION, roomId);
-    await updateDoc(roomRef, {
-      gameType: newGameType,
-      updatedAt: Date.now()
-    });
-  } catch (e: any) {
-    throw handleFirestoreError(e, OperationType.UPDATE, 'changeRoomGameType');
-  }
+  // Not available in D1 v1: the room's game type is fixed at creation
+  // (Worker-owned state + D1 game_type column).
+  void roomId;
+  void newGameType;
+  throw new Error('Changing the game type of a room is not available in v1');
 }
 
 // Make a move in SOS
 export async function makeSOSMove(roomId: string, color: Color, idx: number, letter: 'S' | 'O'): Promise<void> {
-  const roomRef = doc(db, ROOMS_COLLECTION, roomId);
   try {
-    const docSnap = await getDoc(roomRef);
-    if (!docSnap.exists()) return;
-
-    const state = docSnap.data() as GameState;
+    const { state, version } = await loadRoomState(roomId);
     if (state.turn !== color || state.status !== 'playing' || state.winner) return;
-
-    const board = [...(state.sosBoard || Array(100).fill(null))];
-    if (board[idx] !== null) return;
-    board[idx] = letter;
-
-    const { checkNewSOSLines, isSOSBoardFull, calculateSOSWinner } = await import('../games/SOS/SOSLogic');
-
-    const existingLines = state.sosLines || [];
-    const { newLines, allLines } = checkNewSOSLines(board, existingLines, color);
-
-    const scores = { ...(state.sosScores || { red: 0, green: 0, yellow: 0, blue: 0 }) };
-    if (newLines.length > 0) {
-      scores[color] = (scores[color] || 0) + newLines.length;
-    }
-
-    const isFull = isSOSBoardFull(board);
-    let gameStatus: 'waiting' | 'playing' | 'finished' = state.status;
-    let finalWinner = state.winner;
-    let updatedWinners: Color[] = state.winners || [];
-
-    if (isFull) {
-      gameStatus = 'finished';
-      const result = calculateSOSWinner(scores, state.players);
-      finalWinner = result.winner;
-      updatedWinners = result.winners;
-
-      // Update statistics for all participants
-      const participantColors = Object.keys(state.players) as Color[];
-      for (const pColor of participantColors) {
-        const p = state.players[pColor];
-        if (p && p.id) {
-          try {
-            const isWinner = pColor === finalWinner;
-            await updatePlatformUserStats(p.id, 'sos', isWinner, state.players);
-          } catch (e) {}
-        }
-      }
-    }
-
-    const nextT = newLines.length > 0 
-      ? color 
-      : getNextTurn(color, state.players, updatedWinners);
-
-    let actionMsg = `${color.toUpperCase()} placed "${letter}" at cell ${idx + 1}.`;
-    if (newLines.length > 0) {
-      actionMsg += ` Created ${newLines.length} SOS (+${newLines.length} pt${newLines.length > 1 ? 's' : ''})! Keeps turn.`;
-    } else {
-      actionMsg += ` Turn passes to ${nextT.toUpperCase()}.`;
-    }
-
-    if (isFull) {
-      actionMsg = `Board is full! SOS game over. ${finalWinner ? `${finalWinner.toUpperCase()} wins with ${scores[finalWinner]} SOS!` : "It's a tie!"}`;
-    }
-
-    await updateDoc(roomRef, {
-      sosBoard: board,
-      sosScores: scores,
-      sosLines: allLines,
-      turn: nextT,
-      status: gameStatus,
-      winner: finalWinner,
-      winners: updatedWinners,
-      lastAction: actionMsg,
-      updatedAt: Date.now()
-    });
+    // Validated server-side (worker/src/games/sos.ts): /move only.
+    await d1SendMove(roomId, version, { idx, letter });
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `rooms/${roomId}/sos-move`);
+    logRoomError(error, `rooms/${roomId}/sos-move`);
   }
 }

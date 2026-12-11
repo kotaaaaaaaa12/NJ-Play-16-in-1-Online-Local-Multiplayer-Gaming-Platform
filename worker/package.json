@@ -1,0 +1,1 @@
+{"devDependencies":{"@cloudflare/workers-types":"latest","typescript":"~5.8.2","wrangler":"^4.0.0"},"name":"nj-play-d1-worker","private":true,"scripts":{"typecheck":"tsc --noEmit -p tsconfig.json","types":"wrangler types"},"type":"module","version":"1.0.0","dependencies":{"chess.js":"^1.4.0"}}

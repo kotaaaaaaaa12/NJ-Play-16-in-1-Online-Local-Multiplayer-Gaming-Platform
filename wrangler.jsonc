@@ -1,0 +1,1 @@
+{"$schema":"./node_modules/wrangler/config-schema.json","assets":{"directory":"./dist"},"compatibility_date":"2026-12-11","d1_databases":[{"binding":"DB","database_name":"nj-play-d1","migrations_dir":"migrations"}],"main":"worker/src/index.ts","name":"nj-play-d1","vars":{"ADMIN_USERNAME":"admin"}}

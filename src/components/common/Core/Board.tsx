@@ -559,9 +559,8 @@ export function Board({
   globalSettings,
   isAdmin: propIsAdmin
 }: BoardProps) {
-  const customEmail = safeStorage.getItem("ludo_custom_auth_email") || "";
-  const localIsAdmin = customEmail?.trim().toLowerCase() === "anpv100@gmail.com";
-  const isAdmin = propIsAdmin !== undefined ? propIsAdmin : localIsAdmin;
+  // D1 v1: no admin-by-email; admin comes from the session (always false in v1).
+  const isAdmin = propIsAdmin ?? false;
 
   const [theme, setTheme] = useState(() => safeStorage.getItem('boardThemeSelected') || 'classic');
   const [borderTheme, setBorderTheme] = useState(() => safeStorage.getItem('borderThemeSelected') || 'classic');

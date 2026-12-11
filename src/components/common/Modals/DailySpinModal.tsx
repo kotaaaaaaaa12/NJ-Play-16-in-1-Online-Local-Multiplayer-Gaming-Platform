@@ -5,8 +5,6 @@ import * as confettiModule from 'canvas-confetti';
 const confetti = (confettiModule as any).default || confettiModule;
 import { playMenuClickSound, playWheelTickSound, playLuckyWinFanfareSound } from '../../../services/audio';
 import { safeStorage } from '../../../services/storage';
-import { doc, getDoc, setDoc } from '../../../services/localClient';
-import { db } from '../../../services/firebase';
 
 interface DailySpinModalProps {
   isOpen: boolean;
@@ -116,27 +114,9 @@ export const DailySpinModal: React.FC<DailySpinModalProps> = ({
         });
       } catch {}
 
-      // Credit coins to Firestore / local balance
-      const coinsToAdd = selectedSector.coins;
-      if (userId && !userId.startsWith('guest_')) {
-        try {
-          const userRef = doc(db, 'users', userId);
-          const snap = await getDoc(userRef);
-          if (snap.exists()) {
-            const currentCoins = snap.data().coins ?? 500;
-            const newTotal = currentCoins + coinsToAdd;
-            await setDoc(userRef, { coins: newTotal }, { merge: true });
-            if (onCoinsAwarded) onCoinsAwarded(newTotal);
-          }
-        } catch (err) {
-          console.error('Failed to credit spin coins in Firestore:', err);
-        }
-      } else {
-        const curGuest = parseInt(safeStorage.getItem('ludo_guest_coins') || '500', 10);
-        const newTotal = curGuest + coinsToAdd;
-        safeStorage.setItem('ludo_guest_coins', newTotal.toString());
-        if (onCoinsAwarded) onCoinsAwarded(newTotal);
-      }
+      // D1 v1: there is no server endpoint to credit spin coins, so the spin
+      // is visual-only in v1 — the prize is shown but no coins are awarded
+      // (onCoinsAwarded is intentionally not called).
     }, 4600);
   };
 
@@ -284,9 +264,10 @@ export const DailySpinModal: React.FC<DailySpinModalProps> = ({
               <div className="flex items-center justify-center gap-1.5 mt-1">
                 <Coins className="w-5 h-5 text-amber-400" />
                 <span className="text-xl font-black text-white font-mono">
-                  +{wonPrize.coins} NJ Coins
+                  {wonPrize.coins} NJ Coins
                 </span>
               </div>
+              <p className="text-[10px] font-bold text-slate-400 mt-1">Coin rewards are not available in D1 v1 — no coins were credited.</p>
             </motion.div>
           )}
         </AnimatePresence>

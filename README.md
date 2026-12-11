@@ -1,7 +1,7 @@
 # 🎲 NJ Play — Ultimate 16-in-1 Multiplayer Arcade & Strategy Suite
 
 <p align="center">
-  <strong>A modern, full-stack, real-time multiplayer gaming hub featuring 16 classic arcade and strategy games, custom economy, cosmetics shop, real-time WebSockets, instant matchmaking, and mobile-ready PWA support.</strong>
+  <strong>A modern multiplayer gaming hub featuring 16 classic arcade and strategy games, custom economy, cosmetics shop, 1.5s-polling room sync, instant matchmaking, and mobile-ready PWA support — running entirely on Cloudflare Workers + D1.</strong>
 </p>
 
 ---
@@ -34,20 +34,20 @@
 
 ## ✨ Key Platform Features
 
-- **⚡ Real-Time WebSocket Engine**: Instant, low-latency room updates, turns, rolls, live reactions, quick chat, and in-game moves across all 16 games.
+- **⚡ Polling Sync Engine**: 1.5s room polling, turns, rolls, live reactions, quick chat, and in-game moves across all 16 games.
 - **🌐 Online & Offline Modes**:
   - **Online Multiplayer**: Host public or private 4-letter room codes (`ABCD`), invite friends, and spectate live.
   - **Pass & Play / Solo vs Bots**: Play offline on a single device or duel smart AI bots.
 - **💰 Stakes & Economy**:
   - 3D Casino Chips stake selector with preset tiers (`500`, `1K`, `5K`, `10K`, `100K`, `1M`, `10M`, `100M`) and custom stakes.
-  - Winner-takes-all prize pool calculations and coin rewards.
+  - Winner prize pool distributed by rank (see `BUILD_NOTES.md`) and coin rewards.
 - **🔥 Daily Victory Streak**: 7-day milestone track with progressive coin payouts, EXP multipliers, and daily spin wheels.
 - **🎨 3D Cosmetics & Skins Store**: Unlock custom dice skins, coin skins, themes, board designs, badges, and titles.
 - **👥 Social & Notifications**:
   - Real-time game invitations and friend requests with instant toast alerts.
   - Send coin gifts to friends with custom notes.
   - Profile customization (avatars, bio, country flags, stats, win streaks).
-- **🛡️ Admin Management Console**: Restricted administrative tooling (exclusive to designated admin email `anpv100@gmail.com`) for state oversight, live room management, and player moderation.
+- **🛡️ Admin Management Console**: Restricted administrative tooling (admin account bootstrapped via the `ADMIN_USERNAME` var + `ADMIN_PASSWORD` secret) for state oversight, live room management, and player moderation.
 - **📱 Responsive & PWA Ready**: Installable on Android, iOS, Windows, and macOS with mobile cyber-dock navigation.
 
 ---
@@ -55,8 +55,8 @@
 ## 🛠️ Tech Stack
 
 - **Frontend**: React 19, TypeScript, Vite, Tailwind CSS v4, Lucide React, Motion (Framer Motion), Canvas-Confetti, Howler.js.
-- **Backend / Real-Time**: Node.js, Express, WebSocket Server (`ws`), Web Push (VAPID).
-- **Storage / Database**: High-speed local database engine with automatic state persistence and atomic updates.
+- **Backend / Real-Time**: Cloudflare Worker (static assets + `/api/*`), 1.5s polling. No WebSockets, no Web Push.
+- **Storage / Database**: Cloudflare D1 (SQLite). Rooms store the whole generic GameState as JSON; users, moves and sessions in D1 tables.
 
 ---
 
@@ -103,45 +103,47 @@ npm start
 
 ---
 
-## ⚡ Choose Your Backend: Local WebSockets vs Google Firebase
+## ☁️ Backend: Cloudflare Workers + D1 (only)
 
-NJ Play supports **two flexible backend architectures**:
+This fork runs **entirely on Cloudflare** — one Worker serves the static
+Vite build and the `/api/*` endpoints, backed by a single D1 database.
+No Express server, no WebSockets, no Firebase, no Gemini, no Web Push.
 
-### 🔹 Mode 1: Zero-Config Local WebSockets (Default)
-- **Setup Time**: 0 seconds (Works straight out of the box).
-- **Technology**: Built-in Express backend + High-speed WebSocket server (`ws`).
-- **Best for**: Self-hosting, local LAN multiplayer, or instant global sharing via Cloudflare Tunnel.
-- **Config**: Set `VITE_BACKEND_MODE=local` in `.env` (or leave default).
+- **Sync**: 1.5s polling (`GET /api/rooms/:id?since=<version>`, 304 when unchanged).
+- **Auth**: registration-only. ID (username, 2–15 chars `a-z0-9_`) + password
+  (8+ chars, confirmation client-side only). No email, no guest mode, no
+  Google/Apple login. Sessions are HttpOnly cookies (30 days). A forgotten
+  password can only be reset by an admin (`POST /api/admin/reset-password`).
+- **Passwords**: PBKDF2-SHA256 (100k iterations, per-user salt) + pepper.
+  Never stored in plaintext.
+- **Moves**: the Worker validates moves server-side for Reversi, Tic-Tac-Toe,
+  Connect 4, Gomoku, Chess, Checkers, Go and SOS. The other 8 games use a
+  generic `/sync` endpoint (common checks only — cheat prevention incomplete,
+  see `BUILD_NOTES.md`). Dice are rolled server-side (`POST /api/rooms/:id/dice`).
+- **Rewards**: entry-fee pool distributed by rank when a game finishes,
+  idempotent via `rewards_processed` + version optimistic locking.
 
-### 🔹 Mode 2: Cloud Google Firebase Realtime Backend
-- **Setup Time**: ~2 minutes.
-- **Technology**: Google Firebase Authentication + Cloud Firestore & Realtime Database.
-- **Best for**: Serverless hosting on Vercel, Netlify, or Firebase Hosting without running a custom Node.js server.
-- **Config**: Set `VITE_BACKEND_MODE=firebase` in `.env` and fill your Firebase credentials:
-  ```env
-  VITE_BACKEND_MODE=firebase
-  VITE_FIREBASE_API_KEY="AIzaSy..."
-  VITE_FIREBASE_AUTH_DOMAIN="your-app.firebaseapp.com"
-  VITE_FIREBASE_PROJECT_ID="your-app"
-  VITE_FIREBASE_STORAGE_BUCKET="your-app.appspot.com"
-  VITE_FIREBASE_MESSAGING_SENDER_ID="123456789"
-  VITE_FIREBASE_APP_ID="1:123456789:web:abcdef"
-  VITE_FIREBASE_DATABASE_URL="https://your-app-default-rtdb.firebaseio.com"
-  ```
+### Local development
 
----
-
-## 🌐 Public Sharing via Cloudflare Tunnel (Online Instant Play)
-
-To share your local server with friends worldwide without port forwarding or VPS costs:
 ```bash
-cloudflared tunnel --url http://127.0.0.1:3000
+npm install
+npm run build          # tsc + vite build -> dist/
+npx wrangler d1 execute nj-play-d1 --local --file=migrations/0001_schema.sql
+npx wrangler dev --local
 ```
-This generates a secure, free public `https://*.trycloudflare.com` URL accessible by anyone around the world on mobile, tablet, and PC.
 
----
+### Deploy (Kotaro runs these — they need his accounts)
 
+```bash
+wrangler d1 create nj-play-d1          # put the id in wrangler.toml
+wrangler secret put SESSION_SECRET
+wrangler secret put PASSWORD_PEPPER
+wrangler secret put ADMIN_PASSWORD
+wrangler deploy
+```
 
+See `BUILD_NOTES.md` for the full status, per-game validation table, and
+remaining manual steps.
 
 ---
 

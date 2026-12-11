@@ -49,7 +49,8 @@ import {
   ShoppingBag,
   HelpCircle,
   Star,
-  Swords
+  Swords,
+  Clock
 } from 'lucide-react';
 import { Color } from '../../../types';
 import { AnimatedBackground } from '../Layout/AnimatedBackground';
@@ -62,15 +63,15 @@ import { AdminConsole } from '../Admin/AdminConsole';
 const InfoTab = React.lazy(() => import('../Views/InfoTab').then(m => ({ default: m.InfoTab })));
 import ludoLogo from '../../../assets/images/ludo.png';
 import { setSoundtrack, playMessageChime, resumeAudioContext, playMenuClickSound, playLobbyJoinSound, playLobbyLeaveSound, triggerClaimSound, playNotificationSound } from "../../../services/audio";
-import { 
-  db, 
-  auth, 
-  loginWithEmail, 
-  registerWithEmail, 
-  logoutUser, 
-  getUserProfile, 
-  getFriendsList, 
-  addFriend, 
+import {
+  register,
+  login,
+  getSessionUser,
+  fetchRoom,
+  logoutUser,
+  getUserProfile,
+  getFriendsList,
+  addFriend,
   deleteFriend,
   isUsernameAvailable,
   updateUsername,
@@ -78,7 +79,6 @@ import {
   adminUpdateUser,
   adminDeleteUser,
   adminForceLogoutUser,
-  clearForceLogoutToken,
   FriendItem,
   UserProfile,
   AdminUserRecord,
@@ -104,8 +104,7 @@ import {
   fetchRecentMatches,
   toggleFavoriteFriend,
   MatchHistoryRecord
-} from "../../../services/firebase";
-import { doc, getDoc, collection, getDocs, deleteDoc, onSnapshot } from '../../../services/localClient';
+} from "../../../services/d1Client";
 import { safeStorage } from "../../../services/storage";
 import { detectCountry, getLevelStyle, formatCoins } from "../../../utils/gameUtils";
 import { COUNTRIES_LIST } from "../../../utils/countries";
@@ -338,8 +337,9 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       const fetchLeaderboard = async () => {
         setLeaderboardLoading(true);
         try {
-          const res = await fetch('/api/users?limit=150');
-          const data = res.ok ? await res.json() : { users: [] };
+          // D1 v1: the Worker exposes no users-list endpoint, so the
+          // leaderboard is always empty until one is added.
+          const data: any = { users: [] };
           const users = (data.users || []).map((u: any) => {
             const played = u.gamesPlayed || 0;
             const won = u.wins !== undefined ? u.wins : (u.gamesWon !== undefined ? u.gamesWon : 0);
@@ -452,10 +452,9 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     }, 1200);
   };
 
-  const [guestCoins, setGuestCoins] = useState(() => {
-    const saved = safeStorage.getItem('ludo_guest_coins');
-    return saved ? parseInt(saved) : 5000;
-  });
+  // D1 v1: no guest mode — logged-out users see the login screen. Guest coin
+  // totals are kept in memory only and never persisted.
+  const [guestCoins, setGuestCoins] = useState(5000);
 
   const [activeDiceSkin, setActiveDiceSkin] = useState(() => safeStorage.getItem('diceSkinSelected') || 'classic');
   const [activeCoinSkin, setActiveCoinSkin] = useState(() => safeStorage.getItem('coinSkinSelected') || 'classic');
@@ -491,27 +490,11 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
   // Persistent Auth states
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [isAuthInitialized, setIsAuthInitialized] = useState(false);
-  const [userProfile, setUserProfile] = useState<UserProfile | null>(() => {
-    const isExplicitLogout = safeStorage.getItem('ludo_explicit_logout') === 'true';
-    if (isExplicitLogout) return null;
-    const customUid = safeStorage.getItem('ludo_custom_auth_uid');
-    if (customUid) {
-      const cached = safeStorage.getItem('profile_cache_' + customUid);
-      if (cached) {
-        try { return JSON.parse(cached); } catch (e) {}
-      }
-    }
-    const lastCached = safeStorage.getItem('profile_cache_last_logged_in');
-    if (lastCached) {
-      try { return JSON.parse(lastCached); } catch (e) {}
-    }
-    return null;
-  });
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const isGuest = !userProfile;
-  const customEmail = safeStorage.getItem('ludo_custom_auth_email') || currentUser?.email || (userProfile as any)?.email;
-  const isAdmin = Boolean(
-    (customEmail || currentUser?.email || (userProfile as any)?.email || "")?.trim().toLowerCase() === "anpv100@gmail.com"
-  );
+  // D1 v1: no admin-by-email. Admin is decided server-side (ADMIN_USERNAME in
+  // wrangler vars) and there is no admin UI in v1.
+  const isAdmin = false;
   const [showAdminModal, setShowAdminModal] = useState(false);
   const [friends, setFriends] = useState<FriendItem[]>([]);
 
@@ -599,16 +582,9 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     }
   }, []);
 
-  // guest claimed achievements
-  const [guestClaimedAchievements, setGuestClaimedAchievements] = useState<string[]>(() => {
-    const saved = safeStorage.getItem('ludo_guest_claimed_achievements');
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch (e) {}
-    }
-    return [];
-  });
+  // D1 v1: no guest mode — claimed achievements for guests are kept in
+  // memory only and never persisted.
+  const [guestClaimedAchievements, setGuestClaimedAchievements] = useState<string[]>([]);
   const [sessionClaimedIds, setSessionClaimedIds] = useState<string[]>([]);
 
   // Dynamically compute tasks & quests from user profile stats
@@ -888,14 +864,12 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
           level: claimedTargetLevel 
         } : null);
       } catch (e) {
-        console.error("Failed to update level up reward in Firestore:", e);
+        console.error("Failed to update level up reward in D1:", e);
       }
     } else {
       const currentCoins = guestCoins;
       const updatedCoins = currentCoins + bonusCoinsToAdd;
       setGuestCoins(updatedCoins);
-      safeStorage.setItem('ludo_guest_coins', updatedCoins.toString());
-      safeStorage.setItem('ludo_guest_claimed_level', claimedTargetLevel.toString());
       setUserProfile((prev: any) => prev ? {
         ...prev,
         coins: updatedCoins,
@@ -913,8 +887,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       let lastClaimedLevel = userProfile.lastClaimedLevel;
       if (lastClaimedLevel === undefined || lastClaimedLevel === null) {
         if (isGuest) {
-          const saved = safeStorage.getItem('ludo_guest_claimed_level');
-          lastClaimedLevel = saved ? parseInt(saved) : 1;
+          lastClaimedLevel = 1;
         } else {
           lastClaimedLevel = (userProfile.level && userProfile.level < 1000) ? userProfile.level : currentLevel;
         }
@@ -966,7 +939,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
     setCelebrationReward({ coins: item.coins, badge: "🪙 NJ Money Reward", name: item.name });
 
-    const targetUid = userProfile?.uid || safeStorage.getItem('ludo_custom_auth_uid') || currentUser?.uid;
+    const targetUid = userProfile?.uid || currentUser?.uid;
     if (!isGuest && targetUid) {
       const currentCoins = (userProfile?.coins !== undefined) ? userProfile.coins : 500;
       const claimed = userProfile?.unlockedAchievements ?? [];
@@ -985,16 +958,14 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
           unlockedAchievements: updatedClaimed 
         });
       } catch (e) {
-        console.error("Failed to update Firestore profile reward:", e);
+        console.error("Failed to update D1 profile reward:", e);
       }
     } else {
       const nextGuestCoins = guestCoins + item.coins;
       setGuestCoins(nextGuestCoins);
-      safeStorage.setItem('ludo_guest_coins', nextGuestCoins.toString());
 
       const updatedClaimed = guestClaimedAchievements.includes(id) ? guestClaimedAchievements : [...guestClaimedAchievements, id];
       setGuestClaimedAchievements(updatedClaimed);
-      safeStorage.setItem('ludo_guest_claimed_achievements', JSON.stringify(updatedClaimed));
     }
   };
 
@@ -1021,7 +992,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       name: `All Completed (${completedUnclaimed.length} tasks)` 
     });
 
-    const targetUid = userProfile?.uid || safeStorage.getItem('ludo_custom_auth_uid') || currentUser?.uid;
+    const targetUid = userProfile?.uid || currentUser?.uid;
     if (!isGuest && targetUid) {
       const currentCoins = (userProfile?.coins !== undefined) ? userProfile.coins : 500;
       const claimed = userProfile?.unlockedAchievements ?? [];
@@ -1043,19 +1014,17 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
           unlockedAchievements: updatedClaimed 
         });
       } catch (e) {
-        console.error("Failed to update Firestore profile reward:", e);
+        console.error("Failed to update D1 profile reward:", e);
       }
     } else {
       const nextGuestCoins = guestCoins + totalCoins;
       setGuestCoins(nextGuestCoins);
-      safeStorage.setItem('ludo_guest_coins', nextGuestCoins.toString());
 
       const updatedClaimed = [...guestClaimedAchievements];
       idsToClaim.forEach(id => {
         if (!updatedClaimed.includes(id)) updatedClaimed.push(id);
       });
       setGuestClaimedAchievements(updatedClaimed);
-      safeStorage.setItem('ludo_guest_claimed_achievements', JSON.stringify(updatedClaimed));
     }
   };
 
@@ -1109,7 +1078,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     // Auth form states
   const [authError, setAuthError] = useState<string | null>(null);
   const [authLoading, setAuthLoading] = useState(false);
-  const [authEmail, setAuthEmail] = useState('');
+  const [authPasswordConfirm, setAuthPasswordConfirm] = useState('');
   const [authPassword, setAuthPassword] = useState('');
   const [showAuthPassword, setShowAuthPassword] = useState(false);
   const [isRegistering, setIsRegistering] = useState(false);
@@ -1125,6 +1094,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
   const [editCountryFlag, setEditCountryFlag] = useState('');
   const [editPhotoURL, setEditPhotoURL] = useState('');
   const [editPasswordInput, setEditPasswordInput] = useState('');
+  const [editCurrentPasswordInput, setEditCurrentPasswordInput] = useState('');
   const [showEditPasswordInput, setShowEditPasswordInput] = useState(false);
   const [editProfileError, setEditProfileError] = useState<string | null>(null);
   const [editProfileSuccess, setEditProfileSuccess] = useState<string | null>(null);
@@ -1154,8 +1124,6 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
   // Admin Edit User state
   const [editingUserRecord, setEditingUserRecord] = useState<AdminUserRecord | null>(null);
   const [adminEditName, setAdminEditName] = useState('');
-  const [adminEditEmail, setAdminEditEmail] = useState('');
-  const [adminEditPassword, setAdminEditPassword] = useState('');
   const [adminEditCoins, setAdminEditCoins] = useState<number>(500);
   const [adminEditWins, setAdminEditWins] = useState<number>(0);
   const [adminEditLosses, setAdminEditLosses] = useState<number>(0);
@@ -1223,68 +1191,9 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     // Disabled as per user request to only close via the Close button
   }, [showNotificationsDropdown]);
 
-  // Subscribe to real-time notification updates
+  // D1 v1: notifications are not available (no Worker endpoint yet).
   useEffect(() => {
-    const customUid = safeStorage.getItem('ludo_custom_auth_uid');
-    const targetUid = userProfile?.uid || (currentUser && !currentUser.isAnonymous ? currentUser.uid : null) || customUid;
-
-    if (!targetUid) {
-      setNotifications([]);
-      return;
-    }
-
-    const unsub = subscribeNotifications(
-      targetUid,
-      (list) => {
-        const pendingItems = list.filter(item => item.status === 'pending');
-        
-        if (!isFirstNotifLoadRef.current) {
-          // Play sound & trigger Android / native notification if a new pending invite arrived
-          pendingItems.forEach(item => {
-            if (!knownNotifIdsRef.current.has(item.id)) {
-              playNotificationSound();
-              let notifTitle = 'NJ Play Alert 🎲';
-              let notifBody = `${item.fromUsername} sent you a message`;
-              if (item.type === 'invite') {
-                notifTitle = 'Game Invite 🎲';
-                notifBody = `${item.fromUsername} invited you to game room ${item.roomId}`;
-              } else if (item.type === 'gift') {
-                notifTitle = 'Gift Received 🎁';
-                notifBody = `${item.fromUsername} sent you ${item.amount ? item.amount.toLocaleString() : ''} coins!`;
-              } else if (item.type === 'friend_request') {
-                notifTitle = 'Friend Request 👥';
-                notifBody = `${item.fromUsername} sent you a friend request.`;
-              }
-              
-              // Trigger system notification
-              import('../../../services/push').then(({ sendNativeNotification }) => {
-                sendNativeNotification(notifTitle, notifBody, {
-                  roomId: item.roomId,
-                  type: item.type
-                });
-              }).catch(console.warn);
-            }
-          });
-        } else {
-          isFirstNotifLoadRef.current = false;
-        }
-
-        // Keep track of current notification IDs
-        const currentIds = new Set<string>();
-        list.forEach(item => currentIds.add(item.id));
-        knownNotifIdsRef.current = currentIds;
-
-        setNotifications(list);
-      },
-      (err) => {
-        console.error("Error loading updates for game notifications:", err);
-      }
-    );
-
-    return () => {
-      unsub();
-      isFirstNotifLoadRef.current = true;
-    };
+    setNotifications([]);
   }, [currentUser, userProfile?.uid]);
 
   const handleToggleNotifications = async () => {
@@ -1293,7 +1202,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     const targetState = !showNotificationsDropdown;
     setShowNotificationsDropdown(targetState);
     if (targetState) {
-      const customUid = safeStorage.getItem('ludo_custom_auth_uid');
+      const customUid = (userProfile?.uid || currentUser?.uid || '');
       const targetUid = userProfile?.uid || (currentUser && !currentUser.isAnonymous ? currentUser.uid : null) || customUid;
       if (targetUid) {
         const unreadIds = notifications.filter(n => !n.isRead).map(n => n.id);
@@ -1310,7 +1219,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
   const handleAcceptInvite = async (notif: GameInviteNotification) => {
     try {
-      const customUid = safeStorage.getItem('ludo_custom_auth_uid');
+      const customUid = (userProfile?.uid || currentUser?.uid || '');
       const targetUid = userProfile?.uid || (currentUser && !currentUser.isAnonymous ? currentUser.uid : null) || customUid;
       if (!targetUid) return;
 
@@ -1361,16 +1270,14 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       setLocalError(null);
       setCheckingRoom(true);
 
-      const roomRef = doc(db, 'rooms', cleanCode);
-      const docSnap = await getDoc(roomRef);
-
-      if (!docSnap.exists()) {
+      const fetched = await fetchRoom(cleanCode).catch(() => null);
+      if (!fetched?.room?.state) {
         setLocalError('Room does not exist.');
         setCheckingRoom(false);
         return;
       }
 
-      const state = docSnap.data() as any;
+      const state = fetched.room.state as any;
       if (state.status !== 'waiting') {
         setLocalError('Game has already started.');
         setCheckingRoom(false);
@@ -1442,8 +1349,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
   const handleRejectInvite = async (notif: GameInviteNotification) => {
     try {
-      const customUid = safeStorage.getItem('ludo_custom_auth_uid');
-      const targetUid = (currentUser && !currentUser.isAnonymous) ? currentUser.uid : customUid;
+      const targetUid = userProfile?.uid || currentUser?.uid;
       if (!targetUid) return;
 
       await updateNotificationStatus(targetUid, notif.id, 'rejected');
@@ -1455,8 +1361,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
   const handleDeleteSingleNotification = async (notifId: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     try {
-      const customUid = safeStorage.getItem('ludo_custom_auth_uid');
-      const targetUid = (currentUser && !currentUser.isAnonymous) ? currentUser.uid : customUid;
+      const targetUid = userProfile?.uid || currentUser?.uid;
       if (!targetUid) return;
       await removeNotification(targetUid, notifId);
     } catch (err) {
@@ -1466,8 +1371,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
   const handleClearAllNotifications = async () => {
     try {
-      const customUid = safeStorage.getItem('ludo_custom_auth_uid');
-      const targetUid = (currentUser && !currentUser.isAnonymous) ? currentUser.uid : customUid;
+      const targetUid = userProfile?.uid || currentUser?.uid;
       if (!targetUid) return;
       await clearAllNotifications(targetUid);
     } catch (err) {
@@ -1475,140 +1379,43 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     }
   };
 
-  // Presence notification: notify friends once when user comes online
-  const hasNotifiedOnlineRef = useRef(false);
-  useEffect(() => {
-    if (userProfile && userProfile.uid && userProfile.username && !hasNotifiedOnlineRef.current && !sessionStorage.getItem(`notified_online_${userProfile.uid}`)) {
-      hasNotifiedOnlineRef.current = true;
-      sessionStorage.setItem(`notified_online_${userProfile.uid}`, 'true');
-      notifyFriendsOnline(userProfile.uid, userProfile.username).catch(err => {
-        console.warn("Error notifying friends online:", err);
-      });
-    }
-  }, [userProfile]);
-
   const error = getFriendlyErrorMessage(parentError || localError);
 
-  // Subscribe and listen to Authentication details
+  // Session check on boot (D1 v1: GET /api/auth/me via the HttpOnly cookie).
+  // Logged-out users see the login screen; never auto-enter as Guest.
   useEffect(() => {
-    let profileUnsub: (() => void) | null = null;
-    const unsubscribe = auth.onAuthStateChanged(async (user) => {
-      setCurrentUser(user);
-      
-      const isExplicitLogout = safeStorage.getItem('ludo_explicit_logout') === 'true';
-      const customUid = isExplicitLogout ? null : safeStorage.getItem('ludo_custom_auth_uid');
-      const targetUid = customUid || (user && !user.isAnonymous && !isExplicitLogout ? user.uid : null);
-      if (user && !user.isAnonymous && !customUid && !isExplicitLogout) {
-        safeStorage.setItem('ludo_custom_auth_uid', user.uid);
-        if (user.email) safeStorage.setItem('ludo_custom_auth_email', user.email.toLowerCase());
-      }
-      
-      if (profileUnsub) {
-         profileUnsub();
-         profileUnsub = null;
-      }
-      
-      if (!targetUid || isExplicitLogout) {
-        setUserProfile(null);
-        setUserName('');
-        setIsAuthInitialized(true);
-        return;
-      }
-        // Setup real-time listener for current user profile changes
-        profileUnsub = onSnapshot(doc(db, 'users', targetUid), async (snap) => {
-           if (snap.exists()) {
-             const data = snap.data();
-             if (data.forceLogoutToken) {
-                // If force logged out by admin
-                await clearForceLogoutToken(targetUid);
-                await logoutUser();
-                setUserProfile(null);
-                setCurrentUser(null);
-                setUserName('');
-                setIsAdminMode(false);
-             } else {
-                const d = snap.data();
-                const coins = d.coins ?? 500;
-                const countryFlag = d.countryFlag || '';
-                const countryName = d.countryName || '';
-                const updatedProfile = {
-                  ...d,
-                  uid: snap.id,
-                  coins,
-                  countryFlag,
-                  countryName
-                };
-                try {
-                  safeStorage.setItem('profile_cache_' + targetUid, JSON.stringify(updatedProfile));
-                  safeStorage.setItem('profile_cache_last_logged_in', JSON.stringify(updatedProfile));
-                } catch (e) {}
-                setUserProfile(updatedProfile as any);
-                if ((updatedProfile as any).username) {
-                  setUserName((updatedProfile as any).username);
-                }
-             }
-           } else {
-             // Profile doc missing or database re-created; restore/create profile for targetUid
-             getUserProfile(targetUid).then(p => {
-               if (p) {
-                 setUserProfile(p);
-                 setUserName(p.username);
-                 try {
-                   safeStorage.setItem('profile_cache_' + targetUid, JSON.stringify(p));
-                   safeStorage.setItem('profile_cache_last_logged_in', JSON.stringify(p));
-                 } catch (e) {}
-               }
-             }).catch(err => {
-               console.warn("Error auto-creating profile doc:", err);
-             });
-           }
-        }, (error) => {
-          console.warn("User profile snapshot error:", error);
-        });
-        
-        setFriendsLoading(true);
-        try {
-          const profile = await getUserProfile(targetUid);
-          if (profile) {
-            setUserProfile(prev => {
-              if (prev && prev.coins !== undefined) {
-                // Keep the real-time snapshot value, do not let async getDoc or fallback overwrite it!
-                return prev;
-              }
-              return profile;
-            });
-            setUserName(prev => prev || profile.username);
-          } else {
-            // Already handled above in snapshot, but keep for safety
-            if (customUid === targetUid) {
-               safeStorage.removeItem('ludo_custom_auth_uid');
-               safeStorage.removeItem('ludo_custom_auth_username');
-               safeStorage.removeItem('ludo_custom_auth_email');
-            }
-            setUserProfile(null);
-            setFriends([]);
-            setUserName('');
-            setIsAdminMode(false);
-          }
-          const list = await getFriendsList(targetUid);
-          setFriends(list);
-          
-          // Check admin status
-          const customEmail = safeStorage.getItem('ludo_custom_auth_email') || user?.email;
-          if (customEmail?.toLowerCase() === 'anpv100@gmail.com') {
-            loadAdminUsers();
-          }
-        } catch (err) {
-          console.error("Auth reload profile error:", err);
-        } finally {
-          setFriendsLoading(false);
+    let cancelled = false;
+    getSessionUser()
+      .then((me) => {
+        if (cancelled) return;
+        if (me) {
+          setCurrentUser({ uid: me.uid, username: me.username, isAnonymous: false });
+          setUserProfile({
+            uid: me.uid,
+            username: me.username,
+            coins: me.coins,
+            exp: me.exp ?? 0,
+            level: me.level ?? 1,
+            gamesPlayed: me.gamesPlayed ?? 0,
+            wins: me.wins ?? 0,
+            losses: me.losses ?? 0,
+          } as UserProfile);
+          setUserName(me.username);
+        } else {
+          setCurrentUser(null);
+          setUserProfile(null);
+          setUserName('');
         }
-      setIsAuthInitialized(true);
-    });
-
+        setIsAuthInitialized(true);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setCurrentUser(null);
+        setUserProfile(null);
+        setIsAuthInitialized(true);
+      });
     return () => {
-      unsubscribe();
-      if (profileUnsub) profileUnsub();
+      cancelled = true;
     };
   }, []);
 
@@ -1652,14 +1459,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     setAdminActionError(null);
     setAdminActionSuccess(null);
     try {
-      const roomsCol = collection(db, 'rooms');
-      const querySnapshot = await getDocs(roomsCol);
-      let count = 0;
-      for (const d of querySnapshot.docs) {
-        await deleteDoc(doc(db, 'rooms', d.id));
-        count++;
-      }
-      setAdminActionSuccess(`Successfully cleared all ${count} old game rooms from Firestore!`);
+      // D1 v1: no admin room-management endpoint.
+      setAdminActionError("Deleting all rooms is not available in v1.");
     } catch (err: any) {
       console.error(err);
       setAdminActionError("Failed to delete game rooms: " + (err.message || String(err)));
@@ -1670,38 +1471,47 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
   
 
-    const handleEmailAuth = async (e: React.FormEvent) => {
+    // D1 v1: username (ID) + password auth. No email, no Google/Apple,
+    // no guest. passwordConfirm is checked client-side only, never sent.
+    const handleUsernameAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
     setAuthLoading(true);
 
     try {
-      let uid: string | undefined;
       if (isRegistering) {
         if (!userName.trim()) {
           setAuthError('Username is required for registration.');
           setAuthLoading(false);
           return;
         }
-        uid = await registerWithEmail(authEmail, authPassword, userName.trim());
-      } else {
-        uid = await loginWithEmail(authEmail, authPassword);
-      }
-
-      if (uid) {
-        safeStorage.removeItem('ludo_explicit_logout');
-        safeStorage.setItem('ludo_custom_auth_uid', uid);
-        const profile = await getUserProfile(uid);
+        if (authPassword !== authPasswordConfirm) {
+          setAuthError('Passwords do not match.');
+          setAuthLoading(false);
+          return;
+        }
+        const res = await register(userName.trim(), authPassword);
+        const profile = await getUserProfile(res.uid);
         if (profile) {
           setUserProfile(profile);
           setUserName(profile.username);
         }
+        setCurrentUser({ uid: res.uid, username: res.username, isAnonymous: false });
+      } else {
+        const res = await login(userName.trim(), authPassword);
+        const profile = await getUserProfile(res.uid);
+        if (profile) {
+          setUserProfile(profile);
+          setUserName(profile.username);
+        }
+        setCurrentUser({ uid: res.uid, username: res.username, isAnonymous: false });
       }
       setCurrentTab('table');
-      setAuthEmail('');
+      setUserName('');
       setAuthPassword('');
+      setAuthPasswordConfirm('');
     } catch (err: any) {
-      console.error('Email Auth Error:', err);
+      console.error('Auth Error:', err);
       setAuthError(getFriendlyErrorMessage(err));
     } finally {
       setAuthLoading(false);
@@ -1714,10 +1524,6 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
   const confirmLogout = async () => {
     try {
-      safeStorage.setItem('ludo_explicit_logout', 'true');
-      safeStorage.removeItem('ludo_custom_auth_uid');
-      safeStorage.removeItem('ludo_custom_auth_username');
-      safeStorage.removeItem('ludo_custom_auth_email');
       setUserProfile(null);
       setCurrentUser(null);
       setUserName('');
@@ -1741,7 +1547,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
   const handleUpdateProfileSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const activeUid = (currentUser && !currentUser.isAnonymous) ? currentUser.uid : safeStorage.getItem('ludo_custom_auth_uid');
+    const activeUid = userProfile?.uid || currentUser?.uid;
     if (!activeUid) return;
     const cleanName = (editUsernameInput || '').trim().toLowerCase();
     if (cleanName.length < 2 || cleanName.length > 15) {
@@ -1756,21 +1562,31 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     setEditProfileLoading(true);
     setEditProfileError(null);
     setEditProfileSuccess(null);
+    let passwordChanged = false;
     try {
-      const available = await isUsernameAvailable(cleanName, activeUid);
+      const available = await isUsernameAvailable(cleanName);
       if (!available) {
         setEditProfileError('Warning: This username already exists.');
         setEditProfileLoading(false);
         return;
       }
 
+      // Password change is supported in v1 (POST /api/auth/password).
+      // The profile fields below it are not — updateUserSettings throws in v1.
       if (editPasswordInput.trim()) {
-        if (editPasswordInput.trim().length < 4) {
-          setEditProfileError('Password must be at least 4 characters long.');
+        if (editPasswordInput.trim().length < 8) {
+          setEditProfileError('New password must be at least 8 characters long.');
           setEditProfileLoading(false);
           return;
         }
-        await updateUserPassword(activeUid, editPasswordInput.trim());
+        if (!editCurrentPasswordInput.trim()) {
+          setEditProfileError('Enter your current password to change it.');
+          setEditProfileLoading(false);
+          return;
+        }
+        await updateUserPassword(editCurrentPasswordInput.trim(), editPasswordInput.trim());
+        passwordChanged = true;
+        setEditCurrentPasswordInput('');
       }
 
       await updateUserSettings(activeUid, {
@@ -1781,7 +1597,6 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         countryFlag: editCountryFlag,
         photoURL: editPhotoURL
       });
-      safeStorage.setItem('ludo_custom_auth_username', cleanName);
       setEditPasswordInput('');
       setEditProfileSuccess('Profile successfully updated!');
       setUserName(cleanName);
@@ -1792,7 +1607,12 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       }, 1200);
     } catch (err: any) {
       console.error(err);
-      setEditProfileError(err?.message || 'Error updating profile.');
+      if (passwordChanged) {
+        setEditProfileSuccess('Password changed. Profile details cannot be saved in v1 yet.');
+        setEditPasswordInput('');
+      } else {
+        setEditProfileError(err?.message || 'Error updating profile.');
+      }
     } finally {
       setEditProfileLoading(false);
     }
@@ -1826,14 +1646,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         if (isAlreadyFriend) {
           setFriendSuccess(`You are already friends with ${dbUser.username}!`);
         } else {
-          // Check if there is already a sent request
-          const reqDocRef = doc(db, 'users', dbUser.uid, 'notifications', `${userProfile.uid}_friend_request_${dbUser.uid}`);
-          const reqDocSnap = await getDoc(reqDocRef);
-          if (reqDocSnap.exists()) {
-            setSentRequestStatus(reqDocSnap.data().status || 'pending');
-          } else {
-            setSentRequestStatus(null);
-          }
+          // D1 v1: no endpoint to check for an already-sent request.
+          setSentRequestStatus(null);
           setSearchedUserResult(dbUser);
         }
       } else {
@@ -1847,7 +1661,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
   };
 
   const handleSendFriendRequest = async (targetUser: UserProfile) => {
-    const myUid = userProfile?.uid || safeStorage.getItem('ludo_custom_auth_uid') || currentUser?.uid;
+    const myUid = userProfile?.uid || currentUser?.uid;
     if (!myUid || !userProfile) {
       setFriendError('Please log in to send friend requests.');
       return;
@@ -1868,7 +1682,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
   };
 
   const handleCancelFriendRequest = async (targetUser: UserProfile) => {
-    const myUid = userProfile?.uid || safeStorage.getItem('ludo_custom_auth_uid') || currentUser?.uid;
+    const myUid = userProfile?.uid || currentUser?.uid;
     if (!myUid || !userProfile) return;
     setFriendsLoading(true);
     setFriendError(null);
@@ -1892,7 +1706,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
   };
 
   const confirmRemoveFriend = async () => {
-    const myUid = userProfile?.uid || safeStorage.getItem('ludo_custom_auth_uid') || currentUser?.uid;
+    const myUid = userProfile?.uid || currentUser?.uid;
     if (!myUid || !friendToDelete) return;
     setFriendsLoading(true);
     setFriendError(null);
@@ -1913,8 +1727,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
   };
 
   const handleRefreshFriends = async () => {
-    const customUid = safeStorage.getItem('ludo_custom_auth_uid');
-    const targetUid = (currentUser && !currentUser.isAnonymous) ? currentUser.uid : customUid;
+    const targetUid = userProfile?.uid || currentUser?.uid;
     if (!targetUid) return;
 
     setFriendsLoading(true);
@@ -1938,8 +1751,6 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
   const handleAdminEditClick = (record: AdminUserRecord) => {
     setEditingUserRecord(record);
     setAdminEditName(record.username);
-    setAdminEditEmail(record.email);
-    setAdminEditPassword(record.savedPassword || '');
     setAdminEditCoins(record.coins ?? 500);
     setAdminEditWins(record.wins ?? 0);
     setAdminEditLosses(record.losses ?? Math.max(0, (record.gamesPlayed || 0) - (record.wins || 0)));
@@ -1955,23 +1766,20 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     setAdminActionSuccess(null);
 
     try {
-      const isAvail = await isUsernameAvailable(adminEditName, editingUserRecord.uid);
+      const isAvail = await isUsernameAvailable(adminEditName);
       if (!isAvail) {
         setAdminActionError('Warning: This username is already taken.');
         setAdminUpdateLoading(false);
         return;
       }
 
-      await adminUpdateUser(
-        editingUserRecord.uid, 
-        adminEditName, 
-        adminEditEmail, 
-        adminEditPassword,
-        adminEditCoins,
-        adminEditWins,
-        adminEditLosses,
-        adminEditExp
-      );
+      await adminUpdateUser(editingUserRecord.uid, {
+        username: adminEditName,
+        coins: adminEditCoins,
+        wins: adminEditWins,
+        losses: adminEditLosses,
+        exp: adminEditExp,
+      });
 
       setAdminActionSuccess(`Updated ${adminEditName} successfully!`);
       setEditingUserRecord(null);
@@ -2040,7 +1848,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
   };
 
   const copyCredsToClipboard = (record: AdminUserRecord) => {
-    const credTxt = `User: ${record.username}\nEmail: ${record.email}\nPass: ${record.savedPassword || 'N/A'}`;
+    const credTxt = `User: ${record.username}`;
     navigator.clipboard.writeText(credTxt);
     setCopiedUid(record.uid);
     setTimeout(() => setCopiedUid(null), 1500);
@@ -2068,16 +1876,14 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     const upperRoomCode = (roomCode || '').trim().toUpperCase();
 
     try {
-      const roomRef = doc(db, 'rooms', upperRoomCode);
-      const docSnap = await getDoc(roomRef);
-
-      if (!docSnap.exists()) {
+      const fetched = await fetchRoom(upperRoomCode).catch(() => null);
+      if (!fetched?.room?.state) {
         setLocalError('Room does not exist.');
         setCheckingRoom(false);
         return;
       }
 
-      const state = docSnap.data() as any;
+      const state = fetched.room.state as any;
       if (state.status !== 'waiting') {
         setLocalError('Game has already started.');
         setCheckingRoom(false);
@@ -2086,7 +1892,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
       // Check if player is already registered as a color in this room
       let existingCol: Color | null = null;
-      const targetUserId = safeStorage.getItem('ludo_custom_auth_uid') || (currentUser ? currentUser.uid : '');
+      const targetUserId = userProfile?.uid || currentUser?.uid || '';
       if (state.players) {
         Object.keys(state.players).forEach((key) => {
           const p = state.players[key as Color];
@@ -2218,7 +2024,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
   };
 
   const handlePurchaseItem = async (skinKey: string, price: number, type: 'dice' | 'coin' | 'board' | 'boarder' | 'theme') => {
-    const activeUid = userProfile?.uid || safeStorage.getItem('ludo_custom_auth_uid') || (currentUser && !currentUser.isAnonymous ? currentUser.uid : null);
+    const activeUid = userProfile?.uid || (userProfile?.uid || currentUser?.uid || '') || (currentUser && !currentUser.isAnonymous ? currentUser.uid : null);
     const isLoggedUser = Boolean(activeUid && !isGuest);
 
     const currentCoins = isLoggedUser && userProfile 
@@ -2284,18 +2090,17 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
         await updateUserSettings(activeUid, payload);
       } catch (err) {
-        console.error("Deducting coins failed in Firestore:", err);
+        console.error("Deducting coins failed in D1:", err);
       }
     } else {
       setGuestCoins(nextCoins);
-      safeStorage.setItem('ludo_guest_coins', nextCoins.toString());
     }
     
     playMessageChime();
   };
 
   const handleEquipItem = async (skinKey: string, type: 'dice' | 'coin' | 'board' | 'boarder' | 'theme') => {
-    const activeUid = userProfile?.uid || safeStorage.getItem('ludo_custom_auth_uid') || (currentUser && !currentUser.isAnonymous ? currentUser.uid : null);
+    const activeUid = userProfile?.uid || (userProfile?.uid || currentUser?.uid || '') || (currentUser && !currentUser.isAnonymous ? currentUser.uid : null);
     const isLoggedUser = Boolean(activeUid && !isGuest);
 
     if (type === 'dice') {
@@ -2307,7 +2112,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
           await updateUserSettings(activeUid, { diceSkin: skinKey });
           setUserProfile(prev => prev ? { ...prev, diceSkin: skinKey } : null);
         } catch (err) {
-          console.error("Failed to sync dice skin to Firestore:", err);
+          console.error("Failed to sync dice skin to D1:", err);
         }
       }
     } else if (type === 'coin') {
@@ -2319,7 +2124,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
           await updateUserSettings(activeUid, { coinSkin: skinKey });
           setUserProfile(prev => prev ? { ...prev, coinSkin: skinKey } : null);
         } catch (err) {
-          console.error("Failed to sync coin skin to Firestore:", err);
+          console.error("Failed to sync coin skin to D1:", err);
         }
       }
     } else if (type === 'board') {
@@ -2331,7 +2136,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
           await updateUserSettings(activeUid, { boardSkin: skinKey });
           setUserProfile(prev => prev ? { ...prev, boardSkin: skinKey } : null);
         } catch (err) {
-          console.error("Failed to sync board theme to Firestore:", err);
+          console.error("Failed to sync board theme to D1:", err);
         }
       }
     } else if (type === 'boarder') {
@@ -2343,7 +2148,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
           await updateUserSettings(activeUid, { borderSkin: skinKey });
           setUserProfile(prev => prev ? { ...prev, borderSkin: skinKey } : null);
         } catch (err) {
-          console.error("Failed to sync border skin to Firestore:", err);
+          console.error("Failed to sync border skin to D1:", err);
         }
       }
     } else if (type === 'theme') {
@@ -2355,7 +2160,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
           await updateUserSettings(activeUid, { themeTemplate: skinKey });
           setUserProfile(prev => prev ? { ...prev, themeTemplate: skinKey } : null);
         } catch (err) {
-          console.error("Failed to sync theme template to Firestore:", err);
+          console.error("Failed to sync theme template to D1:", err);
         }
       }
     }
@@ -2401,7 +2206,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
           themeTemplate: 'default'
         } : null);
       } catch (err) {
-        console.error("Failed to reset skins to Firestore:", err);
+        console.error("Failed to reset skins to D1:", err);
       }
     }
     playMessageChime();
@@ -3803,32 +3608,37 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   </button>
                 </div>
 
-                <form onSubmit={handleEmailAuth} className="flex flex-col gap-3">
+                <form onSubmit={handleUsernameAuth} className="flex flex-col gap-3">
                   {authError && (
                     <div className="p-2.5 text-xs bg-red-950/40 border border-red-900 text-red-400 rounded-xl text-center font-bold">
                       {authError}
                     </div>
                   )}
 
+                  <input
+                    type="text"
+                    placeholder="Username (ID)"
+                    value={userName}
+                    onChange={(e) => setUserName(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '').substring(0, 15))}
+                    className="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-800 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition font-medium"
+                    autoComplete="username"
+                    required
+                  />
+                  {isRegistering && (
+                    <p className="text-[10px] text-slate-500 -mt-1 px-1">2–15 characters: lowercase letters, numbers and _ only. No email needed.</p>
+                  )}
+
                   {isRegistering && (
                     <input
-                      type="text"
-                      placeholder="Username"
-                      value={userName}
-                      onChange={(e) => setUserName(e.target.value.substring(0, 15))}
+                      type={showAuthPassword ? "text" : "password"}
+                      placeholder="Confirm Password"
+                      value={authPasswordConfirm}
+                      onChange={(e) => setAuthPasswordConfirm(e.target.value)}
                       className="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-800 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition font-medium"
+                      autoComplete="new-password"
                       required
                     />
                   )}
-
-                  <input
-                    type="email"
-                    placeholder="Email Address"
-                    value={authEmail}
-                    onChange={(e) => setAuthEmail(e.target.value)}
-                    className="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-800 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition font-medium"
-                    required
-                  />
 
                   <div className="relative">
                     <input
@@ -3836,6 +3646,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                       placeholder="Password"
                       value={authPassword}
                       onChange={(e) => setAuthPassword(e.target.value)}
+                      minLength={8}
+                      autoComplete={isRegistering ? "new-password" : "current-password"}
                       className="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-800 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition font-medium"
                       required
                     />
@@ -4198,6 +4010,18 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                         </div>
 
                         <div>
+                          <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1.5">Current Password</label>
+                          <input
+                            type="password"
+                            value={editCurrentPasswordInput}
+                            onChange={(e) => setEditCurrentPasswordInput(e.target.value)}
+                            className="w-full px-4 py-2.5 bg-slate-900 border border-slate-800 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 font-mono"
+                            placeholder="Required to change your password"
+                            autoComplete="current-password"
+                          />
+                        </div>
+
+                        <div>
                           <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1.5 flex items-center justify-between">
                             <span>Change / Set Account Password</span>
                           </label>
@@ -4208,7 +4032,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                               onChange={(e) => setEditPasswordInput(e.target.value)}
                               className="w-full px-4 py-2.5 bg-slate-900 border border-slate-800 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 font-mono"
                               placeholder="Leave blank to keep current password"
-                              minLength={4}
+                              minLength={8}
                             />
                             <button
                               type="button"
@@ -5873,7 +5697,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
               {/* Friend Request Section */}
               {(() => {
-                const myUid = userProfile?.uid || safeStorage.getItem('ludo_custom_auth_uid') || currentUser?.uid;
+                const myUid = userProfile?.uid || currentUser?.uid;
                 if (!isGuest && myUid && myUid !== selectedFriendProfile.uid) {
                   return (
                     <div className="pb-4 border-b border-slate-800 pt-4">
@@ -6168,7 +5992,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         deferredPrompt={deferredPrompt}
       />
 
-      {/* FULL ADMIN CONSOLE MODAL (ONLY ACCESSIBLE BY anpv100@gmail.com) */}
+      {/* ADMIN CONSOLE MODAL (not available in D1 v1) */}
       <AnimatePresence>
         {isAdmin && showAdminModal && (
           <motion.div
@@ -6182,7 +6006,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                 <div className="flex items-center gap-2">
                   <Shield className="w-5 h-5 text-rose-400" />
                   <span className="text-sm sm:text-base font-black text-white uppercase tracking-wider">
-                    NJ Player Admin Console (anpv100@gmail.com)
+                    NJ Player Admin Console
                   </span>
                 </div>
                 <button

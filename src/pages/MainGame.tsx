@@ -31,27 +31,18 @@ import {
   makeCheckersMove,
   SNAKES_LADDERS,
   autoPassTurnNonDice,
+  getReversiLegalMoves,
 } from "../services/network";
 import { getChessValidMoves, checkConnect4Win, getChessTurnColor, makeChessMoveFromIndices, isChessGameOver, getChessWinner, getRandomChessMove, getChessEndReason, getChessBoardFromFen } from "../games/Chess/ChessLogic";
 import { getCheckersValidMoves, getRandomCheckersMove } from "../games/Checkers/CheckersLogic";
 import { isSafeCell, playerPaths, getTokenCoordinate } from "../games/Ludo/LudoLogic";
 import {
-  ensureSignedIn,
-  auth,
   getFriendsList,
   sendGameInvite,
-  subscribeNotifications,
-  removeNotification,
   GameInviteNotification,
-  db,
-  getFriendlyErrorMessage,
-  getPlayerBadge,
   getActivePlayerBadge,
-  getUserProfile,
   getPlayerLevel,
-  getVictoryChaseRewards,
-} from "../services/firebase";
-import { doc, getDoc, deleteDoc, updateDoc } from "../services/localClient";
+} from "../services/d1Client";
 
 import React, { Suspense } from 'react';
 const Lobbies = React.lazy(() => import("../components/common/Views/Lobbies").then(m => ({ default: m.Lobbies })));
@@ -67,7 +58,7 @@ import { LoadingScreen } from "../components/common/Layout/LoadingScreen";
 import { safeStorage } from "../services/storage";
 
 
-import { adminGetGlobalSettings, adminUpdateGlobalSettings, logoutUser } from "../services/firebase";
+import { adminUpdateGlobalSettings, logoutUser } from "../services/d1Client";
 
 import { Dice } from "../components/common/Core/Dice";
 import { NjMoneyIcon } from "../components/common/Core/NjMoneyIcon";
@@ -102,6 +93,7 @@ import {
   playHeartbeatSound,
   playTimingSound,
   preloadAllSounds,
+  playMenuClickSound,
 } from "../services/audio";
 import {
   Users,
@@ -207,7 +199,7 @@ export default function MainGame() {
     const ping = async () => {
       try {
         const start = Date.now();
-        await fetch('/api/health', { method: 'HEAD', cache: 'no-store' });
+        await fetch('/api/auth/me', { method: 'HEAD', cache: 'no-store' }); // D1 v1: ping the Worker, not the deleted local server.
         const end = Date.now();
         if (isMounted) {
           setPingMs(Math.max(1, end - start));
@@ -601,8 +593,6 @@ export default function MainGame() {
 
   const {
     lastAttemptedUpdatedAtRef,
-    authEmail,
-    setAuthEmail,
     isAdmin,
     userId,
     setUserId,
@@ -719,6 +709,7 @@ export default function MainGame() {
     handleXoxMove,
     handleConnect4Move,
     handleReversiMove,
+    handleReversiPass,
     handleGomokuMove,
     handleMemoryMove,
     handleDotsMove,
@@ -837,10 +828,6 @@ export default function MainGame() {
               onLogout={async () => {
                 setShowSettings(false);
                 try {
-                  safeStorage.setItem('ludo_explicit_logout', 'true');
-                  safeStorage.removeItem('ludo_custom_auth_uid');
-                  safeStorage.removeItem('ludo_custom_auth_username');
-                  safeStorage.removeItem('ludo_custom_auth_email');
                   await logoutUser();
                   window.location.reload();
                 } catch (err) {
@@ -1870,6 +1857,19 @@ export default function MainGame() {
                               </div>
                             )}
 
+                            {gameState.gameType === 'reversi' && gameState.status === 'playing' && myColor && (isMyTurn || gameState.isOffline) && getReversiLegalMoves(gameState.reversiBoard || Array(64).fill(null), myColor).length === 0 && (
+                              <div className="flex flex-col gap-1.5 bg-indigo-950/20 border border-indigo-500/15 p-2 rounded-2xl shadow-md animate-fade-in">
+                                <span className="text-[10px] uppercase font-bold text-slate-400 text-center tracking-wider block">No legal moves</span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleReversiPass()}
+                                  className="px-4 h-10 rounded-xl text-sm font-black transition-all flex items-center justify-center cursor-pointer border bg-indigo-600 border-indigo-400 text-white shadow-md hover:bg-indigo-500"
+                                >
+                                  Pass
+                                </button>
+                              </div>
+                            )}
+
                             {gameState.gameType === 'quoridor' && gameState.status === 'playing' && (isMyTurn || gameState.isOffline) && (
                               <div className="flex flex-col gap-1.5 bg-indigo-950/20 border border-indigo-500/15 p-2 rounded-2xl shadow-md">
                                 <button
@@ -2073,7 +2073,6 @@ export default function MainGame() {
 
                     const handleInviteClick = () => {
                       const myUsername =
-                        safeStorage.getItem("ludo_custom_auth_username") ||
                         gameState?.players[myColor || "red"]?.name ||
                         "Someone";
                       if (userId && gameState?.roomId) {
@@ -2083,7 +2082,7 @@ export default function MainGame() {
                           friend.uid,
                           gameState!.roomId,
                           gameState.gameType
-                        );
+                        ).catch((e) => setError(e instanceof Error ? e.message : String(e)));
                       }
 
                       setSentInvites((prev) => ({
@@ -2545,10 +2544,6 @@ export default function MainGame() {
                 const p3 = matchWinners[2] ? gameState.players[matchWinners[2]] : null;
                 const p4 = matchWinners[3] ? gameState.players[matchWinners[3]] : null;
 
-                const r1 = getVictoryChaseRewards(totalPlayersCount, 0, entryFee, isDraw);
-                const r2 = getVictoryChaseRewards(totalPlayersCount, 1, entryFee, isDraw);
-                const r3 = getVictoryChaseRewards(totalPlayersCount, 2, entryFee, isDraw);
-                const r4 = getVictoryChaseRewards(totalPlayersCount, 3, entryFee, isDraw);
 
                 return (
                   <div className="mt-4 w-full">
@@ -2585,11 +2580,6 @@ export default function MainGame() {
                             {p2.name}
                           </span>
 
-                          {/* Coins / Reward */}
-                          <div className="flex items-center gap-1 text-[10px] font-mono font-bold text-slate-300 bg-slate-900/80 px-2 py-0.5 rounded-full border border-slate-700 mt-0.5">
-                            <NjMoneyIcon className="w-3 h-3" />
-                            <span>+{r2.coins}</span>
-                          </div>
 
                           {/* 3D Pedestal Base */}
                           <div className="w-full h-20 sm:h-24 bg-gradient-to-b from-slate-400 via-slate-600 to-slate-800 rounded-t-2xl border-t-2 border-slate-200 shadow-[0_10px_20px_rgba(0,0,0,0.6)] flex flex-col items-center justify-center mt-2 relative overflow-hidden">
@@ -2630,11 +2620,6 @@ export default function MainGame() {
                             {p1.name}
                           </span>
 
-                          {/* Coins / Reward */}
-                          <div className="flex items-center gap-1 text-[11px] sm:text-xs font-mono font-black text-yellow-400 bg-yellow-950/80 px-2.5 py-0.5 rounded-full border border-yellow-500/50 shadow-md mt-0.5">
-                            <NjMoneyIcon className="w-3.5 h-3.5" />
-                            <span>+{r1.coins}</span>
-                          </div>
 
                           {/* 3D Pedestal Base */}
                           <div className="w-full h-28 sm:h-32 bg-gradient-to-b from-amber-400 via-yellow-500 to-amber-700 rounded-t-2xl border-t-3 border-yellow-200 shadow-[0_15px_30px_rgba(234,179,8,0.4)] flex flex-col items-center justify-center mt-2 relative overflow-hidden">
@@ -2675,11 +2660,6 @@ export default function MainGame() {
                             {p3.name}
                           </span>
 
-                          {/* Coins / Reward */}
-                          <div className="flex items-center gap-1 text-[10px] font-mono font-bold text-amber-300 bg-amber-950/80 px-2 py-0.5 rounded-full border border-amber-800/60 mt-0.5">
-                            <NjMoneyIcon className="w-3 h-3" />
-                            <span>+{r3.coins}</span>
-                          </div>
 
                           {/* 3D Pedestal Base */}
                           <div className="w-full h-16 sm:h-20 bg-gradient-to-b from-amber-600 via-amber-700 to-amber-900 rounded-t-2xl border-t-2 border-amber-400 shadow-[0_10px_20px_rgba(0,0,0,0.6)] flex flex-col items-center justify-center mt-2 relative overflow-hidden">
@@ -2704,10 +2684,6 @@ export default function MainGame() {
                           >
                             {p4.name} {p4.countryFlag}
                           </span>
-                        </div>
-                        <div className="flex items-center gap-1 font-mono text-xs font-bold text-slate-400">
-                          <NjMoneyIcon className="w-3 h-3" />
-                          <span>+{r4.coins}</span>
                         </div>
                       </div>
                     )}
@@ -2954,14 +2930,11 @@ export default function MainGame() {
         setShowProfileModal={setShowProfileModal}
         clickedProfile={clickedProfile}
         userId={userId}
-        currentUsername={safeStorage.getItem("ludo_custom_auth_username") || ""}
+        currentUsername={gameState?.players[myColor || "red"]?.name || ""}
         friends={friends}
         onFriendAdded={() => {
-          if (userId) {
-            getFriendsList(userId)
-              .then((list) => setFriends(list))
-              .catch((err) => console.error("Error updating friends list in App", err));
-          }
+          // D1 v1: friends are not available (no Worker endpoint yet).
+          setFriends([]);
         }}
       />
 
@@ -2996,10 +2969,6 @@ export default function MainGame() {
           onLogout={async () => {
             setShowSettings(false);
             try {
-              safeStorage.setItem('ludo_explicit_logout', 'true');
-              safeStorage.removeItem('ludo_custom_auth_uid');
-              safeStorage.removeItem('ludo_custom_auth_username');
-              safeStorage.removeItem('ludo_custom_auth_email');
               await logoutUser();
               window.location.reload();
             } catch (err) {

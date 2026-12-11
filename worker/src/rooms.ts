@@ -1,0 +1,791 @@
+// Rooms: create / join / start / move / sync / poll / lobby / leave / dice.
+// Plan §5. Sync is 1-2s polling (GET /api/rooms/:id?since=<version>).
+// All multi-row writes go through D1 batch(); every state write is guarded
+// by an optimistic-lock UPDATE ... WHERE version = ?.
+//
+// SYNC = cheat-prevention incomplete: POST /sync only checks turn,
+// participants, version, game type, players and entry_fee — it does NOT
+// validate the move against the game rules. It exists only until a game gets
+// a real validator in worker/src/games/ (plan §8 Phase 2 -> 3).
+
+import { err, getSessionUser, json, parseJsonBody } from './auth';
+import { collectRewardStatements } from './rewards';
+import { buildInitialState, buildStartState, activeColors } from './state';
+import { hasValidator, validate } from './games/index';
+import type { Color, Env, GameState, GameType, RoomRow, UserRow } from './types';
+import { COLORS, GAME_TYPES } from './types';
+
+const ROOM_CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no I/L/O/0/1
+const MAX_PLAYERS = 4;
+
+// --- helpers ---
+
+function roomSummary(room: RoomRow, state: GameState) {
+  return {
+    id: room.id,
+    game_type: room.game_type,
+    status: room.status,
+    host_uid: room.host_uid,
+    turn: room.turn,
+    entry_fee: room.entry_fee,
+    winner_uid: room.winner_uid,
+    version: room.version,
+    updated_at: room.updated_at,
+    player_count: activeColors(state).length,
+  };
+}
+
+function roomDetail(room: RoomRow, state: GameState) {
+  return {
+    room: {
+      id: room.id,
+      game_type: room.game_type,
+      status: room.status,
+      turn: room.turn,
+      entry_fee: room.entry_fee,
+      winner_uid: room.winner_uid,
+      version: room.version,
+      updated_at: room.updated_at,
+      state,
+    },
+  };
+}
+
+async function getRoom(env: Env, id: string): Promise<RoomRow | null> {
+  return env.DB.prepare('SELECT * FROM rooms WHERE id = ?').bind(id).first<RoomRow>();
+}
+
+function parseState(room: RoomRow): GameState | null {
+  try {
+    return JSON.parse(room.state_json) as GameState;
+  } catch {
+    return null;
+  }
+}
+
+function colorOf(state: GameState, uid: string): Color | null {
+  for (const c of COLORS) {
+    const p = state.players[c];
+    if (p && (p.id === uid || p.uid === uid)) return c;
+  }
+  return null;
+}
+
+function winnerUidOf(state: GameState): string | null {
+  if (!state.winner) return null;
+  const p = state.players[state.winner];
+  return p ? p.id || p.uid || null : null;
+}
+
+async function generateRoomId(env: Env): Promise<string> {
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const bytes = new Uint8Array(4);
+    crypto.getRandomValues(bytes);
+    let id = '';
+    for (const b of bytes) id += ROOM_CODE_CHARS[b % ROOM_CODE_CHARS.length];
+    const existing = await getRoom(env, id);
+    if (!existing) return id;
+  }
+  throw new Error('could not allocate a room code');
+}
+
+function batchChanged(results: D1Result[]): boolean {
+  const meta = results[0]?.meta as unknown as { changes?: number } | undefined;
+  return (meta?.changes ?? 0) > 0;
+}
+
+interface LoadedRoom {
+  user: UserRow;
+  room: RoomRow;
+  state: GameState;
+  color: Color;
+}
+
+async function loadRoomForAction(
+  env: Env,
+  req: Request,
+  roomId: string,
+): Promise<{ ok: true; data: LoadedRoom } | { ok: false; res: Response }> {
+  const user = await getSessionUser(env, req);
+  if (!user) return { ok: false, res: err('unauthorized', 401) };
+  const room = await getRoom(env, roomId);
+  if (!room) return { ok: false, res: err('room not found', 404) };
+  const state = parseState(room);
+  if (!state) return { ok: false, res: err('room state corrupt', 500) };
+  const color = colorOf(state, user.uid);
+  if (!color) return { ok: false, res: err('not a participant of this room', 403) };
+  return { ok: true, data: { user, room, state, color } };
+}
+
+/**
+ * Persist a new state + moves row (+ rewards when finished) in one batch.
+ * The room UPDATE is guarded by WHERE version = ?; if it changes 0 rows the
+ * caller lost a race and must answer 409. Returns false on version conflict.
+ */
+async function persistMove(
+  env: Env,
+  room: RoomRow,
+  newState: GameState,
+  uid: string,
+  payload: unknown,
+): Promise<boolean> {
+  const now = Date.now();
+  const finished = newState.status === 'finished';
+  const winnerUid = finished ? winnerUidOf(newState) : room.winner_uid;
+  const newVersion = room.version + 1;
+  newState.updatedAt = now;
+  const stmts: D1PreparedStatement[] = [
+    env.DB.prepare(
+      'UPDATE rooms SET state_json = ?, turn = ?, status = ?, winner_uid = ?, rewards_processed = ?, version = ?, updated_at = ? WHERE id = ? AND version = ?',
+    ).bind(
+      JSON.stringify(newState),
+      newState.turn,
+      newState.status,
+      winnerUid,
+      finished ? 1 : room.rewards_processed,
+      newVersion,
+      now,
+      room.id,
+      room.version,
+    ),
+    env.DB.prepare(
+      'INSERT INTO moves (room_id, seq, uid, payload_json, state_after_json, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    ).bind(room.id, newVersion, uid, JSON.stringify(payload), JSON.stringify(newState), now),
+  ];
+  if (finished && room.rewards_processed !== 1) {
+    stmts.push(...(await collectRewardStatements(env, newState)));
+  }
+  const results = await env.DB.batch(stmts);
+  return batchChanged(results);
+}
+
+// --- POST /api/rooms ---
+
+export async function handleCreateRoom(env: Env, req: Request): Promise<Response> {
+  const user = await getSessionUser(env, req);
+  if (!user) return err('unauthorized', 401);
+  const parsed = await parseJsonBody(req);
+  if (!parsed.ok) return parsed.res;
+  const body = parsed.body;
+  const gameType = body.game_type as string;
+  if (!gameType || !GAME_TYPES.includes(gameType as GameType)) {
+    return err('game_type must be one of the 16 games', 400);
+  }
+  const entryFeeRaw = body.entry_fee;
+  const entryFee = entryFeeRaw === undefined ? 0 : entryFeeRaw;
+  if (typeof entryFee !== 'number' || !Number.isInteger(entryFee) || entryFee < 0) {
+    return err('entry_fee must be a non-negative integer', 400);
+  }
+  const roomName = typeof body.room_name === 'string' ? body.room_name
+    : typeof body.roomName === 'string' ? body.roomName : undefined;
+  const hostColorRaw = typeof body.hostColor === 'string' ? body.hostColor : 'red';
+  const hostColor = (COLORS as string[]).includes(hostColorRaw) ? hostColorRaw as Color : 'red';
+  const strOpt = (k: string): string | undefined =>
+    typeof body[k] === 'string' ? (body[k] as string) : undefined;
+  // Host pays the entry fee up front, exactly like network.ts createRoom()
+  // (which throws "Insufficient NJ Money" otherwise).
+  if (entryFee > 0 && user.coins < entryFee) {
+    return err(`insufficient coins: entry fee is ${entryFee} but you have ${user.coins}`, 402);
+  }
+  const roomId = await generateRoomId(env);
+  const state = buildInitialState(
+    roomId, user.uid, user.username, user.games_played, user.exp,
+    gameType as GameType, entryFee,
+    {
+      roomName,
+      hostColor,
+      diceSkin: strOpt('diceSkin'),
+      coinSkin: strOpt('coinSkin'),
+      countryFlag: strOpt('countryFlag'),
+      countryName: strOpt('countryName'),
+      photoURL: strOpt('photoURL'),
+      requireSixToOpen: body.requireSixToOpen === true,
+      doubleTokenSafeBlock: body.doubleTokenSafeBlock === true,
+      requireKillToEnterHome: body.requireKillToEnterHome === true,
+      oneCoinOutside: body.oneCoinOutside === true,
+      snakeRollAfterSix: body.snakeRollAfterSix === true,
+    },
+  );
+  const now = Date.now();
+  const stmts: D1PreparedStatement[] = [
+    env.DB.prepare(
+      'INSERT INTO rooms (id, game_type, status, host_uid, state_json, turn, entry_fee, winner_uid, rewards_processed, version, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, 0, 0, ?)',
+    ).bind(roomId, gameType, 'waiting', user.uid, JSON.stringify(state), state.turn, entryFee, now),
+  ];
+  if (entryFee > 0) {
+    stmts.push(
+      env.DB.prepare('UPDATE users SET coins = ? WHERE uid = ?').bind(user.coins - entryFee, user.uid),
+    );
+  }
+  await env.DB.batch(stmts);
+  return json({ room: { id: roomId, game_type: gameType, status: 'waiting', turn: state.turn, entry_fee: entryFee, version: 0, updated_at: now, state } }, 201);
+}
+
+// --- POST /api/rooms/:id/join ---
+
+export async function handleJoinRoom(env: Env, req: Request, roomId: string): Promise<Response> {
+  const user = await getSessionUser(env, req);
+  if (!user) return err('unauthorized', 401);
+  const room = await getRoom(env, roomId);
+  if (!room) return err('room not found', 404);
+  const state = parseState(room);
+  if (!state) return err('room state corrupt', 500);
+  if (state.bannedUsers?.includes(user.uid)) {
+    return err('you cannot rejoin a game you have left', 403);
+  }
+  // Rejoin: already seated.
+  const existing = colorOf(state, user.uid);
+  if (existing) {
+    if (state.status === 'finished') return err('this game has already finished', 409);
+    const p = state.players[existing];
+    if (p?.isLeft) {
+      const players = { ...state.players };
+      const rejoined = { ...p, isLeft: false };
+      delete (rejoined as unknown as Record<string, unknown>).leftAt;
+      players[existing] = rejoined;
+      state.players = players;
+      state.lastAction = `${user.username} returned to the game!`;
+      const ok = await persistMove(env, room, state, user.uid, { rejoin: true });
+      if (!ok) return err('version conflict, retry', 409);
+      return json({ color: existing, roomId: room.id, state });
+    }
+    return json({ color: existing, roomId: room.id, state });
+  }
+  if (state.status !== 'waiting') return err('game has already started', 409);
+
+  const entryFee = room.entry_fee || 0;
+  if (entryFee > 0 && user.coins < entryFee) {
+    return err(`insufficient coins: entry requires ${entryFee} but you have ${user.coins}`, 402);
+  }
+  // Preferred color (from the join UI) if it is free, else next free color
+  // in canonical order red, green, yellow, blue.
+  const parsed = await parseJsonBody(req);
+  const joinBody: Record<string, unknown> = parsed.ok ? parsed.body : {};
+  const preferredRaw = typeof joinBody.preferredColor === 'string' ? joinBody.preferredColor : null;
+  const preferred = preferredRaw && (COLORS as string[]).includes(preferredRaw) ? preferredRaw as Color : null;
+  const strOpt = (k: string): string | undefined =>
+    typeof joinBody[k] === 'string' ? (joinBody[k] as string) : undefined;
+  const assigned = (preferred && !state.players[preferred] ? preferred : null)
+    ?? COLORS.find((c) => !state.players[c]) ?? null;
+  if (!assigned) return err('room is full (4 players maximum)', 409);
+  if (activeColors(state).length >= MAX_PLAYERS) return err('room is full (4 players maximum)', 409);
+
+  const players = { ...state.players };
+  players[assigned] = {
+    id: user.uid,
+    name: (typeof joinBody.playerName === 'string' && joinBody.playerName) || user.username,
+    color: assigned,
+    isHost: false,
+    gamesPlayed: user.games_played,
+    diceSkin: strOpt('diceSkin') ?? 'classic',
+    coinSkin: strOpt('coinSkin') ?? 'classic',
+    hasKilled: false,
+    photoURL: strOpt('photoURL') ?? '',
+    exp: user.exp,
+    countryFlag: strOpt('countryFlag') ?? '',
+    countryName: strOpt('countryName') ?? '',
+  };
+  state.players = players;
+  // network.ts joinRoom: snakes joiners start [-1,-1,-1,-1] (unlike the
+  // host's [1,-1,-1,-1] at creation); oneCoinOutside starts [0,-1,-1,-1].
+  const tokens = { ...state.tokens };
+  tokens[assigned] = state.gameType === 'snakes'
+    ? [-1, -1, -1, -1]
+    : state.oneCoinOutside
+      ? [0, -1, -1, -1]
+      : [-1, -1, -1, -1];
+  state.tokens = tokens;
+  state.lastAction = `${user.username} joined as ${assigned.toUpperCase()}!`;
+
+  const now = Date.now();
+  const stmts: D1PreparedStatement[] = [
+    env.DB.prepare(
+      'UPDATE rooms SET state_json = ?, version = ?, updated_at = ? WHERE id = ? AND version = ?',
+    ).bind(JSON.stringify({ ...state, updatedAt: now }), room.version + 1, now, room.id, room.version),
+  ];
+  if (entryFee > 0) {
+    stmts.push(
+      env.DB.prepare('UPDATE users SET coins = ? WHERE uid = ?').bind(user.coins - entryFee, user.uid),
+    );
+  }
+  const results = await env.DB.batch(stmts);
+  if (!batchChanged(results)) return err('version conflict, retry', 409);
+  return json({ color: assigned, roomId: room.id, state });
+}
+
+// --- POST /api/rooms/:id/start ---
+
+export async function handleStartRoom(env: Env, req: Request, roomId: string): Promise<Response> {
+  const loaded = await loadRoomForAction(env, req, roomId);
+  if (!loaded.ok) return loaded.res;
+  const { room, state, color } = loaded.data;
+  const me = state.players[color];
+  if (!me?.isHost) return err('only the host can start the game', 403);
+  if (state.status !== 'waiting') return err('game has already started', 409);
+  // First active color in canonical order starts (task spec). network.ts
+  // randomised this for non-chess/checkers games — see report.
+  const startingTurn = activeColors(state)[0] ?? 'red';
+  const newState = buildStartState(state, startingTurn);
+  const now = Date.now();
+  const result = await env.DB.prepare(
+    'UPDATE rooms SET state_json = ?, turn = ?, status = ?, version = ?, updated_at = ? WHERE id = ? AND version = ?',
+  )
+    .bind(JSON.stringify(newState), newState.turn, 'playing', room.version + 1, now, room.id, room.version)
+    .run();
+  const changed = (result.meta as unknown as { changes?: number } | undefined)?.changes ?? 0;
+  if (changed === 0) return err('version conflict, retry', 409);
+  return json(roomDetail({ ...room, status: 'playing', turn: newState.turn, version: room.version + 1, updated_at: now }, newState));
+}
+
+// --- POST /api/rooms/:id/move ---
+
+export async function handleMove(env: Env, req: Request, roomId: string): Promise<Response> {
+  const loaded = await loadRoomForAction(env, req, roomId);
+  if (!loaded.ok) return loaded.res;
+  const { user, room, state, color } = loaded.data;
+  const parsed = await parseJsonBody(req);
+  if (!parsed.ok) return parsed.res;
+  const version = parsed.body.version;
+  const payload = parsed.body.payload;
+  if (typeof version !== 'number' || version !== room.version) {
+    return err('version mismatch', 409);
+  }
+  if (state.status !== 'playing') return err('game is not in progress', 409);
+  if (state.turn !== color) return err('not your turn', 403);
+  const gameType = (state.gameType ?? room.game_type) as GameType;
+  const result = await validate(gameType, state, payload, color);
+  if ('error' in result) {
+    // No validator yet (or the validator rejected the move): 400 with the
+    // validator's message. Unvalidated games must use /sync instead.
+    return err(result.error, 400);
+  }
+  const newState = result.state;
+  if (result.status) newState.status = result.status;
+  if (result.isDraw !== undefined) newState.isDraw = result.isDraw;
+  const ok = await persistMove(env, room, newState, user.uid, payload ?? null);
+  if (!ok) return err('version conflict, retry', 409);
+  return json(roomDetail(
+    { ...room, status: newState.status, turn: newState.turn, version: room.version + 1, updated_at: newState.updatedAt, winner_uid: winnerUidOf(newState), rewards_processed: newState.status === 'finished' ? 1 : room.rewards_processed },
+    newState,
+  ));
+}
+
+// --- POST /api/rooms/:id/sync ---
+//
+// SYNC = cheat-prevention incomplete. This endpoint accepts a client-built
+// state and only checks: participant, status playing, version match, own
+// turn, gameType match, players unchanged, entry_fee unchanged, and turn
+// advanced (or the game finished). It does NOT validate the move against
+// the game rules. Available ONLY for games with no validator yet; once a
+// game gets a validator, /move is the only path and /sync rejects it.
+
+export async function handleSync(env: Env, req: Request, roomId: string): Promise<Response> {
+  const loaded = await loadRoomForAction(env, req, roomId);
+  if (!loaded.ok) return loaded.res;
+  const { user, room, state: oldState, color } = loaded.data;
+  const gameType = (oldState.gameType ?? room.game_type) as GameType;
+  if (hasValidator(gameType)) {
+    return err('this game is validated — use /move, not /sync', 400);
+  }
+  const parsed = await parseJsonBody(req);
+  if (!parsed.ok) return parsed.res;
+  const version = parsed.body.version;
+  const newStateRaw = parsed.body.state;
+  if (typeof version !== 'number' || version !== room.version) {
+    return err('version mismatch', 409);
+  }
+  if (oldState.status !== 'playing') return err('game is not in progress', 409);
+  if (oldState.turn !== color) return err('not your turn', 403);
+  if (typeof newStateRaw !== 'object' || newStateRaw === null || Array.isArray(newStateRaw)) {
+    return err('state must be an object', 400);
+  }
+  const newState = newStateRaw as GameState;
+  if (newState.gameType !== gameType) return err('state.gameType does not match the room', 400);
+  if (newState.roomId && newState.roomId !== room.id) return err('state.roomId does not match the room', 400);
+  // Players list unchanged: same uid (or null) per color.
+  for (const c of COLORS) {
+    const oldP = oldState.players[c];
+    const newP = newState.players?.[c];
+    const oldId = oldP ? oldP.id || oldP.uid || null : null;
+    const newId = newP ? newP.id || newP.uid || null : null;
+    if (oldId !== newId) return err('players list must not change via /sync', 400);
+    if ((oldP?.color ?? c) !== (newP?.color ?? c)) return err('players list must not change via /sync', 400);
+  }
+  // Entry fee unchanged.
+  if ((newState.entryFee ?? 0) !== (room.entry_fee || 0)) {
+    return err('entry_fee must not change via /sync', 400);
+  }
+  // Turn must advance, unless the game finished.
+  if (newState.turn === oldState.turn && newState.status !== 'finished') {
+    return err('turn must advance (or the game must finish)', 400);
+  }
+  const ok = await persistMove(env, room, newState, user.uid, { sync: true });
+  if (!ok) return err('version conflict, retry', 409);
+  return json(roomDetail(
+    { ...room, status: newState.status, turn: newState.turn, version: room.version + 1, updated_at: newState.updatedAt, winner_uid: winnerUidOf(newState), rewards_processed: newState.status === 'finished' ? 1 : room.rewards_processed },
+    newState,
+  ));
+}
+
+// --- GET /api/rooms/:id ---
+
+// --- POST /api/rooms/:id/patch ---
+//
+// Meta-state updates that are NOT moves: host transfer, bot add/remove
+// (waiting rooms only), disconnect/reconnect flags, pause flags, board
+// theme, color-swap requests, draw offers, room reset, disconnect forfeit.
+// Strict allowlist — board fields, tokens, dice, turn, entry_fee, players
+// membership (except bot add/remove) and winners can NEVER change here.
+// Moves go through /move (validated games) or /sync (unvalidated games).
+const PATCH_SCALAR_KEYS = new Set([
+  'lastAction', 'updatedAt', 'boardTheme', 'colorSwapRequest',
+  'reconnectTimeoutColor', 'isPausedForReconnect', 'drawOffer', 'quickChat',
+  'drawReason', 'adminPaused', 'adminForcedValue',
+]);
+const PATCH_PLAYER_META_FIELDS = new Set([
+  'isLeft', 'forfeited', 'isPausedForReconnect', 'isHost', 'isBusy',
+  'isPaused', 'adminPaused', 'disconnectedAt', 'reconnectedAt',
+  'offlineDuration', 'lastSeen', 'leftAt',
+]);
+
+export async function handlePatchRoom(env: Env, req: Request, roomId: string): Promise<Response> {
+  const loaded = await loadRoomForAction(env, req, roomId);
+  if (!loaded.ok) return loaded.res;
+  const { user, room, state: oldState, color: myColor } = loaded.data;
+  if (oldState.status === 'finished') return err('game has already finished', 409);
+  const parsed = await parseJsonBody(req);
+  if (!parsed.ok) return parsed.res;
+  const version = parsed.body.version;
+  const updatesRaw = parsed.body.updates;
+  if (typeof version !== 'number' || version !== room.version) {
+    return err('version mismatch', 409);
+  }
+  if (typeof updatesRaw !== 'object' || updatesRaw === null || Array.isArray(updatesRaw)) {
+    return err('updates must be an object', 400);
+  }
+  const updates = updatesRaw as Record<string, unknown>;
+  const newState = JSON.parse(JSON.stringify(oldState)) as GameState;
+
+  // --- Context pre-pass: a few turn/status changes are only legal as part
+  // of a disconnect, a color swap, or a pause of the player whose turn it is.
+  const playersPatch = (updates.players && typeof updates.players === 'object' && !Array.isArray(updates.players))
+    ? (updates.players as Record<string, unknown>) : null;
+  let disconnectCtx = false;
+  let swapCtx = false;
+  if (playersPatch) {
+    const oldIds = COLORS.map((c) => oldState.players[c]?.id ?? null).filter(Boolean).sort();
+    const newIds = COLORS.map((c) => (playersPatch[c] as { id?: string } | null)?.id ?? null).filter(Boolean).sort();
+    swapCtx = JSON.stringify(oldIds) === JSON.stringify(newIds)
+      && COLORS.some((c) => (oldState.players[c]?.id ?? null) !== ((playersPatch[c] as { id?: string } | null)?.id ?? null));
+    for (const c of COLORS) {
+      const np = playersPatch[c] as Record<string, unknown> | null;
+      if (np && (np.isLeft === true || np.forfeited === true)) disconnectCtx = true;
+    }
+  }
+  for (const [k, v] of Object.entries(updates)) {
+    const m = k.match(/^players\.(red|green|yellow|blue)\.(isLeft|forfeited)$/);
+    if (m && v === true) disconnectCtx = true;
+  }
+  const turnColor = oldState.turn;
+  const pausedTurnCtx = !!oldState.players[turnColor]?.isPaused || !!oldState.players[turnColor]?.adminPaused
+    || (playersPatch && (playersPatch[turnColor] as Record<string, unknown> | null)?.adminPaused === true)
+    || (playersPatch && (playersPatch[turnColor] as Record<string, unknown> | null)?.isPaused === true);
+
+  for (const [key, value] of Object.entries(updates)) {
+    if (key === 'players' && playersPatch) {
+      // Whole-players replacement. Allowed changes, per seat:
+      //  - bot add/remove (waiting rooms only),
+      //  - removal of a player who already left/forfeited (room reset),
+      //  - meta-flag-only diffs (isLeft, isPaused, isHost, ...),
+      //  - a pure permutation of the seated ids (color swap).
+      for (const c of COLORS) {
+        const oldP = oldState.players[c];
+        const newP = playersPatch[c] as Record<string, unknown> | null | undefined;
+        const oldId = oldP?.id ?? null;
+        const newId = (newP as { id?: string } | null)?.id ?? null;
+        if (oldId === newId) {
+          if (!oldP || !newP) continue;
+          for (const f of Object.keys(newP)) {
+            if (JSON.stringify((oldP as unknown as Record<string, unknown>)[f]) === JSON.stringify(newP[f])) continue;
+            if (f === 'id' || f === 'name' || f === 'color') return err(`players.${c}.${f} may not change via /patch`, 400);
+            if (!PATCH_PLAYER_META_FIELDS.has(f)) return err(`players.${c}.${f} may not change via /patch`, 400);
+          }
+          continue;
+        }
+        if (oldState.status !== 'waiting' && !(oldP?.isLeft || oldP?.forfeited) && !swapCtx) {
+          return err(`players.${c} may only change before the game starts`, 409);
+        }
+        const oldIsBot = !!oldId?.startsWith('bot_');
+        const newIsBot = !!newId?.startsWith('bot_');
+        if (oldId === null && newIsBot) continue; // bot added
+        if (oldIsBot && newId === null) continue; // bot removed
+        if ((oldP?.isLeft || oldP?.forfeited) && newId === null) continue; // left player removed
+        if (swapCtx) continue; // color swap permutes the seated ids
+        return err(`players.${c} may only change for bot add/remove, left-player removal, or a color swap`, 400);
+      }
+      newState.players = playersPatch as GameState['players'];
+      continue;
+    }
+    if (key === 'turn') {
+      if (!disconnectCtx && !swapCtx && !pausedTurnCtx) {
+        return err('turn may only advance via /move or /sync, or as part of a disconnect / color swap / pause', 400);
+      }
+      newState.turn = value as Color;
+      continue;
+    }
+    if (key === 'hasRolled') {
+      if (!disconnectCtx) return err('hasRolled may only change as part of a disconnect', 400);
+      newState.hasRolled = value as boolean;
+      continue;
+    }
+    if (key === 'winners') {
+      if (updates.status !== 'finished') return err('winners require finishing the room', 400);
+      if (!Array.isArray(value) || !(value as unknown[]).every((v) => (COLORS as string[]).includes(v as string))) {
+        return err('winners must be an array of player colors', 400);
+      }
+      newState.winners = value as Color[];
+      continue;
+    }
+    if (key === 'status') {
+      if (value === 'waiting') {
+        // Room reset (host only).
+        if (!oldState.players[myColor]?.isHost) return err('only the host can reset the room', 403);
+        newState.status = 'waiting';
+        continue;
+      }
+      if (value === 'finished') {
+        // Disconnect forfeit (named winner) or agreed draw (winner null +
+        // drawReason).
+        const winner = updates.winner;
+        const isDraw = typeof updates.drawReason === 'string'
+          && (winner === null || winner === undefined);
+        if (typeof winner === 'string' && (COLORS as string[]).includes(winner) && oldState.players[winner as Color]) {
+          newState.status = 'finished';
+        } else if (isDraw) {
+          newState.status = 'finished';
+          newState.isDraw = true;
+        } else {
+          return err('finishing a room via /patch requires a winner color or an agreed draw', 400);
+        }
+        continue;
+      }
+      return err('status may only change to waiting or finished via /patch', 400);
+    }
+    if (key === 'winner' || key === 'winReason') {
+      if (newState.status !== 'finished' && updates.status !== 'finished') {
+        return err('winner/winReason require finishing the room', 400);
+      }
+      (newState as unknown as Record<string, unknown>)[key] = value;
+      continue;
+    }
+    if (key === 'inviteCode') {
+      if (value !== room.id) return err('inviteCode must equal the room id', 400);
+      newState.inviteCode = room.id;
+      continue;
+    }
+    if (PATCH_SCALAR_KEYS.has(key)) {
+      (newState as unknown as Record<string, unknown>)[key] = value;
+      continue;
+    }
+    const dotted = key.match(/^players\.(red|green|yellow|blue)\.([A-Za-z]+)$/);
+    if (dotted) {
+      const [, c, field] = dotted;
+      if (!PATCH_PLAYER_META_FIELDS.has(field)) return err(`players.${c}.${field} may not change via /patch`, 400);
+      const p = newState.players[c as Color];
+      if (!p) return err(`no player seated as ${c}`, 400);
+      (p as unknown as Record<string, unknown>)[field] = value;
+      if (field === 'isHost' && value === true) {
+        // Host transfer: exactly one host.
+        for (const oc of COLORS) {
+          if (oc !== c && newState.players[oc]) {
+            (newState.players[oc] as unknown as Record<string, unknown>).isHost = false;
+          }
+        }
+      }
+      continue;
+    }
+    // Display-only reaction sticker for a seat (no game effect).
+    const reaction = key.match(/^reactions\.(red|green|yellow|blue)$/);
+    if (reaction) {
+      if (typeof value !== 'object' || value === null) return err('reactions must be an object', 400);
+      const cur = (newState as unknown as Record<string, unknown>).reactions as Record<string, unknown> | undefined;
+      (newState as unknown as Record<string, unknown>).reactions = { ...(cur ?? {}), [reaction[1]]: value };
+      continue;
+    }
+    return err(`key "${key}" may not change via /patch`, 400);
+  }
+
+  const ok = await persistMove(env, room, newState, user.uid, { patch: true });
+  if (!ok) return err('version conflict, retry', 409);
+  return json(roomDetail(
+    { ...room, status: newState.status, turn: newState.turn, version: room.version + 1, updated_at: newState.updatedAt, winner_uid: winnerUidOf(newState), rewards_processed: newState.status === 'finished' ? 1 : room.rewards_processed },
+    newState,
+  ));
+}
+
+export async function handleGetRoom(env: Env, req: Request, roomId: string): Promise<Response> {
+  const room = await getRoom(env, roomId);
+  if (!room) return err('room not found', 404);
+  const state = parseState(room);
+  if (!state) return err('room state corrupt', 500);
+  const url = new URL(req.url);
+  const sinceRaw = url.searchParams.get('since');
+  if (sinceRaw !== null) {
+    const since = Number(sinceRaw);
+    if (Number.isFinite(since) && since >= room.version) {
+      return new Response(null, { status: 304 });
+    }
+  }
+  return json(roomDetail(room, state));
+}
+
+// --- GET /api/rooms ---
+
+export async function handleListRooms(env: Env, req: Request): Promise<Response> {
+  const url = new URL(req.url);
+  const code = url.searchParams.get('code');
+  if (code) {
+    const room = await getRoom(env, code.toUpperCase().trim());
+    if (!room) return err('room not found', 404);
+    const state = parseState(room);
+    if (!state) return err('room state corrupt', 500);
+    return json({ room: roomSummary(room, state) });
+  }
+  const status = url.searchParams.get('status') ?? 'waiting';
+  const gameType = url.searchParams.get('game_type');
+  const limitRaw = Number(url.searchParams.get('limit') ?? '50');
+  const limit = Number.isFinite(limitRaw) ? Math.min(100, Math.max(1, Math.floor(limitRaw))) : 50;
+  let rows: RoomRow[];
+  if (gameType && GAME_TYPES.includes(gameType as GameType)) {
+    rows = (await env.DB.prepare(
+      'SELECT * FROM rooms WHERE status = ? AND game_type = ? ORDER BY updated_at DESC LIMIT ?',
+    ).bind(status, gameType, limit).all<RoomRow>()).results ?? [];
+  } else {
+    rows = (await env.DB.prepare(
+      'SELECT * FROM rooms WHERE status = ? ORDER BY updated_at DESC LIMIT ?',
+    ).bind(status, limit).all<RoomRow>()).results ?? [];
+  }
+  const rooms = rows
+    .map((r) => {
+      const s = parseState(r);
+      return s ? roomSummary(r, s) : null;
+    })
+    .filter((r): r is NonNullable<typeof r> => r !== null);
+  return json({ rooms });
+}
+
+// --- POST /api/rooms/:id/leave ---
+
+export async function handleLeaveRoom(env: Env, req: Request, roomId: string): Promise<Response> {
+  const loaded = await loadRoomForAction(env, req, roomId);
+  if (!loaded.ok) return loaded.res;
+  const { user, room, state, color } = loaded.data;
+  const me = state.players[color];
+  const now = Date.now();
+  const players = { ...state.players };
+  const entryFee = room.entry_fee || 0;
+  // Waiting room: leaving refunds the entry fee (it was deducted at create/join).
+  const refundStmts: D1PreparedStatement[] = [];
+  if (state.status === 'waiting' && entryFee > 0 && user.uid && !user.uid.startsWith('bot_')) {
+    refundStmts.push(
+      env.DB.prepare('UPDATE users SET coins = coins + ? WHERE uid = ?').bind(entryFee, user.uid),
+    );
+  }
+  // Waiting + host leaves: transfer host to the first remaining player;
+  // delete the room only when nobody remains (refunding everyone else too).
+  if (state.status === 'waiting' && me?.isHost) {
+    const remaining = (Object.keys(players) as Color[]).filter((c) => c !== color && players[c]);
+    if (remaining.length === 0) {
+      const delStmts: D1PreparedStatement[] = [
+        env.DB.prepare('DELETE FROM rooms WHERE id = ?').bind(room.id),
+        env.DB.prepare('DELETE FROM moves WHERE room_id = ?').bind(room.id),
+        ...refundStmts,
+      ];
+      await env.DB.batch(delStmts);
+      return json({ ok: true, deleted: true });
+    }
+    const nextHost = remaining[0];
+    const np = players[nextHost];
+    if (np) players[nextHost] = { ...np, isHost: true };
+    players[color] = null;
+    state.players = players;
+    state.lastAction = `${user.username} left the game. ${np?.name ?? nextHost} is now the host.`;
+    const result = await env.DB.batch([
+      env.DB.prepare(
+        'UPDATE rooms SET state_json = ?, version = ?, updated_at = ? WHERE id = ? AND version = ?',
+      ).bind(JSON.stringify({ ...state, updatedAt: now }), room.version + 1, now, room.id, room.version),
+      ...refundStmts,
+    ]);
+    if (!batchChanged(result)) return err('version conflict, retry', 409);
+    return json({ ok: true, deleted: false });
+  }
+  players[color] = null;
+  state.players = players;
+  state.lastAction = `${user.username} left the game.`;
+  const remaining = activeColors(state);
+  if (state.status === 'playing' && remaining.length < 2) {
+    // Last player standing wins by forfeit.
+    const winnerColor = remaining[0];
+    if (winnerColor) {
+      state.winner = winnerColor;
+      state.winners = [winnerColor];
+      state.status = 'finished';
+      state.winReason = 'opponent left';
+    } else {
+      state.status = 'finished';
+      state.isDraw = true;
+    }
+    const ok = await persistMove(env, room, state, user.uid, { leave: true });
+    if (!ok) return err('version conflict, retry', 409);
+    return json(roomDetail(
+      { ...room, status: 'finished', turn: state.turn, version: room.version + 1, updated_at: state.updatedAt, winner_uid: winnerUidOf(state), rewards_processed: 1 },
+      state,
+    ));
+  }
+  const result = await env.DB.batch([
+    env.DB.prepare(
+      'UPDATE rooms SET state_json = ?, version = ?, updated_at = ? WHERE id = ? AND version = ?',
+    ).bind(JSON.stringify({ ...state, updatedAt: now }), room.version + 1, now, room.id, room.version),
+    ...refundStmts,
+  ]);
+  if (!batchChanged(result)) return err('version conflict, retry', 409);
+  return json({ ok: true, deleted: false });
+}
+
+// --- POST /api/rooms/:id/dice ---
+//
+// The ONLY dice source for Ludo / Snakes (and any other dice game): the
+// Worker rolls 1-6 with crypto.getRandomValues. GameState tracks the pending
+// roll with hasRolled (diceValue alone is not reliable — it defaults to 1).
+// There is deliberately no forced-value parameter: network.ts's
+// adminForcedValue / forcedVal path is NOT ported, so no client or admin
+// can choose the outcome.
+
+export async function handleDice(env: Env, req: Request, roomId: string): Promise<Response> {
+  const loaded = await loadRoomForAction(env, req, roomId);
+  if (!loaded.ok) return loaded.res;
+  const { room, state, color } = loaded.data;
+  if (state.status !== 'playing') return err('game is not in progress', 409);
+  if (state.turn !== color) return err('not your turn', 403);
+  if (state.hasRolled) return err('dice already rolled for this turn', 409);
+  const bytes = new Uint8Array(1);
+  crypto.getRandomValues(bytes);
+  const val = (bytes[0] % 6) + 1;
+  state.diceValue = val;
+  state.hasRolled = true;
+  state.consecutiveSixes = val === 6 ? (state.consecutiveSixes || 0) + 1 : 0;
+  state.adminForcedValue = null;
+  state.lastAction = `${color.toUpperCase()} rolled a ${val}!`;
+  const now = Date.now();
+  const result = await env.DB.prepare(
+    'UPDATE rooms SET state_json = ?, version = ?, updated_at = ? WHERE id = ? AND version = ?',
+  )
+    .bind(JSON.stringify({ ...state, updatedAt: now }), room.version + 1, now, room.id, room.version)
+    .run();
+  const changed = (result.meta as unknown as { changes?: number } | undefined)?.changes ?? 0;
+  if (changed === 0) return err('version conflict, retry', 409);
+  return json({ diceValue: val, room: roomDetail(
+    { ...room, turn: state.turn, version: room.version + 1, updated_at: now },
+    state,
+  ).room });
+}

@@ -27,6 +27,7 @@ export interface Player {
   countryFlag?: string;
   countryName?: string;
   isBot?: boolean;
+  ready?: boolean;
 }
 
 export interface ColorSwapRequest {
@@ -83,6 +84,7 @@ export interface GameState {
   xoxScores?: { x: number; o: number; draws: number };
   chessBoard?: (string | null)[];
   chessFen?: string;
+  chessLastMove?: { from: number; to: number } | null;
   connect4Board?: (string | null)[];
   checkersBoard?: (string | null)[];
   reversiBoard?: (Color | null)[];
@@ -121,6 +123,7 @@ export interface GameState {
   bannedUsers?: string[];
   snakeRollAfterSix?: boolean;
   xoxXPlayer?: Color | null;
+  maxPlayers?: number;
 }
 
 export type GameType = 'ludo' | 'snakes' | 'xox' | 'chess' | 'connect4' | 'checkers' | 'reversi' | 'gomoku' | 'memory' | 'dots' | 'bingo' | 'find' | 'go' | 'word' | 'quoridor' | 'sos';

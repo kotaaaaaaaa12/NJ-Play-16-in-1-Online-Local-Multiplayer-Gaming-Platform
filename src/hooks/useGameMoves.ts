@@ -5,7 +5,7 @@ import {
   makeXoxMove, SNAKES_LADDERS, makeChessMove, makeConnect4Move, 
   makeReversiMove, makeGomokuMove, makeMemoryMove, 
   makeFindMove, makeBingoMove, makeDotsMove, makeCheckersMove,
-  getNextTurn
+  getReversiLegalMoves, getNextTurn
 } from "../services/network";
 import { getChessValidMoves, isChessGameOver, makeChessMoveFromIndices, checkConnect4Win, getChessTurnColor, getChessWinner, getChessEndReason } from "../games/Chess/ChessLogic";
 import { getCheckersValidMoves } from "../games/Checkers/CheckersLogic";
@@ -16,7 +16,7 @@ import { getPlayerPath, baseYardSpots, isSafeCell, getTokenCoordinate } from "..
 import { resumeAudioContext } from "../services/audio";
 
 // Note: This hook is quite large but separates game logic from App.tsx
-import { getFriendlyErrorMessage } from "../services/firebase";
+import { getFriendlyErrorMessage } from "../services/d1Client";
 import { playMoveSound, playCaptureSound, playHomeSound } from "../services/audio";
 export function useGameMoves(
   gameState: GameState | null,
@@ -310,6 +310,44 @@ export function useGameMoves(
     } else {
       const { makeReversiMove } = await import("../services/network");
       await makeReversiMove(gameState.roomId, myColor, idx);
+    }
+  };
+
+  // Reversi pass: only legal when the player has no legal moves. Online the
+  // server enforces this (worker/src/games/reversi.ts); offline we mirror
+  // the rule and end the game by disc count if the next player also has
+  // no legal moves.
+  const handleReversiPass = async () => {
+    resumeAudioContext();
+    if (!gameState || !myColor) return;
+
+    if (gameState.isOffline) {
+      const board = gameState.reversiBoard || Array(64).fill(null);
+      const nextT = getNextTurn(myColor, gameState.players, gameState.winners || []);
+      if (getReversiLegalMoves(board, nextT).length === 0) {
+        const counts: Record<string, number> = {};
+        board.forEach((c) => { if (c) counts[c] = (counts[c] || 0) + 1; });
+        const ranked = (Object.keys(gameState.players).filter((c) => gameState.players[c as Color]) as Color[])
+          .sort((a, b) => (counts[b] || 0) - (counts[a] || 0));
+        const top = counts[ranked[0]] || 0;
+        const winners = ranked.filter((c) => (counts[c] || 0) === top);
+        setGameState({
+          ...gameState,
+          status: 'finished',
+          winner: winners.length === 1 ? winners[0] : null,
+          winners,
+          lastAction: `${myColor.toUpperCase()} passed with no legal moves. Game over.`,
+        });
+      } else {
+        setGameState({
+          ...gameState,
+          turn: nextT,
+          lastAction: `${myColor.toUpperCase()} passed (no legal moves).`,
+        });
+      }
+    } else {
+      const { makeReversiPass } = await import("../services/network");
+      await makeReversiPass(gameState.roomId, myColor);
     }
   };
 
@@ -1367,7 +1405,7 @@ export function useGameMoves(
 
   return {
     handleXoxMove, handleChessMove, handleConnect4Move, 
-    handleReversiMove, handleGomokuMove, handleMemoryMove, 
+    handleReversiMove, handleReversiPass, handleGomokuMove, handleMemoryMove, 
     handleFindMove, handleBingoMove, handleDotsMove, 
     handleCheckersMove, handleOfflineMoveToken,
     handleGoMove, handleGoPass, handleWordMove, handleQuoridorMove,

@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { 
   Activity, 
   Database, 
-  Zap, 
   AlertTriangle, 
   CheckCircle2, 
   RefreshCw, 
@@ -10,7 +9,6 @@ import {
   ShieldAlert, 
   Gauge, 
   Server,
-  Cpu
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { 
@@ -47,18 +45,17 @@ export function QuotaDashboard() {
   };
 
   // Calculations for the 4 real-time quotas
-  const writePercent = Math.min(100, Math.round((metrics.firestoreWritesToday / metrics.firestoreWritesLimit) * 100));
-  const readPercent = Math.min(100, Math.round((metrics.firestoreReadsToday / metrics.firestoreReadsLimit) * 100));
-  const deletePercent = Math.min(100, Math.round((metrics.firestoreDeletesToday / metrics.firestoreDeletesLimit) * 100));
-  const geminiPercent = Math.min(100, Math.round((metrics.geminiRequestsToday / metrics.geminiRequestsLimit) * 100));
+  const writePercent = Math.min(100, Math.round((metrics.d1WritesToday / metrics.d1WritesLimit) * 100));
+  const readPercent = Math.min(100, Math.round((metrics.d1ReadsToday / metrics.d1ReadsLimit) * 100));
+  const deletePercent = Math.min(100, Math.round((metrics.d1DeletesToday / metrics.d1DeletesLimit) * 100));
 
   // Determine Overall Health State
   let healthState: 'optimal' | 'warning' | 'critical' | 'exhausted' = 'optimal';
   if (metrics.isQuotaExhausted) {
     healthState = 'exhausted';
-  } else if (writePercent >= 80 || readPercent >= 80 || deletePercent >= 80 || geminiPercent >= 80) {
+  } else if (writePercent >= 80 || readPercent >= 80 || deletePercent >= 80) {
     healthState = 'critical';
-  } else if (writePercent > 60 || readPercent > 60 || deletePercent > 60 || geminiPercent > 60) {
+  } else if (writePercent > 60 || readPercent > 60 || deletePercent > 60) {
     healthState = 'warning';
   }
 
@@ -98,7 +95,7 @@ export function QuotaDashboard() {
               </span>
             </div>
             <p className="text-xs text-slate-400 mt-1">
-              Live operation tracking for Firestore database operations and Gemini AI requests.
+              Local operation tracking for D1 database operations.
             </p>
           </div>
         </div>
@@ -129,10 +126,10 @@ export function QuotaDashboard() {
         </motion.div>
       )}
 
-      {/* 4 Real-Time Quota Progress Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* 3 Real-Time Quota Progress Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         
-        {/* 1. Firestore Writes Card */}
+        {/* 1. D1 Writes Card */}
         <div className={`bg-slate-900/60 p-5 rounded-3xl flex flex-col justify-between shadow-lg relative overflow-hidden transition-all duration-300 ${
           writePercent >= 80 
             ? 'border-2 border-amber-500/80 shadow-[0_0_20px_rgba(245,158,11,0.25)]' 
@@ -140,7 +137,7 @@ export function QuotaDashboard() {
         }`}>
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-black uppercase text-indigo-400 tracking-wider flex items-center gap-1.5">
-              <Database className="w-4 h-4 text-indigo-400" /> Firestore Writes
+              <Database className="w-4 h-4 text-indigo-400" /> D1 Writes
             </span>
             <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border ${
               writePercent >= 80 ? 'bg-amber-500/20 text-amber-300 border-amber-500/50 animate-pulse' : 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30'
@@ -152,8 +149,8 @@ export function QuotaDashboard() {
           <div className="my-2">
             <div className="flex items-baseline justify-between gap-1">
               <div>
-                <span className="text-2xl font-black text-white font-mono">{metrics.firestoreWritesToday.toLocaleString()}</span>
-                <span className="text-xs font-bold text-slate-500 font-mono ml-1">/ {metrics.firestoreWritesLimit.toLocaleString()}</span>
+                <span className="text-2xl font-black text-white font-mono">{metrics.d1WritesToday.toLocaleString()}</span>
+                <span className="text-xs font-bold text-slate-500 font-mono ml-1">/ {metrics.d1WritesLimit.toLocaleString()}</span>
               </div>
               {writePercent >= 80 && (
                 <span className="text-[10px] font-bold text-amber-400 flex items-center gap-1 bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/30">
@@ -181,7 +178,7 @@ export function QuotaDashboard() {
           </div>
         </div>
 
-        {/* 2. Firestore Reads Card */}
+        {/* 2. D1 Reads Card */}
         <div className={`bg-slate-900/60 p-5 rounded-3xl flex flex-col justify-between shadow-lg relative overflow-hidden transition-all duration-300 ${
           readPercent >= 80 
             ? 'border-2 border-amber-500/80 shadow-[0_0_20px_rgba(245,158,11,0.25)]' 
@@ -189,7 +186,7 @@ export function QuotaDashboard() {
         }`}>
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-black uppercase text-cyan-400 tracking-wider flex items-center gap-1.5">
-              <Server className="w-4 h-4 text-cyan-400" /> Firestore Reads
+              <Server className="w-4 h-4 text-cyan-400" /> D1 Reads
             </span>
             <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border ${
               readPercent >= 80 ? 'bg-amber-500/20 text-amber-300 border-amber-500/50 animate-pulse' : 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30'
@@ -201,8 +198,8 @@ export function QuotaDashboard() {
           <div className="my-2">
             <div className="flex items-baseline justify-between gap-1">
               <div>
-                <span className="text-2xl font-black text-white font-mono">{metrics.firestoreReadsToday.toLocaleString()}</span>
-                <span className="text-xs font-bold text-slate-500 font-mono ml-1">/ {metrics.firestoreReadsLimit.toLocaleString()}</span>
+                <span className="text-2xl font-black text-white font-mono">{metrics.d1ReadsToday.toLocaleString()}</span>
+                <span className="text-xs font-bold text-slate-500 font-mono ml-1">/ {metrics.d1ReadsLimit.toLocaleString()}</span>
               </div>
               {readPercent >= 80 && (
                 <span className="text-[10px] font-bold text-amber-400 flex items-center gap-1 bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/30">
@@ -230,7 +227,7 @@ export function QuotaDashboard() {
           </div>
         </div>
 
-        {/* 3. Firestore Deletes Card */}
+        {/* 3. D1 Deletes Card */}
         <div className={`bg-slate-900/60 p-5 rounded-3xl flex flex-col justify-between shadow-lg relative overflow-hidden transition-all duration-300 ${
           deletePercent >= 80 
             ? 'border-2 border-amber-500/80 shadow-[0_0_20px_rgba(245,158,11,0.25)]' 
@@ -238,7 +235,7 @@ export function QuotaDashboard() {
         }`}>
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-black uppercase text-rose-400 tracking-wider flex items-center gap-1.5">
-              <Trash2 className="w-4 h-4 text-rose-400" /> Firestore Deletes
+              <Trash2 className="w-4 h-4 text-rose-400" /> D1 Deletes
             </span>
             <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border ${
               deletePercent >= 80 ? 'bg-amber-500/20 text-amber-300 border-amber-500/50 animate-pulse' : 'bg-rose-500/20 text-rose-300 border-rose-500/30'
@@ -250,8 +247,8 @@ export function QuotaDashboard() {
           <div className="my-2">
             <div className="flex items-baseline justify-between gap-1">
               <div>
-                <span className="text-2xl font-black text-white font-mono">{metrics.firestoreDeletesToday.toLocaleString()}</span>
-                <span className="text-xs font-bold text-slate-500 font-mono ml-1">/ {metrics.firestoreDeletesLimit.toLocaleString()}</span>
+                <span className="text-2xl font-black text-white font-mono">{metrics.d1DeletesToday.toLocaleString()}</span>
+                <span className="text-xs font-bold text-slate-500 font-mono ml-1">/ {metrics.d1DeletesLimit.toLocaleString()}</span>
               </div>
               {deletePercent >= 80 && (
                 <span className="text-[10px] font-bold text-amber-400 flex items-center gap-1 bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/30">
@@ -274,55 +271,6 @@ export function QuotaDashboard() {
           <div className="mt-3 pt-3 border-t border-slate-800/80 flex items-center justify-between text-[10px] text-slate-400 font-bold">
             <span>Room purges & resets</span>
             <span>Limit: 20,000 / day</span>
-          </div>
-        </div>
-
-        {/* 4. Gemini AI Requests Card */}
-        <div className={`bg-slate-900/60 p-5 rounded-3xl flex flex-col justify-between shadow-lg relative overflow-hidden transition-all duration-300 ${
-          geminiPercent >= 80 
-            ? 'border-2 border-amber-500/80 shadow-[0_0_20px_rgba(245,158,11,0.25)]' 
-            : 'border border-slate-800'
-        }`}>
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-black uppercase text-amber-400 tracking-wider flex items-center gap-1.5">
-              <Cpu className="w-4 h-4 text-amber-400" /> Gemini AI Calls
-            </span>
-            <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border ${
-              geminiPercent >= 80 ? 'bg-amber-500/20 text-amber-300 border-amber-500/50 animate-pulse' : 'bg-amber-500/20 text-amber-300 border-amber-500/30'
-            }`}>
-              {geminiPercent >= 80 ? `⚠️ ${geminiPercent}% (ALERT)` : `${geminiPercent}%`}
-            </span>
-          </div>
-
-          <div className="my-2">
-            <div className="flex items-baseline justify-between gap-1">
-              <div>
-                <span className="text-2xl font-black text-white font-mono">{metrics.geminiRequestsToday.toLocaleString()}</span>
-                <span className="text-xs font-bold text-slate-500 font-mono ml-1">/ {metrics.geminiRequestsLimit.toLocaleString()}</span>
-              </div>
-              {geminiPercent >= 80 && (
-                <span className="text-[10px] font-bold text-amber-400 flex items-center gap-1 bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/30">
-                  <AlertTriangle className="w-3 h-3" /> 80%+ Warning
-                </span>
-              )}
-            </div>
-            
-            {/* Real Progress Bar */}
-            <div className="w-full bg-slate-950 h-3 rounded-full mt-3 overflow-hidden border border-slate-800 relative">
-              <div 
-                className={`h-full transition-all duration-500 rounded-full ${
-                  geminiPercent >= 80 ? 'bg-gradient-to-r from-amber-500 to-red-500 animate-pulse' : 'bg-gradient-to-r from-amber-500 to-orange-500'
-                }`}
-                style={{ width: `${Math.max(0, geminiPercent)}%` }}
-              />
-            </div>
-          </div>
-
-          <div className="mt-3 pt-3 border-t border-slate-800/80 flex items-center justify-between text-[10px] text-slate-400 font-bold">
-            <span className="flex items-center gap-1">
-              <Zap className="w-3 h-3 text-amber-400" /> {metrics.geminiRpmCurrent} / {metrics.geminiRpmLimit} RPM
-            </span>
-            <span>Limit: 1,500 / day</span>
           </div>
         </div>
 

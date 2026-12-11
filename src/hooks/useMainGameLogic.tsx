@@ -36,6 +36,7 @@ import {
   changeRoomGameType,
   generateWordGrid,
   processMatchRewards,
+  patchRoom,
 } from "../services/network";
 import { getChessValidMoves, checkConnect4Win, getChessTurnColor, makeChessMoveFromIndices, isChessGameOver, getChessWinner, getRandomChessMove, getChessEndReason } from "../games/Chess/ChessLogic";
 import { getCheckersValidMoves, getRandomCheckersMove } from "../games/Checkers/CheckersLogic";
@@ -44,23 +45,13 @@ import { checkGoMove } from "../games/Go/GoLogic";
 import { checkNewSOSLines, isSOSBoardFull, calculateSOSWinner } from "../games/SOS/SOSLogic";
 import {
   ensureSignedIn,
-  auth,
+  getSessionUser,
   getFriendsList,
-  sendGameInvite,
-  subscribeNotifications,
-  removeNotification,
   updateNotificationStatus,
   GameInviteNotification,
-  db,
   getFriendlyErrorMessage,
-  getPlayerBadge,
-  getActivePlayerBadge,
-  getUserProfile,
-  getPlayerLevel,
-  getVictoryChaseRewards,
-  updateUserSettings,
   acceptFriendRequest,
-} from "../services/firebase";
+} from "../services/d1Client";
 
 function getQuoridorAutoMoves(gameState: any, color: any): number[] {
   const pawns = gameState.quoridorPawns || { red: 76, blue: 4, green: 36, yellow: 44 };
@@ -148,11 +139,9 @@ export interface LiveToast {
   notifId: string;
   fullNotif: GameInviteNotification;
 }
-import { doc, getDoc, deleteDoc, updateDoc, onSnapshot } from "../services/localClient";
 import { safeStorage } from "../services/storage";
 import { Lobbies } from "../components/common/Views/Lobbies";
 import { AnimatedBackground } from "../components/common/Layout/AnimatedBackground";
-import { adminGetGlobalSettings } from "../services/firebase";
 import { Board } from "../components/common/Core/Board";
 import { Dice } from "../components/common/Core/Dice";
 import { Settings } from "../components/common/Features/Settings";
@@ -185,6 +174,7 @@ import {
   playHeartbeatSound,
   playTimingSound,
   playNotificationSound,
+  playMessageChime,
 } from "../services/audio";
 import {
   Users,
@@ -273,28 +263,11 @@ const BADGE_CENTERS = {
 export function useMainGameLogic() {
   const lastAttemptedUpdatedAtRef = useRef<number>(0);
   const lastAttemptTimeRef = useRef<number>(0);
-  const [authEmail, setAuthEmail] = useState<string>(
-    auth.currentUser?.email || "",
-  );
-
-  useEffect(() => {
-    const unsub = auth.onAuthStateChanged((user) => {
-      if (user?.email) setAuthEmail(user.email);
-      else setAuthEmail("");
-    });
-    return () => unsub();
-  }, []);
-
-  const isAdmin = Boolean(
-    (
-      safeStorage.getItem("ludo_custom_auth_email") ||
-      authEmail ||
-      auth.currentUser?.email ||
-      ""
-    )?.trim().toLowerCase() === "anpv100@gmail.com"
-  );
+  // D1 v1: no admin-by-email. Admin is decided server-side (ADMIN_USERNAME in
+  // wrangler vars) and there is no admin UI in v1, so isAdmin is always false.
+  const isAdmin = false;
   const [userId, setUserId] = useState<string | null>(() => {
-    return safeStorage.getItem("ludo_active_user_id") || safeStorage.getItem("ludo_custom_auth_uid") || null;
+    return safeStorage.getItem("ludo_active_user_id") || null;
   });
   const [gameState, setGameState] = useState<GameState | null>(() => {
     try {
@@ -400,40 +373,6 @@ export function useMainGameLogic() {
     document.documentElement.setAttribute("data-theme", t || "default");
   }, [activeThemeTemplate]);
 
-  useEffect(() => {
-    const settingsDocRef = doc(db, 'system', 'global_settings');
-    const unsub = onSnapshot(settingsDocRef, (snapshot) => {
-      if (snapshot.exists()) {
-        const settings = snapshot.data();
-        setGlobalSettings(settings);
-        if (settings?.pageTheme) {
-          setPageTheme(settings.pageTheme);
-        }
-      }
-    }, (error) => {
-      console.error("Error listening to global settings:", error);
-    });
-
-    const handleGlobalSettingsChanged = () => {
-      getDoc(settingsDocRef).then((snapshot) => {
-        if (snapshot.exists()) {
-          setGlobalSettings(snapshot.data());
-        }
-      });
-    };
-    window.addEventListener(
-      "globalAdminSettingsChanged",
-      handleGlobalSettingsChanged,
-    );
-    return () => {
-      unsub();
-      window.removeEventListener(
-        "globalAdminSettingsChanged",
-        handleGlobalSettingsChanged,
-      );
-    };
-  }, []);
-
   // Track last dice value rolled for each color to prevent resetting/spinning when turn switches
   const [lastDiceValues, setLastDiceValues] = useState<Record<Color, number>>({
     red: 1,
@@ -496,80 +435,11 @@ export function useMainGameLogic() {
   const isFirstNotifLoadRef = useRef(true);
 
   useEffect(() => {
-    if (!userId || !gameState) {
-      setNotifications([]);
-      setActiveToasts([]);
-      isFirstNotifLoadRef.current = true;
-      return;
-    }
-    const unsub = subscribeNotifications(
-      userId,
-      (list) => {
-        const pendingItems = list.filter(item => item.status === 'pending');
-        
-        if (!isFirstNotifLoadRef.current) {
-          // Play sound and trigger beautiful floating banner if a new pending invite arrived
-          pendingItems.forEach(item => {
-            if (!knownNotifIdsRef.current.has(item.id)) {
-              playNotificationSound();
-              
-              const newToastId = Math.random().toString(36).substring(2, 9);
-              setActiveToasts(prev => [
-                ...prev,
-                {
-                  id: newToastId,
-                  fromUsername: item.fromUsername,
-                  roomId: item.roomId || '',
-                  type: item.type,
-                  notifId: item.id,
-                  fullNotif: item
-                }
-              ]);
-
-              // Trigger system notification
-              import('../services/push').then(({ sendNativeNotification }) => {
-                const gameName = item.gameName || 'a game';
-                let notifTitle = 'NJ Play 🎲';
-                let notifBody = `Your friend ${item.fromUsername} is online and inviting you to play ${gameName}!`;
-                if (item.type === 'gift') {
-                  notifTitle = 'Gift Received 🎁';
-                  notifBody = `${item.fromUsername} sent you ${item.amount ? item.amount.toLocaleString() : ''} coins!`;
-                } else if (item.type === 'friend_request') {
-                  notifTitle = 'Friend Request 👥';
-                  notifBody = `${item.fromUsername} sent you a friend request.`;
-                }
-                sendNativeNotification(notifTitle, notifBody, {
-                  roomId: item.roomId,
-                  gameName: item.gameName,
-                  type: item.type
-                });
-              }).catch(console.warn);
-
-              // Automatically dismiss toast after 15 seconds
-              setTimeout(() => {
-                setActiveToasts(prev => prev.filter(t => t.id !== newToastId));
-              }, 15000);
-            }
-          });
-        } else {
-          isFirstNotifLoadRef.current = false;
-        }
-
-        // Keep track of current notification IDs
-        const currentIds = new Set<string>();
-        list.forEach(item => currentIds.add(item.id));
-        knownNotifIdsRef.current = currentIds;
-
-        setNotifications(list);
-      },
-      (err) => {
-        console.error("Error subscribing to invites inside App.tsx:", err);
-      },
-    );
-    return () => {
-      unsub();
-      isFirstNotifLoadRef.current = true;
-    };
+    // D1 v1: notifications are not available (no Worker endpoint yet).
+    // Invites / friend requests / gifts arrive in v1 later.
+    setNotifications([]);
+    setActiveToasts([]);
+    isFirstNotifLoadRef.current = true;
   }, [userId, !!gameState]);
 
   const handleAcceptInvite = async (notif: GameInviteNotification) => {
@@ -577,7 +447,7 @@ export function useMainGameLogic() {
       if (!userId) return;
 
       if (notif.type === 'friend_request') {
-        const myUsername = safeStorage.getItem("ludo_custom_auth_username") || "Player";
+        const myUsername = (await getSessionUser().catch(() => null))?.username || "Player";
         try {
           await acceptFriendRequest(
             userId,
@@ -607,7 +477,7 @@ export function useMainGameLogic() {
         }
       }
 
-      const myUsername = safeStorage.getItem("ludo_custom_auth_username") || "Player";
+      const myUsername = (await getSessionUser().catch(() => null))?.username || "Player";
       await handleJoinRoom(myUsername, targetRoomId);
       await updateNotificationStatus(userId, notif.id, 'accepted');
     } catch (err) {
@@ -624,14 +494,9 @@ export function useMainGameLogic() {
     }
   };
 
+  // D1 v1: friends are not available (no Worker endpoint yet).
   useEffect(() => {
-    if (!userId) {
-      setFriends([]);
-      return;
-    }
-    getFriendsList(userId)
-      .then((list) => setFriends(list))
-      .catch((err) => console.error("Error loading friends in App", err));
+    setFriends([]);
   }, [userId, activeRoomId]);
 
   const prevGameStateRef = useRef<GameState | null>(null);
@@ -734,25 +599,25 @@ export function useMainGameLogic() {
     }
   }, [gameState]);
 
-  // Authenticated user check on boot
+  // Session check on boot (D1 v1: HttpOnly cookie session, no guest mode).
+  // Logged-out users see the login screen (Lobbies); never auto-enter as Guest.
   useEffect(() => {
+    let cancelled = false;
     setIsLoading(true);
-    const unsubscribe = auth.onAuthStateChanged(async (user) => {
-      const customUid = safeStorage.getItem("ludo_custom_auth_uid");
-      if (user && !user.isAnonymous) {
-        setUserId(user.uid);
+    getSessionUser()
+      .then((me) => {
+        if (cancelled) return;
+        setUserId(me ? me.uid : null);
         setIsLoading(false);
-      } else if (customUid) {
-        setUserId(customUid);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setUserId(null);
         setIsLoading(false);
-      } else {
-        const uid = await ensureSignedIn();
-        const customUuid = safeStorage.getItem("ludo_custom_auth_uid");
-        setUserId(customUuid || uid);
-        setIsLoading(false);
-      }
-    });
-    return () => unsubscribe();
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Persist offline game state to localStorage so it survives page reloads seamlessly
@@ -940,47 +805,9 @@ export function useMainGameLogic() {
           console.error("Error processing online match rewards:", err);
         });
       } else if (gameState.isOffline && !gameState.rewardsProcessed) {
+        // D1 v1: offline matches no longer grant coins/EXP — there is no
+        // server to credit them and profile settings are not available in v1.
         setGameState(prev => prev ? { ...prev, rewardsProcessed: true } : prev);
-        const currentUid = auth.currentUser?.uid || safeStorage.getItem("ludo_custom_auth_uid") || userId;
-        if (currentUid) {
-          (async () => {
-            try {
-              const profile = await getUserProfile(currentUid);
-              if (profile) {
-                const joinedColors = (['red', 'green', 'yellow', 'blue'] as Color[]).filter(c => gameState.players[c] !== null);
-                const totalPlayersCount = joinedColors.length;
-                const matchWinners = gameState.winners && gameState.winners.length > 0 ? [...gameState.winners] : (gameState.winner ? [gameState.winner] : []);
-                joinedColors.forEach(c => { if (!matchWinners.includes(c)) matchWinners.push(c); });
-                const isDraw = Boolean(gameState.isDraw || (!gameState.winner && (!gameState.winners || gameState.winners.length === 0)));
-                const myColorInOffline = (Object.keys(gameState.players).find(c => gameState.players[c as Color]?.id === currentUid) as Color) || 'red';
-                const myRankIdx = Math.max(0, matchWinners.indexOf(myColorInOffline));
-                const rewards = getVictoryChaseRewards(totalPlayersCount, myRankIdx, gameState.entryFee || 500, isDraw);
-                const isWinner = myRankIdx === 0 && !isDraw;
-
-                const curCoins = profile.coins ?? 500;
-                const curExp = profile.exp ?? 0;
-                const curGames = profile.gamesPlayed ?? 0;
-                const curWins = profile.wins ?? 0;
-
-                const newCoins = Math.max(0, curCoins + rewards.coins);
-                const newExp = curExp + rewards.exp;
-                const newLevel = getPlayerLevel(newExp).level;
-
-                await updateUserSettings(currentUid, {
-                  coins: newCoins,
-                  exp: newExp,
-                  level: newLevel,
-                  gamesPlayed: curGames + 1,
-                  wins: curWins + (isWinner ? 1 : 0),
-                  totalMatches: (profile.totalMatches ?? curGames) + 1,
-                  totalWins: (profile.totalWins ?? curWins) + (isWinner ? 1 : 0),
-                });
-              }
-            } catch (err) {
-              console.error("Error updating offline rewards:", err);
-            }
-          })();
-        }
       }
     }
   }, [gameState?.status, gameState?.roomId, gameState?.rewardsProcessed, gameState?.isOffline, userId]);
@@ -1015,7 +842,7 @@ export function useMainGameLogic() {
             // 2. If not found by UID, check if storedColor exists in the room
             if (!foundMyColor && storedColor && newState.players[storedColor]) {
               const p = newState.players[storedColor];
-              if (p && (!p.id || p.id.startsWith('guest_') || (currentUid && p.id === currentUid) || p.isLeft)) {
+              if (p && (!p.id || (currentUid && p.id === currentUid) || p.isLeft)) {
                 foundMyColor = storedColor;
               }
             }
@@ -1115,7 +942,7 @@ export function useMainGameLogic() {
     gameState?.status,
   ]);
 
-  // Handle auto-passing of turn (REMOVED to save Firestore quota)
+  // Handle auto-passing of turn (REMOVED to save write quota)
   useEffect(() => {
     // Players must now pass turn manually if no moves are possible.
   }, []);
@@ -1479,7 +1306,7 @@ export function useMainGameLogic() {
         setError("Failed to create game room.");
       }
     } catch (err: any) {
-      if (err instanceof Error && err.message.includes("Insufficient Coins")) {
+      if (err instanceof Error && err.message.includes("Insufficient")) {
         setError(err.message);
       } else {
         setError("Connection failed. Please retry.");
@@ -1566,8 +1393,7 @@ export function useMainGameLogic() {
           isBusy: nextBusy,
         };
       }
-      const dbRef = doc(db, "rooms", gameState.roomId);
-      await updateDoc(dbRef, {
+      await patchRoom(gameState.roomId, {
         players: updatedPlayers,
         [`players.${color}.isBusy`]: nextBusy,
         updatedAt: Date.now(),
@@ -1607,8 +1433,7 @@ export function useMainGameLogic() {
           if (updatedPlayers[color]) {
              updatedPlayers[color] = { ...updatedPlayers[color], adminPaused: isPaused };
           }
-          const { updateDoc, doc } = await import('../services/localClient');
-          await updateDoc(doc(null, 'rooms', gameState.roomId), { turn: getNextTurn(color, updatedPlayers, gameState.winners || []) });
+          await patchRoom(gameState.roomId, { turn: getNextTurn(color, updatedPlayers, gameState.winners || []) });
       }
     }
   };
@@ -1649,8 +1474,7 @@ export function useMainGameLogic() {
           isPaused: nextPaused,
         };
       }
-      const dbRef = doc(db, "rooms", gameState.roomId);
-      await updateDoc(dbRef, {
+      await patchRoom(gameState.roomId, {
         players: updatedPlayers,
         [`players.${color}.isPaused`]: nextPaused,
         updatedAt: Date.now(),
@@ -1663,7 +1487,7 @@ export function useMainGameLogic() {
 
   const {
     handleXoxMove, handleChessMove, handleConnect4Move,
-    handleReversiMove, handleGomokuMove, handleMemoryMove,
+    handleReversiMove, handleReversiPass, handleGomokuMove, handleMemoryMove,
     handleFindMove, handleBingoMove, handleDotsMove,
     handleCheckersMove, handleOfflineMoveToken,
     handleGoMove, handleGoPass, handleWordMove, handleQuoridorMove,
@@ -1714,8 +1538,7 @@ export function useMainGameLogic() {
         lastAction: `${myColor.toUpperCase()} offered a draw.`,
         updatedAt: Date.now()
       };
-      const { updateDoc, doc } = await import('../services/localClient');
-      await updateDoc(doc(null, 'rooms', gameState.roomId), newGameState as any);
+      await patchRoom(gameState.roomId, newGameState as any);
     } catch (e) {
       console.error(e);
       setError(getFriendlyErrorMessage(e));
@@ -1736,8 +1559,7 @@ export function useMainGameLogic() {
         lastAction: `Draw request accepted.`,
         updatedAt: Date.now()
       };
-      const { updateDoc, doc } = await import('../services/localClient');
-      await updateDoc(doc(null, 'rooms', gameState.roomId), newGameState as any);
+      await patchRoom(gameState.roomId, newGameState as any);
     } catch (e) {
       console.error(e);
       setError(getFriendlyErrorMessage(e));
@@ -1754,8 +1576,7 @@ export function useMainGameLogic() {
         lastAction: `${myColor.toUpperCase()} declined the draw request.`,
         updatedAt: Date.now()
       };
-      const { updateDoc, doc } = await import('../services/localClient');
-      await updateDoc(doc(null, 'rooms', gameState.roomId), newGameState as any);
+      await patchRoom(gameState.roomId, newGameState as any);
     } catch (e) {
       console.error(e);
       setError(getFriendlyErrorMessage(e));
@@ -2660,9 +2481,9 @@ export function useMainGameLogic() {
   const renderAdminMemoryPeek = () => { return null; };
 
   return {
-    lastAttemptedUpdatedAtRef, authEmail, setAuthEmail, isAdmin, userId, setUserId, gameState, setGameState, myColor, setMyColor, activeRoomId, setActiveRoomId, isLoading, setIsLoading, error, setError, copiedCode, setCopiedCode, copiedLink, setCopiedLink, showResultsScreen, setShowResultsScreen, timeLeft, setTimeLeft, dotsLineMode, setDotsLineMode, showLeaveWarning, setShowLeaveWarning, confirmDialog, setConfirmDialog, friends, setFriends, sentInvites, setSentInvites, volumeLevel, setLocalVolumeLevel, muted, setLocalMuted, soundSettings, setLocalSoundSettings, updateSoundConfig, showSettings, setShowSettings, showAdminControls, setShowAdminControls, showGameRules, setShowGameRules, showForceDicePanel, setShowForceDicePanel, clickedProfile, setClickedProfile, showProfileModal, setShowProfileModal, isDrawCooldown, setIsDrawCooldown, showMemoryHints, setShowMemoryHints, isOnline, setIsOnline, selectedDiceSkin, setSelectedDiceSkin, activeReactTargetColor, setActiveReactTargetColor, isDiceSpinning, setIsDiceSpinning, lastProcessedUpdatedAtRef, pageTheme, setPageTheme, globalSettings, setGlobalSettings, lastDiceValues, setLastDiceValues, lastReactionTimesRef, notifications, setNotifications, showNotificationsDropdown, setShowNotificationsDropdown, prevGameStateRef, handleStartOfflineGame, handleOfflineRollDice, handleOfflinePassTurn, handleOfflineRestart, handleCreateRoom, handleJoinRoom, handleStartGame, handleChangeGameType, handleToggleBusy, handleAdminTogglePause, handleTogglePause, handleRollDice, handleDrawRequest, handleAcceptDraw, handleDeclineDraw, handleMoveToken, handleRestart, handleRequestSwap, handleAcceptSwap, handleRejectSwap, handleLeaveRoom, handleLeaveClick, handleCopyCodeOnly, handleCopyLink, handlePlayReaction, getActivePlayersList, isMyTurn, isHost, activePlayers, triggerAutoRollAndMove, triggerAutoMove, triggerAutoPassNonDiceGame, handleOfflineAutoPlay, prevTurnRef, prevRolledRef, renderAdminMemoryPeek,
+    lastAttemptedUpdatedAtRef, isAdmin, userId, setUserId, gameState, setGameState, myColor, setMyColor, activeRoomId, setActiveRoomId, isLoading, setIsLoading, error, setError, copiedCode, setCopiedCode, copiedLink, setCopiedLink, showResultsScreen, setShowResultsScreen, timeLeft, setTimeLeft, dotsLineMode, setDotsLineMode, showLeaveWarning, setShowLeaveWarning, confirmDialog, setConfirmDialog, friends, setFriends, sentInvites, setSentInvites, volumeLevel, setLocalVolumeLevel, muted, setLocalMuted, soundSettings, setLocalSoundSettings, updateSoundConfig, showSettings, setShowSettings, showAdminControls, setShowAdminControls, showGameRules, setShowGameRules, showForceDicePanel, setShowForceDicePanel, clickedProfile, setClickedProfile, showProfileModal, setShowProfileModal, isDrawCooldown, setIsDrawCooldown, showMemoryHints, setShowMemoryHints, isOnline, setIsOnline, selectedDiceSkin, setSelectedDiceSkin, activeReactTargetColor, setActiveReactTargetColor, isDiceSpinning, setIsDiceSpinning, lastProcessedUpdatedAtRef, pageTheme, setPageTheme, globalSettings, setGlobalSettings, lastDiceValues, setLastDiceValues, lastReactionTimesRef, notifications, setNotifications, showNotificationsDropdown, setShowNotificationsDropdown, prevGameStateRef, handleStartOfflineGame, handleOfflineRollDice, handleOfflinePassTurn, handleOfflineRestart, handleCreateRoom, handleJoinRoom, handleStartGame, handleChangeGameType, handleToggleBusy, handleAdminTogglePause, handleTogglePause, handleRollDice, handleDrawRequest, handleAcceptDraw, handleDeclineDraw, handleMoveToken, handleRestart, handleRequestSwap, handleAcceptSwap, handleRejectSwap, handleLeaveRoom, handleLeaveClick, handleCopyCodeOnly, handleCopyLink, handlePlayReaction, getActivePlayersList, isMyTurn, isHost, activePlayers, triggerAutoRollAndMove, triggerAutoMove, triggerAutoPassNonDiceGame, handleOfflineAutoPlay, prevTurnRef, prevRolledRef, renderAdminMemoryPeek,
     activeToasts, setActiveToasts, handleAcceptInvite, handleRejectInvite,
-    handleCheckersMove, handleChessMove, handleXoxMove, handleConnect4Move, handleReversiMove, handleGomokuMove, handleMemoryMove, handleDotsMove, handleBingoMove, handleFindMove,
+    handleCheckersMove, handleChessMove, handleXoxMove, handleConnect4Move, handleReversiMove, handleReversiPass, handleGomokuMove, handleMemoryMove, handleDotsMove, handleBingoMove, handleFindMove,
     handleGoMove, handleGoPass, handleWordMove, handleQuoridorMove, handleSOSMove,
     handleAddBot, handleRemoveBot, handleSendQuickChat
   };
