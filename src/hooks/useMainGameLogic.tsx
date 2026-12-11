@@ -1563,7 +1563,7 @@ export function useMainGameLogic() {
 
 
   const {
-    handleXoxMove, handleChessMove, handleConnect4Move,
+    handleXoxMove, handleChessMove, handleShogiMove, handleConnect4Move,
     handleReversiMove, handleReversiPass, handleGomokuMove, handleMemoryMove,
     handleFindMove, handleBingoMove, handleDotsMove,
     handleCheckersMove, handleOfflineMoveToken,
@@ -2560,7 +2560,7 @@ export function useMainGameLogic() {
   return {
     lastAttemptedUpdatedAtRef, isAdmin, userId, setUserId, gameState, setGameState, myColor, setMyColor, activeRoomId, setActiveRoomId, isLoading, setIsLoading, error, setError, copiedCode, setCopiedCode, copiedLink, setCopiedLink, showResultsScreen, setShowResultsScreen, timeLeft, setTimeLeft, dotsLineMode, setDotsLineMode, showLeaveWarning, setShowLeaveWarning, confirmDialog, setConfirmDialog, friends, setFriends, sentInvites, setSentInvites, volumeLevel, setLocalVolumeLevel, muted, setLocalMuted, soundSettings, setLocalSoundSettings, updateSoundConfig, showSettings, setShowSettings, showAdminControls, setShowAdminControls, showGameRules, setShowGameRules, showForceDicePanel, setShowForceDicePanel, clickedProfile, setClickedProfile, showProfileModal, setShowProfileModal, isDrawCooldown, setIsDrawCooldown, showMemoryHints, setShowMemoryHints, isOnline, setIsOnline, selectedDiceSkin, setSelectedDiceSkin, activeReactTargetColor, setActiveReactTargetColor, isDiceSpinning, setIsDiceSpinning, lastProcessedUpdatedAtRef, pageTheme, setPageTheme, activeThemeTemplate, globalSettings, setGlobalSettings, lastDiceValues, setLastDiceValues, lastReactionTimesRef, notifications, setNotifications, showNotificationsDropdown, setShowNotificationsDropdown, prevGameStateRef, handleStartOfflineGame, handleOfflineRollDice, handleOfflinePassTurn, handleOfflineRestart, handleCreateRoom, handleJoinRoom, handleStartGame, handleChangeGameType, handleToggleBusy, handleAdminTogglePause, handleTogglePause, handleRollDice, handleDrawRequest, handleAcceptDraw, handleDeclineDraw, handleMoveToken, handleRestart, handleRequestSwap, handleAcceptSwap, handleRejectSwap, handleLeaveRoom, handleLeaveClick, handleCopyCodeOnly, handleCopyLink, handlePlayReaction, getActivePlayersList, isMyTurn, isHost, activePlayers, triggerAutoRollAndMove, triggerAutoMove, triggerAutoPassNonDiceGame, handleOfflineAutoPlay, prevTurnRef, prevRolledRef, renderAdminMemoryPeek,
     activeToasts, setActiveToasts, handleAcceptInvite, handleRejectInvite,
-    handleCheckersMove, handleChessMove, handleXoxMove, handleConnect4Move, handleReversiMove, handleReversiPass, handleGomokuMove, handleMemoryMove, handleDotsMove, handleBingoMove, handleFindMove,
+    handleCheckersMove, handleChessMove, handleShogiMove, handleXoxMove, handleConnect4Move, handleReversiMove, handleReversiPass, handleGomokuMove, handleMemoryMove, handleDotsMove, handleBingoMove, handleFindMove,
     handleGoMove, handleGoPass, handleWordMove, handleQuoridorMove, handleSOSMove,
     handleAddBot, handleRemoveBot, handleSendQuickChat
   };

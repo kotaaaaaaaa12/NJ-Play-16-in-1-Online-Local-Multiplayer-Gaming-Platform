@@ -18,6 +18,7 @@ import { safeStorage } from './storage';
 import { detectCountry } from '../utils/gameUtils';
 import { Color, Player, GameState, ChatMessage } from '../types';
 import { getChessValidMoves, checkConnect4Win, getChessTurnColor, makeChessMoveFromIndices, isChessGameOver, getChessWinner, getChessEndReason } from "../games/Chess/ChessLogic";
+import type { ShogiMovePayload } from "../games/Shogi/ShogiLogic";
 import { getCheckersValidMoves } from "../games/Checkers/CheckersLogic";
 import { hasAnyGoLegalMove, calculateGoWinnerAndScore } from '../games/Go/GoLogic';
 import { generateWordGrid } from '../games/WordFinder/WordFinderLogic';
@@ -776,6 +777,7 @@ export async function addBotToRoom(roomId: string, targetColor?: Color): Promise
   try {
     const { state, version: roomVersion } = await loadRoomState(roomId);
     if (state.status !== 'waiting') return { error: "Cannot add bot once game has started." };
+    if (state.gameType === 'shogi') return { error: "Shogi is 2-player only — no bot opponent." };
 
     const colorsOrder: Color[] = ['red', 'green', 'yellow', 'blue'];
     const maxPlayers = state.maxPlayers || 4;
@@ -1285,6 +1287,21 @@ export async function makeChessMove(roomId: string, color: Color, fromIndex: num
   }
 }
 
+export async function makeShogiMove(roomId: string, color: Color, move: ShogiMovePayload): Promise<void> {
+  try {
+    const { state, version } = await loadRoomState(roomId);
+    if (state.turn !== color || state.status !== 'playing' || state.winner) return;
+    const shogiSfen = state.shogiSfen;
+    if (!shogiSfen) return;
+    // Validated server-side with shogi.js (worker/src/games/shogi.ts).
+    // Board move: { from: '7g', to: '7f', promote?: true } (USI squares).
+    // Drop: { drop: 'P' | 'L' | 'N' | 'S' | 'G' | 'B' | 'R', to: '5e' }.
+    await d1SendMove(roomId, version, { ...move });
+  } catch (error) {
+    logRoomError(error, `rooms/${roomId}/shogi-move`);
+  }
+}
+
 
 
 export async function makeConnect4Move(roomId: string, color: Color, colIndex: number): Promise<void> {
@@ -1433,7 +1450,9 @@ export async function autoPassTurnNonDice(roomId: string, currentColor: Color): 
     if (state.gameType === 'word' || state.gameType === 'find') return;
 
     let nextT = getNextTurn(currentColor, state.players, state.winners || []);
-    if (state.gameType === 'chess' || state.gameType === 'checkers') {
+    // Shogi is a 2-player game like chess/checkers: the turn just alternates
+    // between the two seated colors (bottom = sente, top = gote).
+    if (state.gameType === 'chess' || state.gameType === 'checkers' || state.gameType === 'shogi') {
       const activeColors = (['red', 'green', 'yellow', 'blue'] as Color[]).filter(c => state.players[c] !== null);
       const bottomC = activeColors[0] || 'red';
       const topC = activeColors[1] || 'blue';

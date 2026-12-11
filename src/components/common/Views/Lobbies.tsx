@@ -234,6 +234,7 @@ function gameTypeIcon(gameType: string | null | undefined): LucideIcon {
     case 'ludo': return Dices;
     case 'snakes': return Worm;
     case 'chess': return Crown;
+    case 'shogi': return Crown;
     case 'checkers': return Flag;
     case 'connect4': return Circle;
     case 'quoridor': return BrickWall;
@@ -247,7 +248,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
   const { t } = useLanguage();
 
   const [userName, setUserName] = useState('');
-  const [infoGameType, setInfoGameType] = useState<"ludo" | "snakes" | "xox" | "chess" | "connect4" | "checkers" | "reversi" | "gomoku" | "memory" | "dots" | "bingo" | "find" | "go" | "word" | "quoridor" | "sos" | null>(null);
+  const [infoGameType, setInfoGameType] = useState<"ludo" | "snakes" | "xox" | "chess" | "connect4" | "checkers" | "reversi" | "gomoku" | "memory" | "dots" | "bingo" | "find" | "go" | "word" | "quoridor" | "sos" | "shogi" | null>(null);
   const [roomCode, setRoomCode] = useState('');
   const [showMobileMenu, setShowMobileMenu] = useState(false);
   const [actionType, setActionType] = useState<'menu' | 'create' | 'join'>('menu');
@@ -4385,7 +4386,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                       <button
                         type="button"
                         onClick={() => {
-                          const games = ['ludo', 'snakes', 'chess', 'checkers', 'connect4', 'quoridor', 'reversi', 'gomoku', 'bingo', 'dots', 'find', 'go', 'word', 'memory', 'xox', 'sos'];
+                          const games = ['ludo', 'snakes', 'chess', 'checkers', 'connect4', 'quoridor', 'reversi', 'gomoku', 'bingo', 'dots', 'find', 'go', 'word', 'memory', 'xox', 'sos', 'shogi'];
                           const randomG = games[Math.floor(Math.random() * games.length)];
                           resumeAudioContext();
                           playMenuClickSound();
@@ -4604,6 +4605,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
                       // --- STRATEGY & DUO ---
                       { id: 'chess', label: gameName(t, 'chess'), icon: Crown, category: 'strategy', players: '2P', tag: t.game_tagStrategy, desc: t.game_descChess },
+                      { id: 'shogi', label: gameName(t, 'shogi'), icon: Crown, category: 'strategy', players: '2P', tag: t.game_tagStrategy, desc: t.game_descShogi },
                       { id: 'checkers', label: gameName(t, 'checkers'), icon: Flag, category: 'strategy', players: '2P', tag: t.game_tagTactics, desc: t.game_descCheckers },
                       { id: 'quoridor', label: gameName(t, 'quoridor'), icon: BrickWall, category: 'strategy', players: '2P', tag: t.game_tagMaze, desc: t.game_descQuoridor },
                       { id: 'go', label: gameName(t, 'go'), icon: Circle, category: 'strategy', players: '2P', tag: t.game_tagMaster, desc: t.game_descGo },
@@ -6116,6 +6118,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                 {[
                   { id: 'xox', label: gameName(t, 'xox'), icon: X, desc: t.game_descXoxAlt },
                   { id: 'chess', label: gameName(t, 'chess'), icon: Crown, desc: t.game_descChess },
+                  { id: 'shogi', label: gameName(t, 'shogi'), icon: Crown, desc: t.game_descShogi },
                   { id: 'checkers', label: gameName(t, 'checkers'), icon: Flag, desc: t.game_descCheckersAlt },
                   { id: 'reversi', label: gameName(t, 'reversi'), icon: Circle, desc: t.game_descReversiAlt },
                   { id: 'dots', label: gameName(t, 'dots'), icon: Grid2x2, desc: t.game_descDots },

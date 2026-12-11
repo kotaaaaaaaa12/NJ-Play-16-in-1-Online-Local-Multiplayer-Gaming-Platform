@@ -107,6 +107,27 @@ export const getGameDetails = (t: Translations): Record<string, GameDetail> => (
       t.gameinfo_chess_tip3,
     ]
   },
+  shogi: {
+    title: gameName(t, 'shogi'),
+    icon: Crown,
+    accent: "border-orange-500 text-orange-400 bg-orange-500/10",
+    overview: t.gameinfo_shogi_overview,
+    howToPlay: [
+      t.gameinfo_shogi_how1,
+      t.gameinfo_shogi_how2,
+      t.gameinfo_shogi_how3,
+    ],
+    rules: [
+      t.gameinfo_shogi_rule1,
+      t.gameinfo_shogi_rule2,
+      t.gameinfo_shogi_rule3,
+    ],
+    tips: [
+      t.gameinfo_shogi_tip1,
+      t.gameinfo_shogi_tip2,
+      t.gameinfo_shogi_tip3,
+    ]
+  },
   checkers: {
     title: gameName(t, 'checkers'),
     icon: Flag,

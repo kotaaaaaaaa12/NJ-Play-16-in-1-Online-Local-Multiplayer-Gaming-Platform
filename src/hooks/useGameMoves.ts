@@ -4,10 +4,12 @@ import { GameState, Color } from '../types';
 import { 
   makeXoxMove, SNAKES_LADDERS, makeChessMove, makeConnect4Move, 
   makeReversiMove, makeGomokuMove, makeMemoryMove, 
-  makeFindMove, makeBingoMove, makeDotsMove, makeCheckersMove,
+  makeFindMove, makeBingoMove, makeDotsMove, makeCheckersMove, makeShogiMove,
   getReversiLegalMoves, getNextTurn
 } from "../services/network";
 import { getChessValidMoves, isChessGameOver, makeChessMoveFromIndices, checkConnect4Win, getChessTurnColor, getChessWinner, getChessEndReason } from "../games/Chess/ChessLogic";
+import { makeShogiMoveFromPayload, getShogiTurnColor, isShogiGameOver, getShogiWinner, getShogiEndReason } from "../games/Shogi/ShogiLogic";
+import type { ShogiMovePayload } from "../games/Shogi/ShogiLogic";
 import { getCheckersValidMoves } from "../games/Checkers/CheckersLogic";
 import { checkGoMove, hasAnyGoLegalMove, calculateGoWinnerAndScore } from "../games/Go/GoLogic";
 import { calculateWordFinderWinner, generateRandomAnimalWords, generateWordGrid, isValidWordLine } from '../games/WordFinder/WordFinderLogic';
@@ -167,6 +169,86 @@ export function useGameMoves(
 
     try {
       await makeChessMove(gameState.roomId, myColor, fromIndex, toIndex, promotionPiece);
+    } catch (e) {
+      console.error(e);
+      setError(getFriendlyErrorMessage(e));
+    }
+  };
+
+  const handleShogiMove = async (move: ShogiMovePayload) => {
+    if (!gameState || !myColor || gameState.status === 'finished') return;
+
+    if (gameState.isOffline) {
+      // Simulate Shogi Move Locally
+      if (!gameState.shogiSfen) return;
+
+      const activeColors = (['red', 'green', 'yellow', 'blue'] as Color[]).filter(c => gameState.players[c as Color] !== null);
+      const bottomColor = activeColors[0] || 'red'; // Sente
+      const topColor = activeColors[1] || 'blue'; // Gote
+
+      const currentShogiTurn = getShogiTurnColor(gameState.shogiSfen);
+      if ((currentShogiTurn === 'b' && myColor !== bottomColor) || (currentShogiTurn === 'w' && myColor !== topColor)) {
+        return; // Not their turn
+      }
+
+      const moveRes = makeShogiMoveFromPayload(gameState.shogiSfen, move);
+      if (!moveRes) return;
+      const newSfen = moveRes.newSfen;
+
+      let isGameOver = isShogiGameOver(newSfen);
+      let shogiWinner = getShogiWinner(newSfen);
+
+      let hasWon = false;
+      let isDraw = false;
+      let finalWinner = gameState.winner;
+      let winReason = gameState.winReason || null;
+      let drawReason = gameState.drawReason || null;
+
+      if (isGameOver) {
+        const endReason = getShogiEndReason(newSfen);
+        if (shogiWinner === 'b') {
+          hasWon = true;
+          finalWinner = bottomColor;
+          winReason = endReason || 'Checkmate';
+        } else if (shogiWinner === 'w') {
+          hasWon = true;
+          finalWinner = topColor;
+          winReason = endReason || 'Checkmate';
+        } else {
+          isDraw = true;
+          drawReason = endReason || 'Draw';
+        }
+      }
+
+      let gameStatus: import("../types").GameState["status"] = gameState.status;
+      const updatedWinners = [...(gameState.winners || [])];
+      if (hasWon && finalWinner) {
+        gameStatus = 'finished';
+        updatedWinners.push(finalWinner);
+      } else if (isDraw) {
+        gameStatus = 'finished';
+      }
+
+      const nextT = getNextTurn(myColor, gameState.players, updatedWinners);
+
+      setGameState({
+        ...gameState,
+        shogiSfen: newSfen,
+        shogiLastMove: 'from' in move ? { from: move.from, to: move.to } : { from: '', to: move.to },
+        turn: nextT,
+        status: gameStatus,
+        winner: finalWinner,
+        winners: updatedWinners,
+        winReason: winReason,
+        drawReason: drawReason,
+        lastAction: `${myColor.toUpperCase()} made a move in Shogi${moveRes.isCapture ? ' (Capture)' : ''}${moveRes.isCheck ? ' (CHECK!)' : ''}.`,
+        updatedAt: Date.now()
+      });
+      return;
+    }
+
+    try {
+      await makeShogiMove(gameState.roomId, myColor, move);
     } catch (e) {
       console.error(e);
       setError(getFriendlyErrorMessage(e));
@@ -1404,7 +1486,7 @@ export function useGameMoves(
   };
 
   return {
-    handleXoxMove, handleChessMove, handleConnect4Move, 
+    handleXoxMove, handleChessMove, handleShogiMove, handleConnect4Move, 
     handleReversiMove, handleReversiPass, handleGomokuMove, handleMemoryMove, 
     handleFindMove, handleBingoMove, handleDotsMove, 
     handleCheckersMove, handleOfflineMoveToken,

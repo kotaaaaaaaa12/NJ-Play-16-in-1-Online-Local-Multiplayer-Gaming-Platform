@@ -76,7 +76,7 @@ export interface GameState {
   doubleTokenSafeBlock?: boolean;
   requireKillToEnterHome?: boolean;
   oneCoinOutside?: boolean;
-  gameType?: 'ludo' | 'snakes' | 'xox' | 'chess' | 'connect4' | 'checkers' | 'reversi' | 'gomoku' | 'memory' | 'dots' | 'bingo' | 'find' | 'go' | 'word' | 'quoridor' | 'sos';
+  gameType?: 'ludo' | 'snakes' | 'xox' | 'chess' | 'connect4' | 'checkers' | 'reversi' | 'gomoku' | 'memory' | 'dots' | 'bingo' | 'find' | 'go' | 'word' | 'quoridor' | 'sos' | 'shogi';
   drawOffer?: Color | null;
   winReason?: string;
   drawReason?: string;
@@ -85,6 +85,8 @@ export interface GameState {
   chessBoard?: (string | null)[];
   chessFen?: string;
   chessLastMove?: { from: number; to: number } | null;
+  shogiSfen?: string;
+  shogiLastMove?: { from: string; to: string } | null;
   connect4Board?: (string | null)[];
   checkersBoard?: (string | null)[];
   reversiBoard?: (Color | null)[];
@@ -129,4 +131,4 @@ export interface GameState {
   maxPlayers?: number;
 }
 
-export type GameType = 'ludo' | 'snakes' | 'xox' | 'chess' | 'connect4' | 'checkers' | 'reversi' | 'gomoku' | 'memory' | 'dots' | 'bingo' | 'find' | 'go' | 'word' | 'quoridor' | 'sos';
+export type GameType = 'ludo' | 'snakes' | 'xox' | 'chess' | 'connect4' | 'checkers' | 'reversi' | 'gomoku' | 'memory' | 'dots' | 'bingo' | 'find' | 'go' | 'word' | 'quoridor' | 'sos' | 'shogi';

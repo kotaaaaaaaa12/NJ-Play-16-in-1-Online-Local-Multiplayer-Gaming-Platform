@@ -169,7 +169,7 @@ export async function handleCreateRoom(env: Env, req: Request): Promise<Response
   const body = parsed.body;
   const gameType = body.game_type as string;
   if (!gameType || !GAME_TYPES.includes(gameType as GameType)) {
-    return err('game_type must be one of the 16 games', 400);
+    return err('game_type must be one of the 17 games', 400);
   }
   const entryFeeRaw = body.entry_fee;
   const entryFee = entryFeeRaw === undefined ? 0 : entryFeeRaw;
@@ -519,6 +519,7 @@ export async function handlePatchRoom(env: Env, req: Request, roomId: string): P
         }
         const oldIsBot = !!oldId?.startsWith('bot_');
         const newIsBot = !!newId?.startsWith('bot_');
+        if (oldId === null && newIsBot && oldState.gameType === 'shogi') return err('bots are not available for shogi', 400);
         if (oldId === null && newIsBot) continue; // bot added
         if (oldIsBot && newId === null) continue; // bot removed
         if ((oldP?.isLeft || oldP?.forfeited) && newId === null) continue; // left player removed

@@ -7,7 +7,7 @@
 //   chess (chessBoard only), checkers, reversi, gomoku, memory, dots, bingo,
 //   sos. go / quoridor / find / word get NO fields at creation time.
 // startGame (network.ts): resets tokens + re-initialises per-game fields for
-//   ALL 16 games (incl. chessFen, goBoard, quoridorPawns, findBoard,
+//   ALL 17 games (incl. chessFen, goBoard, quoridorPawns, findBoard,
 //   wordGrid/wordList, bingo cards for every player).
 
 import { COLORS, type Color, type GameState, type GameType, type Player } from './types';
@@ -21,6 +21,14 @@ export const SNAKES_LADDERS: Record<number, number> = {
 
 export const STARTING_CHESS_FEN =
   'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+
+export const STARTING_SHOGI_SFEN =
+  'lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1';
+
+/** Position key for sennichite: SFEN fields 1-3 (board, turn, hands). */
+export const STARTING_SHOGI_POSITION_KEY = STARTING_SHOGI_SFEN.split(' ')
+  .slice(0, 3)
+  .join(' ');
 
 function shuffle<T>(arr: T[]): T[] {
   const a = [...arr];
@@ -187,6 +195,7 @@ export const GAME_LABELS: Record<GameType, string> = {
   memory: 'Memory Match',
   dots: 'Dots & Boxes',
   sos: 'SOS',
+  shogi: 'Shogi',
 };
 
 export interface CreateRoomOptions {
@@ -294,6 +303,11 @@ export function buildInitialState(
     state.sosBoard = Array(100).fill(null);
     state.sosScores = zeroScores();
     state.sosLines = [];
+  } else if (gameType === 'shogi') {
+    // Mirror chess: the FEN/SFEN is (re-)set at startGame too; setting it
+    // here as well so a freshly created room already carries it.
+    state.shogiSfen = STARTING_SHOGI_SFEN;
+    state.shogiHistory = [STARTING_SHOGI_POSITION_KEY];
   }
   return state;
 }
@@ -336,6 +350,9 @@ export function buildStartState(prev: GameState, startingTurn: Color): GameState
     state.xoxXPlayer = startingTurn;
   } else if (gameType === 'chess') {
     state.chessFen = STARTING_CHESS_FEN;
+  } else if (gameType === 'shogi') {
+    state.shogiSfen = STARTING_SHOGI_SFEN;
+    state.shogiHistory = [STARTING_SHOGI_POSITION_KEY];
   } else if (gameType === 'connect4') {
     state.connect4Board = Array(42).fill(null);
   } else if (gameType === 'checkers') {

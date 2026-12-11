@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { TokenRenderer, COIN_SKIN_MAP } from './TokenRenderer';
 const ChessBoardComponent = React.lazy(() => import('../../../games/Chess/ChessBoard').then(m => ({ default: m.ChessBoardComponent })));
+const ShogiBoardComponent = React.lazy(() => import('../../../games/Shogi/ShogiBoard').then(m => ({ default: m.ShogiBoardComponent })));
 const CheckersBoardComponent = React.lazy(() => import('../../../games/Checkers/CheckersBoard').then(m => ({ default: m.CheckersBoardComponent })));
 
 import { motion, AnimatePresence } from 'motion/react';
 import { Color, Player, GameState } from '../../../types';
+import type { ShogiMovePayload } from '../../../games/Shogi/ShogiLogic';
 import { 
   getTokenCoordinate, 
   isSafeCell, 
@@ -37,6 +39,7 @@ interface BoardProps {
   onMoveToken: (color: Color, tokenId: number) => void;
   onXoxMove?: (index: number) => void;
   onChessMove?: (fromIndex: number, toIndex: number, promotionPiece?: 'q' | 'r' | 'b' | 'n') => void;
+  onShogiMove?: (move: ShogiMovePayload) => void;
   onConnect4Move?: (colIndex: number) => void;
   onCheckersMove?: (fromIndex: number, toIndex: number) => void;
   onReversiMove?: (idx: number) => void;
@@ -537,6 +540,7 @@ export function Board({
   onMoveToken, 
   onXoxMove,
   onChessMove,
+  onShogiMove,
   onConnect4Move,
   onCheckersMove,
   onReversiMove,
@@ -1592,6 +1596,9 @@ export function Board({
 
   const playingColor = gameState.isOffline ? gameState.turn : myColor;
   if (gameState.gameType === 'chess') { return wrapWithBorder(<React.Suspense fallback={<div className="flex-1 flex items-center justify-center text-white text-xl animate-pulse">{tr.game_loadingGame}</div>}><ChessBoardComponent gameState={gameState} playingColor={playingColor} onChessMove={onChessMove} canMove={canMove} /></React.Suspense>); }
+  // Render Shogi Board ('shogi' joins the GameType union in types.ts with the
+  // server side; the cast keeps this compiling until then.)
+  if (gameState.gameType === 'shogi') { return wrapWithBorder(<React.Suspense fallback={<div className="flex-1 flex items-center justify-center text-white text-xl animate-pulse">{tr.game_loadingGame}</div>}><ShogiBoardComponent gameState={gameState} playingColor={playingColor} onShogiMove={onShogiMove} canMove={canMove} /></React.Suspense>); }
   // Render Checkers Board
   if (gameState.gameType === 'checkers') { return wrapWithBorder(<React.Suspense fallback={<div className="flex-1 flex items-center justify-center text-white text-xl animate-pulse">{tr.game_loadingGame}</div>}><CheckersBoardComponent gameState={gameState} playingColor={playingColor} onCheckersMove={onCheckersMove} canMove={canMove} /></React.Suspense>); }
   // Render Reversi Board

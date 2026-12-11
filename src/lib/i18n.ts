@@ -549,6 +549,7 @@ export interface Translations {
   game_descQuoridor: string;
   game_descReversi: string;
   game_descReversiAlt: string;
+  game_descShogi: string;
   game_descSnakes: string;
   game_descSos: string;
   game_descSosAlt: string;
@@ -846,6 +847,16 @@ export interface Translations {
   gameinfo_reversi_tip2: string;
   gameinfo_reversi_tip3: string;
   gameinfo_rules: string;
+  gameinfo_shogi_how1: string;
+  gameinfo_shogi_how2: string;
+  gameinfo_shogi_how3: string;
+  gameinfo_shogi_overview: string;
+  gameinfo_shogi_rule1: string;
+  gameinfo_shogi_rule2: string;
+  gameinfo_shogi_rule3: string;
+  gameinfo_shogi_tip1: string;
+  gameinfo_shogi_tip2: string;
+  gameinfo_shogi_tip3: string;
   gameinfo_snakes_how1: string;
   gameinfo_snakes_how2: string;
   gameinfo_snakes_how3: string;
@@ -1548,6 +1559,7 @@ export interface Translations {
   game_name_memory: string;
   game_name_dots: string;
   game_name_sos: string;
+  game_name_shogi: string;
   game_arcade_snakes_classic: string;
   game_arcade_xox_multi: string;
   game_arcade_xox_glow: string;
@@ -2022,7 +2034,7 @@ export const translations: {
     friend_challenge: "Challenge",
     friend_clickViewProfile: "Click to view profile card",
     friend_commandCenter: "Friends Command Center",
-    friend_commandCenterDesc: "Search players, check online battle status, and send instant match invites across all 16 arcade games.",
+    friend_commandCenterDesc: "Search players, check online battle status, and send instant match invites across all 17 arcade games.",
     friend_connected: "Connected Friend",
     friend_connectedFriends: "Connected Friends ({count})",
     friend_deletePrefix: "Are you sure you want to remove ",
@@ -2112,6 +2124,7 @@ export const translations: {
     game_descQuoridor: "Guide your pawn home while blocking rivals with walls.",
     game_descReversi: "Trap opponent pieces to flip them to your color.",
     game_descReversiAlt: "Trap your opponent's pieces to flip them to your color.",
+    game_descShogi: "Japanese chess on a 9x9 board. Capture, drop, and promote to checkmate the King.",
     game_descSnakes: "Avoid slippery snakes and climb ladders.",
     game_descSos: "Place S or O to form SOS lines.",
     game_descSosAlt: "Place S or O to form SOS lines on a 10x10 board.",
@@ -2145,7 +2158,7 @@ export const translations: {
     game_errorKicked: "You were kicked from the room.",
     game_errorRoomInactive: "Room is no longer active.",
     game_errorStartGame: "Could not start game.",
-    game_filterAll: "All Games (16)",
+    game_filterAll: "All Games (17)",
     game_filterClassic: "Classic Boards (3)",
     game_filterSpeed: "Speed & Fun (5)",
     game_filterStrategy: "Strategy & Duo (8)",
@@ -2409,6 +2422,16 @@ export const translations: {
     gameinfo_reversi_tip2: "Avoid taking squares adjacent to corners early in the game, as they can give your opponent easy access to the corners.",
     gameinfo_reversi_tip3: "Keep your early game moves compact to limit your opponent's options.",
     gameinfo_rules: "Key Game Rules",
+    gameinfo_shogi_how1: "Played on a 9x9 board. One player is sente (Black) and moves first; the other is gote (White).",
+    gameinfo_shogi_how2: "On your turn, move one of your pieces following its movement pattern, or drop a captured piece onto any empty square as your own.",
+    gameinfo_shogi_how3: "Pieces that move into, out of, or within the enemy camp (the far three ranks) may promote and gain stronger moves — a promoted pawn becomes a gold general.",
+    gameinfo_shogi_overview: "Japan's classic game of generals. Command your pieces across a 9x9 board, capture enemy pieces to reuse them as your own, and checkmate the enemy King.",
+    gameinfo_shogi_rule1: "Winning: Checkmate the opponent's King — trap it so it has no legal escape — to win the game.",
+    gameinfo_shogi_rule2: "Drops: Captured pieces switch sides and can be dropped onto any empty square, but a pawn cannot be dropped on a file that already has one of your unpromoted pawns, and a pawn drop cannot give immediate checkmate.",
+    gameinfo_shogi_rule3: "Promotion: Most pieces may promote when they move into, out of, or within the enemy camp, gaining the moves of a gold general or stronger.",
+    gameinfo_shogi_tip1: "Use dropped pieces to defend weak points — a dropped gold or silver near your King is a strong shield.",
+    gameinfo_shogi_tip2: "Build a castle of gold and silver generals around your King before launching your attack.",
+    gameinfo_shogi_tip3: "Trade pieces when you are ahead, but remember every captured piece comes back as a drop for your opponent.",
     gameinfo_snakes_how1: "All player coins start outside the board near their profile.",
     gameinfo_snakes_how2: "Take turns rolling the single die. You must roll a 6 to enter your coin into square 1 of the board.",
     gameinfo_snakes_how3: "Once inside, roll and move your coin forward the rolled number of squares following the grid path.",
@@ -2451,7 +2474,7 @@ export const translations: {
     gameinfo_xox_tip1: "Starting in the center square is highly advantageous, giving you the most potential pathways.",
     gameinfo_xox_tip2: "Always block your opponent's line of two immediately to prevent them from securing a win.",
     gameinfo_xox_tip3: "Try to set up 'forks'—situations where you have two separate pathways to form three-in-a-row.",
-    info_cfNote: "All accounts, coins, skins, and 16 multiplayer arcade games run on Cloudflare Workers + D1.",
+    info_cfNote: "All accounts, coins, skins, and 17 multiplayer arcade games run on Cloudflare Workers + D1.",
     info_cfStep1: "# 1. Install Node.js dependencies",
     info_cfStep2: "# 2. Run local development server",
     info_cfStep3: "# 3. Access in any browser",
@@ -2652,7 +2675,7 @@ export const translations: {
     lobby_global: "Global",
     lobby_globalLeaderboard: "Global Leaderboard",
     lobby_globalLeaderboardDesc: "See how you stack up against the best players worldwide.",
-    lobby_heroBadge: "16 Multiplayer Arcade Games • 100% Zero Latency",
+    lobby_heroBadge: "17 Multiplayer Arcade Games • 100% Zero Latency",
     lobby_heroDesc: "Host custom tables, battle friends online with high stakes, or play local matches with instant turnaround.",
     lobby_heroTitle: "Battle Arena Hub",
     lobby_hostMatch: "Host Match",
@@ -2673,7 +2696,7 @@ export const translations: {
     lobby_ranks: "Ranks",
     lobby_second: "2nd",
     lobby_signInUnlock: "Sign In to Unlock Full Access",
-    lobby_signInUnlockDesc: "Save coins, level up, equip 3D skins, complete missions, and challenge friends across all 16 games.",
+    lobby_signInUnlockDesc: "Save coins, level up, equip 3D skins, complete missions, and challenge friends across all 17 games.",
     lobby_third: "3rd",
     lobby_totalExpNeeded: "Total EXP Needed",
     lobby_unlockedRanks: "Unlocked Ranks",
@@ -3111,6 +3134,7 @@ export const translations: {
     game_name_memory: "Memory Match",
     game_name_dots: "Dots & Boxes",
     game_name_sos: "SOS",
+    game_name_shogi: "Shogi",
     game_arcade_snakes_classic: "Snakes & Ladders Classic",
     game_arcade_xox_multi: "XOX / Tic-Tac-Toe Multi",
     game_arcade_xox_glow: "Tic-Tac-Toe Glow",
@@ -3719,7 +3743,7 @@ export const translations: {
     friend_challenge: "挑戦",
     friend_clickViewProfile: "クリックしてプロフィールカードを見る",
     friend_commandCenter: "フレンドコマンドセンター",
-    friend_commandCenterDesc: "プレイヤーを検索して、オンライン対戦状況をチェックし、16のゲームすべてに即座に対戦招待を送ろう。",
+    friend_commandCenterDesc: "プレイヤーを検索して、オンライン対戦状況をチェックし、17のゲームすべてに即座に対戦招待を送ろう。",
     friend_connected: "つながっているフレンド",
     friend_connectedFriends: "つながっているフレンド（{count}）",
     friend_deletePrefix: "本当に ",
@@ -3809,6 +3833,7 @@ export const translations: {
     game_descQuoridor: "壁でライバルをブロックしながら、自分のポーンをホームへ導こう。",
     game_descReversi: "相手のコマを挟んで自分の色にひっくり返そう。",
     game_descReversiAlt: "相手のコマを挟んで自分の色にひっくり返そう。",
+    game_descShogi: "9×9の盤で戦う日本のチェス。駒を取って打って、成って、玉を詰ませよう。",
     game_descSnakes: "すべりやすいヘビを避けて、はしごを登ろう。",
     game_descSos: "SかOを置いてSOSラインを作ろう。",
     game_descSosAlt: "10×10ボードにSかOを置いてSOSラインを作ろう。",
@@ -3842,7 +3867,7 @@ export const translations: {
     game_errorKicked: "ルームからキックされました。",
     game_errorRoomInactive: "ルームはもうアクティブではありません。",
     game_errorStartGame: "ゲームを開始できませんでした。",
-    game_filterAll: "すべてのゲーム（16）",
+    game_filterAll: "すべてのゲーム（17）",
     game_filterClassic: "クラシックボード（3）",
     game_filterSpeed: "スピード＆ファン（5）",
     game_filterStrategy: "戦略＆デュオ（8）",
@@ -4106,6 +4131,16 @@ export const translations: {
     gameinfo_reversi_tip2: "序盤は角の隣のマスを取らないようにしよう。相手に角を取られやすくなります。",
     gameinfo_reversi_tip3: "序盤は手をコンパクトにまとめて、相手の選択肢をしぼろう。",
     gameinfo_rules: "主なルール",
+    gameinfo_shogi_how1: "9×9の盤で遊びます。先手（黒）と後手（白）に分かれて、先手から指します。",
+    gameinfo_shogi_how2: "自分の番では、駒を1つ動かすか、取った駒を空きマスに打って自分の駒として使えます。",
+    gameinfo_shogi_how3: "敵陣（奥の3段）に入る・出る・中で動く駒は成ることができ、より強い動きになります。歩が成るとと金になります。",
+    gameinfo_shogi_overview: "日本の将棋。9×9の盤で駒を指揮し、取った駒を味方として打ち直して、相手の玉を詰ませよう。",
+    gameinfo_shogi_rule1: "勝利：相手の玉を詰ませる（逃げ場をなくす）と勝ちです。",
+    gameinfo_shogi_rule2: "持ち駒：取った駒は自分の持ち駒になり、空きマスに打てます。ただし二歩（同じ筋に自分の歩を2つ打つこと）と、歩を打っての即詰みは反則です。",
+    gameinfo_shogi_rule3: "成り：ほとんどの駒は敵陣に入る・出る・中で動くときに成ることができ、金将の動きなどを得ます。",
+    gameinfo_shogi_tip1: "取った駒を守りに打とう。玉の近くに金・銀を打てば、強い盾になります。",
+    gameinfo_shogi_tip2: "攻める前に、金・銀で玉を囲う「囲い」を作って玉を守ろう。",
+    gameinfo_shogi_tip3: "駒得したら駒交換を進めよう。ただし取られた駒は相手の持ち駒として戻ってくるのを忘れずに。",
     gameinfo_snakes_how1: "すべてのプレイヤーのコインは、自分のプロフィールの近くのボードの外からスタートします。",
     gameinfo_snakes_how2: "順番にサイコロを1つ振ります。6が出ないとコインをボードの1マス目に入れられません。",
     gameinfo_snakes_how3: "ボードに入ったら、出た目の数だけグリッドにそってコインを進めます。",
@@ -4148,7 +4183,7 @@ export const translations: {
     gameinfo_xox_tip1: "中央のマスから始めると有利です。並べられるラインが一番多くなります。",
     gameinfo_xox_tip2: "相手が2つ並べたら、すぐにブロックして勝利を防ごう。",
     gameinfo_xox_tip3: "「フォーク」を狙おう——2つのラインで同時に3つ並ぶ形を作れば、相手は両方を防げません。",
-    info_cfNote: "すべてのアカウント、コイン、スキン、そして16のマルチプレイヤーアーケードゲームは、Cloudflare Workers + D1で動いています。",
+    info_cfNote: "すべてのアカウント、コイン、スキン、そして17のマルチプレイヤーアーケードゲームは、Cloudflare Workers + D1で動いています。",
     info_cfStep1: "# 1. Node.jsの依存関係をインストール",
     info_cfStep2: "# 2. ローカル開発サーバーを起動",
     info_cfStep3: "# 3. 任意のブラウザでアクセス",
@@ -4349,7 +4384,7 @@ export const translations: {
     lobby_global: "グローバル",
     lobby_globalLeaderboard: "グローバルリーダーボード",
     lobby_globalLeaderboardDesc: "世界中のトッププレイヤーと自分の実力を比べよう。",
-    lobby_heroBadge: "16のマルチプレイヤーアーケードゲーム • 100% ゼロレイテンシ",
+    lobby_heroBadge: "17のマルチプレイヤーアーケードゲーム • 100% ゼロレイテンシ",
     lobby_heroDesc: "カスタムテーブルをホストして、高額ベットでフレンドとオンライン対戦したり、ローカル対戦をすぐに始めたりしよう。",
     lobby_heroTitle: "バトルアリーナハブ",
     lobby_hostMatch: "ホストする",
@@ -4370,7 +4405,7 @@ export const translations: {
     lobby_ranks: "ランク",
     lobby_second: "2位",
     lobby_signInUnlock: "ログインして全機能をアンロック",
-    lobby_signInUnlockDesc: "コインを貯めて、レベルアップして、3Dスキンを装備して、ミッションをクリアして、16のゲームすべてでフレンドに挑戦しよう。",
+    lobby_signInUnlockDesc: "コインを貯めて、レベルアップして、3Dスキンを装備して、ミッションをクリアして、17のゲームすべてでフレンドに挑戦しよう。",
     lobby_third: "3位",
     lobby_totalExpNeeded: "必要な合計EXP",
     lobby_unlockedRanks: "アンロック済みランク",
@@ -4808,6 +4843,7 @@ export const translations: {
     game_name_memory: "神経衰弱",
     game_name_dots: "ドッツ＆ボックス",
     game_name_sos: "SOS",
+    game_name_shogi: "将棋",
     game_arcade_snakes_classic: "すごろくクラシック",
     game_arcade_xox_multi: "〇×ゲーム マルチ",
     game_arcade_xox_glow: "〇×ゲーム グロー",
@@ -4886,6 +4922,7 @@ export const GAME_NAME_KEYS: Record<string, keyof Translations> = {
   memory: 'game_name_memory',
   dots: 'game_name_dots',
   sos: 'game_name_sos',
+  shogi: 'game_name_shogi',
 };
 
 /** Display name of a game in the active language (falls back to the id). */

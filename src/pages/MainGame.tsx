@@ -35,6 +35,7 @@ import {
   getLudoHasKilled,
 } from "../services/network";
 import { getChessValidMoves, checkConnect4Win, getChessTurnColor, makeChessMoveFromIndices, isChessGameOver, getChessWinner, getRandomChessMove, getChessEndReason, getChessBoardFromFen } from "../games/Chess/ChessLogic";
+import { getShogiBoardFromSfen, SHOGI_INITIAL_SFEN } from "../games/Shogi/ShogiLogic";
 import { getCheckersValidMoves, getRandomCheckersMove } from "../games/Checkers/CheckersLogic";
 import { isSafeCell, playerPaths, getTokenCoordinate } from "../games/Ludo/LudoLogic";
 import {
@@ -346,6 +347,21 @@ export default function MainGame() {
           chessCaptured = Math.max(0, 16 - oppRemaining);
         }
         return `${chessCaptured}`;
+      }
+      case 'shogi': {
+        const shogiActiveColors = (['red', 'green', 'yellow', 'blue'] as Color[]).filter(c => gameState.players[c] !== null);
+        const shogiBottomColor = shogiActiveColors[0] || 'red';
+        const shogiTopColor = shogiActiveColors[1] || 'blue';
+        const myShogiSide = color === shogiBottomColor ? 'sente' : (color === shogiTopColor ? 'gote' : null);
+        let shogiCaptured = 0;
+        if (myShogiSide) {
+          const oppShogiSide = myShogiSide === 'sente' ? 'gote' : 'sente';
+          const shogiSfen = gameState.shogiSfen || SHOGI_INITIAL_SFEN;
+          const shogiBoard = getShogiBoardFromSfen(shogiSfen);
+          const oppRemaining = shogiBoard.filter(p => p?.startsWith(oppShogiSide + '_')).length;
+          shogiCaptured = Math.max(0, 20 - oppRemaining);
+        }
+        return `${shogiCaptured}`;
       }
       case 'connect4': {
         const count = gameState.connect4Board?.filter(c => c === color).length ?? 0;
@@ -765,6 +781,7 @@ export default function MainGame() {
     renderAdminMemoryPeek,
     handleCheckersMove,
     handleChessMove,
+    handleShogiMove,
     handleXoxMove,
     handleConnect4Move,
     handleReversiMove,
@@ -1693,6 +1710,7 @@ export default function MainGame() {
                   onMoveToken={handleMoveToken}
                   onXoxMove={handleXoxMove}
                   onChessMove={handleChessMove}
+                  onShogiMove={handleShogiMove}
                   onConnect4Move={handleConnect4Move}
                   onCheckersMove={handleCheckersMove}
                     onReversiMove={handleReversiMove}
@@ -2236,8 +2254,8 @@ export default function MainGame() {
                 {t.game_sendInviteHint}
               </p>
 
-              {/* HOST ADD BOT CONTROLS */}
-              {isHost && (
+              {/* HOST ADD BOT CONTROLS — no bot opponent for shogi (v1.3.0) */}
+              {isHost && gameState.gameType !== 'shogi' && (
                 <div className="pt-3 border-t border-slate-700/60 flex flex-col gap-2">
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-black text-slate-200 flex items-center gap-1.5 uppercase tracking-wider">

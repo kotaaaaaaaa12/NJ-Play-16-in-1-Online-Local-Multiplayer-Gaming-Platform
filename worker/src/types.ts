@@ -1,6 +1,6 @@
 // Shared types for the NJ Play D1 Worker.
 // GameState mirrors NJ Play's src/types.ts GameState (generic, Ludo-shaped,
-// carries all 16 games' fields). Stored whole as JSON in rooms.state_json.
+// carries all 17 games' fields). Stored whole as JSON in rooms.state_json.
 
 export type Color = 'red' | 'green' | 'yellow' | 'blue';
 
@@ -9,12 +9,12 @@ export const COLORS: Color[] = ['red', 'green', 'yellow', 'blue'];
 export type GameType =
   | 'ludo' | 'snakes' | 'bingo' | 'chess' | 'checkers' | 'quoridor'
   | 'go' | 'reversi' | 'gomoku' | 'connect4' | 'xox' | 'find'
-  | 'word' | 'memory' | 'dots' | 'sos';
+  | 'word' | 'memory' | 'dots' | 'sos' | 'shogi';
 
 export const GAME_TYPES: GameType[] = [
   'ludo', 'snakes', 'bingo', 'chess', 'checkers', 'quoridor',
   'go', 'reversi', 'gomoku', 'connect4', 'xox', 'find',
-  'word', 'memory', 'dots', 'sos',
+  'word', 'memory', 'dots', 'sos', 'shogi',
 ];
 
 export interface Player {
@@ -78,6 +78,10 @@ export interface GameState {
   xoxXPlayer?: Color | null;
   chessBoard?: (string | null)[] | null;
   chessFen?: string | null;
+  /** Shogi SFEN string; see worker/src/games/shogi.ts. */
+  shogiSfen?: string | null;
+  /** Shogi position history (SFEN fields 1-3) for sennichite. */
+  shogiHistory?: string[] | null;
   connect4Board?: (string | null)[] | null;
   checkersBoard?: (string | null)[] | null;
   reversiBoard?: (Color | null)[] | null;

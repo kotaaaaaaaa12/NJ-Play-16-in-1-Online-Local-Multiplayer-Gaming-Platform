@@ -20,6 +20,11 @@
 //   chess    { from: string, to: string, promotion?: string }
 //                                       e.g. { from: 'e2', to: 'e4' };
 //                                       promotion 'q'|'r'|'b'|'n', default 'q'
+//   shogi    { from: string, to: string, promote?: boolean }
+//                                       e.g. { from: '7g', to: '7f' };
+//                                       USI squares (file 1-9 + rank a-i)
+//            { drop: 'P'|'L'|'N'|'S'|'G'|'B'|'R', to: string }
+//                                       drop a captured piece, e.g. 'P' on '5e'
 //   checkers { from: number, to: number } move piece 0-63 -> 0-63
 //   go       { idx: number }            place a stone on 0-80 (9x9)
 //            { pass: true }             pass
@@ -74,12 +79,15 @@
 //   when the room state has no id/uid for the winner.
 // - Colors: 'red' | 'green' | 'yellow' | 'blue'. Board cell values
 //   are Colors, except Checkers which stores '<color>_p' / '<color>_k',
-//   Chess which uses the FEN string, and SOS which stores 'S' / 'O'.
-// - Chess/Checkers side mapping: bottomColor = first active color in
+//   Chess which uses the FEN string, Shogi which uses the SFEN string
+//   (plus `shogiHistory`, the position-key list for sennichite), and
+//   SOS which stores 'S' / 'O'.
+// - Chess/Checkers/Shogi side mapping: bottomColor = first active color in
 //   red/green/yellow/blue order = WHITE (chess) / moves upward
-//   (checkers); topColor = second active color = BLACK / moves
-//   downward. In a red/blue room: red = white/bottom, blue =
-//   black/top. See chess.ts / checkers.ts.
+//   (checkers) / SENTE (shogi, moves first); topColor = second active
+//   color = BLACK / moves downward / GOTE. In a red/blue room: red =
+//   white/bottom/sente, blue = black/top/gote. See chess.ts /
+//   checkers.ts / shogi.ts.
 // - Validators NEVER touch coins / entry_fee / players / rewards —
 //   rooms.ts owns those.
 //
@@ -109,6 +117,7 @@ import { validateQuoridor } from './quoridor';
 import { validateReversi } from './reversi';
 import { validateLudo } from './ludo';
 import { validateSnakes } from './snakes';
+import { validateShogi } from './shogi';
 import { validateSos } from './sos';
 import { validateWord } from './word';
 import { validateXox } from './xox';
@@ -153,6 +162,7 @@ export const VALIDATED_GAMES: Set<string> = new Set([
   'find',
   'ludo',
   'snakes',
+  'shogi',
 ]);
 
 /**
@@ -229,6 +239,8 @@ function dispatch(
       return validateLudo(state, payload, color);
     case 'snakes':
       return validateSnakes(state, payload, color);
+    case 'shogi':
+      return validateShogi(state, payload, color);
     default: {
       const reason = UNVALIDATED_GAMES[gameType];
       return {
