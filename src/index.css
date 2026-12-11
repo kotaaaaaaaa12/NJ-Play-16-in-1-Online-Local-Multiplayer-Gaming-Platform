@@ -449,22 +449,32 @@ html[data-theme] .lobby-scope .theme-preview.text-emerald-200 { color: #a7f3d0 !
 
 /* ---------- Liquid Glass material: more translucent + specular ----------
    The shared light-theme rules above set frosted panels to 0.8 white with
-   blur(18px). Liquid Glass goes further, per the CodePen material:
-   panels at ~0.35 white so the vivid wallpaper bleeds through, stronger
-   blur + saturation/brightness, and the specular inset highlights
-   (--lg-highlight rgba(255,255,255,0.75)). Placed after the shared rules
-   so it wins at equal specificity. */
+   blur(18px) — and only for the exact bg-slate-950/900 and /90 classes.
+   But most lobby panels use opacity variants (/40, /50, /60, /70, /80,
+   /85), which Tailwind renders as color-mix of the redefined near-white
+   slate variable — mostly opaque pale grey, not glass at all. That is why
+   the first version did not look translucent. Here EVERY slate-950/900
+   surface, whatever its opacity, becomes the same 0.35-white liquid-glass
+   material, and dark gradient surfaces become a translucent white
+   gradient. Placed after the shared rules so it wins at equal
+   specificity. */
 html[data-theme="liquid-glass"] .lobby-scope [class*="bg-slate-950"],
 html[data-theme="liquid-glass"] .lobby-scope [class*="bg-slate-900"] {
   backdrop-filter: blur(24px) saturate(1.6) brightness(1.12) !important;
   -webkit-backdrop-filter: blur(24px) saturate(1.6) brightness(1.12) !important;
-}
-html[data-theme="liquid-glass"] .lobby-scope .bg-slate-950,
-html[data-theme="liquid-glass"] .lobby-scope .bg-slate-900,
-html[data-theme="liquid-glass"] .lobby-scope .bg-slate-950\/90,
-html[data-theme="liquid-glass"] .lobby-scope .bg-slate-900\/90 {
+  /* CodePen --lg-bg-color is rgba(255,255,255,0.25); 0.35 keeps text
+     readable while the vivid wallpaper clearly bleeds through. */
   background-color: rgba(255, 255, 255, 0.35) !important;
+  /* CodePen --lg-highlight specular: bright inset edge top-left + glow. */
   box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.75), inset 0 0 12px rgba(255, 255, 255, 0.35), 0 6px 24px rgba(0, 0, 0, 0.12) !important;
+}
+/* Dark gradient surfaces (hero, modals, rank cards) are opaque near-white
+   gradients under the redefined slate scale — flatten them to translucent
+   white glass too. Colored via/to stops are intentionally sacrificed: in
+   this theme everything is glass and the colour comes from the wallpaper. */
+html[data-theme="liquid-glass"] .lobby-scope [class*="from-slate-950"],
+html[data-theme="liquid-glass"] .lobby-scope [class*="from-slate-900"] {
+  background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.3)) !important;
 }
 
 /* ---------- Cyber Neon (dark glass, cyan accent) ---------- */
