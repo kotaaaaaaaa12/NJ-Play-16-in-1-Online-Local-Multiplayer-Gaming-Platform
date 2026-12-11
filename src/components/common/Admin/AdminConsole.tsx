@@ -51,7 +51,7 @@ import { COIN_SKINS_LIST } from '../../../store/coinThemes';
 import { BOARD_SKINS_LIST } from '../../../store/boardThemes';
 import { BORDER_SKINS_LIST } from '../../../store/borderThemes';
 import { TEMPLATE_THEMES_LIST } from '../../../store/templateThemes';
-import { useLanguage, formatStr } from '../../../lib/i18n';
+import { useLanguage, formatStr, type Translations } from '../../../lib/i18n';
 
 // v1.2.6: skin price editor. Keys are `${type}_${skinKey}` — the same format
 // the store reads from globalSettings.storePrices and the purchase endpoint
@@ -63,12 +63,12 @@ export function AdminConsole() {
   const [activeTab, setActiveTab] = useState<'overview' | 'users' | 'rooms' | 'settings'>('overview');
   // v1.2.6 skin price groups — labels come from t so they follow the
   // active language; built here (not module-level) for that reason.
-  const skinPriceGroups: { label: string; type: string; items: { key: string; name: string; price: number }[] }[] = [
+  const skinPriceGroups: { label: string; type: string; items: { key: string; name: string; nameKey: keyof Translations; price: number }[] }[] = [
     { label: t.admin_skinDice, type: 'dice', items: DICE_SKINS_LIST },
     { label: t.admin_skinCoin, type: 'coin', items: COIN_SKINS_LIST },
     { label: t.admin_skinBoard, type: 'board', items: BOARD_SKINS_LIST },
     { label: t.admin_skinBorder, type: 'boarder', items: BORDER_SKINS_LIST },
-    { label: t.admin_skinThemes, type: 'theme', items: TEMPLATE_THEMES_LIST as { key: string; name: string; price: number }[] },
+    { label: t.admin_skinThemes, type: 'theme', items: TEMPLATE_THEMES_LIST as { key: string; name: string; nameKey: keyof Translations; price: number }[] },
   ];
   const [adminUsersList, setAdminUsersList] = useState<AdminUserRecord[]>([]);
   const [adminUsersLoading, setAdminUsersLoading] = useState(false);
@@ -775,7 +775,7 @@ export function AdminConsole() {
                         const override = globalSettings.storePrices?.[k];
                         return (
                           <div key={k} className="flex items-center gap-2 px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg">
-                            <span className="flex-1 text-xs font-bold text-white truncate">{item.name}</span>
+                            <span className="flex-1 text-xs font-bold text-white truncate">{t[item.nameKey]}</span>
                             <span className="text-[11px] text-slate-500 whitespace-nowrap">{formatStr(t.admin_defaultPrice, { price: formatCoins(item.price) })}</span>
                             <input
                               type="number"

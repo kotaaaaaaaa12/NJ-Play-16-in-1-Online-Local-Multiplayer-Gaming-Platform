@@ -1480,6 +1480,57 @@ export interface Translations {
   toast_profileUpdated: string;
   toast_roomsDeleted: string;
   toast_userDeleted: string;
+  product_dice_classic: string;
+  product_dice_golden: string;
+  product_dice_laser: string;
+  product_dice_cosmic: string;
+  product_dice_crimson: string;
+  product_dice_emerald: string;
+  product_dice_sapphire: string;
+  product_dice_amethyst: string;
+  product_dice_lava: string;
+  product_dice_void: string;
+  product_dice_ghost: string;
+  product_dice_iron: string;
+  product_dice_toxic: string;
+  product_dice_bone: string;
+  product_coin_classic: string;
+  product_coin_golden: string;
+  product_coin_shield: string;
+  product_coin_cosmic: string;
+  product_coin_diamond: string;
+  product_coin_dragon: string;
+  product_board_classic: string;
+  product_board_marble: string;
+  product_board_cyberpunk: string;
+  product_board_cosmic: string;
+  product_board_diamond: string;
+  product_board_crimson: string;
+  product_board_emerald: string;
+  product_border_classic: string;
+  product_border_wooden_oak: string;
+  product_border_wooden_walnut: string;
+  product_border_wooden_mahogany: string;
+  product_border_wooden_pine: string;
+  product_border_wooden_ebony: string;
+  product_theme_default: string;
+  product_theme_light: string;
+  product_theme_glass: string;
+  product_theme_cyber: string;
+  product_theme_royal: string;
+  product_theme_wooden_oak: string;
+  product_theme_wooden_walnut: string;
+  product_theme_wooden_mahogany: string;
+  product_theme_wooden_pine: string;
+  product_theme_wooden_ebony: string;
+  product_theme_liquid_glass: string;
+  product_wallpaper_aurora: string;
+  product_wallpaper_sunset: string;
+  product_wallpaper_ocean: string;
+  product_wallpaper_forest: string;
+  product_wallpaper_candy: string;
+  product_wallpaper_lavender: string;
+  product_wallpaper_custom: string;
 }
 
 // v1.2.22: English is the complete source of truth. Every other language
@@ -2972,6 +3023,57 @@ export const translations: {
     toast_profileUpdated: "Profile successfully updated!",
     toast_roomsDeleted: "Deleted all rooms.",
     toast_userDeleted: "Deleted user {name} successfully.",
+    product_dice_classic: "Classic Wood",
+    product_dice_golden: "Imperial Gold",
+    product_dice_laser: "Cyber Neon",
+    product_dice_cosmic: "Galactic Nebula",
+    product_dice_crimson: "Dragon Fire Ruby",
+    product_dice_emerald: "Matrix Emerald",
+    product_dice_sapphire: "Deep Ice Sapphire",
+    product_dice_amethyst: "Royal Amethyst",
+    product_dice_lava: "Infernal Magma",
+    product_dice_void: "Dark Void Obsidian",
+    product_dice_ghost: "Spectral Phantom",
+    product_dice_iron: "Blacksmith Forged Iron",
+    product_dice_toxic: "Bio-Toxic Sludge",
+    product_dice_bone: "Ancient Rune Bone",
+    product_coin_classic: "Standard Gloss",
+    product_coin_golden: "Solid Oro Gold",
+    product_coin_shield: "Holo Power Shield",
+    product_coin_cosmic: "Galactic Nebula Core",
+    product_coin_diamond: "Flawless Diamond",
+    product_coin_dragon: "Dragon Soul Orb",
+    product_board_classic: "Default Cyber Canvas",
+    product_board_marble: "Royal Roman Marble",
+    product_board_cyberpunk: "Neon Tokyo Grid",
+    product_board_cosmic: "Astral Deep Space",
+    product_board_diamond: "Diamond Platinum Elite",
+    product_board_crimson: "Crimson Dragon Arena",
+    product_board_emerald: "Enchanted Emerald Forest",
+    product_border_classic: "Classic Border Frame",
+    product_border_wooden_oak: "Classic Oak Wood",
+    product_border_wooden_walnut: "Dark Walnut Wood",
+    product_border_wooden_mahogany: "Royal Mahogany",
+    product_border_wooden_pine: "Rustic Pine Wood",
+    product_border_wooden_ebony: "Ebony Timber",
+    product_theme_default: "Frosted Teal Theme",
+    product_theme_light: "Clean Light Theme",
+    product_theme_glass: "Glass UI Theme",
+    product_theme_cyber: "Cyber Neon Theme",
+    product_theme_royal: "Royal Gold Theme",
+    product_theme_wooden_oak: "Classic Oak Wood Theme",
+    product_theme_wooden_walnut: "Dark Walnut Wood Theme",
+    product_theme_wooden_mahogany: "Royal Mahogany Theme",
+    product_theme_wooden_pine: "Rustic Pine Wood Theme",
+    product_theme_wooden_ebony: "Ebony Timber Theme",
+    product_theme_liquid_glass: "Liquid Glass Theme",
+    product_wallpaper_aurora: "Aurora",
+    product_wallpaper_sunset: "Sunset",
+    product_wallpaper_ocean: "Ocean",
+    product_wallpaper_forest: "Forest",
+    product_wallpaper_candy: "Candy",
+    product_wallpaper_lavender: "Lavender",
+    product_wallpaper_custom: "Custom",
   },
   ar: {
     play: "اللعب",
@@ -4598,6 +4700,57 @@ export const translations: {
     toast_profileUpdated: "プロフィールを更新しました！",
     toast_roomsDeleted: "すべてのルームを削除しました。",
     toast_userDeleted: "ユーザー{name}を削除しました。",
+    product_dice_classic: "クラシックウッド",
+    product_dice_golden: "インペリアルゴールド",
+    product_dice_laser: "サイバーネオン",
+    product_dice_cosmic: "ギャラクティックネビュラ",
+    product_dice_crimson: "ドラゴンファイヤールビー",
+    product_dice_emerald: "マトリックスエメラルド",
+    product_dice_sapphire: "ディープアイスサファイア",
+    product_dice_amethyst: "ロイヤルアメジスト",
+    product_dice_lava: "インファーナルマグマ",
+    product_dice_void: "ダークヴォイドオブシディアン",
+    product_dice_ghost: "スペクトラルファントム",
+    product_dice_iron: "ブラックスミスフォージドアイアン",
+    product_dice_toxic: "バイオトキシックスラッジ",
+    product_dice_bone: "エンシェントルーンボーン",
+    product_coin_classic: "スタンダードグロス",
+    product_coin_golden: "ソリッドオロゴールド",
+    product_coin_shield: "ホロパワーシールド",
+    product_coin_cosmic: "ギャラクティックネビュラコア",
+    product_coin_diamond: "フローレスダイヤモンド",
+    product_coin_dragon: "ドラゴンソウルオーブ",
+    product_board_classic: "デフォルトサイバーキャンバス",
+    product_board_marble: "ロイヤルローマンマーブル",
+    product_board_cyberpunk: "ネオントウキョウグリッド",
+    product_board_cosmic: "アストラルディープスペース",
+    product_board_diamond: "ダイヤモンドプラチナエリート",
+    product_board_crimson: "クリムゾンドラゴンアリーナ",
+    product_board_emerald: "エンチャンテッドエメラルドフォレスト",
+    product_border_classic: "クラシックボーダーフレーム",
+    product_border_wooden_oak: "クラシックオークウッド",
+    product_border_wooden_walnut: "ダークウォルナットウッド",
+    product_border_wooden_mahogany: "ロイヤルマホガニー",
+    product_border_wooden_pine: "ラスティックパインウッド",
+    product_border_wooden_ebony: "エボニーティンバー",
+    product_theme_default: "フロストティール",
+    product_theme_light: "クリーンライト",
+    product_theme_glass: "グラスUI",
+    product_theme_cyber: "サイバーネオン",
+    product_theme_royal: "ロイヤルゴールド",
+    product_theme_wooden_oak: "クラシックオークウッド",
+    product_theme_wooden_walnut: "ダークウォルナットウッド",
+    product_theme_wooden_mahogany: "ロイヤルマホガニー",
+    product_theme_wooden_pine: "ラスティックパインウッド",
+    product_theme_wooden_ebony: "エボニーティンバー",
+    product_theme_liquid_glass: "リキッドグラス",
+    product_wallpaper_aurora: "オーロラ",
+    product_wallpaper_sunset: "サンセット",
+    product_wallpaper_ocean: "オーシャン",
+    product_wallpaper_forest: "フォレスト",
+    product_wallpaper_candy: "キャンディ",
+    product_wallpaper_lavender: "ラベンダー",
+    product_wallpaper_custom: "カスタム",
   }
 };
 

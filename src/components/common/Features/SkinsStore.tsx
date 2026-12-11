@@ -97,6 +97,7 @@ export function SkinsStore({
     {
       key: 'default',
       name: 'Frosted Teal Theme',
+      nameKey: 'product_theme_default' as const,
       desc: t.theme_desc_default,
       price: 0,
       // v1.2.14: explicit colors — slate classes would be palette-inverted
@@ -106,6 +107,7 @@ export function SkinsStore({
     {
       key: 'light',
       name: 'Clean Light Theme',
+      nameKey: 'product_theme_light' as const,
       desc: t.theme_desc_light,
       price: 10000,
       previewClass: 'bg-white border-[#e2e8f0] text-[#0f172a]'
@@ -113,6 +115,7 @@ export function SkinsStore({
     {
       key: 'glass',
       name: 'Glass UI Theme',
+      nameKey: 'product_theme_glass' as const,
       desc: t.theme_desc_glass,
       price: 15000,
       previewClass: 'bg-[#5eead4] border-white text-[#134e4a]'
@@ -120,6 +123,7 @@ export function SkinsStore({
     {
       key: 'cyber',
       name: 'Cyber Neon Theme',
+      nameKey: 'product_theme_cyber' as const,
       desc: t.theme_desc_cyber,
       price: 20000,
       previewClass: 'bg-black border-cyan-500 text-cyan-300'
@@ -127,6 +131,7 @@ export function SkinsStore({
     {
       key: 'royal',
       name: 'Royal Gold Theme',
+      nameKey: 'product_theme_royal' as const,
       desc: t.theme_desc_royal,
       price: 25000,
       previewClass: 'bg-neutral-950 border-yellow-500 text-yellow-300'
@@ -134,6 +139,7 @@ export function SkinsStore({
     {
       key: 'wooden-oak',
       name: 'Classic Oak Wood Theme',
+      nameKey: 'product_theme_wooden_oak' as const,
       desc: t.theme_desc_oak,
       price: 30000,
       previewClass: 'bg-[#4a2f1b] border-[#8b5a2b] text-[#ffebcd]'
@@ -141,6 +147,7 @@ export function SkinsStore({
     {
       key: 'wooden-walnut',
       name: 'Dark Walnut Wood Theme',
+      nameKey: 'product_theme_wooden_walnut' as const,
       desc: t.theme_desc_walnut,
       price: 35000,
       previewClass: 'bg-[#2b190f] border-[#50311e] text-[#eeddc5]'
@@ -148,6 +155,7 @@ export function SkinsStore({
     {
       key: 'wooden-mahogany',
       name: 'Royal Mahogany Theme',
+      nameKey: 'product_theme_wooden_mahogany' as const,
       desc: t.theme_desc_mahogany,
       price: 40000,
       previewClass: 'bg-[#3b1414] border-[#732222] text-[#faebd7]'
@@ -155,6 +163,7 @@ export function SkinsStore({
     {
       key: 'wooden-pine',
       name: 'Rustic Pine Wood Theme',
+      nameKey: 'product_theme_wooden_pine' as const,
       desc: t.theme_desc_pine,
       price: 45000,
       previewClass: 'bg-[#553e25] border-[#8b7355] text-[#fffdd0]'
@@ -162,6 +171,7 @@ export function SkinsStore({
     {
       key: 'wooden-ebony',
       name: 'Ebony Timber Theme',
+      nameKey: 'product_theme_wooden_ebony' as const,
       desc: t.theme_desc_ebony,
       price: 50000,
       previewClass: 'bg-[#1a1919] border-[#333232] text-[#e5e5e5]'
@@ -169,6 +179,7 @@ export function SkinsStore({
     {
       key: 'liquid-glass',
       name: 'Liquid Glass Theme',
+      nameKey: 'product_theme_liquid_glass' as const,
       desc: t.theme_desc_liquidGlass,
       price: 60000,
       previewClass: 'bg-gradient-to-br from-violet-500 via-fuchsia-400 to-cyan-400 border-white text-white'
@@ -429,7 +440,7 @@ export function SkinsStore({
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <h4 className="text-xs font-extrabold uppercase text-slate-200 tracking-wide truncate">
-                        {item.name}
+                        {t[item.nameKey]}
                       </h4>
                       {item.isEquipped && (
                         <span className={`shrink-0 text-[7px] ${item.equippedBg} px-2 py-0.5 rounded-md font-black uppercase tracking-wider`}>
@@ -560,7 +571,7 @@ export function SkinsStore({
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
                       <h4 className="text-[10px] font-black uppercase text-slate-200 truncate tracking-wide">
-                        {item.name}
+                        {t[item.nameKey]}
                       </h4>
                     </div>
                     {item.isEquipped && (
@@ -621,7 +632,7 @@ export function SkinsStore({
                   <span className={`block h-10 rounded-xl border ${w.previewClass} ${selected ? 'border-white' : 'border-slate-700'}`} />
                   <span className="flex items-center gap-1 mt-1 text-[10px] font-bold text-slate-300">
                     {selected && <Check className="w-3 h-3 text-emerald-400" />}
-                    {w.name}
+                    {t[w.nameKey]}
                   </span>
                 </button>
               );

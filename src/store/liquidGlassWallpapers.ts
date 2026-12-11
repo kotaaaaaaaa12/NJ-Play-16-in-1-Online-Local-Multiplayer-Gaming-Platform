@@ -9,9 +9,12 @@
 // Changes dispatch 'liquidGlassWallpaperChanged' so the background updates
 // live without a reload.
 
+import type { Translations } from '../lib/i18n';
+
 export interface LiquidGlassWallpaper {
   key: string;
   name: string;
+  nameKey: keyof Translations;
   /** CSS background for the body + AnimatedBackground base layer. */
   gradient: string;
   /** Orb colours for AnimatedBackground (Tailwind bg classes). */
@@ -24,6 +27,7 @@ export const LIQUID_GLASS_WALLPAPERS: LiquidGlassWallpaper[] = [
   {
     key: 'aurora',
     name: 'Aurora',
+    nameKey: 'product_wallpaper_aurora',
     gradient: 'linear-gradient(135deg,#c084fc 0%,#f472b6 30%,#818cf8 60%,#22d3ee 100%)',
     orbs: ['bg-white', 'bg-fuchsia-300', 'bg-violet-300', 'bg-cyan-300'],
     previewClass: 'bg-gradient-to-br from-violet-500 via-fuchsia-400 to-cyan-400',
@@ -31,6 +35,7 @@ export const LIQUID_GLASS_WALLPAPERS: LiquidGlassWallpaper[] = [
   {
     key: 'sunset',
     name: 'Sunset',
+    nameKey: 'product_wallpaper_sunset',
     gradient: 'linear-gradient(135deg,#fbbf24 0%,#f97316 35%,#ef4444 65%,#a855f7 100%)',
     orbs: ['bg-white', 'bg-amber-300', 'bg-orange-300', 'bg-rose-300'],
     previewClass: 'bg-gradient-to-br from-amber-400 via-orange-500 to-rose-500',
@@ -38,6 +43,7 @@ export const LIQUID_GLASS_WALLPAPERS: LiquidGlassWallpaper[] = [
   {
     key: 'ocean',
     name: 'Ocean',
+    nameKey: 'product_wallpaper_ocean',
     gradient: 'linear-gradient(135deg,#7dd3fc 0%,#38bdf8 35%,#3b82f6 65%,#14b8a6 100%)',
     orbs: ['bg-white', 'bg-sky-300', 'bg-cyan-300', 'bg-teal-300'],
     previewClass: 'bg-gradient-to-br from-sky-400 via-cyan-400 to-teal-400',
@@ -45,6 +51,7 @@ export const LIQUID_GLASS_WALLPAPERS: LiquidGlassWallpaper[] = [
   {
     key: 'forest',
     name: 'Forest',
+    nameKey: 'product_wallpaper_forest',
     gradient: 'linear-gradient(135deg,#bef264 0%,#4ade80 35%,#2dd4bf 65%,#22c55e 100%)',
     orbs: ['bg-white', 'bg-lime-300', 'bg-emerald-300', 'bg-teal-300'],
     previewClass: 'bg-gradient-to-br from-lime-400 via-emerald-400 to-teal-500',
@@ -52,6 +59,7 @@ export const LIQUID_GLASS_WALLPAPERS: LiquidGlassWallpaper[] = [
   {
     key: 'candy',
     name: 'Candy',
+    nameKey: 'product_wallpaper_candy',
     gradient: 'linear-gradient(135deg,#f9a8d4 0%,#f472b6 35%,#c084fc 65%,#fb7185 100%)',
     orbs: ['bg-white', 'bg-pink-300', 'bg-fuchsia-300', 'bg-rose-300'],
     previewClass: 'bg-gradient-to-br from-pink-400 via-fuchsia-400 to-rose-400',
@@ -59,6 +67,7 @@ export const LIQUID_GLASS_WALLPAPERS: LiquidGlassWallpaper[] = [
   {
     key: 'lavender',
     name: 'Lavender',
+    nameKey: 'product_wallpaper_lavender',
     gradient: 'linear-gradient(135deg,#ddd6fe 0%,#a78bfa 35%,#818cf8 65%,#c084fc 100%)',
     orbs: ['bg-white', 'bg-violet-300', 'bg-indigo-300', 'bg-purple-300'],
     previewClass: 'bg-gradient-to-br from-violet-300 via-indigo-400 to-purple-400',
@@ -93,6 +102,7 @@ export function customWallpaperGradient(hex: string): string {
 export interface ResolvedWallpaper {
   key: string;
   name: string;
+  nameKey: keyof Translations;
   gradient: string;
   orbs: [string, string, string, string];
   /** The custom hex when key === 'custom', else null. */
@@ -121,6 +131,7 @@ export function getLiquidGlassWallpaper(): ResolvedWallpaper {
     return {
       key,
       name: 'Custom',
+      nameKey: 'product_wallpaper_custom',
       gradient: customWallpaperGradient(customHex),
       // Soft white orbs: always harmonious with any custom colour.
       orbs: ['bg-white', 'bg-white', 'bg-slate-100', 'bg-slate-200'],
