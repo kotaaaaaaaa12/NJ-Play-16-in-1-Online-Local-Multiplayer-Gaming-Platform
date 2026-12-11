@@ -2581,7 +2581,10 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                 title={tab.label}
               >
                 <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-amber-300' : 'text-slate-400'}`} />
-                <span className="hidden lg:inline">{tab.label}</span>
+                {/* v1.2.13: labels only at xl — at iPad widths (768-1279px)
+                    the header overflowed and the rightmost icons (settings,
+                    bell) were cut off the screen. Icon-only tabs fit. */}
+                <span className="hidden xl:inline">{tab.label}</span>
               </button>
             );
           })}
@@ -2600,7 +2603,9 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
             title="Free Daily Spin Wheel"
           >
             <Sparkles className="w-3.5 h-3.5 fill-current" />
-            <span className="hidden sm:inline font-mono">Daily Spin</span>
+            {/* v1.2.13: icon-only below xl — the text pushed the header past
+                iPad widths and cut off the settings/bell icons. */}
+            <span className="hidden xl:inline font-mono">Daily Spin</span>
           </button>
 
           {!isAlreadyStandalone && (
@@ -2614,7 +2619,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
               title="Install Web App"
             >
               <Download className="w-3.5 h-3.5 animate-bounce" /> 
-              <span className="hidden md:inline">Install</span>
+              {/* v1.2.13: icon-only below xl (same header-overflow reason). */}
+              <span className="hidden xl:inline">Install</span>
             </button>
           )}
 
