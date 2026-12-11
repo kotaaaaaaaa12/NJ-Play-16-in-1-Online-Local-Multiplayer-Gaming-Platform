@@ -2651,14 +2651,14 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   playMenuClickSound();
                   setCurrentTab(tab.id as any);
                 }}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 lg:px-3.5 lg:py-1.5 rounded-xl font-extrabold text-[11px] lg:text-xs uppercase tracking-wider transition-all duration-200 cursor-pointer ${
+                className={`flex items-center gap-1.5 px-3 py-2 lg:px-4 lg:py-2 rounded-xl font-extrabold text-[11px] lg:text-xs uppercase tracking-wider transition-all duration-200 cursor-pointer ${
                   isActive
                     ? 'bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-400/30'
                     : 'text-slate-400 hover:text-white hover:bg-slate-800/80 border border-transparent'
                 }`}
                 title={tab.label}
               >
-                <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-amber-300' : 'text-slate-400'}`} />
+                <Icon className={`w-5 h-5 ${isActive ? 'text-amber-300' : 'text-slate-400'}`} />
                 {/* v1.2.13: labels only at xl — at iPad widths (768-1279px)
                     the header overflowed and the rightmost icons (settings,
                     bell) were cut off the screen. Icon-only tabs fit. */}
@@ -2677,7 +2677,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
               playMenuClickSound();
               setShowDailySpin(true);
             }}
-            className="px-2.5 py-1.5 sm:px-3 bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-600 hover:from-amber-400 hover:to-yellow-300 text-black font-black text-[11px] uppercase tracking-wider rounded-xl shadow-lg shadow-amber-500/30 cursor-pointer active:scale-95 transition-all flex items-center gap-1.5 border border-amber-300 select-none animate-pulse"
+            className="px-2.5 py-1.5 sm:px-3 bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-600 hover:from-amber-400 hover:to-yellow-300 text-black font-black text-[11px] uppercase tracking-wider rounded-xl shadow-lg shadow-amber-500/30 cursor-pointer active:scale-95 transition-all flex items-center gap-1.5 border border-amber-300 select-none"
             title={t.lobby_freeDailySpin}
           >
             <Sparkles className="w-3.5 h-3.5 fill-current" />
@@ -2696,7 +2696,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
               className="px-2.5 py-1.5 sm:px-3 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-extrabold text-[11px] uppercase tracking-wider rounded-xl shadow-md cursor-pointer active:scale-95 transition-all flex items-center gap-1.5 select-none"
               title={t.lobby_installWebApp}
             >
-              <Download className="w-3.5 h-3.5 animate-bounce" /> 
+              <Download className="w-3.5 h-3.5" /> 
               {/* v1.2.13: icon-only below xl (same header-overflow reason). */}
               <span className="hidden xl:inline">{t.lobby_install}</span>
             </button>

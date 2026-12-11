@@ -2,8 +2,11 @@
 // AGPL-3.0; piece files live in ui/@build/pieces/assets/standard/<set>/).
 // Each set has 30 files: 0FU..1UM (0 = sente, 1 = gote; both are needed —
 // the 1* art is flipped/shaded for gote, not a copy of 0*).
-// The 'default' preset is the code-generated two-kanji set in public/shogi/
-// (v1.3.2) and is free; every lishogi set costs 5000 coins in the shop.
+// The 'default' preset is the code-generated two-kanji set (v1.3.2), now in
+// public/shogi/presets/default/ like every other set (v1.3.6); it is free,
+// every lishogi set costs 5000 coins in the shop. Its 0* and 1* files are
+// identical copies — the board still rotates gote pieces for it via CSS
+// (unlike lishogi sets, whose 1* art is already gote-oriented).
 // portella_2kanji, better_8_bit, characters, glass, intl_portella,
 // joyful, pixel and portella ship PNGs, everything else is SVG.
 // modernica ships no GY files upstream (0GY/1GY missing) — the import
@@ -72,19 +75,17 @@ export const SHOGI_PRESETS_LIST: ShogiPreset[] = [
 ];
 
 /** File for one piece of a preset. kind is the shogi.js kind (FU..RY, OU).
- *  Sente's king is 玉将 (GY file), gote's is 王将 (OU file) — traditional. */
+ *  Sente's king is 玉将 (GY file), gote's is 王将 (OU file) — traditional.
+ *  Every preset, including 'default', lives in public/shogi/presets/<key>/,
+ *  so there is no special case here; an unknown key falls back to default. */
 export function shogiPresetPieceSrc(preset: string, kind: string, isGote: boolean): string {
-  if (!preset || preset === SHOGI_PRESET_DEFAULT) return '';
-  const p = SHOGI_PRESETS_LIST.find((x) => x.key === preset);
-  if (!p) return '';
+  const p = SHOGI_PRESETS_LIST.find((x) => x.key === preset) ?? SHOGI_PRESETS_LIST[0];
   const code = kind === 'OU' ? (isGote ? 'OU' : 'GY') : kind;
-  return `/shogi/presets/${preset}/${isGote ? '1' : '0'}${code}.${p.ext}`;
+  return `/shogi/presets/${p.key}/${isGote ? '1' : '0'}${code}.${p.ext}`;
 }
 
 /** Shop preview for a preset: its sente pawn (0FU). */
 export function shogiPresetPreviewSrc(preset: string): string {
-  if (!preset || preset === SHOGI_PRESET_DEFAULT) return '/shogi/fu.svg';
-  const p = SHOGI_PRESETS_LIST.find((x) => x.key === preset);
-  if (!p) return '/shogi/fu.svg';
-  return `/shogi/presets/${preset}/0FU.${p.ext}`;
+  const p = SHOGI_PRESETS_LIST.find((x) => x.key === preset) ?? SHOGI_PRESETS_LIST[0];
+  return `/shogi/presets/${p.key}/0FU.${p.ext}`;
 }

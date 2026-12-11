@@ -41,12 +41,9 @@ interface ShogiProps {
   timeLeft?: number;
 }
 
-// SVG piece images in public/shogi/ (two-kanji real-piece look).
-// shogi.js kind -> image file (without extension).
-const SHOGI_PIECE_IMAGE: Record<string, string> = {
-  FU: 'fu', KY: 'ky', KE: 'ke', GI: 'gi', KI: 'ki', KA: 'ka', HI: 'hi',
-  TO: 'to', NY: 'narikyo', NK: 'narikei', NG: 'narigin', UM: 'uma', RY: 'ryu',
-};
+// Piece art lives in public/shogi/presets/<key>/ (v1.3.6; the 'default'
+// Classic Wood set is presets/default/, same 0*/1* layout as the lishogi
+// sets). shogiPresetPieceSrc resolves every preset the same way.
 // Unpromoted kind -> promoted kind (for the promotion prompt).
 const SHOGI_PROMOTED_KIND: Record<string, string> = {
   FU: 'TO', KY: 'NY', KE: 'NK', GI: 'NG', KA: 'UM', HI: 'RY',
@@ -55,13 +52,9 @@ const SHOGI_PROMOTED_KIND: Record<string, string> = {
 function pieceImage(piece: string, preset: string): { src: string; isGote: boolean } {
   const [side, kind] = piece.split('_');
   const isGote = side === 'gote';
-  // v1.3.5: a lishogi preset has its own art per side (0* sente / 1* gote);
-  // the preset file wins when the preset is equipped.
-  const presetSrc = shogiPresetPieceSrc(preset, kind, isGote);
-  if (presetSrc) return { src: presetSrc, isGote };
-  // Sente's king is 玉将, gote's is 王将 (traditional).
-  const file = kind === 'OU' ? (isGote ? 'ou' : 'gyoku') : (SHOGI_PIECE_IMAGE[kind] || 'fu');
-  return { src: `/shogi/${file}.svg`, isGote };
+  // v1.3.6: every preset resolves through shogiPresetPieceSrc (no fallback —
+  // the function falls back to 'default' itself for unknown keys).
+  return { src: shogiPresetPieceSrc(preset, kind, isGote), isGote };
 }
 
 // Hand display order: Rook, Bishop, Gold, Silver, Knight, Lance, Pawn.
@@ -85,8 +78,8 @@ export function ShogiBoardComponent({ gameState, playingColor, onShogiMove, canM
   const [selectedHandKind, setSelectedHandKind] = useState<ShogiDropKind | null>(null);
   const [pendingPromotion, setPendingPromotion] = useState<{ from: number; to: number } | null>(null);
 
-  // v1.3.5: shogi piece preset — 'default' is the code-generated set in
-  // public/shogi/; anything else is a lishogi set in public/shogi/presets/.
+  // v1.3.5: shogi piece preset — 'default' is the code-generated set, now
+  // in public/shogi/presets/default/ like every other set (v1.3.6).
   // The equipped preset lives in localStorage (set by the shop) and syncs
   // from the server profile on lobby boot, like the other skins.
   const [piecePreset, setPiecePreset] = useState(() => safeStorage.getItem('shogiPieceSetSelected') || SHOGI_PRESET_DEFAULT);
@@ -287,8 +280,7 @@ export function ShogiBoardComponent({ gameState, playingColor, onShogiMove, canM
             // already points down (gote-oriented), so for presets the hand
             // only needs rotating when the viewer is gote — the hands sit
             // outside the board grid, which the gote viewer sees rotated.
-            const presetSrc = shogiPresetPieceSrc(piecePreset, rawKind, side === 'gote');
-            const imgSrc = presetSrc || `/shogi/${SHOGI_PIECE_IMAGE[rawKind]}.svg`;
+            const imgSrc = shogiPresetPieceSrc(piecePreset, rawKind, side === 'gote');
             const imgRotated = piecePreset === SHOGI_PRESET_DEFAULT
               ? (side === 'gote') !== isGotePlayer
               : isGotePlayer;
@@ -443,8 +435,9 @@ export function ShogiBoardComponent({ gameState, playingColor, onShogiMove, canM
                   <div className="absolute inset-1 rounded-full border-[3px] border-rose-500/80 bg-rose-500/20 z-10 pointer-events-none animate-pulse" />
                 )}
 
-                {/* SHOGI PIECE IMAGE. Default set (public/shogi/*.svg): the
-                    whole image rotates 180deg for gote pieces, so the pentagon
+                {/* SHOGI PIECE IMAGE. Default set (presets/default/): its
+                    1* files are identical copies of the 0* files, so the whole
+                    image still rotates 180deg for gote pieces, so the pentagon
                     points toward the owner and the opponent's kanji reads upside-down
                     from the viewer — authentic shogi behavior (Shogi Wars / 81Dojo).
                     When the gote player views the board the whole grid is rotated
@@ -493,8 +486,8 @@ export function ShogiBoardComponent({ gameState, playingColor, onShogiMove, canM
                     // v1.3.5: preset art for the mover's side. The prompt shows
                     // the piece upright to the viewer — a preset's 1* file points
                     // down, so it is rotated back for the gote viewer.
-                    const promotedSrc = shogiPresetPieceSrc(piecePreset, promotedKind, isGoteMover) || `/shogi/${SHOGI_PIECE_IMAGE[promotedKind] || 'fu'}.svg`;
-                    const plainSrc = shogiPresetPieceSrc(piecePreset, kind, isGoteMover) || `/shogi/${SHOGI_PIECE_IMAGE[kind] || 'fu'}.svg`;
+                    const promotedSrc = shogiPresetPieceSrc(piecePreset, promotedKind, isGoteMover);
+                    const plainSrc = shogiPresetPieceSrc(piecePreset, kind, isGoteMover);
                     const promptRotate = piecePreset !== SHOGI_PRESET_DEFAULT && isGoteMover ? 'rotate(180deg)' : undefined;
                     return (
                       <>
