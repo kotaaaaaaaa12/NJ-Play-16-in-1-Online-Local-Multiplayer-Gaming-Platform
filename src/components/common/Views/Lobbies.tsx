@@ -1325,7 +1325,9 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
           setFriendSuccess(`Successfully connected as friends with ${notif.fromUsername}!`);
         } catch (err: any) {
           console.error("Accept friend request error:", err);
-          setFriendError('Failed to accept friend request.');
+          // v1.2.4: surface the server's reason (e.g. 'request already
+          // handled') instead of a generic message.
+          setFriendError(err?.message || 'Failed to accept friend request.');
         } finally {
           setFriendsLoading(false);
           // Reset states after a visual timeout so dropdown updates smoothly
@@ -5111,7 +5113,10 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                         </div>
                       </div>
                       
-                      {!notif.status || notif.status === 'pending' ? (
+                      {/* v1.2.4: 'read' requests are still actionable — the
+                          bell marks notifications read on open, which must
+                          not hide the Accept/Reject buttons. */}
+                      {!notif.status || notif.status === 'pending' || notif.status === 'read' ? (
                         <div className="flex gap-2.5 mt-1">
                           {notif.type === 'gift' ? (
                             <button

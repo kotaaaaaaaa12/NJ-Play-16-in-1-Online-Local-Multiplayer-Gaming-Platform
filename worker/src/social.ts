@@ -169,11 +169,14 @@ export async function handleAcceptFriendRequest(env: Env, req: Request): Promise
   }
   if (!notif && fromUid) {
     notif = await env.DB.prepare(
-      "SELECT * FROM notifications WHERE from_uid = ? AND to_uid = ? AND type = 'friend_request' AND status = 'pending' ORDER BY created_at DESC",
+      "SELECT * FROM notifications WHERE from_uid = ? AND to_uid = ? AND type = 'friend_request' AND status IN ('pending', 'read') ORDER BY created_at DESC",
     ).bind(fromUid, me.uid).first<Record<string, unknown>>();
   }
   if (!notif) return err('request not found', 404);
-  if (notif.status !== 'pending') return err('request already handled', 409);
+  // v1.2.4: opening the bell marks notifications 'read' — a read request
+  // is still open (only accepted/rejected is handled). 'read' conflates
+  // seen with handled; do not treat it as handled here.
+  if (notif.status !== 'pending' && notif.status !== 'read') return err('request already handled', 409);
   const senderUid = notif.from_uid as string;
   const [u1, u2] = orderedPair(me.uid, senderUid);
   await env.DB.batch([
