@@ -27,11 +27,14 @@ export const AnimatedBackground: React.FC<AnimatedBackgroundProps> = ({
 
   if (pageTheme === 'default') {
     // Frosted Teal — the reference: pastel mint + soft teal blobs.
-    baseBgClass = 'bg-[#E0F2F1]';
-    orb1 = 'bg-teal-300';
-    orb2 = 'bg-emerald-300';
-    orb3 = 'bg-cyan-300';
-    orb4 = 'bg-sky-300';
+    // (Deepened after Kotaro said the lobby looked "too white": the base
+    // matches the body's deeper mint gradient so the white glass panels
+    // sit on teal instead of blending into pale mint.)
+    baseBgClass = 'bg-gradient-to-br from-[#ccfbf1] via-[#99f6e4] to-[#a5f3fc]';
+    orb1 = 'bg-teal-400';
+    orb2 = 'bg-emerald-400';
+    orb3 = 'bg-cyan-400';
+    orb4 = 'bg-sky-400';
   } else if (pageTheme === 'light' || pageTheme === 'light-clean') {
     baseBgClass = 'bg-[#f8fafc]';
     orb1 = 'bg-teal-200';

@@ -260,7 +260,7 @@ export const LevelUpModal: React.FC<LevelUpModalProps> = ({
               transition={{ delay: 0.1 }}
               className="mb-4"
             >
-              <h2 className="text-3xl sm:text-4xl font-black tracking-wider bg-gradient-to-r from-yellow-300 via-amber-200 to-yellow-500 bg-clip-text text-transparent uppercase drop-shadow-sm italic">
+              <h2 className="text-3xl sm:text-4xl font-black tracking-wider bg-gradient-to-r from-amber-700 via-amber-600 to-yellow-600 bg-clip-text text-transparent uppercase drop-shadow-sm italic">
                 LEVEL UP!
               </h2>
               <div className="mt-2 text-xs sm:text-sm font-bold text-slate-100 bg-amber-500/15 border border-amber-500/30 px-3.5 py-2 rounded-2xl inline-flex items-center gap-1.5 shadow-sm">

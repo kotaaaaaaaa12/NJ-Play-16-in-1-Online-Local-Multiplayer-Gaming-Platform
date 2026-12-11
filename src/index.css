@@ -93,8 +93,11 @@
    ========================================================= */
 
 /* ---------- Frosted Teal (default — the reference look) ---------- */
+/* NOTE: the body gradient was deepened from pale #E0F2F1 after Kotaro said
+   the lobby looked "too white": the mint is now clearly teal so the white
+   glass panels sit on something instead of blending into it. */
 html[data-theme="default"] body {
-  background: linear-gradient(135deg, #E0F2F1 0%, #d1fae5 55%, #cffafe 100%) !important;
+  background: linear-gradient(135deg, #ccfbf1 0%, #99f6e4 55%, #a5f3fc 100%) !important;
   color: #0f172a !important;
 }
 html[data-theme="default"] .lobby-scope {
@@ -213,7 +216,7 @@ html[data-theme="glass-ui"] .lobby-scope .bg-slate-950,
 html[data-theme="glass-ui"] .lobby-scope .bg-slate-900,
 html[data-theme="glass-ui"] .lobby-scope .bg-slate-950\/90,
 html[data-theme="glass-ui"] .lobby-scope .bg-slate-900\/90 {
-  background-color: rgba(248, 250, 252, 0.72) !important;
+  background-color: rgba(248, 250, 252, 0.8) !important;
 }
 
 /* ---------- White text inside frosted panels -> dark (light themes) ---------- */

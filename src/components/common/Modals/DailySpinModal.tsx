@@ -183,7 +183,7 @@ export const DailySpinModal: React.FC<DailySpinModalProps> = ({
             <Sparkles className="w-3.5 h-3.5 animate-spin" />
             FREE DAILY REWARD
           </div>
-          <h2 className="text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-400 tracking-tight drop-shadow">
+          <h2 className="text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-700 via-amber-600 to-yellow-600 tracking-tight drop-shadow">
             LUCKY SPIN WHEEL
           </h2>
           <p className="text-xs text-slate-400 font-medium mt-0.5">

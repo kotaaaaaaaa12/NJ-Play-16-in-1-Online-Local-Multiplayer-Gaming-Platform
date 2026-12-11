@@ -2488,7 +2488,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
               <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-600 to-purple-700 border border-indigo-400/50 flex items-center justify-center shadow-md">
                 <Gamepad2 className="w-4 h-4 text-white" />
               </div>
-              <span className="text-xs font-black tracking-wider bg-clip-text text-transparent bg-gradient-to-r from-indigo-400 to-pink-400 uppercase font-display">
+              <span className="text-xs font-black tracking-wider bg-clip-text text-transparent bg-gradient-to-r from-indigo-300 to-rose-500 uppercase font-display">
                 NJ PLAY
               </span>
             </div>
@@ -3116,7 +3116,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                     <Medal className="w-6 h-6 sm:w-8 sm:h-8 text-white" />
                   </div>
                   <div>
-                    <h2 className="text-xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-200 uppercase tracking-tight">
+                    <h2 className="text-xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-slate-100 to-indigo-300 uppercase tracking-tight">
                       {leaderboardSubTab === 'global' ? 'Global Leaderboard' : 'Friends Leaderboard'}
                     </h2>
                     <p className="text-slate-400 mt-0.5 sm:mt-1 font-medium text-xs sm:text-sm">
@@ -3364,7 +3364,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                     <Shield className="w-8 h-8 text-white" />
                   </div>
                   <div>
-                    <h2 className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-indigo-300 via-purple-300 to-pink-300 uppercase tracking-tight">Badges & Ranks</h2>
+                    <h2 className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-indigo-300 via-slate-200 to-indigo-300 uppercase tracking-tight">Badges & Ranks</h2>
                     <p className="text-slate-400 mt-1 font-medium text-sm">Play matches to unlock prestigious badges and level up your player rank!</p>
                   </div>
                 </div>
@@ -4354,7 +4354,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                       <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
                       <Zap className="w-3.5 h-3.5 text-amber-300 shrink-0" /> 16 Multiplayer Arcade Games • 100% Zero Latency
                     </div>
-                    <h1 className="text-2xl sm:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-white via-slate-100 to-indigo-200 uppercase tracking-tight font-display drop-shadow-md">
+                    <h1 className="text-2xl sm:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-slate-100 via-slate-200 to-indigo-300 uppercase tracking-tight font-display drop-shadow-md">
                       Battle Arena Hub
                     </h1>
                     <p className="text-xs sm:text-sm text-slate-400 max-w-xl leading-relaxed font-medium">
@@ -6023,7 +6023,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                 <Trophy className="w-12 h-12 text-white" />
               </motion.div>
 
-              <h3 className="text-3xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-yellow-300 via-pink-400 to-purple-400 uppercase">
+              <h3 className="text-3xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-slate-100 via-slate-200 to-indigo-300 uppercase">
                 REWARD UNLOCKED!
               </h3>
               
