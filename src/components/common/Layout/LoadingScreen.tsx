@@ -58,7 +58,7 @@ export function LoadingScreen({
   }, [minDurationMs, onFinished]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950 text-white font-sans overflow-hidden select-none">
+    <div className="lobby-scope fixed inset-0 z-50 flex items-center justify-center bg-slate-950 text-white font-sans overflow-hidden select-none">
       {/* Background radial glow accents */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-indigo-600/15 rounded-full blur-[120px] pointer-events-none animate-pulse" />
       <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[300px] h-[300px] bg-purple-600/15 rounded-full blur-[90px] pointer-events-none" />
@@ -72,7 +72,7 @@ export function LoadingScreen({
           <div className="relative w-20 h-20 rounded-2xl bg-slate-950 border border-indigo-500/40 flex items-center justify-center shadow-inner">
             <Gamepad2 className="w-10 h-10 text-indigo-400 animate-bounce" />
           </div>
-          <div className="absolute -bottom-1 -right-1 bg-indigo-500 p-1.5 rounded-full text-slate-950 shadow-md">
+          <div className="absolute -bottom-1 -right-1 bg-indigo-500 p-1.5 rounded-full text-black shadow-md">
             <Sparkles className="w-3.5 h-3.5" />
           </div>
         </div>

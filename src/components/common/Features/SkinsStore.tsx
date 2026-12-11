@@ -403,7 +403,7 @@ export function SkinsStore({
               >
                 <div className="flex items-center gap-3.5 overflow-hidden">
                   <div 
-                    className={`w-9 h-9 rounded-2xl shrink-0 border border-slate-750/70 shadow-inner flex items-center justify-center font-bold text-xs ${item.previewClass}`} 
+                    className={`theme-preview w-9 h-9 rounded-2xl shrink-0 border border-slate-750/70 shadow-inner flex items-center justify-center font-bold text-xs ${item.previewClass}`} 
                     style={(item as any).colors ? { backgroundColor: ((item as any).colors).bg, borderColor: ((item as any).colors).border } : undefined}
                   />
                   <div className="min-w-0">
@@ -534,7 +534,7 @@ export function SkinsStore({
               >
                 <div className="flex items-center gap-2.5 overflow-hidden">
                   <div 
-                    className={`w-6 h-6 rounded-lg shrink-0 border border-slate-750/75 shadow-inner flex items-center justify-center font-bold text-[10px] ${item.previewClass}`} 
+                    className={`theme-preview w-6 h-6 rounded-lg shrink-0 border border-slate-750/75 shadow-inner flex items-center justify-center font-bold text-[10px] ${item.previewClass}`} 
                     style={(item as any).colors ? { backgroundColor: ((item as any).colors).bg, borderColor: ((item as any).colors).border } : undefined}
                   />
                   <div className="min-w-0">

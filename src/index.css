@@ -253,6 +253,15 @@ html[data-theme="glass-ui"] .lobby-scope [class*="bg-slate-800"].text-white {
   color: #0f172a !important;
 }
 
+/* v1.2.16: same flip for white text on a dark GRADIENT surface
+   (from-/via-/to-slate-900/950/800 — e.g. the hero card and the
+   leaderboard rank cards). Placed BEFORE the colored-button restore
+   so the restore still wins where both apply. */
+:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"]) .lobby-scope :is([class*="from-slate-950"], [class*="from-slate-900"], [class*="from-slate-800"], [class*="via-slate-950"], [class*="via-slate-900"], [class*="via-slate-800"], [class*="to-slate-950"], [class*="to-slate-900"]) .text-white,
+:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"]) .lobby-scope :is([class*="from-slate-950"], [class*="from-slate-900"], [class*="from-slate-800"], [class*="via-slate-950"], [class*="via-slate-900"], [class*="via-slate-800"], [class*="to-slate-950"], [class*="to-slate-900"]).text-white {
+  color: #0f172a !important;
+}
+
 /* ...but white text on COLORED buttons/badges stays white.
    (No data-theme qualifier: in dark themes this is a no-op,
    and these selectors match the flip's specificity, so they
@@ -349,6 +358,46 @@ html[data-theme="glass-ui"] .lobby-scope [class*="hover:bg-indigo-"][class*="hov
 html[data-theme="glass-ui"] .lobby-scope [class*="hover:bg-rose-"][class*="hover:text-white"]:hover {
   color: #ffffff !important;
 }
+
+/* ---------- v1.2.16: pale colored text -> dark (light themes) ----------
+   The dark design used pale *-200/*-300/*-400 text everywhere (labels,
+   icons, badges). On frosted white panels those are unreadable, so in
+   the light themes they are darkened to their *-700 shade. Only the TEXT
+   color is changed — backgrounds, borders and gradient stops are
+   untouched. Dark themes are not affected (their panels stay dark). */
+:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"]) .lobby-scope :is(.text-amber-200, .text-amber-300, .text-amber-400, .text-amber-500) { color: #b45309 !important; }
+:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"]) .lobby-scope :is(.text-yellow-200, .text-yellow-300, .text-yellow-400, .text-yellow-500) { color: #a16207 !important; }
+:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"]) .lobby-scope :is(.text-emerald-200, .text-emerald-300, .text-emerald-400, .text-emerald-500) { color: #047857 !important; }
+:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"]) .lobby-scope :is(.text-green-300, .text-green-500) { color: #15803d !important; }
+:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"]) .lobby-scope :is(.text-cyan-300, .text-cyan-400, .text-cyan-500) { color: #0e7490 !important; }
+:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"]) .lobby-scope :is(.text-sky-400, .text-sky-500) { color: #0369a1 !important; }
+:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"]) .lobby-scope :is(.text-blue-400) { color: #1d4ed8 !important; }
+:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"]) .lobby-scope :is(.text-teal-300, .text-teal-400, .text-teal-500) { color: #0f766e !important; }
+:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"]) .lobby-scope :is(.text-rose-200, .text-rose-300, .text-rose-400) { color: #be123c !important; }
+:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"]) .lobby-scope :is(.text-pink-300, .text-pink-400) { color: #be185d !important; }
+:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"]) .lobby-scope :is(.text-purple-300, .text-purple-400) { color: #7e22ce !important; }
+:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"]) .lobby-scope :is(.text-violet-400) { color: #6d28d9 !important; }
+:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"]) .lobby-scope :is(.text-fuchsia-200, .text-fuchsia-300, .text-fuchsia-400) { color: #a21caf !important; }
+:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"]) .lobby-scope :is(.text-orange-300, .text-orange-400, .text-orange-500) { color: #c2410c !important; }
+:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"]) .lobby-scope :is(.text-lime-500) { color: #4d7c0f !important; }
+
+/* Light theme only: indigo is NOT remapped to teal here (unlike
+   default/glass), so pale indigo text would stay pale. Darken it while
+   keeping the indigo identity. */
+:is(html[data-theme="light"], html[data-theme="light-clean"]) .lobby-scope .text-indigo-200 { color: #6366f1 !important; }
+:is(html[data-theme="light"], html[data-theme="light-clean"]) .lobby-scope .text-indigo-300 { color: #4f46e5 !important; }
+:is(html[data-theme="light"], html[data-theme="light-clean"]) .lobby-scope .text-indigo-400 { color: #4338ca !important; }
+
+/* Shop theme-preview swatches are INTENTIONALLY dark surfaces with light
+   text — exempt them from the darkening above (higher specificity wins). */
+html[data-theme] .lobby-scope .theme-preview.text-yellow-300 { color: #fde047 !important; }
+html[data-theme] .lobby-scope .theme-preview.text-cyan-300 { color: #67e8f9 !important; }
+html[data-theme] .lobby-scope .theme-preview.text-rose-300 { color: #fda4af !important; }
+html[data-theme] .lobby-scope .theme-preview.text-fuchsia-300 { color: #f0abfc !important; }
+html[data-theme] .lobby-scope .theme-preview.text-orange-200 { color: #fed7aa !important; }
+html[data-theme] .lobby-scope .theme-preview.text-purple-200 { color: #ddd6fe !important; }
+html[data-theme] .lobby-scope .theme-preview.text-orange-400 { color: #fb923c !important; }
+html[data-theme] .lobby-scope .theme-preview.text-emerald-200 { color: #a7f3d0 !important; }
 
 /* ---------- Cyber Neon (dark glass, cyan accent) ---------- */
 html[data-theme="cyber"] body,

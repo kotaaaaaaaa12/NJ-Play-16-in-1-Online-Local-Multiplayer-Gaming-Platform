@@ -11,7 +11,7 @@ export const DICE_SKINS_LIST = [
     name: 'Imperial Gold',
     price: 500,
     desc: 'Pure gold-plated cube with reflective metallic sheen and white pips.',
-    previewClass: 'bg-gradient-to-tr from-amber-500 to-yellow-300 border-yellow-400 text-amber-950 shadow-[0_0_15px_rgba(245,158,11,0.5)]'
+    previewClass: 'bg-gradient-to-tr from-amber-500 to-yellow-300 border-yellow-400 text-black shadow-[0_0_15px_rgba(245,158,11,0.5)]'
   },
   {
     key: 'laser',

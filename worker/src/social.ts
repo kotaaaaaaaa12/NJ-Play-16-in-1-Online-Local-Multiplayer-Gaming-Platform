@@ -78,9 +78,37 @@ async function loadUser(env: Env, uid: string): Promise<Record<string, unknown> 
   return u ?? null;
 }
 
-async function saveSkins(env: Env, uid: string, skins: Skins): Promise<void> {
-  await env.DB.prepare('UPDATE users SET skins_json = ? WHERE uid = ?')
-    .bind(JSON.stringify(skins), uid).run();
+// v1.2.16: skins_json is a shared blob written by five handlers
+// (purchase, profile update, favorite, achievement claim, level-up
+// claim). They used to read-modify-write it unconditionally, so two
+// concurrent writers silently lost one update — a theme bought at the
+// same moment as a level-up auto-claim could vanish from the server
+// (and the claim could pay twice). Every write below is now
+// conditional on skins_json still being the value that was read;
+// a lost race re-reads and retries instead of overwriting.
+// Returns true when the write landed. coinsDelta: 0 = no coin change,
+// negative = debit (guarded by the balance), positive = credit.
+async function writeSkinsChecked(
+  env: Env,
+  uid: string,
+  oldJson: string,
+  skins: Skins,
+  coinsDelta: number,
+): Promise<boolean> {
+  let sql: string;
+  let binds: unknown[];
+  if (coinsDelta < 0) {
+    sql = 'UPDATE users SET coins = coins - ?, skins_json = ? WHERE uid = ? AND coins >= ? AND skins_json = ?';
+    binds = [-coinsDelta, JSON.stringify(skins), uid, -coinsDelta, oldJson];
+  } else if (coinsDelta > 0) {
+    sql = 'UPDATE users SET coins = coins + ?, skins_json = ? WHERE uid = ? AND skins_json = ?';
+    binds = [coinsDelta, JSON.stringify(skins), uid, oldJson];
+  } else {
+    sql = 'UPDATE users SET skins_json = ? WHERE uid = ? AND skins_json = ?';
+    binds = [JSON.stringify(skins), uid, oldJson];
+  }
+  const res = await env.DB.prepare(sql).bind(...binds).run();
+  return ((res.meta as { changes?: number } | undefined)?.changes ?? 0) === 1;
 }
 
 function orderedPair(a: string, b: string): [string, string] {
@@ -231,15 +259,19 @@ export async function handleFavoriteFriend(env: Env, req: Request, uid: string):
   const parsed = await parseJsonBody(req);
   if (!parsed.ok) return parsed.res;
   const fav = parsed.body.favorite === true;
-  const row = await loadUser(env, me.uid);
-  if (!row) return err('unauthorized', 401);
-  const skins = parseSkins(row as { skins_json?: string });
-  const list = new Set(strArr(skins.favoriteFriends));
-  if (fav) list.add(uid);
-  else list.delete(uid);
-  skins.favoriteFriends = [...list];
-  await saveSkins(env, me.uid, skins);
-  return json({ ok: true });
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const row = await loadUser(env, me.uid);
+    if (!row) return err('unauthorized', 401);
+    const skins = parseSkins(row as { skins_json?: string });
+    const list = new Set(strArr(skins.favoriteFriends));
+    if (fav) list.add(uid);
+    else list.delete(uid);
+    skins.favoriteFriends = [...list];
+    if (await writeSkinsChecked(env, me.uid, (row.skins_json as string) ?? '{}', skins, 0)) {
+      return json({ ok: true });
+    }
+  }
+  return err('please retry', 500);
 }
 
 // --- notifications / invites ---
@@ -399,36 +431,34 @@ const SKIN_FIELDS = new Set([
   // country select never stuck. Stored in skins_json like the rest.
   'countryName', 'countryFlag',
 ]);
-const SKIN_LIST_FIELDS: Record<string, string> = {
-  ownedDiceSkins: 'dice', ownedCoinSkins: 'coin', ownedBoardSkins: 'board',
-  ownedBorderSkins: 'boarder', ownedThemeTemplates: 'theme',
-};
 
 export async function handleUpdateMyProfile(env: Env, req: Request): Promise<Response> {
   const me = await requireUser(env, req);
   if (!me) return err('unauthorized', 401);
   const parsed = await parseJsonBody(req);
   if (!parsed.ok) return parsed.res;
-  const row = await loadUser(env, me.uid);
-  if (!row) return err('unauthorized', 401);
-  const skins = parseSkins(row as { skins_json?: string });
-  for (const [k, v] of Object.entries(parsed.body)) {
-    if (SKIN_FIELDS.has(k) && typeof v === 'string') {
-      skins[k] = v.slice(0, 200);
-    } else if (k in SKIN_LIST_FIELDS && Array.isArray(v)) {
-      // Owned lists are only ever extended here (purchase uses its own
-      // endpoint); still, never accept a list that drops 'classic'/'default'.
-      const kept = strArr(v).slice(0, 100);
-      skins[k] = kept;
-    } else if (k === 'favoriteFriends' && Array.isArray(v)) {
-      skins.favoriteFriends = strArr(v).slice(0, 200);
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const row = await loadUser(env, me.uid);
+    if (!row) return err('unauthorized', 401);
+    const skins = parseSkins(row as { skins_json?: string });
+    for (const [k, v] of Object.entries(parsed.body)) {
+      if (SKIN_FIELDS.has(k) && typeof v === 'string') {
+        skins[k] = v.slice(0, 200);
+      } else if (k === 'favoriteFriends' && Array.isArray(v)) {
+        skins.favoriteFriends = strArr(v).slice(0, 200);
+      }
+      // v1.2.16: owned lists are NEVER accepted here — the store
+      // endpoint is the only writer. A stale client sending an old
+      // owned list used to overwrite (wipe) the server's purchases.
+      // coins / exp / level / unlockedAchievements / lastClaimedLevel
+      // are intentionally ignored — see rewards endpoints below.
     }
-    // coins / exp / level / unlockedAchievements / lastClaimedLevel are
-    // intentionally ignored — see rewards endpoints below.
+    if (await writeSkinsChecked(env, me.uid, (row.skins_json as string) ?? '{}', skins, 0)) {
+      const updated = await loadUser(env, me.uid);
+      return json({ user: updated ? publicProfile(updated) : null });
+    }
   }
-  await saveSkins(env, me.uid, skins);
-  const updated = await loadUser(env, me.uid);
-  return json({ user: updated ? publicProfile(updated) : null });
+  return err('profile save failed, please retry', 500);
 }
 
 export async function handlePresence(env: Env, req: Request): Promise<Response> {
@@ -681,13 +711,23 @@ export async function handleClaimAchievement(env: Env, req: Request): Promise<Re
     default: ok = false;
   }
   if (!ok) return err('achievement not completed', 400);
-  claimed.add(key);
-  skins.unlockedAchievements = [...claimed];
-  await env.DB.batch([
-    env.DB.prepare('UPDATE users SET coins = coins + ?, skins_json = ? WHERE uid = ?')
-      .bind(reward.coins, JSON.stringify(skins), me.uid),
-  ]);
-  return json({ ok: true, coins: reward.coins });
+  // v1.2.16: the write is conditional (see writeSkinsChecked) so a
+  // concurrent skins_json writer cannot silently lose this claim.
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const fresh = await loadUser(env, me.uid);
+    if (!fresh) return err('unauthorized', 401);
+    const freshSkins = parseSkins(fresh as { skins_json?: string });
+    const freshClaimed = new Set(strArr(freshSkins.unlockedAchievements));
+    if (freshClaimed.has(key) || (!reward.daily && freshClaimed.has(id))) {
+      return err('already claimed', 409);
+    }
+    freshClaimed.add(key);
+    freshSkins.unlockedAchievements = [...freshClaimed];
+    if (await writeSkinsChecked(env, me.uid, (fresh.skins_json as string) ?? '{}', freshSkins, reward.coins)) {
+      return json({ ok: true, coins: reward.coins });
+    }
+  }
+  return err('claim failed, please retry', 500);
 }
 
 export async function handleLevelUpReward(env: Env, req: Request): Promise<Response> {
@@ -699,22 +739,31 @@ export async function handleLevelUpReward(env: Env, req: Request): Promise<Respo
   if (level <= 1) return err('level required', 400);
   const row = await loadUser(env, me.uid);
   if (!row) return err('unauthorized', 401);
-  const skins = parseSkins(row as { skins_json?: string });
   // v1.2.10: level 1 is the starting level, so lastClaimedLevel is 0 when
-  // nothing was ever claimed — baseline it at 1. Without this, a level-1
-  // user gets the modal on every reload and the claim for level 1 is
-  // rejected (no coins, popup repeats forever).
-  const claimedLevel = Math.max(1, typeof skins.lastClaimedLevel === 'number' ? skins.lastClaimedLevel : 0);
+  // nothing was ever claimed — baseline it at 1 (see the loop below).
+  // Without this, a level-1 user gets the modal on every reload and the
+  // claim for level 1 is rejected (no coins, popup repeats forever).
   const actualLevel = getPlayerLevel(me.exp).level;
   if (actualLevel < level) return err('level not reached', 400);
-  if (claimedLevel >= level) return err('already claimed', 409);
-  // Pay per level gained, so a multi-level jump pays what the modal shows
-  // (before: a flat 1000 no matter how many levels were gained).
-  const gained = (level - claimedLevel) * 1000;
-  skins.lastClaimedLevel = level;
-  await env.DB.prepare('UPDATE users SET coins = coins + ?, skins_json = ? WHERE uid = ?')
-    .bind(gained, JSON.stringify(skins), me.uid).run();
-  return json({ ok: true, coins: gained, level });
+  // v1.2.16: the write is conditional (see writeSkinsChecked) so a
+  // concurrent skins_json writer cannot silently lose this claim.
+  // claimedLevel is re-read every attempt, so a claim that landed in
+  // the meantime is honoured (409) and the payout shrinks accordingly.
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const fresh = await loadUser(env, me.uid);
+    if (!fresh) return err('unauthorized', 401);
+    const freshSkins = parseSkins(fresh as { skins_json?: string });
+    const claimedLevel = Math.max(1, typeof freshSkins.lastClaimedLevel === 'number' ? freshSkins.lastClaimedLevel : 0);
+    if (claimedLevel >= level) return err('already claimed', 409);
+    // Pay per level gained, so a multi-level jump pays what the modal shows
+    // (before: a flat 1000 no matter how many levels were gained).
+    const gained = (level - claimedLevel) * 1000;
+    freshSkins.lastClaimedLevel = level;
+    if (await writeSkinsChecked(env, me.uid, (fresh.skins_json as string) ?? '{}', freshSkins, gained)) {
+      return json({ ok: true, coins: gained, level });
+    }
+  }
+  return err('claim failed, please retry', 500);
 }
 
 // --- cosmetics store ---
@@ -765,23 +814,28 @@ export async function handleStorePurchase(env: Env, req: Request): Promise<Respo
   } catch {
     // ignore — fall back to the static price
   }
-  const row = await loadUser(env, me.uid);
-  if (!row) return err('unauthorized', 401);
-  const skins = parseSkins(row as { skins_json?: string });
-  const owned = new Set(strArr(skins[ownedField]));
-  if (owned.has(skinKey)) return err('already owned', 409);
-  if (price > 0) {
-    const debit = await env.DB.prepare('UPDATE users SET coins = coins - ? WHERE uid = ? AND coins >= ?')
-      .bind(price, me.uid, price).run();
-    if ((debit.meta as { changes?: number } | undefined)?.changes !== 1) {
-      return err('insufficient coins', 400);
+  // v1.2.16: debit + ownership are one conditional UPDATE (see
+  // writeSkinsChecked), retried on a lost race. The old code debited
+  // first and then overwrote skins_json unconditionally, so a purchase
+  // landing at the same moment as another skins_json writer (level-up
+  // auto-claim, achievement, profile save) could silently vanish —
+  // the theme showed as not owned after reload and could be bought
+  // again. A 200 now means the write actually landed.
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const row = await loadUser(env, me.uid);
+    if (!row) return err('unauthorized', 401);
+    const skins = parseSkins(row as { skins_json?: string });
+    const owned = new Set(strArr(skins[ownedField]));
+    if (owned.has(skinKey)) return err('already owned', 409);
+    if (price > 0 && Number(row.coins ?? 0) < price) return err('insufficient coins', 400);
+    owned.add(skinKey);
+    skins[ownedField] = [...owned];
+    if (await writeSkinsChecked(env, me.uid, (row.skins_json as string) ?? '{}', skins, -price)) {
+      const updated = await loadUser(env, me.uid);
+      return json({ ok: true, coins: updated?.coins ?? 0 });
     }
   }
-  owned.add(skinKey);
-  skins[ownedField] = [...owned];
-  await saveSkins(env, me.uid, skins);
-  const updated = await loadUser(env, me.uid);
-  return json({ ok: true, coins: updated?.coins ?? 0 });
+  return err('purchase failed, please retry', 500);
 }
 
 // --- daily spin (server picks the prize; 24h cooldown) ---
