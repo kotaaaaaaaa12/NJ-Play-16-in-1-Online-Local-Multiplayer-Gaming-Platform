@@ -19,6 +19,8 @@ export interface SessionUser {
   losses?: number;
   is_admin?: boolean;
   photoURL?: string;
+  countryFlag?: string;
+  countryName?: string;
 }
 
 export interface UserProfile {
@@ -212,6 +214,8 @@ function toSessionUser(data: any): SessionUser {
     losses: u.losses ?? 0,
     is_admin: u.is_admin === true,
     photoURL: u.photoURL ?? '',
+    countryFlag: u.countryFlag ?? '',
+    countryName: u.countryName ?? '',
   };
 }
 

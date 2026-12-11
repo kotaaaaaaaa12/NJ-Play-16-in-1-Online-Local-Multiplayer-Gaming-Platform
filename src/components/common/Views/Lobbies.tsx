@@ -4732,8 +4732,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                         {!isGuest && (
                           <div className="bg-slate-900/80 p-3.5 rounded-2xl border border-slate-800/80 flex items-center justify-between shadow-inner">
                             <span className="text-xs text-slate-400 font-bold uppercase tracking-wider">{t.room_hostPlayer}</span>
-                            <span className="text-xs font-black text-indigo-300 flex items-center gap-2 bg-indigo-950/60 border border-indigo-500/30 px-3 py-1 rounded-xl">
-                              <UserCheck className="w-4 h-4 text-emerald-400" /> {userProfile?.username || t.common_player}
+                            <span className="text-xs font-black text-white flex items-center gap-2 bg-indigo-600 border border-indigo-500/40 px-3 py-1 rounded-xl">
+                              <UserCheck className="w-4 h-4 text-white" /> {userProfile?.username || t.common_player}
                             </span>
                           </div>
                         )}
@@ -4887,7 +4887,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                           })()}
 
                           {/* Live Potential Prize HUD */}
-                          <div className="bg-gradient-to-r from-emerald-950/40 via-slate-900 to-indigo-950/40 border border-emerald-500/30 rounded-2xl p-3.5 flex items-center justify-between">
+                          <div className="prize-pool-card bg-gradient-to-r from-emerald-950/40 via-slate-900 to-indigo-950/40 border border-emerald-500/30 rounded-2xl p-3.5 flex items-center justify-between">
                             <div className="flex items-center gap-2">
                               <span className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
                                 <Trophy className="w-3.5 h-3.5 text-amber-400" /> {t.room_prizePool}
@@ -5146,7 +5146,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                     <button
                       type="button"
                       onClick={handleClearAllNotifications}
-                      className="px-2.5 py-1 text-[10px] font-black uppercase tracking-wider bg-rose-950/40 border border-rose-900/60 text-rose-400 hover:bg-rose-900/60 hover:text-white rounded-xl transition-all duration-200 cursor-pointer flex items-center gap-1 shadow-sm active:scale-95 select-none"
+                      className="px-2.5 py-1 text-[10px] font-black uppercase tracking-wider bg-rose-600 border border-rose-500/50 text-white hover:bg-rose-500 rounded-xl transition-all duration-200 cursor-pointer flex items-center gap-1 shadow-sm active:scale-95 select-none"
                       title={t.notif_clearAllTitle}
                     >
                       <Trash2 className="w-3 h-3" />

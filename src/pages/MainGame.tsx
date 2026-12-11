@@ -1063,7 +1063,7 @@ export default function MainGame() {
                 }}
                 className={`text-[9px] xs:text-[10px] sm:text-xs font-black px-1.5 py-1 sm:px-3 sm:py-1.5 xl:px-4 xl:py-2 rounded-xl border transition-all cursor-pointer shadow-sm flex items-center gap-1 uppercase tracking-wider shrink-0 ${
                   showSettings
-                    ? "text-indigo-300 border-indigo-500/50 bg-indigo-950/60"
+                    ? "text-white border-indigo-400/60 bg-indigo-600"
                     : "text-slate-350 border-slate-700 bg-slate-800 hover:border-slate-600 hover:bg-slate-755"
                 }`}
               >
@@ -1083,7 +1083,7 @@ export default function MainGame() {
                   }}
                   className={`relative text-[9px] xs:text-[10px] sm:text-xs font-black px-1.5 py-1 sm:px-3 sm:py-1.5 xl:px-4 xl:py-2 rounded-xl border transition-all cursor-pointer shadow-sm flex items-center gap-1 uppercase tracking-wider shrink-0 ${
                     showRoomChat
-                      ? "text-indigo-300 border-indigo-500/50 bg-indigo-950/60"
+                      ? "text-white border-indigo-400/60 bg-indigo-600"
                       : "text-slate-350 border-slate-700 bg-slate-800 hover:border-slate-600 hover:bg-slate-755"
                   }`}
                   title={t.game_roomChatTitle}
@@ -1277,8 +1277,8 @@ export default function MainGame() {
               <div className="absolute bottom-0 left-0 w-64 h-64 bg-amber-500/10 blur-[100px] rounded-full pointer-events-none" />
 
               <div className="flex items-center justify-between relative z-10">
-                <span className="text-xs text-indigo-300 font-black uppercase tracking-wider flex items-center gap-1.5 bg-indigo-950/60 border border-indigo-500/30 px-3 py-1 rounded-xl shadow-sm">
-                  <Hash className="w-3.5 h-3.5 text-indigo-400" /> {gameState.gameType ? gameState.gameType.toUpperCase() : "LUDO"} {t.game_arenaSuffix}
+                <span className="text-xs text-white font-black uppercase tracking-wider flex items-center gap-1.5 bg-indigo-600 border border-indigo-500/40 px-3 py-1 rounded-xl shadow-sm">
+                  <Hash className="w-3.5 h-3.5 text-white" /> {gameState.gameType ? gameState.gameType.toUpperCase() : "LUDO"} {t.game_arenaSuffix}
                 </span>
                 {isHost && (
                   <button
@@ -1421,9 +1421,9 @@ export default function MainGame() {
                   <Users className="w-4 h-4 text-indigo-400" />
                   <span>{formatStr(t.game_arenaRoster, { count: activePlayers.length })}</span>
                 </h3>
-                <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-indigo-950/80 border border-indigo-500/30 text-indigo-300 inline-flex items-center gap-1">
+                <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-indigo-600 border border-indigo-500/40 text-white inline-flex items-center gap-1">
                   {activePlayers.length >= 2 ? (
-                    <><Zap className="w-3 h-3 text-yellow-400" /> {t.game_readyToLaunch}</>
+                    <><Zap className="w-3 h-3 text-white" /> {t.game_readyToLaunch}</>
                   ) : (
                     <><Hourglass className="w-3 h-3" /> {t.game_waitingSecondPlayer}</>
                   )}
@@ -1505,7 +1505,7 @@ export default function MainGame() {
                             </span>
                           )}
                           {isMySelf && (
-                            <span className="text-[9px] font-black uppercase text-indigo-300 bg-indigo-950/80 border border-indigo-500/30 px-1.5 py-0.5 rounded-md">
+                            <span className="text-[9px] font-black uppercase text-white bg-indigo-600 border border-indigo-500/40 px-1.5 py-0.5 rounded-md">
                               {t.game_youBadge}
                             </span>
                           )}
@@ -1741,22 +1741,22 @@ export default function MainGame() {
                     {/* Top Left */}
                     {renderCornerBadge(
                       seatingMap.topLeft,
-                      "absolute -top-24 sm:-top-28 lg:top-4 xl:top-6 -left-2 sm:-left-4 lg:-left-36 xl:-left-44",
+                      "absolute -top-24 sm:-top-28 2xl:top-6 -left-2 sm:-left-4 2xl:-left-28",
                     )}
                     {/* Top Right */}
                     {renderCornerBadge(
                       seatingMap.topRight,
-                      "absolute -top-24 sm:-top-28 lg:top-4 xl:top-6 -right-2 sm:-right-4 lg:-right-36 xl:-right-44",
+                      "absolute -top-24 sm:-top-28 2xl:top-6 -right-2 sm:-right-4 2xl:-right-28",
                     )}
                     {/* Bottom Left */}
                     {renderCornerBadge(
                       seatingMap.bottomLeft,
-                      "absolute -bottom-24 sm:-bottom-28 lg:bottom-4 xl:bottom-6 -left-2 sm:-left-4 lg:-left-36 xl:-left-44",
+                      "absolute -bottom-24 sm:-bottom-28 2xl:bottom-6 -left-2 sm:-left-4 2xl:-left-28",
                     )}
                     {/* Bottom Right */}
                     {renderCornerBadge(
                       seatingMap.bottomRight,
-                      "absolute -bottom-24 sm:-bottom-28 lg:bottom-4 xl:bottom-6 -right-2 sm:-right-4 lg:-right-36 xl:-right-44",
+                      "absolute -bottom-24 sm:-bottom-28 2xl:bottom-6 -right-2 sm:-right-4 2xl:-right-28",
                     )}
                   </>
                 )}
@@ -2838,7 +2838,7 @@ export default function MainGame() {
                   </button>
                   <button
                     onClick={handleLeaveClick}
-                    className="flex-1 py-2.5 bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 font-bold text-xs rounded-xl border border-rose-800/40 cursor-pointer active:scale-95 transition-all flex items-center justify-center gap-1.5"
+                    className="flex-1 py-2.5 bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs rounded-xl border border-rose-500/50 cursor-pointer active:scale-95 transition-all flex items-center justify-center gap-1.5"
                   >
                     <Home className="w-3.5 h-3.5" /> {t.game_mainLobby}
                   </button>

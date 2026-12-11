@@ -512,6 +512,19 @@ html[data-theme="liquid-glass"] .lobby-scope .admin-command-card {
   box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1) !important;
 }
 
+/* Prize-pool HUD: its gradient starts with from-emerald-950, so no
+   light-theme flatten rule matches it — but the v1.2.16 pale-text flip
+   turns the emerald-400 amount dark in ALL six light themes, leaving
+   dark text on a dark gradient (same as the friends hero, Kotaro,
+   2026-12-11). Flatten it to light glass in every light theme, and
+   darken the slate-300 label (it has no flip rule of its own). */
+:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"], html[data-theme="liquid-glass"]) .lobby-scope .prize-pool-card {
+  background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.3)) !important;
+}
+:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"], html[data-theme="liquid-glass"]) .lobby-scope .prize-pool-card .text-slate-300 {
+  color: #334155 !important;
+}
+
 /* ---------- Cyber Neon (dark glass, cyan accent) ---------- */
 html[data-theme="cyber"] body,
 html[data-theme="cyber-neon"] body {

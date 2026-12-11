@@ -428,7 +428,11 @@ export function useMainGameLogic() {
       } else {
         setShowResultsScreen(true);
       }
-    } else if (gameState?.status === "playing") {
+    } else {
+      // Any non-finished status hides the podium: 'playing' (restart) and
+      // 'waiting' (left and joined another room). The old code only reset
+      // on 'playing', so after one finished game the podium stayed up in
+      // every new room until a page reload (Kotaro, 2026-12-11).
       setShowResultsScreen(false);
     }
   }, [gameState?.status, gameState?.gameType, gameState?.winner]);
@@ -1733,6 +1737,9 @@ export function useMainGameLogic() {
   };
 
   const handleLeaveRoom = async () => {
+    // Close the victory podium immediately: leaving must not carry the
+    // finished-game overlay into the next room (Kotaro, 2026-12-11).
+    setShowResultsScreen(false);
     safeStorage.removeItem("ludo_offline_game_state");
     safeStorage.removeItem("ludo_active_room_id");
     safeStorage.removeItem("ludo_active_color");

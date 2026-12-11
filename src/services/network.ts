@@ -1,6 +1,7 @@
 import {
   ensureSignedIn,
   getSessionUser,
+  getUserProfile,
   createRoom as d1CreateRoom,
   joinRoom as d1JoinRoom,
   startRoom as d1StartRoom,
@@ -192,10 +193,18 @@ export async function createRoom(
     let pPhotoURL = '';
     let hostExp = me?.exp ?? 0;
 
-    let pCountryFlag = '';
-    let pCountryName = '';
-
-
+    // Saved profile country first: the session user is cached from login
+    // and used to drop country fields, so rooms always fell back to
+    // detectCountry() (navigator.language — en-US on Kotaro's iPad, hence
+    // America even after he picked Japan, 2026-12-11). If the session has
+    // no country, read the fresh public profile before detecting.
+    let pCountryFlag = me?.countryFlag ?? '';
+    let pCountryName = me?.countryName ?? '';
+    if (!pCountryFlag && me?.uid) {
+      const full = await getUserProfile(me.uid).catch(() => null);
+      pCountryFlag = full?.countryFlag ?? '';
+      pCountryName = full?.countryName ?? '';
+    }
     if (!pCountryFlag) {
       const detected = detectCountry();
       pCountryFlag = detected.flag;
@@ -323,10 +332,14 @@ export async function joinRoom(
     let pCoinSkin = defaultCoinSkin;
     let pPhotoURL = '';
     let joinerExp = me?.exp ?? 0;
-    let pCountryFlag = '';
-    let pCountryName = '';
-
-
+    // Saved profile country first (same as createRoom — see there).
+    let pCountryFlag = me?.countryFlag ?? '';
+    let pCountryName = me?.countryName ?? '';
+    if (!pCountryFlag && me?.uid) {
+      const full = await getUserProfile(me.uid).catch(() => null);
+      pCountryFlag = full?.countryFlag ?? '';
+      pCountryName = full?.countryName ?? '';
+    }
     if (!pCountryFlag) {
       const detected = detectCountry();
       pCountryFlag = detected.flag;

@@ -36,17 +36,24 @@ interface ShogiProps {
   timeLeft?: number;
 }
 
-// Kanji for each shogi.js kind. Promoted pieces show in red (traditional).
-const SHOGI_KANJI: Record<string, string> = {
-  FU: '歩', KY: '香', KE: '桂', GI: '銀', KI: '金', KA: '角', HI: '飛', OU: '玉',
-  TO: 'と', NY: '杏', NK: '圭', NG: '全', UM: '馬', RY: '竜',
+// SVG piece images in public/shogi/ (two-kanji real-piece look).
+// shogi.js kind -> image file (without extension).
+const SHOGI_PIECE_IMAGE: Record<string, string> = {
+  FU: 'fu', KY: 'ky', KE: 'ke', GI: 'gi', KI: 'ki', KA: 'ka', HI: 'hi',
+  TO: 'to', NY: 'narikyo', NK: 'narikei', NG: 'narigin', UM: 'uma', RY: 'ryu',
 };
-const SHOGI_PROMOTED_KIND: Record<string, boolean> = {
-  TO: true, NY: true, NK: true, NG: true, UM: true, RY: true,
+// Unpromoted kind -> promoted kind (for the promotion prompt).
+const SHOGI_PROMOTED_KIND: Record<string, string> = {
+  FU: 'TO', KY: 'NY', KE: 'NK', GI: 'NG', KA: 'UM', HI: 'RY',
 };
-const PROMOTED_KANJI: Record<string, string> = {
-  FU: 'と', KY: '杏', KE: '圭', GI: '全', KA: '馬', HI: '竜',
-};
+
+function pieceImage(piece: string): { src: string; isGote: boolean } {
+  const [side, kind] = piece.split('_');
+  const isGote = side === 'gote';
+  // Sente's king is 玉将, gote's is 王将 (traditional).
+  const file = kind === 'OU' ? (isGote ? 'ou' : 'gyoku') : (SHOGI_PIECE_IMAGE[kind] || 'fu');
+  return { src: `/shogi/${file}.svg`, isGote };
+}
 
 // Hand display order: Rook, Bishop, Gold, Silver, Knight, Lance, Pawn.
 const HAND_ORDER: { kind: ShogiDropKind; kanji: string }[] = [
@@ -63,14 +70,6 @@ const RANK_KANJI = ['一', '二', '三', '四', '五', '六', '七', '八', '九
 const HAND_KIND_TO_RAW: Record<ShogiDropKind, keyof ShogiHandCounts> = {
   R: 'HI', B: 'KA', G: 'KI', S: 'GI', N: 'KE', L: 'KY', P: 'FU',
 };
-
-function pieceKanji(piece: string): { kanji: string; promoted: boolean; isGote: boolean } {
-  const [side, kind] = piece.split('_');
-  const isGote = side === 'gote';
-  // Sente's king is 玉, gote's is 王 (traditional).
-  if (kind === 'OU') return { kanji: isGote ? '王' : '玉', promoted: false, isGote };
-  return { kanji: SHOGI_KANJI[kind] || '?', promoted: !!SHOGI_PROMOTED_KIND[kind], isGote };
-}
 
 export function ShogiBoardComponent({ gameState, playingColor, onShogiMove, canMove, timeLeft }: ShogiProps) {
   const [selectedShogiIndex, setSelectedShogiIndex] = useState<number | null>(null);
@@ -255,6 +254,11 @@ export function ShogiBoardComponent({ gameState, playingColor, onShogiMove, canM
             const count = hand[HAND_KIND_TO_RAW[kind]] || 0;
             const isSelected = isMyHand && selectedHandKind === kind;
             const hasPiece = count > 0;
+            const imgSrc = `/shogi/${SHOGI_PIECE_IMAGE[HAND_KIND_TO_RAW[kind]]}.svg`;
+            // Hand pieces point toward their owner: rotate the image when exactly
+            // one of (hand side is gote) / (viewer is gote) holds, so each player
+            // sees their own hand upright and the opponent's upside-down.
+            const imgRotated = (side === 'gote') !== isGotePlayer;
             return (
               <button
                 key={`${side}-hand-${kind}`}
@@ -262,22 +266,31 @@ export function ShogiBoardComponent({ gameState, playingColor, onShogiMove, canM
                 disabled={!isMyHand || !hasPiece}
                 className={`relative w-8 h-9 sm:w-9 sm:h-10 flex items-center justify-center rounded-md transition-all duration-150 ${
                   isSelected
-                    ? 'bg-amber-300 ring-2 ring-yellow-300 scale-110 shadow-[0_0_14px_rgba(250,204,21,0.7)]'
+                    ? 'bg-amber-300/60 ring-2 ring-yellow-300 scale-110 shadow-[0_0_14px_rgba(250,204,21,0.7)]'
                     : hasPiece
                       ? isMyHand
-                        ? 'bg-[#f7e8c3] hover:bg-amber-200 cursor-pointer active:scale-95 shadow-md'
-                        : 'bg-[#f7e8c3]/70 shadow-md'
+                        ? 'bg-transparent hover:bg-amber-200/30 cursor-pointer active:scale-95'
+                        : 'bg-transparent'
                       : 'bg-slate-800/60 border border-slate-700/60 cursor-default'
                 }`}
                 title={hasPiece ? `${kanji} × ${count}` : kanji}
               >
-                <span
-                  className={`font-serif font-black leading-none text-lg sm:text-xl ${
-                    hasPiece ? 'text-slate-900' : 'text-slate-600'
-                  }`}
-                >
-                  {kanji}
-                </span>
+                {hasPiece ? (
+                  <img
+                    src={imgSrc}
+                    alt={kanji}
+                    draggable={false}
+                    className="w-[92%] h-[92%] object-contain pointer-events-none"
+                    style={{
+                      filter: 'drop-shadow(0 1px 1px rgba(0,0,0,0.4))',
+                      transform: imgRotated ? 'rotate(180deg)' : undefined,
+                    }}
+                  />
+                ) : (
+                  <span className="font-serif font-black leading-none text-lg sm:text-xl text-slate-600">
+                    {kanji}
+                  </span>
+                )}
                 {count > 1 && (
                   <span className="absolute -bottom-1 -right-1 min-w-[16px] h-4 px-0.5 rounded-full bg-indigo-600 text-white text-[9px] font-black flex items-center justify-center shadow">
                     ×{count}
@@ -357,7 +370,7 @@ export function ShogiBoardComponent({ gameState, playingColor, onShogiMove, canM
             const isLastMove = lastMoveIndices.includes(idx);
             const isKingCheckSquare = checkStatus.inCheck && checkStatus.kingIndex === idx;
             const hasEnemyPiece = piece && !piece.startsWith(myShogiSide ? `${myShogiSide}_` : '___');
-            const info = piece ? pieceKanji(piece) : null;
+            const info = piece ? pieceImage(piece) : null;
 
             return (
               <div
@@ -397,33 +410,26 @@ export function ShogiBoardComponent({ gameState, playingColor, onShogiMove, canM
                   <div className="absolute inset-1 rounded-full border-[3px] border-rose-500/80 bg-rose-500/20 z-10 pointer-events-none animate-pulse" />
                 )}
 
-                {/* SHOGI PIECE TILE (pentagon, kanji). The pentagon points toward the
-                    owner's opponent: sente tiles point up, gote tiles are rotated
-                    180deg. When the gote player views the board the whole grid is
-                    rotated 180deg, so the kanji span is counter-rotated whenever
-                    exactly one of (piece is gote) / (viewer is gote) holds, keeping
-                    every kanji upright (same pattern as ChessBoard). */}
+                {/* SHOGI PIECE IMAGE (public/shogi/*.svg, two-kanji real-piece look).
+                    The whole image rotates 180deg for gote pieces, so the pentagon
+                    points toward the owner and the opponent's kanji reads upside-down
+                    from the viewer — authentic shogi behavior (Shogi Wars / 81Dojo).
+                    When the gote player views the board the whole grid is rotated
+                    180deg, so each player sees their own pieces upright. This replaces
+                    the earlier kanji-always-upright rendering. */}
                 {info && (
-                  <div
-                    className={`w-[88%] h-[88%] flex items-center justify-center select-none relative z-10 transition-transform duration-200 ${
+                  <img
+                    src={info.src}
+                    alt=""
+                    draggable={false}
+                    className={`w-[88%] h-[88%] object-contain select-none relative z-10 transition-transform duration-200 pointer-events-none ${
                       isSelected ? 'scale-110 -translate-y-0.5' : 'hover:scale-105'
                     }`}
                     style={{
-                      clipPath: 'polygon(50% 0%, 100% 26%, 88% 100%, 12% 100%, 0% 26%)',
-                      background: 'linear-gradient(180deg, #fdf3d0 0%, #f3dd9a 100%)',
                       filter: 'drop-shadow(0 2px 2px rgba(0,0,0,0.45))',
                       transform: info.isGote ? 'rotate(180deg)' : undefined,
                     }}
-                  >
-                    <span
-                      className={`font-serif font-black leading-none text-[clamp(13px,3.4vw,26px)] ${
-                        info.promoted ? 'text-red-600' : 'text-slate-900'
-                      }`}
-                      style={{ transform: info.isGote !== isGotePlayer ? 'rotate(180deg)' : undefined }}
-                    >
-                      {info.kanji}
-                    </span>
-                  </div>
+                  />
                 )}
               </div>
             );
@@ -447,22 +453,23 @@ export function ShogiBoardComponent({ gameState, playingColor, onShogiMove, canM
                   {(() => {
                     const piece = shogiBoard[pendingPromotion.from];
                     const kind = piece ? piece.split('_')[1] : 'FU';
-                    const promotedKanji = PROMOTED_KANJI[kind] || SHOGI_KANJI[kind];
-                    const plainKanji = SHOGI_KANJI[kind] || '?';
+                    const promotedKind = SHOGI_PROMOTED_KIND[kind] || kind;
+                    const promotedSrc = `/shogi/${SHOGI_PIECE_IMAGE[promotedKind] || 'fu'}.svg`;
+                    const plainSrc = `/shogi/${SHOGI_PIECE_IMAGE[kind] || 'fu'}.svg`;
                     return (
                       <>
                         <button
                           onClick={() => handleSelectPromotion(true)}
                           className="p-3 bg-slate-950 hover:bg-amber-500/20 border border-slate-800 hover:border-amber-500/50 rounded-2xl transition flex flex-col items-center gap-1 cursor-pointer active:scale-95 shadow-md"
                         >
-                          <span className="font-serif font-black text-3xl text-red-500 leading-none">{promotedKanji}</span>
+                          <img src={promotedSrc} alt="" draggable={false} className="w-12 h-[54px] object-contain pointer-events-none" style={{ filter: 'drop-shadow(0 2px 2px rgba(0,0,0,0.45))' }} />
                           <span className="text-[10px] font-black uppercase text-slate-300">成る</span>
                         </button>
                         <button
                           onClick={() => handleSelectPromotion(false)}
                           className="p-3 bg-slate-950 hover:bg-amber-500/20 border border-slate-800 hover:border-amber-500/50 rounded-2xl transition flex flex-col items-center gap-1 cursor-pointer active:scale-95 shadow-md"
                         >
-                          <span className="font-serif font-black text-3xl text-slate-100 leading-none">{plainKanji}</span>
+                          <img src={plainSrc} alt="" draggable={false} className="w-12 h-[54px] object-contain pointer-events-none" style={{ filter: 'drop-shadow(0 2px 2px rgba(0,0,0,0.45))' }} />
                           <span className="text-[10px] font-black uppercase text-slate-300">不成</span>
                         </button>
                       </>
