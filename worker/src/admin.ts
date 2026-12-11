@@ -219,6 +219,19 @@ export async function handleAdminUpdateSettings(env: Env, req: Request): Promise
   if (parsed.body.pageTheme === 'dark' || parsed.body.pageTheme === 'light') {
     next.pageTheme = parsed.body.pageTheme;
   }
+  // v1.2.6: skin price overrides. Keys are `${type}_${skinKey}` (e.g.
+  // dice_golden) — the same format the store reads from globalSettings and
+  // handleStorePurchase honours. Only finite non-negative integers are kept.
+  if (parsed.body.storePrices && typeof parsed.body.storePrices === 'object' && !Array.isArray(parsed.body.storePrices)) {
+    const overrides: Record<string, number> = {};
+    for (const [k, v] of Object.entries(parsed.body.storePrices as Record<string, unknown>)) {
+      if (typeof v === 'number' && Number.isFinite(v)) {
+        overrides[k] = Math.max(0, Math.trunc(v));
+      }
+      if (Object.keys(overrides).length >= 100) break;
+    }
+    next.storePrices = overrides;
+  }
   await env.DB.prepare(
     "INSERT INTO settings (key, value_json) VALUES ('global', ?) ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json",
   ).bind(JSON.stringify(next)).run();

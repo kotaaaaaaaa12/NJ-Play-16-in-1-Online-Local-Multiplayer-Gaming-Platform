@@ -4,7 +4,7 @@
 
 import type { Env } from './types';
 import { ensureSchema } from './schema';
-import { err, handleAdminResetPassword, handleChangePassword, handleLogin, handleLogout, handleMe, handleRegister, json } from './auth';
+import { err, handleAdminResetPassword, handleChangePassword, handleChangeUsername, handleLogin, handleLogout, handleMe, handleRegister, json } from './auth';
 import {
   handleAdminDeleteAllRooms,
   handleAdminDeleteRoom,
@@ -123,6 +123,7 @@ function routeApi(req: Request, env: Env, url: URL): Promise<Response> | Respons
   if (parts[1] === 'users') {
     if (parts[2] === 'search' && method === 'GET') return handleSearchUser(env, req);
     if (parts[2] === 'me' && parts[3] === 'profile' && method === 'PATCH') return handleUpdateMyProfile(env, req);
+    if (parts[2] === 'me' && parts[3] === 'username' && method === 'PATCH') return handleChangeUsername(env, req);
     if (parts[2] === 'me' && parts[3] === 'presence' && method === 'POST') return handlePresence(env, req);
     if (parts.length === 4 && parts[3] === 'profile' && method === 'GET') return handleGetPublicProfile(env, req, decodeURIComponent(parts[2] ?? ''));
     return err('not found', 404);

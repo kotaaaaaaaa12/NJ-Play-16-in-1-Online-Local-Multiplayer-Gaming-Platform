@@ -53,6 +53,7 @@ const ProfileModal = React.lazy(() => import("../components/common/Modals/Profil
 const GameInfoModal = React.lazy(() => import("../components/common/Modals/GameInfoModal").then(m => ({ default: m.GameInfoModal })));
 import { AdminControlsModal } from "../components/common/Admin/AdminControlsModal";
 import { QuickChatModal } from "../components/common/Features/QuickChatModal";
+import { RoomChatPanel } from "../components/common/Features/RoomChatPanel";
 import { LoadingScreen } from "../components/common/Layout/LoadingScreen";
 
 import { safeStorage } from "../services/storage";
@@ -737,6 +738,8 @@ export default function MainGame() {
   const [sosSelectedLetter, setSosSelectedLetter] = useState<'S' | 'O'>('S');
   const [nowTime, setNowTime] = useState<number>(Date.now());
   const [showQuickChatModal, setShowQuickChatModal] = useState<boolean>(false);
+  const [showRoomChat, setShowRoomChat] = useState<boolean>(false);
+  const [chatUnread, setChatUnread] = useState<number>(0);
   const [quickChatTargetColor, setQuickChatTargetColor] = useState<Color | null>(null);
   const [activeFlyingChat, setActiveFlyingChat] = useState<{
     text: string;
@@ -973,6 +976,30 @@ export default function MainGame() {
                 />
                 <span className="hidden xs:inline">Settings</span>
               </button>
+
+              {/* Room Chat (online rooms only, v1.2.6) */}
+              {gameState && !gameState.isOffline && (
+                <button
+                  onClick={() => {
+                    setShowRoomChat(!showRoomChat);
+                    setActiveReactTargetColor(null);
+                  }}
+                  className={`relative text-[9px] xs:text-[10px] sm:text-xs font-black px-1.5 py-1 sm:px-3 sm:py-1.5 xl:px-4 xl:py-2 rounded-xl border transition-all cursor-pointer shadow-sm flex items-center gap-1 uppercase tracking-wider shrink-0 ${
+                    showRoomChat
+                      ? "text-indigo-300 border-indigo-500/50 bg-indigo-950/60"
+                      : "text-slate-350 border-slate-700 bg-slate-800 hover:border-slate-600 hover:bg-slate-755"
+                  }`}
+                  title="Room Chat"
+                >
+                  <MessageSquare className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 text-indigo-300" />
+                  <span className="hidden xs:inline">Chat</span>
+                  {chatUnread > 0 && !showRoomChat && (
+                    <span className="absolute -top-1.5 -right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center">
+                      {chatUnread > 9 ? '9+' : chatUnread}
+                    </span>
+                  )}
+                </button>
+              )}
 
               <button
                 onClick={() => {
@@ -2979,6 +3006,21 @@ export default function MainGame() {
               console.error("Logout failed:", err);
             }
           }}
+        />
+      )}
+
+      {/* ROOM CHAT PANEL (online rooms only, v1.2.6) */}
+      {gameState && !gameState.isOffline && gameState.roomId && (
+        <RoomChatPanel
+          roomId={gameState.roomId}
+          myName={gameState.players?.[myColor as Color]?.name || 'Player'}
+          myColor={myColor}
+          players={Object.entries(gameState.players ?? {})
+            .filter(([, p]) => p)
+            .map(([color, p]) => ({ name: (p as any)?.name || '', color: color as Color }))}
+          open={showRoomChat}
+          onClose={() => setShowRoomChat(false)}
+          onUnreadChange={setChatUnread}
         />
       )}
 

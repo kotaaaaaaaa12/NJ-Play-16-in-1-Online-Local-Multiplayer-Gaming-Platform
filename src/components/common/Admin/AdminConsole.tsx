@@ -46,6 +46,22 @@ import {
 import { ProfileModal } from '../Modals/ProfileModal';
 import { formatCoins } from '../../../utils/gameUtils';
 import { NjMoneyIcon } from '../Core/NjMoneyIcon';
+import { DICE_SKINS_LIST } from '../../../store/diceThemes';
+import { COIN_SKINS_LIST } from '../../../store/coinThemes';
+import { BOARD_SKINS_LIST } from '../../../store/boardThemes';
+import { BORDER_SKINS_LIST } from '../../../store/borderThemes';
+import { TEMPLATE_THEMES_LIST } from '../../../store/templateThemes';
+
+// v1.2.6: skin price editor. Keys are `${type}_${skinKey}` — the same format
+// the store reads from globalSettings.storePrices and the purchase endpoint
+// honours. 'boarder' (not 'border') matches the server's STORE_PRICES keys.
+const SKIN_PRICE_GROUPS: { label: string; type: string; items: { key: string; name: string; price: number }[] }[] = [
+  { label: 'Dice Skins', type: 'dice', items: DICE_SKINS_LIST },
+  { label: 'Coin Skins', type: 'coin', items: COIN_SKINS_LIST },
+  { label: 'Board Skins', type: 'board', items: BOARD_SKINS_LIST },
+  { label: 'Border Skins', type: 'boarder', items: BORDER_SKINS_LIST },
+  { label: 'Themes', type: 'theme', items: TEMPLATE_THEMES_LIST as { key: string; name: string; price: number }[] },
+];
 
 export function AdminConsole() {
   const [activeTab, setActiveTab] = useState<'overview' | 'users' | 'rooms' | 'settings'>('overview');
@@ -736,6 +752,50 @@ export function AdminConsole() {
                 onChange={(e) => setGlobalSettings({ ...globalSettings, broadcastMessage: e.target.value })}
                 className="w-full px-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-xs font-bold text-white focus:outline-none focus:border-indigo-500"
               />
+            </div>
+
+            {/* Skin Prices (v1.2.6): override any skin's price. Empty = use the
+                default price. The store shows the override and the purchase
+                endpoint charges it. Saved together with the settings above. */}
+            <div>
+              <label className="text-xs font-extrabold uppercase text-slate-300 block mb-1">Skin Prices</label>
+              <p className="text-[11px] text-slate-500 mb-2">Override a skin&apos;s price in coins. Leave blank to use the default price.</p>
+              <div className="space-y-4 max-h-[420px] overflow-y-auto pr-1">
+                {SKIN_PRICE_GROUPS.map((group) => (
+                  <div key={group.type}>
+                    <div className="text-[11px] font-black uppercase tracking-wider text-indigo-300 mb-1">{group.label}</div>
+                    <div className="space-y-1">
+                      {group.items.map((item) => {
+                        const k = `${group.type}_${item.key}`;
+                        const override = globalSettings.storePrices?.[k];
+                        return (
+                          <div key={k} className="flex items-center gap-2 px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg">
+                            <span className="flex-1 text-xs font-bold text-white truncate">{item.name}</span>
+                            <span className="text-[11px] text-slate-500 whitespace-nowrap">default {formatCoins(item.price)}</span>
+                            <input
+                              type="number"
+                              min="0"
+                              placeholder={String(item.price)}
+                              value={override ?? ''}
+                              onChange={(e) => {
+                                const next = { ...(globalSettings.storePrices ?? {}) };
+                                const v = e.target.value;
+                                if (v === '' || v === null) {
+                                  delete next[k];
+                                } else {
+                                  next[k] = Math.max(0, parseInt(v) || 0);
+                                }
+                                setGlobalSettings({ ...globalSettings, storePrices: next });
+                              }}
+                              className="w-24 px-2 py-1 bg-slate-900 border border-slate-800 rounded-lg text-xs font-bold text-yellow-400 focus:outline-none focus:border-indigo-500 font-mono"
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
 
             <button

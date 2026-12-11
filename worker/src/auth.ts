@@ -338,6 +338,29 @@ export async function handleChangePassword(env: Env, req: Request): Promise<Resp
   return json({ ok: true });
 }
 
+export async function handleChangeUsername(env: Env, req: Request): Promise<Response> {
+  const user = await getSessionUser(env, req);
+  if (!user) return err('unauthorized', 401);
+  const parsed = await parseJsonBody(req);
+  if (!parsed.ok) return parsed.res;
+  const username = asString(parsed.body.username);
+  if (!username || !USERNAME_RE.test(username)) {
+    return err('username must be 2-15 chars of lowercase letters, digits, or _', 400);
+  }
+  if (username === user.username) return json({ user: toPublicUser(user) });
+  const existing = await env.DB.prepare('SELECT uid FROM users WHERE username = ?')
+    .bind(username)
+    .first<{ uid: string }>();
+  if (existing) return err('username already taken', 409);
+  await env.DB.prepare('UPDATE users SET username = ? WHERE uid = ?')
+    .bind(username, user.uid)
+    .run();
+  const updated = await env.DB.prepare('SELECT * FROM users WHERE uid = ?')
+    .bind(user.uid)
+    .first<UserRow>();
+  return json({ user: updated ? toPublicUser(updated) : null });
+}
+
 export async function handleAdminResetPassword(env: Env, req: Request): Promise<Response> {
   const parsed = await parseJsonBody(req);
   if (!parsed.ok) return parsed.res;

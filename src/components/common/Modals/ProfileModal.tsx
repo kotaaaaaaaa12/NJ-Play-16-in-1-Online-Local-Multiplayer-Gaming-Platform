@@ -38,7 +38,8 @@ import {
   updateUserSettings, 
   getUserProfile, 
   ALL_BADGES_LIST, 
-  updateUserPassword 
+  updateUserPassword,
+  updateUsername
 } from "../../../services/d1Client";
 import { getLevelStyle, formatCoins } from "../../../utils/gameUtils";
 import { playNotificationSound, playMenuClickSound } from "../../../services/audio";
@@ -94,6 +95,7 @@ export function ProfileModal({
 
   const [savingSettings, setSavingSettings] = useState(false);
   const [saveSuccessMsg, setSaveSuccessMsg] = useState('');
+  const [saveErrorMsg, setSaveErrorMsg] = useState('');
 
   useEffect(() => {
     setActiveTab(initialTab);
@@ -210,9 +212,22 @@ export function ProfileModal({
 
     setSavingSettings(true);
     setSaveSuccessMsg('');
+    setSaveErrorMsg('');
     try {
+      const newUsername = editUsername.trim();
+      // v1.2.6: username is a real account rename now (PATCH
+      // /api/users/me/username). Before this the field was silently
+      // ignored server-side — the save "succeeded" but the name never
+      // changed. Validate first so a taken/invalid name aborts the
+      // whole save with a clear message instead of a half-applied one.
+      if (newUsername && newUsername !== profileUsername) {
+        if (!/^[a-z0-9_]{2,15}$/.test(newUsername)) {
+          setSaveErrorMsg('Username must be 2-15 chars of lowercase letters, digits, or _.');
+          return;
+        }
+        await updateUsername(targetUid, newUsername);
+      }
       await updateUserSettings(targetUid, {
-        username: editUsername.trim() || profileUsername,
         photoURL: editAvatarUrl,
         selectedBadgeKey: editBadgeKey,
         gender: editGender,
@@ -223,7 +238,7 @@ export function ProfileModal({
 
       setLoadedProfile((prev: any) => ({
         ...prev,
-        username: editUsername.trim() || profileUsername,
+        username: newUsername || profileUsername,
         photoURL: editAvatarUrl,
         selectedBadgeKey: editBadgeKey,
         gender: editGender,
@@ -237,7 +252,9 @@ export function ProfileModal({
       if (onFriendAdded) onFriendAdded();
       setTimeout(() => setSaveSuccessMsg(''), 3000);
     } catch (err: any) {
-      alert("Failed to save settings: " + err?.message);
+      // Inline error instead of alert() — the old alert showed only a
+      // bare status ("Request failed (501)") with no context.
+      setSaveErrorMsg(err?.message || "Failed to save settings.");
     } finally {
       setSavingSettings(false);
     }
@@ -560,6 +577,11 @@ export function ProfileModal({
                   <span>{saveSuccessMsg}</span>
                 </div>
               )}
+              {saveErrorMsg && (
+                <div className="p-3 bg-rose-950/60 border border-rose-500/50 rounded-xl text-rose-300 text-xs font-bold flex items-center gap-2">
+                  <span>{saveErrorMsg}</span>
+                </div>
+              )}
 
               {/* USERNAME & BIO */}
               <div className="bg-slate-950/70 border border-slate-800 rounded-3xl p-6 space-y-4">
@@ -573,6 +595,7 @@ export function ProfileModal({
                       onChange={(e) => setEditUsername(e.target.value)} 
                       className="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-800 rounded-xl text-xs font-bold text-white focus:outline-none focus:border-indigo-500" 
                     />
+                    <p className="text-[10px] text-slate-500 mt-1">This is your account username — 2-15 chars, lowercase letters, digits or _.</p>
                   </div>
 
                   <div>

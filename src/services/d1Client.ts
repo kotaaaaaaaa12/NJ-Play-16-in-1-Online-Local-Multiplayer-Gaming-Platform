@@ -339,14 +339,17 @@ export function invalidateSessionUser(): void {
   cachedSessionUser = undefined;
 }
 
-/** Username change is not supported in v1. */
+/** Change the account username (v1.2.6). Same rules as registration:
+    2-15 chars, lowercase letters, digits, _. Server rejects a taken name
+    with 409. The session is keyed by uid, so no re-login is needed. */
 export async function updateUsername(
   _uid: string,
-  _newUsername: string,
+  newUsername: string,
   _gender?: string,
   _bio?: string
 ): Promise<void> {
-  throw new Error("username change is not available in v1");
+  await api("/users/me/username", { method: "PATCH", body: JSON.stringify({ username: newUsername }) });
+  invalidateSessionUser();
 }
 
 export async function updateUserPassword(
