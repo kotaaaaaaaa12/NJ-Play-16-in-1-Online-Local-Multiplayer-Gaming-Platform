@@ -5,9 +5,10 @@
 // virtual coins bought/sold inside the game are not commercial use
 // in this reading. Each entry carries its author + license +
 // licenseUrl below for attribution display; the 'default' preset
-// is the free Cburnett set already in public/chess/ (v1.2.14).
-// lila's own cburnett files are identical, so they were not
-// re-downloaded. Every preset set has 12 files
+// is the free Cburnett set, moved into public/chess/presets/default/
+// in v1.3.10 (same files as v1.2.14, renamed to lila naming).
+// lila's own cburnett files are the same design but a different
+// revision, so they were not re-downloaded. Every preset set has 12 files
 // (wK wQ wR wB wN wP bK bQ bR bB bN bP).
 
 import type { Translations } from '../lib/i18n';
@@ -75,18 +76,13 @@ export const CHESS_PRESETS_LIST: ChessPreset[] = [
 ];
 
 /** File for one piece of a preset. pieceKey is the board's piece key
- *  ('white_k' .. 'black_p'). The default (Cburnett) set uses the
- *  Wikipedia-style filenames in public/chess/ (Chess_<piece><l|d>t45.svg,
- *  l = white, d = black); every other set uses lila naming
- *  (public/chess/presets/<key>/<w|b><K|Q|R|B|N|P>.svg).
+ *  ('white_k' .. 'black_p'). Every set (including the free default
+ *  Cburnett) lives in public/chess/presets/<key>/<w|b><K|Q|R|B|N|P>.svg
+ *  (v1.3.10 moved the default out of public/chess/ — no special case).
  *  An unknown key falls back to default. */
 export function chessPresetPieceSrc(preset: string, pieceKey: string): string {
   const p = CHESS_PRESETS_LIST.find((x) => x.key === preset) ?? CHESS_PRESETS_LIST[0];
   const [color, piece] = pieceKey.split('_');
-  if (p.key === CHESS_PRESET_DEFAULT) {
-    const side = color === 'white' ? 'l' : 'd';
-    return `/chess/Chess_${piece}${side}t45.svg`;
-  }
   const side = color === 'white' ? 'w' : 'b';
   return `/chess/presets/${p.key}/${side}${piece.toUpperCase()}.svg`;
 }

@@ -31,16 +31,16 @@ interface ChessProps {
 }
 
 // Chess piece SVGs come from the equipped preset via chessPresetPieceSrc
-// (default: public/chess/Chess_<piece><l|d>t45.svg, Cburnett set;
-// presets: public/chess/presets/<key>/<w|b><K|Q|R|B|N|P>.svg).
+// (every set lives in public/chess/presets/<key>/<w|b><K|Q|R|B|N|P>.svg,
+// including the free default Cburnett in presets/default/).
 
 export function ChessBoardComponent({ gameState, playingColor, onChessMove, canMove, timeLeft }: ChessProps) {
   const { t } = useLanguage();
   const [selectedChessIndex, setSelectedChessIndex] = useState<number | null>(null);
   const [pendingPromotion, setPendingPromotion] = useState<{ from: number; to: number } | null>(null);
 
-  // v1.3.9: chess piece preset — 'default' is the Cburnett set in
-  // public/chess/, other sets live in public/chess/presets/<key>/.
+  // v1.3.9: chess piece preset — every set (including the free default
+  // Cburnett) lives in public/chess/presets/<key>/.
   // The equipped preset lives in localStorage (set by the shop) and syncs
   // from the server profile on lobby boot, like the other skins
   // (same mechanism as ShogiBoard's shogiPieceSetSelected).
