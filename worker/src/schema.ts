@@ -24,7 +24,8 @@ const SCHEMA_STATEMENTS: string[] = [
     losses INTEGER NOT NULL DEFAULT 0,
     skins_json TEXT NOT NULL DEFAULT '{}',
     is_admin INTEGER NOT NULL DEFAULT 0,
-    created_at INTEGER NOT NULL
+    created_at INTEGER NOT NULL,
+    avatar_updated_at INTEGER NOT NULL DEFAULT 0
   )`,
   `CREATE TABLE IF NOT EXISTS rooms (
     id TEXT PRIMARY KEY,
@@ -109,6 +110,7 @@ async function ensureUserColumns(env: Env): Promise<void> {
     ['is_playing', 'INTEGER NOT NULL DEFAULT 0'],
     ['playing_game', "TEXT NOT NULL DEFAULT ''"],
     ['last_spin_at', 'INTEGER NOT NULL DEFAULT 0'],
+    ['avatar_updated_at', 'INTEGER NOT NULL DEFAULT 0'],
   ] as const) {
     if (!have.has(col)) {
       await env.DB.prepare(`ALTER TABLE users ADD COLUMN ${col} ${def}`).run();

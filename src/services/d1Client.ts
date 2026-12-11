@@ -15,6 +15,7 @@ export interface SessionUser {
   wins?: number;
   losses?: number;
   is_admin?: boolean;
+  photoURL?: string;
 }
 
 export interface UserProfile {
@@ -207,6 +208,7 @@ function toSessionUser(data: any): SessionUser {
     wins: u.wins ?? 0,
     losses: u.losses ?? 0,
     is_admin: u.is_admin === true,
+    photoURL: u.photoURL ?? '',
   };
 }
 
@@ -312,6 +314,7 @@ export async function getUserProfile(uid: string): Promise<UserProfile | null> {
       wins: me.wins ?? 0,
       losses: me.losses ?? 0,
       is_admin: me.is_admin === true,
+      photoURL: me.photoURL ?? '',
     };
   }
   const data = await api(`/users/${encodeURIComponent(uid)}/profile`, { method: "GET" });
@@ -321,6 +324,7 @@ export async function getUserProfile(uid: string): Promise<UserProfile | null> {
     uid: u.uid, username: u.username, coins: u.coins ?? 5000, exp: u.exp ?? 0,
     level: u.level ?? 1, gamesPlayed: u.gamesPlayed ?? 0, wins: u.wins ?? 0,
     losses: u.losses ?? 0, is_admin: u.is_admin === true,
+    photoURL: u.photoURL ?? '',
     diceSkin: u.diceSkin, coinSkin: u.coinSkin, boardSkin: u.boardSkin,
     borderSkin: u.borderSkin, themeTemplate: u.themeTemplate,
     selectedBadgeKey: u.selectedBadgeKey, bio: u.bio, gender: u.gender,
@@ -349,6 +353,35 @@ export async function updateUsername(
   _bio?: string
 ): Promise<void> {
   await api("/users/me/username", { method: "PATCH", body: JSON.stringify({ username: newUsername }) });
+  invalidateSessionUser();
+}
+
+/** Upload the avatar image (v1.2.7, R2). The caller passes a WebP Blob
+    (the profile modal resizes to 256x256 first). Returns the new photoURL. */
+export async function uploadAvatar(webp: Blob): Promise<string> {
+  const res = await fetch(`/api/users/me/avatar`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "image/webp" },
+    body: webp,
+  });
+  if (!res.ok) {
+    let message = `Request failed (${res.status})`;
+    try {
+      const data: any = await res.json();
+      if (data && typeof data.error === "string" && data.error) message = data.error;
+    } catch {
+      // keep the generic message
+    }
+    throw new Error(message);
+  }
+  const data: any = await res.json();
+  invalidateSessionUser();
+  return data?.photoURL ?? '';
+}
+
+export async function deleteAvatar(): Promise<void> {
+  await api("/users/me/avatar", { method: "DELETE" });
   invalidateSessionUser();
 }
 

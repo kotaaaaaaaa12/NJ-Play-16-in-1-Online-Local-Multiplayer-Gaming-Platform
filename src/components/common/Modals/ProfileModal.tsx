@@ -39,7 +39,9 @@ import {
   getUserProfile, 
   ALL_BADGES_LIST, 
   updateUserPassword,
-  updateUsername
+  updateUsername,
+  uploadAvatar,
+  deleteAvatar
 } from "../../../services/d1Client";
 import { getLevelStyle, formatCoins } from "../../../utils/gameUtils";
 import { playNotificationSound, playMenuClickSound } from "../../../services/audio";
@@ -157,21 +159,78 @@ export function ProfileModal({
   const isOffline = activeProfile.gender === 'couch';
   const isAdmin = false; // D1 v1: no admin-by-email; admin is server-side.
 
-  const handleAvatarFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      if (file.size > 5 * 1024 * 1024) {
-        alert("Image size must be less than 5MB.");
+  const [avatarUploading, setAvatarUploading] = useState(false);
+
+  // Cover-crop any image to a 256x256 WebP blob for the R2 avatar upload.
+  const resizeImageToWebp = (file: File): Promise<Blob> => new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const size = 256;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        reject(new Error('Canvas is not supported in this browser.'));
         return;
       }
-      const reader = new FileReader();
-      reader.onload = (uploadEvent) => {
-        const base64Url = uploadEvent.target?.result as string;
-        if (base64Url) {
-          setEditAvatarUrl(base64Url);
-        }
-      };
-      reader.readAsDataURL(file);
+      const s = Math.min(img.width, img.height);
+      ctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, size, size);
+      canvas.toBlob(
+        (blob) => (blob ? resolve(blob) : reject(new Error('Could not convert that image.'))),
+        'image/webp',
+        0.85,
+      );
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('Could not read that image.'));
+    };
+    img.src = url;
+  });
+
+  const handleAvatarFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    // Reset so picking the same file twice still fires onChange.
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setSaveErrorMsg('Please choose an image file.');
+      return;
+    }
+    setAvatarUploading(true);
+    setSaveErrorMsg('');
+    try {
+      // v1.2.7: resize to a 256x256 WebP in the browser, then upload to R2.
+      // The old code only stored a base64 data URL locally and the save
+      // silently dropped it server-side — the avatar never persisted.
+      const webp = await resizeImageToWebp(file);
+      const url = await uploadAvatar(webp);
+      setEditAvatarUrl(url);
+      setLoadedProfile((prev: any) => ({ ...prev, photoURL: url }));
+      window.dispatchEvent(new Event('nj-profile-updated'));
+      playNotificationSound();
+    } catch (err: any) {
+      setSaveErrorMsg(err?.message || 'Failed to upload avatar.');
+    } finally {
+      setAvatarUploading(false);
+    }
+  };
+
+  const handleRemoveAvatar = async () => {
+    setAvatarUploading(true);
+    setSaveErrorMsg('');
+    try {
+      await deleteAvatar();
+      setEditAvatarUrl('');
+      setLoadedProfile((prev: any) => ({ ...prev, photoURL: '' }));
+      window.dispatchEvent(new Event('nj-profile-updated'));
+    } catch (err: any) {
+      setSaveErrorMsg(err?.message || 'Failed to remove avatar.');
+    } finally {
+      setAvatarUploading(false);
     }
   };
 
@@ -228,7 +287,6 @@ export function ProfileModal({
         await updateUsername(targetUid, newUsername);
       }
       await updateUserSettings(targetUid, {
-        photoURL: editAvatarUrl,
         selectedBadgeKey: editBadgeKey,
         gender: editGender,
         countryName: editCountryName,
@@ -249,6 +307,7 @@ export function ProfileModal({
 
       playNotificationSound();
       setSaveSuccessMsg("Profile settings saved successfully!");
+      window.dispatchEvent(new Event('nj-profile-updated'));
       if (onFriendAdded) onFriendAdded();
       setTimeout(() => setSaveSuccessMsg(''), 3000);
     } catch (err: any) {
@@ -626,6 +685,35 @@ export function ProfileModal({
                     placeholder="Tell other players about your gaming style..."
                     className="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-800 rounded-xl text-xs font-medium text-white focus:outline-none focus:border-indigo-500" 
                   />
+                </div>
+
+                {/* Avatar (v1.2.7, R2): picking a file uploads immediately —
+                    no Save press needed. Removing deletes it from R2. */}
+                <div>
+                  <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Avatar</label>
+                  <div className="flex items-center gap-3">
+                    {activeProfile.photoURL ? (
+                      <img src={activeProfile.photoURL} alt="Avatar" className="w-12 h-12 rounded-xl object-cover border border-slate-700" />
+                    ) : (
+                      <span className="w-12 h-12 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center text-lg font-black text-white uppercase">
+                        {profileUsername.charAt(0)}
+                      </span>
+                    )}
+                    <label className="px-4 py-2 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-xl text-xs font-bold text-white cursor-pointer transition">
+                      {avatarUploading ? 'Uploading...' : 'Change Avatar'}
+                      <input type="file" accept="image/*" onChange={handleAvatarFileUpload} className="hidden" disabled={avatarUploading} />
+                    </label>
+                    {activeProfile.photoURL && (
+                      <button
+                        onClick={handleRemoveAvatar}
+                        disabled={avatarUploading}
+                        className="px-4 py-2 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 rounded-xl text-xs font-bold text-rose-300 cursor-pointer transition disabled:opacity-50"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                  <p className="text-[10px] text-slate-500 mt-1">Any image works — it is resized to a square WebP before upload.</p>
                 </div>
 
                 <button

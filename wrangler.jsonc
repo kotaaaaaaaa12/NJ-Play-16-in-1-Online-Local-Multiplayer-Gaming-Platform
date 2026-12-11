@@ -11,6 +11,12 @@
       "migrations_dir": "migrations"
     }
   ],
+  "r2_buckets": [
+    {
+      "binding": "AVATARS",
+      "bucket_name": "nj-play-avatars"
+    }
+  ],
   "main": "worker/src/index.ts",
   "name": "nj-play",
   "vars": {

@@ -1479,6 +1479,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
             gamesPlayed: me.gamesPlayed ?? 0,
             wins: me.wins ?? 0,
             losses: me.losses ?? 0,
+            photoURL: me.photoURL ?? '',
           } as UserProfile);
           setUserName(me.username);
         } else {
@@ -1497,6 +1498,23 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     return () => {
       cancelled = true;
     };
+  }, []);
+
+  // v1.2.6/1.2.7: refresh the header profile when the profile modal changes
+  // the username or avatar (the modal invalidates the session cache first,
+  // so this re-fetches /me and picks up the new name/photoURL).
+  useEffect(() => {
+    const onProfileUpdated = () => {
+      getSessionUser()
+        .then((me) => {
+          if (!me) return;
+          setUserProfile((prev: any) => (prev ? { ...prev, username: me.username, photoURL: me.photoURL ?? '', coins: me.coins } : null));
+          setUserName(me.username);
+        })
+        .catch(() => {});
+    };
+    window.addEventListener('nj-profile-updated', onProfileUpdated);
+    return () => window.removeEventListener('nj-profile-updated', onProfileUpdated);
   }, []);
 
   // Auto pre-fill room code from URL parameters if invited

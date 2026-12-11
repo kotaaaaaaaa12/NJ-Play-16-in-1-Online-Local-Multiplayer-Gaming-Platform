@@ -139,6 +139,7 @@ export interface UserRow {
   skins_json: string;
   is_admin: number;
   created_at: number;
+  avatar_updated_at?: number;
 }
 
 /** Public shape of a user: never includes password_hash / salt. */
@@ -154,6 +155,7 @@ export interface PublicUser {
   skins_json: string;
   is_admin: boolean;
   created_at: number;
+  photoURL: string;
 }
 
 export function toPublicUser(u: UserRow): PublicUser {
@@ -169,12 +171,22 @@ export function toPublicUser(u: UserRow): PublicUser {
     skins_json: u.skins_json,
     is_admin: u.is_admin === 1,
     created_at: u.created_at,
+    photoURL: avatarUrlFor(u),
   };
+}
+
+/** Public avatar URL for a user, or '' when they have none.
+    Avatars live in R2 at avatars/<uid>.webp; the ?v= timestamp busts
+    the cache after a re-upload. */
+export function avatarUrlFor(u: { uid: string; avatar_updated_at?: number | unknown }): string {
+  const ts = typeof u.avatar_updated_at === 'number' ? u.avatar_updated_at : 0;
+  return ts > 0 ? `/api/avatars/${u.uid}.webp?v=${ts}` : '';
 }
 
 export interface Env {
   DB: D1Database;
   ASSETS: Fetcher;
+  AVATARS: R2Bucket;
   SESSION_SECRET?: string;
   PASSWORD_PEPPER?: string;
   ADMIN_USERNAME?: string;

@@ -5,6 +5,7 @@
 import type { Env } from './types';
 import { ensureSchema } from './schema';
 import { err, handleAdminResetPassword, handleChangePassword, handleChangeUsername, handleLogin, handleLogout, handleMe, handleRegister, json } from './auth';
+import { handleAvatarDelete, handleAvatarGet, handleAvatarUpload } from './avatar';
 import {
   handleAdminDeleteAllRooms,
   handleAdminDeleteRoom,
@@ -95,6 +96,11 @@ function routeApi(req: Request, env: Env, url: URL): Promise<Response> | Respons
   // --- global settings (read-only for any logged-in user) ---
   if (parts[1] === 'settings' && parts.length === 2 && method === 'GET') return handleGetSettings(env, req);
 
+  // --- avatars (v1.2.7, R2) ---
+  if (parts[1] === 'avatars' && parts.length === 3 && method === 'GET') {
+    return handleAvatarGet(env, decodeURIComponent(parts[2] ?? ''));
+  }
+
   // --- social (v1.2): friends, notifications, gifts, profile, leaderboard ---
   if (parts[1] === 'friends') {
     if (parts.length === 2 && method === 'GET') return handleListFriends(env, req);
@@ -124,6 +130,8 @@ function routeApi(req: Request, env: Env, url: URL): Promise<Response> | Respons
     if (parts[2] === 'search' && method === 'GET') return handleSearchUser(env, req);
     if (parts[2] === 'me' && parts[3] === 'profile' && method === 'PATCH') return handleUpdateMyProfile(env, req);
     if (parts[2] === 'me' && parts[3] === 'username' && method === 'PATCH') return handleChangeUsername(env, req);
+    if (parts[2] === 'me' && parts[3] === 'avatar' && method === 'POST') return handleAvatarUpload(env, req);
+    if (parts[2] === 'me' && parts[3] === 'avatar' && method === 'DELETE') return handleAvatarDelete(env, req);
     if (parts[2] === 'me' && parts[3] === 'presence' && method === 'POST') return handlePresence(env, req);
     if (parts.length === 4 && parts[3] === 'profile' && method === 'GET') return handleGetPublicProfile(env, req, decodeURIComponent(parts[2] ?? ''));
     return err('not found', 404);

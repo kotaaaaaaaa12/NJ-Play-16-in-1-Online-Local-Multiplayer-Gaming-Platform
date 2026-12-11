@@ -12,6 +12,7 @@
 //   never trusted from the client.
 
 import { err, getSessionUser, json, parseJsonBody } from './auth';
+import { avatarUrlFor } from './types';
 import { getPlayerLevel } from './rewards';
 import type { Env, UserRow } from './types';
 
@@ -46,6 +47,7 @@ function publicProfile(u: Record<string, unknown>): Record<string, unknown> {
     losses: u.losses,
     is_admin: u.is_admin === 1,
     createdAt: u.created_at,
+    photoURL: avatarUrlFor(u as { uid: string; avatar_updated_at?: number }),
     lastActive: u.last_active ?? 0,
     isPlaying: u.is_playing === 1,
     playingGame: u.playing_game ?? '',
@@ -119,7 +121,7 @@ export async function handleListFriends(env: Env, req: Request): Promise<Respons
       lastActive: p.lastActive, isPlaying: p.isPlaying, playingGame: p.playingGame,
       selectedBadgeKey: p.selectedBadgeKey, bio: p.bio, exp: p.exp, gender: p.gender,
       titleSelected: p.titleSelected, diceSkin: p.diceSkin,
-      unlockedAchievements: p.unlockedAchievements, coins: p.coins, photoURL: '',
+      unlockedAchievements: p.unlockedAchievements, coins: p.coins, photoURL: p.photoURL ?? '',
       countryFlag: '', countryName: '',
     };
   });
