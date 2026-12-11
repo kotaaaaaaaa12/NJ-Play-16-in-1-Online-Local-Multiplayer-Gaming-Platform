@@ -19,7 +19,7 @@ interface GameDetail {
   tips: string[];
 }
 
-const getGameDetails = (t: Translations): Record<string, GameDetail> => ({
+export const getGameDetails = (t: Translations): Record<string, GameDetail> => ({
   ludo: {
     title: gameName(t, 'ludo'),
     icon: Dices,

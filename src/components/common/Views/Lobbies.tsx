@@ -77,7 +77,7 @@ import { LoadingScreen } from '../Layout/LoadingScreen';
 import { DailySpinModal } from '../Modals/DailySpinModal';
 import { InstallAppModal } from '../Modals/InstallAppModal';
 const SkinsStore = React.lazy(() => import('../Features/SkinsStore').then(m => ({ default: m.SkinsStore })));
-import { GameInfoModal } from '../Modals/GameInfoModal';
+import { GameInfoModal, getGameDetails } from '../Modals/GameInfoModal';
 import { AdminConsole } from '../Admin/AdminConsole';
 const InfoTab = React.lazy(() => import('../Views/InfoTab').then(m => ({ default: m.InfoTab })));
 import ludoLogo from '../../../assets/images/ludo.png';
@@ -271,6 +271,10 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       setLobbyMode('join');
     } else if (actionType === 'create') {
       setLobbyMode('host');
+      // Room-creation screen must open at the very top: the window scroll
+      // depth from browsing the game grid would otherwise leave it opened
+      // halfway down the page.
+      window.scrollTo(0, 0);
     }
   }, [actionType]);
 
@@ -2929,11 +2933,6 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
             </svg>
           </div>
 
-          {/* Floating Neon Tokens orbiting around */}
-          <div className="absolute inset-0 flex items-center justify-between px-16">
-            <motion.div animate={{ y: [0, -12, 0], rotate: [0, 8, 0] }} transition={{ repeat: Infinity, duration: 4.8, ease: "easeInOut" }} className="w-8 h-8 rounded-full bg-gradient-to-tr from-rose-500 to-red-650 border border-red-300/30 shadow-[0_0_12px_rgba(239,68,68,0.3)]" />
-            <motion.div animate={{ y: [0, -16, 0], rotate: [0, -12, 0] }} transition={{ repeat: Infinity, duration: 6, ease: "easeInOut", delay: 0.8 }} className="w-8 h-8 rounded-full bg-gradient-to-tr from-emerald-400 to-green-650 border border-green-300/30 shadow-[0_0_12px_rgba(16,185,129,0.3)]" />
-          </div>
         </div>
 
         {/* PLAYER-FRIENDLY MULTI-TAB NAVIGATION */}
@@ -4348,10 +4347,10 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                       <Zap className="w-3.5 h-3.5 text-amber-300 shrink-0" /> {t.lobby_heroBadge}
                     </div>
                     <h1 className="text-2xl sm:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-slate-100 via-slate-200 to-indigo-300 uppercase tracking-tight font-display drop-shadow-md">
-                      {t.lobby_heroTitle}
+                      {actionType === 'create' ? gameName(t, gameType) : t.lobby_heroTitle}
                     </h1>
                     <p className="text-xs sm:text-sm text-slate-400 max-w-xl leading-relaxed font-medium">
-                      {t.lobby_heroDesc}
+                      {actionType === 'create' ? (getGameDetails(t)[gameType]?.overview ?? t.lobby_heroDesc) : t.lobby_heroDesc}
                     </p>
                   </div>
 
@@ -4690,7 +4689,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                     <ArrowLeft className="w-4 h-4" /> {t.common_backToGames}
                   </button>
 
-                  <div className="bg-slate-950/90 border border-slate-800/90 backdrop-blur-2xl rounded-[2.5rem] p-6 sm:p-10 shadow-2xl relative overflow-hidden space-y-8">
+                  <div className="bg-slate-950/90 border border-slate-800/90 rounded-[2.5rem] p-6 sm:p-10 relative overflow-hidden space-y-8">
                     {/* Glowing background ambient lights */}
                     <div className="absolute -top-40 -left-40 w-96 h-96 bg-indigo-500/15 blur-[120px] rounded-full pointer-events-none" />
                     <div className="absolute -bottom-40 -right-40 w-96 h-96 bg-amber-500/10 blur-[120px] rounded-full pointer-events-none" />
@@ -4888,7 +4887,6 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                           {/* Live Potential Prize HUD */}
                           <div className="bg-gradient-to-r from-emerald-950/40 via-slate-900 to-indigo-950/40 border border-emerald-500/30 rounded-2xl p-3.5 flex items-center justify-between">
                             <div className="flex items-center gap-2">
-                              <Trophy className="w-4 h-4 text-amber-400 animate-bounce" />
                               <span className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
                                 <Trophy className="w-3.5 h-3.5 text-amber-400" /> {t.room_prizePool}
                               </span>
@@ -5004,7 +5002,6 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                           disabled={isLoading || !(isGuest ? (userName || '').trim() : (userProfile?.username || userName || '').trim())}
                           className="w-full py-4.5 bg-gradient-to-r from-rose-500 via-pink-500 to-amber-500 hover:from-rose-400 hover:to-amber-400 text-white font-black rounded-2xl shadow-xl shadow-rose-500/25 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-all text-sm uppercase tracking-wider flex items-center justify-center gap-2 hover:scale-[1.01] active:scale-[0.99]"
                         >
-                          <Sparkles className="w-5 h-5 text-amber-300 animate-pulse" />
                           <span className="inline-flex items-center gap-2">{isLoading ? t.room_booting : (<><Zap className="w-4 h-4" /> {t.room_createTable}</>)}</span>
                         </button>
                       </form>
