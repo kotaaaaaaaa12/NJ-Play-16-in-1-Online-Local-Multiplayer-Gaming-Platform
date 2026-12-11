@@ -82,6 +82,24 @@ function cropRectNatural(imgW: number, imgH: number, dispW: number, dispH: numbe
   return { sx: (0 - imgLeft) * scale, sy: (0 - imgTop) * scale, s: box * scale };
 }
 
+// Safari can decode WebP but cannot encode it from a canvas —
+// canvas.toBlob('image/webp') silently produces PNG bytes there, which the
+// server used to reject ("avatar must be a WebP image"). Detect it once
+// and fall back to JPEG encoding, which every browser supports.
+let webpEncodeSupported: boolean | null = null;
+function supportsWebpEncode(): boolean {
+  if (webpEncodeSupported !== null) return webpEncodeSupported;
+  try {
+    const c = document.createElement('canvas');
+    c.width = 1;
+    c.height = 1;
+    webpEncodeSupported = c.toDataURL('image/webp').startsWith('data:image/webp');
+  } catch {
+    webpEncodeSupported = false;
+  }
+  return webpEncodeSupported;
+}
+
 export function ProfileModal({
   showProfileModal,
   setShowProfileModal,
@@ -218,6 +236,23 @@ export function ProfileModal({
   const cropImgRef = useRef<HTMLImageElement | null>(null);
   const cropSrcRef = useRef<string | null>(null);
   const cropDragRef = useRef<{ px: number; py: number; ox: number; oy: number } | null>(null);
+  const cropPreviewImgRef = useRef<HTMLImageElement | null>(null);
+  // v1.2.11: the drag offset lives in a ref during a drag. Writing it
+  // straight to the DOM (no setState per pointermove) is what makes the
+  // drag smooth — re-rendering the whole modal on every move is what made
+  // it stutter. The React state is only committed once, when the drag ends
+  // (or the zoom changes), so the confirm math always reads the ref.
+  const cropOffsetRef = useRef({ x: 0, y: 0 });
+
+  const applyCropTransform = (offset: { x: number; y: number }) => {
+    const main = cropImgRef.current;
+    if (main) main.style.transform = `translate(calc(-50% + ${offset.x}px), calc(-50% + ${offset.y}px))`;
+    const prev = cropPreviewImgRef.current;
+    if (prev) {
+      const k = 64 / CROP_BOX;
+      prev.style.transform = `translate(calc(-50% + ${offset.x * k}px), calc(-50% + ${offset.y * k}px))`;
+    }
+  };
 
   // Displayed image size in the CROP_BOX square at the given zoom.
   const cropDisplaySize = (zoom: number = cropZoom) => {
@@ -230,7 +265,10 @@ export function ProfileModal({
     const next = Math.min(3, Math.max(1, z));
     setCropZoom(next);
     const disp = cropDisplaySize(next);
-    setCropOffset((prev) => clampCropOffset(prev.x, prev.y, disp.w, disp.h, CROP_BOX));
+    const clamped = clampCropOffset(cropOffsetRef.current.x, cropOffsetRef.current.y, disp.w, disp.h, CROP_BOX);
+    cropOffsetRef.current = clamped;
+    setCropOffset(clamped);
+    applyCropTransform(clamped);
   };
 
   const closeCropEditor = () => {
@@ -238,6 +276,7 @@ export function ProfileModal({
     cropSrcRef.current = null;
     setCropSrc(null);
     setCropImgSize({ w: 0, h: 0 });
+    cropOffsetRef.current = { x: 0, y: 0 };
     setCropOffset({ x: 0, y: 0 });
     setCropZoom(1);
     setCropError('');
@@ -251,6 +290,7 @@ export function ProfileModal({
     closeCropEditor();
     setCropError('');
     setCropZoom(1);
+    cropOffsetRef.current = { x: 0, y: 0 };
     setCropOffset({ x: 0, y: 0 });
     setCropImgSize({ w: 0, h: 0 });
     const url = URL.createObjectURL(file);
@@ -261,15 +301,18 @@ export function ProfileModal({
   const onCropPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!cropSrc) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    cropDragRef.current = { px: e.clientX, py: e.clientY, ox: cropOffset.x, oy: cropOffset.y };
+    cropDragRef.current = { px: e.clientX, py: e.clientY, ox: cropOffsetRef.current.x, oy: cropOffsetRef.current.y };
   };
   const onCropPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const d = cropDragRef.current;
     if (!d) return;
     const disp = cropDisplaySize();
-    setCropOffset(clampCropOffset(d.ox + (e.clientX - d.px), d.oy + (e.clientY - d.py), disp.w, disp.h, CROP_BOX));
+    const next = clampCropOffset(d.ox + (e.clientX - d.px), d.oy + (e.clientY - d.py), disp.w, disp.h, CROP_BOX);
+    cropOffsetRef.current = next;
+    applyCropTransform(next);
   };
   const endCropDrag = () => {
+    if (cropDragRef.current) setCropOffset(cropOffsetRef.current);
     cropDragRef.current = null;
   };
 
@@ -280,21 +323,24 @@ export function ProfileModal({
     setCropError('');
     try {
       const disp = cropDisplaySize();
-      const rect = cropRectNatural(cropImgSize.w, cropImgSize.h, disp.w, disp.h, cropOffset.x, cropOffset.y, CROP_BOX);
+      const rect = cropRectNatural(cropImgSize.w, cropImgSize.h, disp.w, disp.h, cropOffsetRef.current.x, cropOffsetRef.current.y, CROP_BOX);
       const canvas = document.createElement('canvas');
       canvas.width = 256;
       canvas.height = 256;
       const ctx = canvas.getContext('2d');
       if (!ctx) throw new Error('Canvas is not supported in this browser.');
       ctx.drawImage(img, rect.sx, rect.sy, rect.s, rect.s, 0, 0, 256, 256);
-      const webp = await new Promise<Blob>((resolve, reject) => {
+      // WebP where the browser can encode it, JPEG otherwise (Safari
+      // cannot encode WebP — toBlob('image/webp') silently gives PNG).
+      const mime = supportsWebpEncode() ? 'image/webp' : 'image/jpeg';
+      const blob = await new Promise<Blob>((resolve, reject) => {
         canvas.toBlob(
           (b) => (b ? resolve(b) : reject(new Error('Could not convert that image.'))),
-          'image/webp',
+          mime,
           0.85,
         );
       });
-      const url = await uploadAvatar(webp);
+      const url = await uploadAvatar(blob);
       setEditAvatarUrl(url);
       setLoadedProfile((prev: any) => ({ ...prev, photoURL: url }));
       window.dispatchEvent(new CustomEvent('nj-profile-updated', { detail: { photoURL: url } }));
@@ -825,7 +871,7 @@ export function ProfileModal({
                       </button>
                     )}
                   </div>
-                  <p className="text-[10px] text-slate-500 mt-1">Any image works — JPG, PNG, anything. Pick one to crop it and save it as a WebP icon.</p>
+                  <p className="text-[10px] text-slate-500 mt-1">Any image works — JPG, PNG, anything. Pick one to crop it and save it as your icon.</p>
                 </div>
 
                 <button
@@ -885,7 +931,7 @@ export function ProfileModal({
         {cropSrc && (
           <div className="absolute inset-0 z-20 bg-slate-950/95 backdrop-blur-sm flex flex-col items-center justify-center gap-4 p-6 overflow-y-auto">
             <h3 className="text-sm font-black uppercase tracking-wider text-white">Choose your icon</h3>
-            <p className="text-[11px] text-slate-400 -mt-2 text-center">Drag to move · slider to zoom · any image works (JPG, PNG, …) — saved as WebP.</p>
+            <p className="text-[11px] text-slate-400 -mt-2 text-center">Drag to move · slider to zoom · any image works (JPG, PNG, …).</p>
             <div
               className="relative shrink-0 rounded-2xl overflow-hidden bg-slate-900 border-2 border-indigo-500/60 touch-none select-none cursor-grab active:cursor-grabbing"
               style={{ width: CROP_BOX, height: CROP_BOX }}
@@ -905,7 +951,7 @@ export function ProfileModal({
                   setCropImgSize({ w: t.naturalWidth, h: t.naturalHeight });
                 }}
                 onError={() => setCropError('Could not read that image. Try a JPG or PNG.')}
-                className="absolute max-w-none"
+                className="absolute max-w-none will-change-transform"
                 style={{
                   left: '50%',
                   top: '50%',
@@ -944,10 +990,11 @@ export function ProfileModal({
               <div className="flex items-center gap-2 text-[11px] text-slate-400">
                 <div className="w-16 h-16 rounded-full overflow-hidden bg-slate-900 border border-slate-700 relative shrink-0">
                   <img
+                    ref={cropPreviewImgRef}
                     src={cropSrc}
                     alt=""
                     draggable={false}
-                    className="absolute max-w-none"
+                    className="absolute max-w-none will-change-transform"
                     style={{
                       left: '50%',
                       top: '50%',

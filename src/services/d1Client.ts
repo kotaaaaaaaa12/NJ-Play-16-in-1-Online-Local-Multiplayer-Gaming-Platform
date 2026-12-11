@@ -349,12 +349,16 @@ export async function updateUsername(
 
 /** Upload the avatar image (v1.2.7, R2). The caller passes a WebP Blob
     (the profile modal resizes to 256x256 first). Returns the new photoURL. */
-export async function uploadAvatar(webp: Blob): Promise<string> {
+export async function uploadAvatar(blob: Blob): Promise<string> {
   const res = await fetch(`/api/users/me/avatar`, {
     method: "POST",
     credentials: "include",
-    headers: { "Content-Type": "image/webp" },
-    body: webp,
+    // Send the blob's real type: on Safari, canvas.toBlob('image/webp')
+    // silently falls back to PNG, so a hardcoded image/webp header would
+    // lie about the bytes. (v1.2.11: the server accepts webp/png/jpeg and
+    // checks the magic bytes anyway.)
+    headers: { "Content-Type": blob.type || "image/webp" },
+    body: blob,
   });
   if (!res.ok) {
     let message = `Request failed (${res.status})`;
