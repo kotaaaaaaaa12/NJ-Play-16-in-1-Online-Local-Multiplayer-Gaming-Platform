@@ -2505,7 +2505,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
               {/* Avatar + Level Badge */}
               <button
                 onClick={() => openEditProfile()}
-                className="relative w-8 h-8 xs:w-9 xs:h-9 rounded-xl bg-gradient-to-tr from-indigo-600 via-purple-600 to-indigo-700 border-2 border-indigo-400/60 p-0.5 flex items-center justify-center shrink-0 active:scale-95 transition-transform cursor-pointer shadow-md"
+                className="relative w-8 h-8 xs:w-9 xs:h-9 rounded-xl btn-accent border-2 border-white/20 p-0.5 flex items-center justify-center shrink-0 active:scale-95 transition-transform cursor-pointer shadow-md"
                 title={t.lobby_openProfile}
               >
                 <div className="w-full h-full rounded-lg overflow-hidden bg-slate-900 flex items-center justify-center">
@@ -2604,7 +2604,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                 setAuthError(null);
                 setCurrentTab('login');
               }}
-              className="px-2.5 py-1 bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-extrabold text-[10px] xs:text-[11px] rounded-xl shadow-md uppercase tracking-wider cursor-pointer active:scale-95 transition-all"
+              className="px-2.5 py-1 btn-accent font-extrabold text-[10px] xs:text-[11px] rounded-xl shadow-md uppercase tracking-wider cursor-pointer active:scale-95 transition-all"
             >
               {t.signIn}
             </button>
@@ -2653,12 +2653,12 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                 }}
                 className={`flex items-center gap-1.5 px-3 py-2 lg:px-4 lg:py-2 rounded-xl font-extrabold text-[11px] lg:text-xs uppercase tracking-wider transition-all duration-200 cursor-pointer ${
                   isActive
-                    ? 'bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-400/30'
+                    ? 'btn-accent shadow-md border border-white/20'
                     : 'text-slate-400 hover:text-white hover:bg-slate-800/80 border border-transparent'
                 }`}
                 title={tab.label}
               >
-                <Icon className={`w-5 h-5 ${isActive ? 'text-amber-300' : 'text-slate-400'}`} />
+                <Icon className={`w-5 h-5 ${isActive ? 'text-white' : 'text-slate-400'}`} />
                 {/* v1.2.13: labels only at xl — at iPad widths (768-1279px)
                     the header overflowed and the rightmost icons (settings,
                     bell) were cut off the screen. Icon-only tabs fit. */}
@@ -2677,7 +2677,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
               playMenuClickSound();
               setShowDailySpin(true);
             }}
-            className="px-2.5 py-1.5 sm:px-3 bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-600 hover:from-amber-400 hover:to-yellow-300 text-black font-black text-[11px] uppercase tracking-wider rounded-xl shadow-lg shadow-amber-500/30 cursor-pointer active:scale-95 transition-all flex items-center gap-1.5 border border-amber-300 select-none"
+            className="px-2.5 py-1.5 sm:px-3 btn-accent font-black text-[11px] uppercase tracking-wider rounded-xl shadow-lg cursor-pointer active:scale-95 transition-all flex items-center gap-1.5 border border-white/20 select-none"
             title={t.lobby_freeDailySpin}
           >
             <Sparkles className="w-3.5 h-3.5 fill-current" />
@@ -2693,7 +2693,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                 playMenuClickSound();
                 setShowInstallModal(true);
               }}
-              className="px-2.5 py-1.5 sm:px-3 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-extrabold text-[11px] uppercase tracking-wider rounded-xl shadow-md cursor-pointer active:scale-95 transition-all flex items-center gap-1.5 select-none"
+              className="px-2.5 py-1.5 sm:px-3 btn-accent font-extrabold text-[11px] uppercase tracking-wider rounded-xl shadow-md cursor-pointer active:scale-95 transition-all flex items-center gap-1.5 select-none"
               title={t.lobby_installWebApp}
             >
               <Download className="w-3.5 h-3.5" /> 
@@ -2710,7 +2710,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                 className="flex items-center gap-2 bg-slate-900 border border-slate-800 hover:border-indigo-500/50 p-1 pr-2.5 rounded-xl cursor-pointer transition-all shadow-sm group"
                 title={t.lobby_viewProfile}
               >
-                <div className="relative w-7 h-7 rounded-lg bg-gradient-to-tr from-indigo-600 via-purple-600 to-indigo-700 border border-indigo-400/60 p-0.5 flex items-center justify-center shrink-0 shadow-sm">
+                <div className="relative w-7 h-7 rounded-lg btn-accent border border-white/20 p-0.5 flex items-center justify-center shrink-0 shadow-sm">
                   <div className="w-full h-full rounded-md overflow-hidden bg-slate-900 flex items-center justify-center">
                     {userProfile?.photoURL ? (
                       <img loading="lazy" src={userProfile.photoURL} alt={t.common_profile} className="w-full h-full object-cover scale-[1.35]" referrerPolicy="no-referrer" />
@@ -2797,7 +2797,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   setAuthError(null);
                   setCurrentTab('login');
                 }}
-                className="px-3 py-1.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-extrabold text-xs uppercase tracking-wider rounded-xl shadow-md cursor-pointer transition-all active:scale-95"
+                className="px-3 py-1.5 btn-accent font-extrabold text-xs uppercase tracking-wider rounded-xl shadow-md cursor-pointer transition-all active:scale-95"
               >
                 {t.signIn}
               </button>
@@ -2850,7 +2850,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                       
                       setShowMobileMenu(false);
                     }}
-                    className="w-full px-4 py-4 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-750 text-white font-black text-xs uppercase tracking-wider rounded-xl shadow-md cursor-pointer transition flex items-center justify-center gap-2 mb-4"
+                    className="w-full px-4 py-4 btn-accent font-black text-xs uppercase tracking-wider rounded-xl shadow-md cursor-pointer transition flex items-center justify-center gap-2 mb-4"
                   >
                     <LogIn className="w-4 h-4" /> {t.signIn}
                   </button>
@@ -2878,7 +2878,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                             setShowMobileMenu(false);
                             openEditProfile();
                           }}
-                          className="w-full py-2 bg-slate-850 hover:bg-slate-800 border-slate-750 border text-slate-300 font-bold text-[10px] uppercase tracking-wider rounded-xl transition flex items-center justify-center gap-1.5"
+                          className="w-full py-2 bg-slate-800 hover:bg-slate-800 border-slate-700 border text-slate-300 font-bold text-[10px] uppercase tracking-wider rounded-xl transition flex items-center justify-center gap-1.5"
                        >
                          <UserCheck2 className="w-3.5 h-3.5" /> {t.common_profile}
                        </button>
@@ -2892,7 +2892,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                       handleInstallAppClick();
                       setShowMobileMenu(false);
                     }}
-                    className="w-full px-4 py-3 bg-emerald-500/20 border border-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 font-extrabold text-xs uppercase tracking-wider rounded-xl transition flex items-center gap-2"
+                    className="w-full px-4 py-3 btn-accent border border-white/20 font-extrabold text-xs uppercase tracking-wider rounded-xl transition flex items-center gap-2"
                   >
                     <Download className="w-4 h-4" />
                     <span>{t.lobby_installApp}</span>
@@ -3007,7 +3007,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
               }}
               className={`relative w-auto px-4 py-2.5 sm:px-6 sm:py-3.5 text-[10px] sm:text-[11px] font-black uppercase tracking-tight sm:tracking-widest rounded-2xl transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer overflow-hidden ${
                 currentTab === 'table'
-                  ? 'bg-gradient-to-r from-red-500 via-orange-500 to-yellow-500 text-black shadow-[0_0_20px_rgba(239,68,68,0.4)] scale-105 z-10'
+                  ? 'btn-accent shadow-md scale-105 z-10'
                   : 'bg-slate-800/40 hover:bg-slate-700/60 border border-slate-700/50 hover:border-slate-500/50 text-slate-300 hover:text-white shadow-black/50 hover:shadow-lg'
               }`}
             >
@@ -3024,7 +3024,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
               }}
               className={`relative w-auto px-4 py-2.5 sm:px-6 sm:py-3.5 text-[10px] sm:text-[11px] font-black uppercase tracking-tight sm:tracking-widest rounded-2xl transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer overflow-hidden ${
                 currentTab === 'friends'
-                  ? 'bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 text-white shadow-[0_0_20px_rgba(99,102,241,0.4)] scale-105 z-10'
+                  ? 'btn-accent shadow-md scale-105 z-10'
                   : 'bg-slate-800/40 hover:bg-slate-700/60 border border-slate-700/50 hover:border-slate-500/50 text-slate-300 hover:text-white shadow-black/50 hover:shadow-lg'
               }`}
             >
@@ -3041,7 +3041,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
               }}
               className={`relative w-auto px-4 py-2.5 sm:px-6 sm:py-3.5 text-[10px] sm:text-[11px] font-black uppercase tracking-tight sm:tracking-widest rounded-2xl transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer overflow-hidden ${
                 currentTab === 'store'
-                  ? 'bg-gradient-to-r from-pink-500 via-rose-500 to-amber-500 text-black shadow-[0_0_20px_rgba(236,72,153,0.4)] scale-105 z-10'
+                  ? 'btn-accent shadow-md scale-105 z-10'
                   : 'bg-slate-800/40 hover:bg-slate-700/60 border border-slate-700/50 hover:border-slate-500/50 text-slate-300 hover:text-white shadow-black/50 hover:shadow-lg'
               }`}
             >
@@ -3060,7 +3060,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
               }}
               className={`relative w-auto px-4 py-2.5 sm:px-6 sm:py-3.5 text-[10px] sm:text-[11px] font-black uppercase tracking-tight sm:tracking-widest rounded-2xl transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer overflow-hidden ${
                 currentTab === 'info'
-                  ? 'bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-500 text-black shadow-[0_0_20px_rgba(16,185,129,0.4)] scale-105 z-10'
+                  ? 'btn-accent shadow-md scale-105 z-10'
                   : 'bg-slate-800/40 hover:bg-slate-700/60 border border-slate-700/50 hover:border-slate-500/50 text-slate-300 hover:text-white shadow-black/50 hover:shadow-lg'
               }`}
             >
@@ -3077,7 +3077,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
               }}
               className={`relative w-auto px-4 py-2.5 sm:px-6 sm:py-3.5 text-[10px] sm:text-[11px] font-black uppercase tracking-tight sm:tracking-widest rounded-2xl transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer overflow-hidden ${
                 currentTab === 'leaderboard'
-                  ? 'bg-gradient-to-r from-cyan-400 via-blue-500 to-indigo-600 text-white shadow-[0_0_20px_rgba(34,211,238,0.4)] scale-105 z-10'
+                  ? 'btn-accent shadow-md scale-105 z-10'
                   : 'bg-slate-800/40 hover:bg-slate-700/60 border border-slate-700/50 hover:border-slate-500/50 text-slate-300 hover:text-white shadow-black/50 hover:shadow-lg'
               }`}
             >
@@ -3094,7 +3094,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
               }}
               className={`relative w-auto px-4 py-2.5 sm:px-6 sm:py-3.5 text-[10px] sm:text-[11px] font-black uppercase tracking-tight sm:tracking-widest rounded-2xl transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer overflow-hidden ${
                 currentTab === 'achievements'
-                  ? 'bg-gradient-to-r from-rose-400 via-pink-500 to-fuchsia-500 text-white shadow-[0_0_20px_rgba(251,113,133,0.4)] scale-105 z-10'
+                  ? 'btn-accent shadow-md scale-105 z-10'
                   : 'bg-slate-800/40 hover:bg-slate-700/60 border border-slate-700/50 hover:border-slate-500/50 text-slate-300 hover:text-white shadow-black/50 hover:shadow-lg'
               }`}
             >
@@ -3619,7 +3619,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                     <button 
                       type="submit" 
                       disabled={friendsLoading}
-                      className="shrink-0 px-4 py-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white text-xs font-black uppercase tracking-wider rounded-xl transition cursor-pointer active:scale-95 shadow-md flex items-center gap-1.5"
+                      className="shrink-0 px-4 py-2.5 btn-accent text-xs font-black uppercase tracking-wider rounded-xl transition cursor-pointer active:scale-95 shadow-md flex items-center gap-1.5"
                     >
                       <UserPlus className="w-3.5 h-3.5" /> {t.friend_add}
                     </button>
@@ -3702,7 +3702,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                     <button 
                       onClick={handleRefreshFriends} 
                       disabled={friendsLoading} 
-                      className="px-3 py-1.5 bg-slate-900 hover:bg-slate-850 border border-slate-800 text-slate-400 hover:text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition active:scale-95"
+                      className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-400 hover:text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition active:scale-95"
                     >
                       <RefreshCw className={`w-3.5 h-3.5 ${friendsLoading ? 'animate-spin' : ''}`} /> {t.common_refresh}
                     </button>
@@ -3804,9 +3804,9 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                                 handleChallengeFriend(friendItem);
                               }}
                               disabled={friendsLoading}
-                              className="flex-1 py-2 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-black text-[10px] uppercase tracking-wider rounded-xl transition cursor-pointer active:scale-95 shadow-md flex items-center justify-center gap-1.5 disabled:opacity-50"
+                              className="flex-1 py-2 btn-accent font-black text-[10px] uppercase tracking-wider rounded-xl transition cursor-pointer active:scale-95 shadow-md flex items-center justify-center gap-1.5 disabled:opacity-50"
                             >
-                              <Swords className="w-3.5 h-3.5 text-amber-300" /> {t.friend_challenge}
+                              <Swords className="w-3.5 h-3.5 text-white" /> {t.friend_challenge}
                             </button>
 
                             {isDeleteMode && (
@@ -3947,7 +3947,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   <button
                     type="submit"
                     disabled={authLoading}
-                    className="w-full py-3.5 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-750 text-white rounded-xl font-black text-sm uppercase tracking-widest transition cursor-pointer shadow-lg active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2"
+                    className="w-full py-3.5 btn-accent rounded-xl font-black text-sm uppercase tracking-widest transition cursor-pointer shadow-lg active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2"
                   >
                     {authLoading ? (
                       <span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
@@ -4239,7 +4239,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                                   onClick={() => setEditGender(g)}
                                   className={`py-2.5 text-[11px] font-extrabold uppercase rounded-xl border transition cursor-pointer text-center outline-none ${
                                     active
-                                      ? 'bg-indigo-600 border-indigo-500 text-white shadow-lg shadow-indigo-505/20 font-black'
+                                      ? 'bg-indigo-600 border-indigo-500 text-white shadow-lg shadow-indigo-500/20 font-black'
                                       : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
                                     }`}
                                 >
@@ -4389,7 +4389,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                       setAuthError(null);
                       setCurrentTab('login');
                     }}
-                    className="px-5 py-2.5 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-750 text-white font-black text-xs uppercase tracking-wider rounded-xl shadow-lg shadow-indigo-600/30 cursor-pointer transition flex items-center gap-2 shrink-0 hover:scale-105 active:scale-95"
+                    className="px-5 py-2.5 btn-accent font-black text-xs uppercase tracking-wider rounded-xl shadow-lg cursor-pointer transition flex items-center gap-2 shrink-0 hover:scale-105 active:scale-95"
                   >
                     <LogIn className="w-4 h-4" /> {t.auth_signInRegister}
                   </button>
@@ -4424,18 +4424,18 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                         onClick={() => handleLobbyModeChange('host')}
                         className={`flex-1 sm:flex-none px-6 py-3 text-xs font-black uppercase tracking-wider rounded-xl transition flex items-center justify-center gap-2 cursor-pointer ${
                           lobbyMode === 'host'
-                            ? 'bg-gradient-to-r from-rose-500 via-pink-500 to-amber-500 text-white shadow-lg shadow-rose-500/30 border border-rose-400/40'
+                            ? 'btn-accent shadow-lg border border-white/20'
                             : 'text-slate-400 hover:text-white hover:bg-slate-900/60'
                         }`}
                       >
-                        <Sparkles className="w-4 h-4 text-amber-300" /> {t.lobby_hostMatch}
+                        <Sparkles className="w-4 h-4 text-white" /> {t.lobby_hostMatch}
                       </button>
                       <button
                         type="button"
                         onClick={() => handleLobbyModeChange('join')}
                         className={`flex-1 sm:flex-none px-6 py-3 text-xs font-black uppercase tracking-wider rounded-xl transition flex items-center justify-center gap-2 cursor-pointer ${
                           lobbyMode === 'join'
-                            ? 'bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 text-white shadow-lg shadow-blue-500/30 border border-blue-400/40'
+                            ? 'btn-accent shadow-lg border border-white/20'
                             : 'text-slate-400 hover:text-white hover:bg-slate-900/60'
                         }`}
                       >
@@ -4494,7 +4494,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                             playMenuClickSound();
                             setShowDailySpin(true);
                           }}
-                          className="px-3 py-1.5 bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-black font-black text-[10px] uppercase tracking-wider rounded-xl shadow-md cursor-pointer active:scale-95 transition flex items-center gap-1.5 shrink-0"
+                          className="px-3 py-1.5 btn-accent font-black text-[10px] uppercase tracking-wider rounded-xl shadow-md cursor-pointer active:scale-95 transition flex items-center gap-1.5 shrink-0"
                         >
                           <Sparkles className="w-3.5 h-3.5 fill-current" /> {t.spin_freeSpin}
                         </button>
@@ -4647,7 +4647,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                       <button
                         type="submit"
                         disabled={isLoading || checkingRoom || !(isGuest ? (userName || '').trim() : (userProfile?.username || userName || '').trim()) || !(roomCode || '').trim()}
-                        className="w-full py-4 bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 hover:from-blue-600 hover:to-indigo-600 text-white font-black rounded-2xl shadow-xl shadow-indigo-500/20 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-all text-xs uppercase tracking-wider hover:scale-[1.01] active:scale-[0.99]"
+                        className="w-full py-4 btn-accent font-black rounded-2xl shadow-xl cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-all text-xs uppercase tracking-wider hover:scale-[1.01] active:scale-[0.99]"
                       >
                         {checkingRoom || isLoading ? t.room_verifying : t.room_claimJoin}
                       </button>
@@ -4817,7 +4817,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                               onClick={() => { playMenuClickSound(); setEntryFeeType('preset'); }}
                               className={`py-2.5 rounded-xl text-xs uppercase font-black tracking-wider transition-all cursor-pointer ${
                                 entryFeeType === 'preset'
-                                  ? 'bg-gradient-to-r from-amber-500 to-yellow-500 text-black shadow-md shadow-amber-500/20 font-black'
+                                  ? 'btn-accent shadow-md font-black'
                                   : 'text-slate-400 hover:text-white hover:bg-slate-900/60'
                               }`}
                             >
@@ -4828,7 +4828,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                               onClick={() => { playMenuClickSound(); setEntryFeeType('custom'); }}
                               className={`py-2.5 rounded-xl text-xs uppercase font-black tracking-wider transition-all cursor-pointer ${
                                 entryFeeType === 'custom'
-                                  ? 'bg-gradient-to-r from-amber-500 to-yellow-500 text-black shadow-md shadow-amber-500/20 font-black'
+                                  ? 'btn-accent shadow-md font-black'
                                   : 'text-slate-400 hover:text-white hover:bg-slate-900/60'
                               }`}
                             >
@@ -4864,14 +4864,14 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                                     }}
                                     className={`relative p-3 rounded-2xl border transition-all duration-200 cursor-pointer flex flex-col items-center justify-center gap-1 group active:scale-95 ${
                                       isSelected
-                                        ? 'bg-gradient-to-b from-amber-500/25 to-yellow-500/10 border-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.3)] ring-2 ring-amber-400/50 scale-[1.02]'
-                                        : 'bg-slate-900/80 border-slate-800 hover:border-slate-700 hover:bg-slate-850'
+                                        ? 'btn-accent border-white/20 shadow-md ring-2 ring-white/30 scale-[1.02]'
+                                        : 'bg-slate-900/80 border-slate-800 hover:border-slate-700 hover:bg-slate-800'
                                     }`}
                                   >
                                     <div className={`w-8 h-8 rounded-full bg-gradient-to-tr ${tierColor} border flex items-center justify-center shadow-md`}>
                                       <NjMoneyIcon className="w-4 h-4 text-white" />
                                     </div>
-                                    <span className={`text-xs font-black font-mono tracking-wider ${isSelected ? 'text-amber-300' : 'text-slate-300'}`}>
+                                    <span className={`text-xs font-black font-mono tracking-wider ${isSelected ? 'text-white' : 'text-slate-300'}`}>
                                       {formatCoins(fee)}
                                     </span>
                                     <span className="text-[8px] font-black uppercase tracking-widest text-slate-500 group-hover:text-slate-400">
@@ -4937,7 +4937,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                                     <button
                                       type="button"
                                       onClick={() => { playMenuClickSound(); setCustomEntryFee(maxCoins); }}
-                                      className="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-[10px] font-black text-amber-300 uppercase cursor-pointer"
+                                      className="px-2.5 py-1 rounded-lg btn-accent border border-white/20 text-[10px] font-black uppercase cursor-pointer"
                                     >
                                       {t.room_max}
                                     </button>
@@ -5051,7 +5051,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                                 type="button"
                                 onClick={() => setSnakeRollAfterSix(!snakeRollAfterSix)}
                                 className={`w-12 h-6 rounded-full p-0.5 transition-colors duration-300 focus:outline-none shrink-0 ${
-                                  snakeRollAfterSix ? 'bg-teal-500 shadow-[0_0_10px_rgba(20,184,166,0.5)]' : 'bg-slate-700'
+                                  snakeRollAfterSix ? 'btn-accent shadow-md' : 'bg-slate-700'
                                 }`}
                               >
                                 <div className={`w-5 h-5 rounded-full bg-white transition-transform duration-300 ${snakeRollAfterSix ? 'translate-x-6' : 'translate-x-0'}`} />
@@ -5063,7 +5063,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                         <button
                           type="submit"
                           disabled={isLoading || !(isGuest ? (userName || '').trim() : (userProfile?.username || userName || '').trim())}
-                          className="w-full py-4.5 bg-gradient-to-r from-rose-500 via-pink-500 to-amber-500 hover:from-rose-400 hover:to-amber-400 text-white font-black rounded-2xl shadow-xl shadow-rose-500/25 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-all text-sm uppercase tracking-wider flex items-center justify-center gap-2 hover:scale-[1.01] active:scale-[0.99]"
+                          className="w-full py-4.5 btn-accent font-black rounded-2xl shadow-xl cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-all text-sm uppercase tracking-wider flex items-center justify-center gap-2 hover:scale-[1.01] active:scale-[0.99]"
                         >
                           <span className="inline-flex items-center gap-2">{isLoading ? t.room_booting : (<><Zap className="w-4 h-4" /> {t.room_createTable}</>)}</span>
                         </button>
@@ -5113,7 +5113,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                     {/* Stylish Circle Badge ONLY for Home / Play */}
                     <div className={`relative flex items-center justify-center w-[72px] h-[72px] rounded-full transition-all duration-300 border-2 ${
                       isActive
-                        ? 'bg-gradient-to-b from-indigo-600 via-purple-600 to-amber-500 border-amber-300 shadow-[0_0_22px_rgba(245,158,11,0.7)] ring-2 ring-amber-400/40'
+                        ? 'btn-accent border-white/20 shadow-lg ring-2 ring-white/30'
                         : 'bg-gradient-to-b from-slate-900 via-indigo-950 to-slate-900 border-indigo-500/50 shadow-[0_0_14px_rgba(99,102,241,0.35)] hover:border-amber-400/80 hover:shadow-[0_0_18px_rgba(245,158,11,0.4)]'
                     }`}>
                       {/* Inner Circle Ring */}
@@ -5207,7 +5207,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                     <button
                       type="button"
                       onClick={handleClearAllNotifications}
-                      className="px-2.5 py-1 text-[10px] font-black uppercase tracking-wider bg-rose-600 border border-rose-500/50 text-white hover:bg-rose-500 rounded-xl transition-all duration-200 cursor-pointer flex items-center gap-1 shadow-sm active:scale-95 select-none"
+                      className="px-2.5 py-1 text-[10px] font-black uppercase tracking-wider bg-rose-500/10 border border-rose-500/30 text-rose-400 hover:bg-rose-500/20 rounded-xl transition-all duration-200 cursor-pointer flex items-center gap-1 shadow-sm active:scale-95 select-none"
                       title={t.notif_clearAllTitle}
                     >
                       <Trash2 className="w-3 h-3" />
@@ -5310,7 +5310,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                             <button
                               type="button"
                               onClick={() => handleAcceptInvite(notif)}
-                              className="flex-grow py-2 px-3 bg-gradient-to-r from-pink-600 to-fuchsia-600 hover:from-pink-500 hover:to-fuchsia-500 text-white font-black text-[10px] uppercase tracking-wider rounded-xl shadow-lg hover:shadow-pink-500/20 active:scale-95 transition-all cursor-pointer"
+                              className="flex-grow py-2 px-3 btn-accent font-black text-[10px] uppercase tracking-wider rounded-xl shadow-lg active:scale-95 transition-all cursor-pointer"
                             >
                               {t.notif_giftThanks}
                             </button>
@@ -5326,7 +5326,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                               <button
                                 type="button"
                                 onClick={() => handleRejectInvite(notif)}
-                                className="py-2 px-3 bg-slate-950 hover:bg-rose-950/30 border border-slate-850 hover:border-rose-900/50 text-slate-400 hover:text-rose-400 font-black text-[10px] uppercase tracking-wider rounded-xl active:scale-95 transition-all cursor-pointer"
+                                className="py-2 px-3 bg-slate-950 hover:bg-rose-950/30 border border-slate-800 hover:border-rose-900/50 text-slate-400 hover:text-rose-400 font-black text-[10px] uppercase tracking-wider rounded-xl active:scale-95 transition-all cursor-pointer"
                               >
                                 {t.reject}
                               </button>
@@ -5407,7 +5407,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
               <button
                 type="button"
-                className="absolute top-4 right-4 p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-slate-850 transition cursor-pointer"
+                className="absolute top-4 right-4 p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
                 onClick={() => setShowInvitePrompt(false)}
               >
                 <X className="w-5 h-5" />
@@ -5433,7 +5433,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                     const actualUserName = isGuest ? (userName || '').trim() : (userProfile?.username || userName || '').trim();
                     onJoinRoom(actualUserName || t.common_player, invitePromptData.cleanCode, invitePromptData.defaultAvailable);
                   }}
-                  className="py-3.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl font-bold text-xs uppercase tracking-wider cursor-pointer shadow-lg active:scale-97 transition-all flex items-center justify-center gap-2"
+                  className="py-3.5 btn-accent rounded-xl font-bold text-xs uppercase tracking-wider cursor-pointer shadow-lg active:scale-97 transition-all flex items-center justify-center gap-2"
                 >
                   <Gamepad2 className="w-4 h-4" /> {t.invite_goToGame}
                 </button>
@@ -5447,7 +5447,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                     setSelectedColor(invitePromptData.defaultAvailable);
                     setShowColorSelection(true);
                   }}
-                  className="py-3.5 bg-slate-800 hover:bg-slate-755 border border-slate-700 hover:border-indigo-500 text-slate-200 rounded-xl font-bold text-xs uppercase tracking-wider cursor-pointer active:scale-97 transition-all flex items-center justify-center gap-2"
+                  className="py-3.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 hover:border-indigo-500 text-slate-200 rounded-xl font-bold text-xs uppercase tracking-wider cursor-pointer active:scale-97 transition-all flex items-center justify-center gap-2"
                 >
                   <ArrowLeftRight className="w-4 h-4" /> {t.invite_selectColor}
                 </button>
@@ -5455,7 +5455,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                 <button
                   type="button"
                   onClick={() => setShowInvitePrompt(false)}
-                  className="py-2 text-[11px] text-slate-500 hover:text-slate-350 hover:underline font-bold uppercase transition"
+                  className="py-2 text-[11px] text-slate-500 hover:text-slate-300 hover:underline font-bold uppercase transition"
                 >
                   {t.cancel}
                 </button>
@@ -5489,7 +5489,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
               <button
                 type="button"
-                className="absolute top-4 right-4 p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-slate-850 transition cursor-pointer"
+                className="absolute top-4 right-4 p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
                 onClick={() => setShowColorSelection(false)}
               >
                 <X className="w-5 h-5" />
@@ -5614,14 +5614,14 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                 <button
                   type="button"
                   onClick={() => setShowColorSelection(false)}
-                  className="w-1/3 py-3 bg-slate-800 hover:bg-slate-750 text-slate-400 hover:text-white font-bold rounded-xl transition cursor-pointer text-xs uppercase"
+                  className="w-1/3 py-3 bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white font-bold rounded-xl transition cursor-pointer text-xs uppercase"
                 >
                   {t.cancel}
                 </button>
                 <button
                   type="button"
                   onClick={handleConfirmColorSelection}
-                  className="w-2/3 py-3 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-650 hover:to-purple-750 text-white font-bold rounded-xl shadow-lg shadow-indigo-950/20 active:scale-[0.98] transition cursor-pointer text-xs uppercase tracking-wider"
+                  className="w-2/3 py-3 btn-accent font-bold rounded-xl shadow-lg active:scale-[0.98] transition cursor-pointer text-xs uppercase tracking-wider"
                 >
                   {t.room_confirmPlay}
                 </button>
@@ -5666,7 +5666,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                 <button
                   type="button"
                   onClick={() => setShowDeleteFriendWarning(false)}
-                  className="w-1/2 py-2.5 bg-slate-850 hover:bg-slate-800 border border-slate-800 hover:border-slate-750 text-slate-400 hover:text-white font-bold rounded-xl transition cursor-pointer text-xs uppercase"
+                  className="w-1/2 py-2.5 bg-slate-800 hover:bg-slate-700 border border-slate-800 hover:border-slate-700 text-slate-400 hover:text-white font-bold rounded-xl transition cursor-pointer text-xs uppercase"
                 >
                   {t.cancel}
                 </button>
@@ -5674,7 +5674,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   type="button"
                   onClick={confirmRemoveFriend}
                   disabled={friendsLoading}
-                  className="w-1/2 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl shadow-lg transition cursor-pointer text-xs uppercase disabled:opacity-50"
+                  className="w-1/2 py-2.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 font-bold rounded-xl shadow-lg transition cursor-pointer text-xs uppercase disabled:opacity-50"
                 >
                   {friendsLoading ? t.common_removing : t.common_delete}
                 </button>
@@ -5718,7 +5718,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                 <button
                   type="button"
                   onClick={() => setShowLogoutWarning(false)}
-                  className="w-1/2 py-2.5 bg-slate-850 hover:bg-slate-800 border border-slate-800 hover:border-slate-750 text-slate-400 hover:text-white font-bold rounded-xl transition cursor-pointer text-xs uppercase"
+                  className="w-1/2 py-2.5 bg-slate-800 hover:bg-slate-700 border border-slate-800 hover:border-slate-700 text-slate-400 hover:text-white font-bold rounded-xl transition cursor-pointer text-xs uppercase"
                 >
                   {t.cancel}
                 </button>
@@ -6113,7 +6113,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
               <motion.button
                 whileTap={{ scale: 0.95 }}
                 onClick={() => setCelebrationReward(null)}
-                className="w-full py-4 bg-gradient-to-r from-pink-500 via-rose-500 to-amber-500 hover:brightness-110 active:scale-95 text-white font-black tracking-widest rounded-2xl shadow-lg shadow-pink-500/20 cursor-pointer text-sm uppercase transition-all"
+                className="w-full py-4 btn-accent active:scale-95 font-black tracking-widest rounded-2xl shadow-lg cursor-pointer text-sm uppercase transition-all"
               >
                 {t.reward_awesome}
               </motion.button>
@@ -6156,7 +6156,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
               <button
                 type="button"
-                className="absolute top-4 right-4 p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-slate-850 transition cursor-pointer"
+                className="absolute top-4 right-4 p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
                 onClick={() => setShowBoardSelectionPopup(false)}
               >
                 <X className="w-5 h-5" />
@@ -6230,7 +6230,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                 <button
                   type="button"
                   onClick={() => setShowBoardSelectionPopup(false)}
-                  className="px-6 py-2 border border-slate-750 hover:bg-slate-800 text-slate-400 hover:text-white font-extrabold rounded-xl transition-all text-[11px] uppercase tracking-wider cursor-pointer"
+                  className="px-6 py-2 border border-slate-700 hover:bg-slate-800 text-slate-400 hover:text-white font-extrabold rounded-xl transition-all text-[11px] uppercase tracking-wider cursor-pointer"
                 >
                   {t.cancel}
                 </button>

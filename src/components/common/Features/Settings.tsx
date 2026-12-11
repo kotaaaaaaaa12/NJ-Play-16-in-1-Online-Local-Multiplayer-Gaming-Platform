@@ -158,11 +158,11 @@ export function Settings({
                 }}
                 className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-black uppercase tracking-wider transition-all duration-300 cursor-pointer whitespace-nowrap ${
                   isActive
-                    ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-md border border-indigo-400/40'
+                    ? 'btn-accent shadow-md border border-white/20'
                     : 'bg-slate-900/60 text-slate-400 hover:text-white hover:bg-slate-800 border border-slate-800/60'
                 }`}
               >
-                <Icon className={`w-4 h-4 ${isActive ? 'text-amber-300' : 'text-slate-400'}`} />
+                <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-slate-400'}`} />
                 <span>{tab.label}</span>
               </button>
             );
@@ -228,7 +228,7 @@ export function Settings({
                     onClick={handleTestSound}
                     className="px-4 py-2 bg-indigo-600/20 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/30 rounded-xl text-xs font-bold uppercase transition flex items-center gap-1.5 cursor-pointer"
                   >
-                    <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                    <Sparkles className="w-3.5 h-3.5" />
                     <span>{t.settings_testSound}</span>
                   </button>
                 </div>
@@ -241,7 +241,7 @@ export function Settings({
                   onClick={() => updateSoundConfig('music', !soundSettings.music)}
                   className={`flex items-center justify-between p-4 rounded-2xl border transition-all cursor-pointer ${
                     soundSettings.music 
-                      ? 'bg-emerald-950/30 border-emerald-500/40 text-emerald-400' 
+                      ? 'btn-accent border-white/20' 
                       : 'bg-slate-950/60 border-slate-850 text-slate-500'
                   }`}
                 >
@@ -279,7 +279,7 @@ export function Settings({
                   onClick={() => updateSoundConfig('sticker', !soundSettings.sticker)}
                   className={`flex items-center justify-between p-4 rounded-2xl border transition-all cursor-pointer ${
                     soundSettings.sticker 
-                      ? 'bg-amber-950/30 border-amber-500/40 text-amber-400' 
+                      ? 'btn-accent border-white/20' 
                       : 'bg-slate-950/60 border-slate-850 text-slate-500'
                   }`}
                 >
@@ -298,7 +298,7 @@ export function Settings({
                   onClick={() => updateSoundConfig('ui', !soundSettings.ui)}
                   className={`flex items-center justify-between p-4 rounded-2xl border transition-all cursor-pointer ${
                     soundSettings.ui 
-                      ? 'bg-cyan-950/30 border-cyan-500/40 text-cyan-400' 
+                      ? 'btn-accent border-white/20' 
                       : 'bg-slate-950/60 border-slate-850 text-slate-500'
                   }`}
                 >
@@ -415,7 +415,7 @@ export function Settings({
                       if (onClose) onClose();
                       onLogout();
                     }}
-                    className="w-full py-3.5 px-4 bg-rose-500/10 hover:bg-rose-600 hover:text-white border border-rose-500/30 text-rose-400 font-black text-xs uppercase tracking-wider rounded-2xl transition flex items-center justify-center gap-2 cursor-pointer shadow-lg active:scale-95"
+                    className="w-full py-3.5 px-4 bg-rose-500/10 hover:bg-rose-500/20 hover:text-white border border-rose-500/30 text-rose-400 font-black text-xs uppercase tracking-wider rounded-2xl transition flex items-center justify-center gap-2 cursor-pointer shadow-lg active:scale-95"
                   >
                     <LogOut className="w-4 h-4" />
                     <span>{t.logOut}</span>

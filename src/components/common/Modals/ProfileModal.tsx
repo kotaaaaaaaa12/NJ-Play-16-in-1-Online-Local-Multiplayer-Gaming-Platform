@@ -629,7 +629,7 @@ export function ProfileModal({
               <button
                 onClick={handleAddFriendClick}
                 disabled={addState === 'loading' || addState === 'success'}
-                className="px-5 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-600 hover:brightness-110 text-white font-extrabold text-xs uppercase tracking-wider rounded-xl shadow-lg transition active:scale-95 cursor-pointer flex items-center gap-2 disabled:opacity-50"
+                className="px-5 py-2.5 btn-accent font-extrabold text-xs uppercase tracking-wider rounded-xl shadow-lg transition active:scale-95 cursor-pointer flex items-center gap-2 disabled:opacity-50"
               >
                 <UserPlus className="w-4 h-4" />
                 {addState === 'loading' ? t.profile_sending : addState === 'success' ? t.profile_friendAdded : t.profile_addFriend}
@@ -641,7 +641,7 @@ export function ProfileModal({
                 <button
                   onClick={() => setActiveTab('profile')}
                   className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition ${
-                    activeTab === 'profile' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-white'
+                    activeTab === 'profile' ? 'btn-accent shadow-md' : 'text-slate-400 hover:text-white'
                   }`}
                 >
                   {t.profile_tabOverview}
@@ -649,7 +649,7 @@ export function ProfileModal({
                 <button
                   onClick={() => setActiveTab('badges')}
                   className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition ${
-                    activeTab === 'badges' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-white'
+                    activeTab === 'badges' ? 'btn-accent shadow-md' : 'text-slate-400 hover:text-white'
                   }`}
                 >
                   {t.profile_tabBadges}
@@ -657,7 +657,7 @@ export function ProfileModal({
                 <button
                   onClick={() => setActiveTab('settings')}
                   className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition ${
-                    activeTab === 'settings' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-white'
+                    activeTab === 'settings' ? 'btn-accent shadow-md' : 'text-slate-400 hover:text-white'
                   }`}
                 >
                   {t.profile_tabEdit}
@@ -896,7 +896,7 @@ export function ProfileModal({
                 <button
                   onClick={handleSaveGeneralSettings}
                   disabled={savingSettings}
-                  className="px-6 py-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-black text-xs uppercase tracking-wider rounded-xl shadow-lg transition active:scale-95 cursor-pointer disabled:opacity-50"
+                  className="px-6 py-2.5 btn-accent font-black text-xs uppercase tracking-wider rounded-xl shadow-lg transition active:scale-95 cursor-pointer disabled:opacity-50"
                 >
                   {savingSettings ? t.profile_saving : t.profile_saveChanges}
                 </button>
@@ -935,7 +935,7 @@ export function ProfileModal({
                   <button
                     onClick={handleUpdatePasswordSubmit}
                     disabled={savingSettings}
-                    className="px-5 py-2.5 bg-emerald-600 text-white font-black text-xs uppercase rounded-xl shadow-lg cursor-pointer"
+                    className="px-5 py-2.5 bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-black text-xs uppercase rounded-xl shadow-lg cursor-pointer"
                   >
                     {savingSettings ? t.profile_updating : t.profile_setPassword}
                   </button>
@@ -1038,7 +1038,7 @@ export function ProfileModal({
               <button
                 onClick={handleCropConfirm}
                 disabled={cropApplying || !cropImgSize.w}
-                className="px-6 py-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-black text-xs uppercase tracking-wider rounded-xl shadow-lg transition active:scale-95 cursor-pointer disabled:opacity-50"
+                className="px-6 py-2.5 btn-accent font-black text-xs uppercase tracking-wider rounded-xl shadow-lg transition active:scale-95 cursor-pointer disabled:opacity-50"
               >
                 {cropApplying ? t.profile_saving : t.profile_useIcon}
               </button>

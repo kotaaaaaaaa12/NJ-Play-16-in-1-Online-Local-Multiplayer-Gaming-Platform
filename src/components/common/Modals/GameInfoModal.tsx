@@ -418,7 +418,7 @@ export const GameInfoModal: React.FC<GameInfoModalProps> = ({ gameType, onClose 
             </div>
             <button
               onClick={onClose}
-              className="p-1.5 rounded-xl bg-slate-850 hover:bg-slate-800 border border-slate-750 text-slate-400 hover:text-white cursor-pointer transition-all active:scale-95"
+              className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-400 hover:text-white cursor-pointer transition-all active:scale-95"
             >
               <X className="w-4 h-4" />
             </button>
@@ -499,9 +499,9 @@ export const GameInfoModal: React.FC<GameInfoModalProps> = ({ gameType, onClose 
                 playMenuClickSound();
                 onClose();
               }}
-              className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-black uppercase text-xs tracking-wider transition-all cursor-pointer active:scale-95 flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/30"
+              className="w-full sm:w-auto px-6 py-2.5 rounded-xl btn-accent font-black uppercase text-xs tracking-wider transition-all cursor-pointer active:scale-95 flex items-center justify-center gap-2 shadow-lg"
             >
-              <Trophy className="w-4 h-4 text-amber-300" />
+              <Trophy className="w-4 h-4 text-white" />
               <span>{t.gameinfo_gotIt}</span>
             </button>
           </div>

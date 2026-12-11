@@ -123,7 +123,7 @@ export const InstallAppModal: React.FC<InstallAppModalProps> = ({
               </p>
               <button
                 onClick={handleInstallClick}
-                className="w-full py-3.5 rounded-2xl font-black text-sm uppercase tracking-wider text-white bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 hover:from-indigo-500 hover:to-pink-500 shadow-lg shadow-indigo-600/30 active:scale-95 transition-all cursor-pointer flex items-center justify-center gap-2"
+                className="w-full py-3.5 rounded-2xl font-black text-sm uppercase tracking-wider text-white btn-accent shadow-lg active:scale-95 transition-all cursor-pointer flex items-center justify-center gap-2"
               >
                 <Download className="w-4 h-4" />
                 {t.install_installNow}

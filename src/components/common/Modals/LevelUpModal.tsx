@@ -355,9 +355,9 @@ export const LevelUpModal: React.FC<LevelUpModalProps> = ({
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.96 }}
               onClick={handleClaim}
-              className="w-full py-3.5 bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-600 hover:brightness-110 text-black font-black tracking-widest rounded-2xl shadow-xl shadow-amber-500/25 cursor-pointer text-sm uppercase transition-all flex items-center justify-center gap-2 border border-yellow-300/50"
+              className="w-full py-3.5 btn-accent font-black tracking-widest rounded-2xl shadow-xl cursor-pointer text-sm uppercase transition-all flex items-center justify-center gap-2 border border-white/20"
             >
-              <Sparkles className="w-4 h-4 fill-slate-950" />
+              <Sparkles className="w-4 h-4 fill-white" />
               <span>{t.levelup_claimClose}</span>
             </motion.button>
 

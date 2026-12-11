@@ -315,7 +315,7 @@ export const DailySpinModal: React.FC<DailySpinModalProps> = ({
             <button
               onClick={handleSpin}
               disabled={isSpinning}
-              className="w-full py-3.5 rounded-2xl font-black text-sm uppercase tracking-wider text-black bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 hover:from-amber-300 hover:to-amber-400 shadow-[0_0_25px_rgba(245,158,11,0.5)] active:scale-95 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              className="w-full py-3.5 rounded-2xl font-black text-sm uppercase tracking-wider btn-accent shadow-md active:scale-95 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
               <Sparkles className={`w-4 h-4 ${isSpinning ? 'animate-spin' : ''}`} />
               {isSpinning ? t.spin_spinning : t.spin_spinFree}

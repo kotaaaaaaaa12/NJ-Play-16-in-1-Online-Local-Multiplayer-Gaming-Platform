@@ -74,7 +74,7 @@ export function AdminControlsModal({
               {gameState.adminPaused ? (
                 <button
                   onClick={() => onToggleAdminPause(null, false)}
-                  className="w-full py-3 bg-green-600 hover:bg-green-500 text-white font-bold rounded-xl shadow flex items-center justify-center gap-2 active:scale-95 transition-all"
+                  className="w-full py-3 bg-green-500/10 hover:bg-green-500/20 text-green-400 border border-green-500/30 font-bold rounded-xl shadow flex items-center justify-center gap-2 active:scale-95 transition-all"
                 >
                   <PlayCircle className="w-5 h-5" />
                   {t.admin_resumeAll}
@@ -82,7 +82,7 @@ export function AdminControlsModal({
               ) : (
                 <button
                   onClick={() => onToggleAdminPause(null, true)}
-                  className="w-full py-3 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-xl shadow flex items-center justify-center gap-2 active:scale-95 transition-all"
+                  className="w-full py-3 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 font-bold rounded-xl shadow flex items-center justify-center gap-2 active:scale-95 transition-all"
                 >
                   <PauseCircle className="w-5 h-5" />
                   {t.admin_forcePauseAll}
@@ -139,7 +139,7 @@ export function AdminControlsModal({
                   className={`w-full p-3 rounded-xl border transition-all cursor-pointer font-bold text-xs flex items-center justify-between ${
                     showForceDicePanel
                       ? 'bg-amber-950/30 border-amber-500/50 text-amber-300 hover:bg-amber-950/55'
-                      : 'bg-slate-900/50 border-slate-800 text-slate-300 hover:border-slate-750 hover:text-white'
+                      : 'bg-slate-900/50 border-slate-800 text-slate-300 hover:border-slate-700 hover:text-white'
                   }`}
                 >
                   <span className="flex items-center gap-2">
@@ -165,7 +165,7 @@ export function AdminControlsModal({
                   className={`w-full p-3 rounded-xl border transition-all cursor-pointer font-bold text-xs flex items-center justify-between ${
                     showMemoryHints
                       ? 'bg-indigo-950/30 border-indigo-500/50 text-indigo-300 hover:bg-indigo-950/55'
-                      : 'bg-slate-900/50 border-slate-800 text-slate-300 hover:border-slate-750 hover:text-white'
+                      : 'bg-slate-900/50 border-slate-800 text-slate-300 hover:border-slate-700 hover:text-white'
                   }`}
                 >
                   <span className="flex items-center gap-2">
@@ -195,7 +195,7 @@ export function AdminControlsModal({
                   className={`w-full p-3 rounded-xl border transition-all cursor-pointer font-bold text-xs flex items-center justify-between ${
                     globalSettings?.findNumberAdminHelper
                       ? 'bg-emerald-950/30 border-emerald-500/50 text-emerald-300 hover:bg-emerald-950/55'
-                      : 'bg-slate-900/50 border-slate-800 text-slate-300 hover:border-slate-750 hover:text-white'
+                      : 'bg-slate-900/50 border-slate-800 text-slate-300 hover:border-slate-700 hover:text-white'
                   }`}
                 >
                   <span className="flex items-center gap-2">

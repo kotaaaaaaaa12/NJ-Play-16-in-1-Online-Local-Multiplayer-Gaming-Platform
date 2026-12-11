@@ -203,7 +203,7 @@ export function PermissionChecker() {
                     />
                     <button
                       onClick={handleCopyLink}
-                      className="px-3.5 py-2.5 bg-indigo-950 hover:bg-indigo-900 border border-indigo-850 text-indigo-400 rounded-xl flex items-center justify-center transition-all cursor-pointer"
+                      className="px-3.5 py-2.5 btn-accent border border-white/20 rounded-xl flex items-center justify-center transition-all cursor-pointer"
                       title={t.perm_copyDirectUrl}
                     >
                       {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
@@ -213,7 +213,7 @@ export function PermissionChecker() {
                     href={window.location.origin}
                     target="_blank"
                     rel="noreferrer"
-                    className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-black uppercase tracking-widest text-center flex items-center justify-center gap-2 transition-all hover:scale-[1.01] cursor-pointer"
+                    className="w-full py-2.5 btn-accent rounded-xl text-xs font-black uppercase tracking-widest text-center flex items-center justify-center gap-2 transition-all hover:scale-[1.01] cursor-pointer"
                   >
                     <span>{t.perm_openNewTab}</span>
                     <ExternalLink className="w-3.5 h-3.5" />
@@ -289,7 +289,7 @@ export function PermissionChecker() {
           <div className="mt-6 flex justify-end gap-2">
             <button
               onClick={handleDismiss}
-              className="w-full py-2.5 bg-indigo-950 hover:bg-indigo-900 text-indigo-300 border border-indigo-800/40 rounded-xl text-xs font-black uppercase tracking-widest transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+              className="w-full py-2.5 btn-accent border border-white/20 rounded-xl text-xs font-black uppercase tracking-widest transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
             >
               {isInIframe ? t.perm_dismissGuide : t.perm_understandClose}
             </button>

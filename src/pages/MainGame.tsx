@@ -494,7 +494,7 @@ export default function MainGame() {
                       e.stopPropagation();
                       handleRemoveBot(color);
                     }}
-                    className="w-4 h-4 rounded-full bg-rose-600 hover:bg-rose-500 text-white font-black text-[9px] flex items-center justify-center cursor-pointer shadow hover:scale-110 active:scale-95 transition"
+                    className="w-4 h-4 rounded-full bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 font-black text-[9px] flex items-center justify-center cursor-pointer shadow hover:scale-110 active:scale-95 transition"
                     title={t.game_removeBotTitle}
                   >
                     <X className="w-2.5 h-2.5" />
@@ -983,7 +983,7 @@ export default function MainGame() {
                     setShowLeaveWarning(false);
                     handleLeaveRoom();
                   }}
-                  className="flex-grow py-3 bg-red-600 hover:bg-red-500 text-white font-bold rounded-2xl cursor-pointer active:scale-95 transition-all outline-none"
+                  className="flex-grow py-3 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 font-bold rounded-2xl cursor-pointer active:scale-95 transition-all outline-none"
                 >
                   {t.game_yesLeave}
                 </button>
@@ -1032,7 +1032,7 @@ export default function MainGame() {
                 onClick={() => {
                   handleLeaveClick();
                 }}
-                className="text-[9px] xs:text-[10px] sm:text-xs font-black text-rose-500 hover:text-rose-455 bg-rose-500/10 hover:bg-rose-500/15 px-1.5 py-1 sm:px-3 sm:py-1.5 xl:px-4 xl:py-2 rounded-xl border border-rose-500/15 shadow-sm cursor-pointer transition-all active:scale-95 flex items-center gap-1 uppercase tracking-wider shrink-0"
+                className="text-[9px] xs:text-[10px] sm:text-xs font-black text-rose-500 hover:text-rose-300 bg-rose-500/10 hover:bg-rose-500/15 px-1.5 py-1 sm:px-3 sm:py-1.5 xl:px-4 xl:py-2 rounded-xl border border-rose-500/15 shadow-sm cursor-pointer transition-all active:scale-95 flex items-center gap-1 uppercase tracking-wider shrink-0"
               >
                 <LogOut className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5" />
                 <span className="hidden xs:inline">
@@ -1063,8 +1063,8 @@ export default function MainGame() {
                 }}
                 className={`text-[9px] xs:text-[10px] sm:text-xs font-black px-1.5 py-1 sm:px-3 sm:py-1.5 xl:px-4 xl:py-2 rounded-xl border transition-all cursor-pointer shadow-sm flex items-center gap-1 uppercase tracking-wider shrink-0 ${
                   showSettings
-                    ? "text-white border-indigo-400/60 bg-indigo-600"
-                    : "text-slate-350 border-slate-700 bg-slate-800 hover:border-slate-600 hover:bg-slate-755"
+                    ? "btn-accent border-white/20"
+                    : "text-slate-300 border-slate-700 bg-slate-800 hover:border-slate-600 hover:bg-slate-700"
                 }`}
               >
                 <SettingsIcon
@@ -1083,8 +1083,8 @@ export default function MainGame() {
                   }}
                   className={`relative text-[9px] xs:text-[10px] sm:text-xs font-black px-1.5 py-1 sm:px-3 sm:py-1.5 xl:px-4 xl:py-2 rounded-xl border transition-all cursor-pointer shadow-sm flex items-center gap-1 uppercase tracking-wider shrink-0 ${
                     showRoomChat
-                      ? "text-white border-indigo-400/60 bg-indigo-600"
-                      : "text-slate-350 border-slate-700 bg-slate-800 hover:border-slate-600 hover:bg-slate-755"
+                      ? "btn-accent border-white/20"
+                      : "text-slate-300 border-slate-700 bg-slate-800 hover:border-slate-600 hover:bg-slate-700"
                   }`}
                   title={t.game_roomChatTitle}
                 >
@@ -1105,8 +1105,8 @@ export default function MainGame() {
                 }}
                 className={`text-[9px] xs:text-[10px] sm:text-xs font-black px-1.5 py-1 sm:px-3 sm:py-1.5 xl:px-4 xl:py-2 rounded-xl border transition-all cursor-pointer shadow-sm flex items-center gap-1 uppercase tracking-wider shrink-0 ${
                   showGameRules
-                    ? "text-teal-300 border-teal-500/50 bg-teal-950/60"
-                    : "text-slate-350 border-slate-700 bg-slate-800 hover:border-slate-600 hover:bg-slate-755"
+                    ? "btn-accent border-white/20"
+                    : "text-slate-300 border-slate-700 bg-slate-800 hover:border-slate-600 hover:bg-slate-700"
                 }`}
               >
                 <Info className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 text-teal-400" />
@@ -1226,13 +1226,13 @@ export default function MainGame() {
                   <div className="grid grid-cols-2 gap-3">
                     <button
                       onClick={handleRejectSwap}
-                      className="py-3 bg-slate-800 hover:bg-slate-755 border border-slate-700 text-slate-300 rounded-xl font-bold text-xs uppercase cursor-pointer transition-all active:scale-95"
+                      className="py-3 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 rounded-xl font-bold text-xs uppercase cursor-pointer transition-all active:scale-95"
                     >
                       {t.game_decline}
                     </button>
                     <button
                       onClick={handleAcceptSwap}
-                      className="py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl font-bold text-xs uppercase cursor-pointer transition-all shadow-lg active:scale-95"
+                      className="py-3 btn-accent rounded-xl font-bold text-xs uppercase cursor-pointer transition-all shadow-lg active:scale-95"
                     >
                       {t.game_acceptSwap}
                     </button>
@@ -1283,7 +1283,7 @@ export default function MainGame() {
                 {isHost && (
                   <button
                     onClick={() => { playMenuClickSound(); setShowChangeGamePanel(prev => !prev); }}
-                    className="text-[10px] bg-indigo-600 hover:bg-indigo-500 hover:scale-105 border border-indigo-400/50 text-white font-black px-3 py-1.5 rounded-xl transition-all duration-200 flex items-center gap-1.5 cursor-pointer shadow-md shadow-indigo-600/30"
+                    className="text-[10px] btn-accent hover:scale-105 border border-white/20 font-black px-3 py-1.5 rounded-xl transition-all duration-200 flex items-center gap-1.5 cursor-pointer shadow-md"
                   >
                     <SettingsIcon className="w-3.5 h-3.5" />
                     <span>{t.game_switchGame}</span>
@@ -1337,7 +1337,7 @@ export default function MainGame() {
                         }}
                         className={`p-2.5 rounded-xl border flex items-center gap-2 transition duration-200 text-left cursor-pointer text-xs font-bold
                           ${gameState.gameType === g.id
-                            ? 'bg-indigo-600/30 border-indigo-500 text-indigo-300'
+                            ? 'btn-accent border-white/20'
                             : 'bg-slate-900 border-slate-800 text-slate-300 hover:bg-slate-800 hover:border-slate-700'
                           }
                         `}
@@ -1363,7 +1363,7 @@ export default function MainGame() {
                   <button
                     onClick={handleCopyCodeOnly}
                     className={`flex-1 py-3 px-4 rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer border font-black text-xs uppercase tracking-wider active:scale-95 shadow-md
-                      ${copiedCode ? "bg-emerald-600 border-emerald-500 text-white shadow-emerald-600/30" : "bg-slate-900 hover:bg-slate-850 border-slate-800 text-slate-200"}
+                      ${copiedCode ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-400" : "bg-slate-900 hover:bg-slate-800 border-slate-800 text-slate-200"}
                     `}
                     title={t.game_copyCodeTitle}
                   >
@@ -1373,7 +1373,7 @@ export default function MainGame() {
                   <button
                     onClick={handleCopyLink}
                     className={`flex-1 py-3 px-4 rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer border font-black text-xs uppercase tracking-wider active:scale-95 shadow-md
-                      ${copiedLink ? "bg-emerald-600 border-emerald-500 text-white shadow-emerald-600/30" : "bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 border-indigo-400/40 text-white shadow-indigo-600/30"}
+                      ${copiedLink ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-400" : "btn-accent border-white/20"}
                     `}
                     title={t.game_copyLinkTitle}
                   >
@@ -1527,7 +1527,7 @@ export default function MainGame() {
                           <button
                             onClick={() => handleRequestSwap(col, p.name)}
                             disabled={!!gameState.colorSwapRequest}
-                            className="px-2 py-1 text-[10px] rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-30 disabled:cursor-not-allowed border border-indigo-400/40 text-white font-black flex items-center gap-1 cursor-pointer transition-all active:scale-95 shadow-sm shrink-0"
+                            className="px-2 py-1 text-[10px] rounded-lg btn-accent disabled:opacity-30 disabled:cursor-not-allowed border border-white/20 font-black flex items-center gap-1 cursor-pointer transition-all active:scale-95 shadow-sm shrink-0"
                             title={formatStr(t.game_requestSwapTitle, { name: p.name })}
                           >
                             <ArrowLeftRight className="w-2.5 h-2.5" /> {t.game_swapButton}
@@ -1588,7 +1588,7 @@ export default function MainGame() {
                     id="btn-host-start"
                     onClick={handleStartGame}
                     disabled={activePlayers.length < 2}
-                    className="w-full py-4 bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-600 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black rounded-2xl shadow-xl shadow-emerald-500/25 cursor-pointer transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 text-sm uppercase tracking-wider hover:scale-[1.01] active:scale-[0.99]"
+                    className="w-full py-4 btn-accent font-black rounded-2xl shadow-xl cursor-pointer transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 text-sm uppercase tracking-wider hover:scale-[1.01] active:scale-[0.99]"
                   >
                     <Play className="w-5 h-5 fill-current" />
                     <Rocket className="w-4 h-4" />
@@ -1637,7 +1637,7 @@ export default function MainGame() {
                       <button onClick={handleDeclineDraw} className="flex-1 py-3 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded-xl border border-slate-600 transition-all uppercase text-xs tracking-wider">
                         {t.game_decline}
                       </button>
-                      <button onClick={handleAcceptDraw} className="flex-1 py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl border border-indigo-500 transition-all uppercase text-xs tracking-wider">
+                      <button onClick={handleAcceptDraw} className="flex-1 py-3 btn-accent font-bold rounded-xl border border-white/20 transition-all uppercase text-xs tracking-wider">
                         {t.game_acceptDraw}
                       </button>
                     </div>
@@ -1900,13 +1900,13 @@ export default function MainGame() {
                             <div className="flex gap-1.5 mt-2 mb-2 w-full">
                               <button
                                 onClick={() => setDotsLineMode('h')}
-                                className={`font-black tracking-tight px-2 py-1.5 text-[9px] sm:text-[11px] rounded-md border flex items-center justify-center gap-1 cursor-pointer select-none active:scale-90 transition-all outline-none shadow-xs leading-none w-full ${dotsLineMode === 'h' ? 'bg-indigo-500/20 border-indigo-500/30 text-indigo-300' : 'bg-slate-900/80 hover:bg-slate-800 border-slate-700 text-slate-300'}`}
+                                className={`font-black tracking-tight px-2 py-1.5 text-[9px] sm:text-[11px] rounded-md border flex items-center justify-center gap-1 cursor-pointer select-none active:scale-90 transition-all outline-none shadow-xs leading-none w-full ${dotsLineMode === 'h' ? 'btn-accent border-white/20' : 'bg-slate-900/80 hover:bg-slate-800 border-slate-700 text-slate-300'}`}
                               >
                                 <MoveHorizontal className="w-3.5 h-3.5" />
                               </button>
                               <button
                                 onClick={() => setDotsLineMode('v')}
-                                className={`font-black tracking-tight px-2 py-1.5 text-[9px] sm:text-[11px] rounded-md border flex items-center justify-center gap-1 cursor-pointer select-none active:scale-90 transition-all outline-none shadow-xs leading-none w-full ${dotsLineMode === 'v' ? 'bg-indigo-500/20 border-indigo-500/30 text-indigo-300' : 'bg-slate-900/80 hover:bg-slate-800 border-slate-700 text-slate-300'}`}
+                                className={`font-black tracking-tight px-2 py-1.5 text-[9px] sm:text-[11px] rounded-md border flex items-center justify-center gap-1 cursor-pointer select-none active:scale-90 transition-all outline-none shadow-xs leading-none w-full ${dotsLineMode === 'v' ? 'btn-accent border-white/20' : 'bg-slate-900/80 hover:bg-slate-800 border-slate-700 text-slate-300'}`}
                               >
                                 <MoveVertical className="w-3.5 h-3.5" />
                               </button>
@@ -1967,7 +1967,7 @@ export default function MainGame() {
                                       onClick={() => setSosSelectedLetter(letter)}
                                       className={`w-10 h-10 rounded-xl text-lg font-black transition-all flex items-center justify-center cursor-pointer border ${
                                         sosSelectedLetter === letter
-                                          ? 'bg-indigo-600 border-indigo-400 text-white shadow-md scale-105'
+                                          ? 'btn-accent border-white/20 shadow-md scale-105'
                                           : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800'
                                       }`}
                                     >
@@ -1984,7 +1984,7 @@ export default function MainGame() {
                                 <button
                                   type="button"
                                   onClick={() => handleReversiPass()}
-                                  className="px-4 h-10 rounded-xl text-sm font-black transition-all flex items-center justify-center cursor-pointer border bg-indigo-600 border-indigo-400 text-white shadow-md hover:bg-indigo-500"
+                                  className="px-4 h-10 rounded-xl text-sm font-black transition-all flex items-center justify-center cursor-pointer border btn-accent shadow-md"
                                 >
                                   {t.game_pass}
                                 </button>
@@ -1998,7 +1998,7 @@ export default function MainGame() {
                                   onClick={() => setQuoridorActionMode('move')}
                                   className={`w-10 h-10 rounded-xl text-sm font-black transition-all flex items-center justify-center cursor-pointer border ${
                                     quoridorActionMode === 'move'
-                                      ? 'bg-indigo-600 border-indigo-400 text-white shadow-md scale-105'
+                                      ? 'btn-accent border-white/20 shadow-md scale-105'
                                       : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800'
                                   }`}
                                   title={t.game_movePawnTitle}
@@ -2017,7 +2017,7 @@ export default function MainGame() {
                                   disabled={(gameState.quoridorWallsLeft?.[gameState.turn] ?? 10) <= 0}
                                   className={`w-10 h-10 rounded-xl text-[10px] font-black transition-all flex flex-col items-center justify-center cursor-pointer border ${
                                     quoridorActionMode === 'wall_h'
-                                      ? 'bg-indigo-600 border-indigo-400 text-white shadow-md scale-105'
+                                      ? 'btn-accent border-white/20 shadow-md scale-105'
                                       : (gameState.quoridorWallsLeft?.[gameState.turn] ?? 10) <= 0
                                       ? 'bg-slate-950/20 border-slate-900 text-slate-600 cursor-not-allowed opacity-50'
                                       : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800'
@@ -2039,7 +2039,7 @@ export default function MainGame() {
                                   disabled={(gameState.quoridorWallsLeft?.[gameState.turn] ?? 10) <= 0}
                                   className={`w-10 h-10 rounded-xl text-[10px] font-black transition-all flex flex-col items-center justify-center cursor-pointer border ${
                                     quoridorActionMode === 'wall_v'
-                                      ? 'bg-indigo-600 border-indigo-400 text-white shadow-md scale-105'
+                                      ? 'btn-accent border-white/20 shadow-md scale-105'
                                       : (gameState.quoridorWallsLeft?.[gameState.turn] ?? 10) <= 0
                                       ? 'bg-slate-950/20 border-slate-900 text-slate-600 cursor-not-allowed opacity-50'
                                       : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800'
@@ -2095,7 +2095,7 @@ export default function MainGame() {
                                   }}
                                   className={`w-7 h-7 rounded-lg font-bold text-xs transition-all flex items-center justify-center cursor-pointer ${
                                     isSelected
-                                      ? "bg-gradient-to-r from-red-500 to-amber-500 text-white shadow-lg ring-2 ring-amber-400 scale-105"
+                                      ? "btn-accent shadow-lg ring-2 ring-white/40 scale-105"
                                       : "bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white"
                                   }`}
                                 >
@@ -2130,7 +2130,7 @@ export default function MainGame() {
                               onClick={() => handleToggleBusy(targetControlColor)}
                               className={`flex-1 py-2 px-2.5 rounded-xl border font-bold text-[11px] sm:text-xs transition-all cursor-pointer select-none active:scale-95 flex items-center justify-center gap-1.5 outline-none shadow-sm ${
                                 targetPlayer.isBusy
-                                  ? "bg-amber-500/20 border-amber-500/40 text-amber-300 shadow-amber-500/5"
+                                  ? "btn-accent border-white/20"
                                   : "bg-slate-950/40 border-slate-800 hover:border-slate-700 text-slate-400 hover:text-slate-200"
                               }`}
                               title={t.game_busyModeTitle}
@@ -2148,7 +2148,7 @@ export default function MainGame() {
                               onClick={() => handleTogglePause(targetControlColor)}
                               className={`flex-1 py-2 px-2.5 rounded-xl border font-bold text-[11px] sm:text-xs transition-all cursor-pointer select-none active:scale-95 flex items-center justify-center gap-1.5 outline-none shadow-sm ${
                                 targetPlayer.isPaused
-                                  ? "bg-rose-500/20 border-rose-500/40 text-rose-300 shadow-rose-500/5"
+                                  ? "btn-accent border-white/20"
                                   : "bg-slate-950/40 border-slate-800 hover:border-slate-700 text-slate-400 hover:text-slate-200"
                               }`}
                               title={t.game_pauseTitle}
@@ -2231,7 +2231,7 @@ export default function MainGame() {
                           className={`text-[10px] md:text-xs font-extrabold px-3 py-1.5 rounded-lg transition-all flex items-center gap-1 cursor-pointer select-none shrink-0 border ${
                             isInvited
                               ? "bg-emerald-600/30 border-emerald-500/50 text-emerald-400 cursor-not-allowed opacity-80"
-                              : "bg-indigo-600 hover:bg-indigo-700 border-indigo-500 text-white shadow shadow-indigo-950/50 active:scale-95"
+                              : "btn-accent border-white/20 shadow active:scale-95"
                           }`}
                         >
                           {isInvited ? (
@@ -2263,7 +2263,7 @@ export default function MainGame() {
                     </span>
                     <button
                       onClick={() => handleAddBot()}
-                      className="px-3.5 py-1.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-extrabold text-[11px] uppercase tracking-wider rounded-xl shadow-lg shadow-purple-600/30 cursor-pointer active:scale-95 transition-all flex items-center gap-1.5"
+                      className="px-3.5 py-1.5 btn-accent font-extrabold text-[11px] uppercase tracking-wider rounded-xl shadow-lg cursor-pointer active:scale-95 transition-all flex items-center gap-1.5"
                     >
                       <Bot className="w-3.5 h-3.5" />
                       <span>{t.game_addBot}</span>
@@ -2302,13 +2302,13 @@ export default function MainGame() {
                 <div className="flex flex-col gap-1.5">
                   <button
                     onClick={() => setDotsLineMode('h')}
-                    className={`font-black tracking-tight px-2 py-1.5 text-[9px] sm:text-[11px] rounded-md border flex items-center justify-center gap-1 cursor-pointer select-none active:scale-90 transition-all outline-none shadow-xs leading-none w-full ${dotsLineMode === 'h' ? 'bg-indigo-500/20 border-indigo-500/30 text-indigo-300' : 'bg-slate-900/80 hover:bg-slate-800 border-slate-700 text-slate-300'}`}
+                    className={`font-black tracking-tight px-2 py-1.5 text-[9px] sm:text-[11px] rounded-md border flex items-center justify-center gap-1 cursor-pointer select-none active:scale-90 transition-all outline-none shadow-xs leading-none w-full ${dotsLineMode === 'h' ? 'btn-accent border-white/20' : 'bg-slate-900/80 hover:bg-slate-800 border-slate-700 text-slate-300'}`}
                   >
                     <MoveHorizontal className="w-3.5 h-3.5" />
                   </button>
                   <button
                     onClick={() => setDotsLineMode('v')}
-                    className={`font-black tracking-tight px-2 py-1.5 text-[9px] sm:text-[11px] rounded-md border flex items-center justify-center gap-1 cursor-pointer select-none active:scale-90 transition-all outline-none shadow-xs leading-none w-full ${dotsLineMode === 'v' ? 'bg-indigo-500/20 border-indigo-500/30 text-indigo-300' : 'bg-slate-900/80 hover:bg-slate-800 border-slate-700 text-slate-300'}`}
+                    className={`font-black tracking-tight px-2 py-1.5 text-[9px] sm:text-[11px] rounded-md border flex items-center justify-center gap-1 cursor-pointer select-none active:scale-90 transition-all outline-none shadow-xs leading-none w-full ${dotsLineMode === 'v' ? 'btn-accent border-white/20' : 'bg-slate-900/80 hover:bg-slate-800 border-slate-700 text-slate-300'}`}
                   >
                     <MoveVertical className="w-3.5 h-3.5" />
                   </button>
@@ -2346,7 +2346,7 @@ export default function MainGame() {
                           onClick={() => setSosSelectedLetter(letter)}
                           className={`w-9 h-9 rounded-lg text-base font-black transition-all flex items-center justify-center cursor-pointer border ${
                             sosSelectedLetter === letter
-                              ? 'bg-indigo-600 border-indigo-400 text-white shadow-md scale-105'
+                              ? 'btn-accent border-white/20 shadow-md scale-105'
                               : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800'
                           }`}
                         >
@@ -2364,7 +2364,7 @@ export default function MainGame() {
                       onClick={() => setQuoridorActionMode('move')}
                       className={`w-8 h-8 rounded-lg text-xs font-black transition-all flex items-center justify-center cursor-pointer border ${
                         quoridorActionMode === 'move'
-                          ? 'bg-indigo-600 border-indigo-400 text-white shadow-md scale-105'
+                          ? 'btn-accent border-white/20 shadow-md scale-105'
                           : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800'
                       }`}
                       title={t.game_movePawnTitle}
@@ -2383,7 +2383,7 @@ export default function MainGame() {
                       disabled={(gameState.quoridorWallsLeft?.[gameState.turn] ?? 10) <= 0}
                       className={`w-8 h-8 rounded-lg text-[9px] font-black transition-all flex flex-col items-center justify-center cursor-pointer border ${
                         quoridorActionMode === 'wall_h'
-                          ? 'bg-indigo-600 border-indigo-400 text-white shadow-md scale-105'
+                          ? 'btn-accent border-white/20 shadow-md scale-105'
                           : (gameState.quoridorWallsLeft?.[gameState.turn] ?? 10) <= 0
                           ? 'bg-slate-950/20 border-slate-900 text-slate-600 cursor-not-allowed opacity-50'
                           : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800'
@@ -2405,7 +2405,7 @@ export default function MainGame() {
                       disabled={(gameState.quoridorWallsLeft?.[gameState.turn] ?? 10) <= 0}
                       className={`w-8 h-8 rounded-lg text-[9px] font-black transition-all flex flex-col items-center justify-center cursor-pointer border ${
                         quoridorActionMode === 'wall_v'
-                          ? 'bg-indigo-600 border-indigo-400 text-white shadow-md scale-105'
+                          ? 'btn-accent border-white/20 shadow-md scale-105'
                           : (gameState.quoridorWallsLeft?.[gameState.turn] ?? 10) <= 0
                           ? 'bg-slate-950/20 border-slate-900 text-slate-600 cursor-not-allowed opacity-50'
                           : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800'
@@ -2457,7 +2457,7 @@ export default function MainGame() {
                         }}
                         className={`w-7 h-7 rounded-lg font-bold text-xs transition-all flex items-center justify-center cursor-pointer ${
                           isSelected
-                            ? "bg-gradient-to-r from-red-500 to-amber-500 text-white shadow-lg ring-2 ring-amber-400 scale-105"
+                            ? "btn-accent shadow-lg ring-2 ring-white/40 scale-105"
                             : "bg-slate-800 text-slate-300 hover:bg-slate-700"
                         }`}
                       >
@@ -2480,7 +2480,7 @@ export default function MainGame() {
                     onClick={() => handleToggleBusy(targetControlColor)}
                     className={`flex-1 max-w-[120px] py-1.5 px-2 rounded-xl border font-bold text-[10px] transition-all cursor-pointer select-none active:scale-95 flex items-center justify-center gap-1.5 outline-none shadow-sm ${
                       targetPlayer.isBusy
-                        ? "bg-amber-500/20 border-amber-500/40 text-amber-300 shadow-amber-500/5"
+                        ? "btn-accent border-white/20"
                         : "bg-slate-950/40 border-slate-800 text-slate-400"
                     }`}
                   >
@@ -2497,7 +2497,7 @@ export default function MainGame() {
                     onClick={() => handleTogglePause(targetControlColor)}
                     className={`flex-1 max-w-[120px] py-1.5 px-2 rounded-xl border font-bold text-[10px] transition-all cursor-pointer select-none active:scale-95 flex items-center justify-center gap-1.5 outline-none shadow-sm ${
                       targetPlayer.isPaused
-                        ? "bg-rose-500/20 border-rose-500/40 text-rose-300 shadow-rose-500/5"
+                        ? "btn-accent border-white/20"
                         : "bg-slate-950/40 border-slate-800 text-slate-400"
                     }`}
                   >
@@ -2522,7 +2522,7 @@ export default function MainGame() {
          <div className="fixed top-20 left-1/2 -translate-x-1/2 z-40 animate-bounce">
            <button
              onClick={() => setShowResultsScreen(true)}
-             className="px-5 py-2.5 bg-gradient-to-r from-amber-500 to-yellow-500 text-white font-extrabold rounded-full shadow-lg border border-yellow-400/40 hover:brightness-110 active:scale-95 transition-all flex items-center gap-2 cursor-pointer text-xs uppercase tracking-wider font-sans"
+             className="px-5 py-2.5 btn-accent font-extrabold rounded-full shadow-lg border border-white/20 hover:brightness-110 active:scale-95 transition-all flex items-center gap-2 cursor-pointer text-xs uppercase tracking-wider font-sans"
            >
              <Trophy className="w-4 h-4" /> {t.game_showResults}
            </button>
@@ -2813,14 +2813,14 @@ export default function MainGame() {
                 {isHost || gameState.isOffline ? (
                   <button
                     onClick={handleRestart}
-                    className="w-full py-3.5 bg-gradient-to-r from-amber-500 via-rose-500 to-indigo-600 hover:from-amber-400 hover:to-indigo-500 text-white font-black text-sm uppercase tracking-wider rounded-2xl shadow-xl shadow-indigo-950/50 cursor-pointer active:scale-95 transition-all flex items-center justify-center gap-2"
+                    className="w-full py-3.5 btn-accent font-black text-sm uppercase tracking-wider rounded-2xl shadow-xl cursor-pointer active:scale-95 transition-all flex items-center justify-center gap-2"
                   >
                     <RotateCcw className="w-4 h-4" /> {t.game_playAgain}
                   </button>
                 ) : gameState.status === "waiting" ? (
                   <button
                     onClick={() => setShowResultsScreen(false)}
-                    className="w-full py-3.5 bg-indigo-600 hover:bg-indigo-500 text-white font-black text-sm uppercase tracking-wider rounded-2xl shadow-xl cursor-pointer active:scale-95 transition-all flex items-center justify-center gap-2"
+                    className="w-full py-3.5 btn-accent font-black text-sm uppercase tracking-wider rounded-2xl shadow-xl cursor-pointer active:scale-95 transition-all flex items-center justify-center gap-2"
                   >
                     {t.game_joinRematch}
                   </button>
@@ -2838,7 +2838,7 @@ export default function MainGame() {
                   </button>
                   <button
                     onClick={handleLeaveClick}
-                    className="flex-1 py-2.5 bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs rounded-xl border border-rose-500/50 cursor-pointer active:scale-95 transition-all flex items-center justify-center gap-1.5"
+                    className="flex-1 py-2.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 font-bold text-xs rounded-xl border border-rose-500/30 cursor-pointer active:scale-95 transition-all flex items-center justify-center gap-1.5"
                   >
                     <Home className="w-3.5 h-3.5" /> {t.game_mainLobby}
                   </button>
@@ -2875,7 +2875,7 @@ export default function MainGame() {
                     confirmDialog.onConfirm();
                     setConfirmDialog({ ...confirmDialog, isOpen: false });
                   }}
-                  className="flex-grow py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-2xl cursor-pointer active:scale-95 transition-all outline-none"
+                  className="flex-grow py-3 btn-accent font-bold rounded-2xl cursor-pointer active:scale-95 transition-all outline-none"
                 >
                   {t.game_yesConfirm}
                 </button>
@@ -3009,7 +3009,7 @@ export default function MainGame() {
                       handleAcceptInvite(toast.fullNotif);
                       setActiveToasts(prev => prev.filter(t => t.id !== toast.id));
                     }}
-                    className="w-full py-2 bg-gradient-to-r from-pink-600 to-fuchsia-600 hover:from-pink-500 hover:to-fuchsia-500 text-white text-xs font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer shadow-lg shadow-pink-950/40 active:scale-98 flex items-center justify-center gap-1.5"
+                    className="w-full py-2 btn-accent text-xs font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer shadow-lg active:scale-98 flex items-center justify-center gap-1.5"
                   >
                     <span>{t.game_claimCoins}</span>
                   </button>
@@ -3029,7 +3029,7 @@ export default function MainGame() {
                         handleAcceptInvite(toast.fullNotif);
                         setActiveToasts(prev => prev.filter(t => t.id !== toast.id));
                       }}
-                      className="px-5 py-2 bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-500 hover:from-emerald-500 hover:to-teal-400 active:scale-95 text-white text-xs font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer shadow-lg shadow-emerald-950/50 flex items-center gap-1.5"
+                      className="px-5 py-2 btn-accent active:scale-95 text-xs font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer shadow-lg flex items-center gap-1.5"
                     >
                       <Play className="w-3.5 h-3.5 fill-current" />
                       <span>{t.game_acceptPlay}</span>

@@ -222,10 +222,10 @@ export function SkinsStore({
           hoverColor: 'hover:border-indigo-500/30 hover:shadow-[0_0_15px_rgba(99,102,241,0.15)]',
           equippedBg: 'bg-indigo-600 text-white',
           equippedText: 'text-indigo-200',
-          buttonBg: 'bg-indigo-500/10 hover:bg-indigo-500/25',
+          buttonBg: 'btn-accent',
           buttonHover: 'hover:bg-indigo-600',
-          buttonBorder: 'border-indigo-500/30',
-          buttonText: 'text-indigo-300'
+          buttonBorder: 'border-white/20',
+          buttonText: ''
         }));
       case 'coin':
         return dynamicCoinSkins.map(item => ({
@@ -238,10 +238,10 @@ export function SkinsStore({
           hoverColor: 'hover:border-rose-500/30 hover:shadow-[0_0_15px_rgba(244,63,94,0.15)]',
           equippedBg: 'bg-rose-650 text-white',
           equippedText: 'text-rose-200',
-          buttonBg: 'bg-rose-500/10 hover:bg-rose-500/25',
+          buttonBg: 'btn-accent',
           buttonHover: 'hover:bg-rose-550',
-          buttonBorder: 'border-rose-500/30',
-          buttonText: 'text-rose-300'
+          buttonBorder: 'border-white/20',
+          buttonText: ''
         }));
       case 'board':
         return dynamicBoardSkins.map(item => ({
@@ -254,10 +254,10 @@ export function SkinsStore({
           hoverColor: 'hover:border-emerald-500/30 hover:shadow-[0_0_15px_rgba(16,185,129,0.15)]',
           equippedBg: 'bg-emerald-650 text-white',
           equippedText: 'text-emerald-200',
-          buttonBg: 'bg-emerald-500/10 hover:bg-emerald-500/25',
+          buttonBg: 'btn-accent',
           buttonHover: 'hover:bg-emerald-550',
-          buttonBorder: 'border-emerald-500/30',
-          buttonText: 'text-emerald-300'
+          buttonBorder: 'border-white/20',
+          buttonText: ''
         }));
       case 'boarder':
         return dynamicBorderSkins.map(item => ({
@@ -270,10 +270,10 @@ export function SkinsStore({
           hoverColor: 'hover:border-amber-500/30 hover:shadow-[0_0_15px_rgba(245,158,11,0.15)]',
           equippedBg: 'bg-amber-650 text-white',
           equippedText: 'text-amber-200',
-          buttonBg: 'bg-amber-500/10 hover:bg-amber-500/25',
+          buttonBg: 'btn-accent',
           buttonHover: 'hover:bg-amber-550',
-          buttonBorder: 'border-amber-500/30',
-          buttonText: 'text-amber-300'
+          buttonBorder: 'border-white/20',
+          buttonText: ''
         }));
       case 'theme':
         return dynamicThemeTemplates.map(item => ({
@@ -286,10 +286,10 @@ export function SkinsStore({
           hoverColor: 'hover:border-fuchsia-500/30 hover:shadow-[0_0_15px_rgba(217,70,239,0.15)]',
           equippedBg: 'bg-fuchsia-650 text-white',
           equippedText: 'text-fuchsia-200',
-          buttonBg: 'bg-fuchsia-500/10 hover:bg-fuchsia-500/25',
+          buttonBg: 'btn-accent',
           buttonHover: 'hover:bg-fuchsia-550',
-          buttonBorder: 'border-fuchsia-500/30',
-          buttonText: 'text-fuchsia-300'
+          buttonBorder: 'border-white/20',
+          buttonText: ''
         }));
       case 'shogi':
         return dynamicShogiPresets.map(item => ({
@@ -302,10 +302,10 @@ export function SkinsStore({
           hoverColor: 'hover:border-orange-500/30 hover:shadow-[0_0_15px_rgba(249,115,22,0.15)]',
           equippedBg: 'bg-orange-600 text-white',
           equippedText: 'text-orange-200',
-          buttonBg: 'bg-orange-500/10 hover:bg-orange-500/25',
+          buttonBg: 'btn-accent',
           buttonHover: 'hover:bg-orange-600',
-          buttonBorder: 'border-orange-500/30',
-          buttonText: 'text-orange-300'
+          buttonBorder: 'border-white/20',
+          buttonText: ''
         }));
     }
   };
@@ -383,7 +383,7 @@ export function SkinsStore({
             className={`w-full text-left px-4 py-3.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all duration-200 border cursor-pointer ${
               activeCategory === 'dice'
                 ? 'bg-indigo-950/40 border-indigo-500 text-indigo-300 shadow-[0_0_12px_rgba(99,102,241,0.2)]'
-                : 'bg-slate-900/60 border-slate-850 text-slate-400 hover:text-slate-200 hover:border-slate-700'
+                : 'bg-slate-900/60 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
             }`}
           >
             <span className="flex items-center gap-1.5"><Dices className="w-4 h-4" /> {t.shop_catDice}</span>
@@ -393,8 +393,8 @@ export function SkinsStore({
             onClick={() => setActiveCategory('coin')}
             className={`w-full text-left px-4 py-3.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all duration-200 border cursor-pointer flex items-center justify-between ${
               activeCategory === 'coin'
-                ? 'bg-rose-950/40 border-rose-500 text-rose-300 shadow-[0_0_12px_rgba(244,63,94,0.2)]'
-                : 'bg-slate-900/60 border-slate-850 text-slate-400 hover:text-slate-200 hover:border-slate-700'
+                ? 'btn-accent border-white/20 shadow-md'
+                : 'bg-slate-900/60 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
             }`}
           >
             <span className="flex items-center gap-1.5"><Coins className="w-4 h-4" /> {t.shop_catToken}</span>
@@ -404,8 +404,8 @@ export function SkinsStore({
             onClick={() => setActiveCategory('board')}
             className={`w-full text-left px-4 py-3.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all duration-200 border cursor-pointer ${
               activeCategory === 'board'
-                ? 'bg-emerald-950/40 border-emerald-500 text-emerald-300 shadow-[0_0_12px_rgba(16,185,129,0.2)]'
-                : 'bg-slate-900/60 border-slate-850 text-slate-400 hover:text-slate-200 hover:border-slate-700'
+                ? 'btn-accent border-white/20 shadow-md'
+                : 'bg-slate-900/60 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
             }`}
           >
             <span className="flex items-center gap-1.5"><Palette className="w-4 h-4" /> {t.shop_catBoard}</span>
@@ -415,8 +415,8 @@ export function SkinsStore({
             onClick={() => setActiveCategory('boarder')}
             className={`w-full text-left px-4 py-3.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all duration-200 border cursor-pointer ${
               activeCategory === 'boarder'
-                ? 'bg-amber-950/40 border-amber-500 text-amber-300 shadow-[0_0_12px_rgba(245,158,11,0.2)]'
-                : 'bg-slate-900/60 border-slate-850 text-slate-400 hover:text-slate-200 hover:border-slate-700'
+                ? 'btn-accent border-white/20 shadow-md'
+                : 'bg-slate-900/60 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
             }`}
           >
             <span className="flex items-center gap-1.5"><TreePine className="w-4 h-4" /> {t.shop_catBoarder}</span>
@@ -426,8 +426,8 @@ export function SkinsStore({
             onClick={() => setActiveCategory('theme')}
             className={`w-full text-left px-4 py-3.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all duration-200 border cursor-pointer ${
               activeCategory === 'theme'
-                ? 'bg-fuchsia-950/40 border-fuchsia-500 text-fuchsia-300 shadow-[0_0_12px_rgba(217,70,239,0.2)]'
-                : 'bg-slate-900/60 border-slate-850 text-slate-400 hover:text-slate-200 hover:border-slate-700'
+                ? 'btn-accent border-white/20 shadow-md'
+                : 'bg-slate-900/60 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
             }`}
           >
             <span className="flex items-center gap-1.5"><Sparkles className="w-4 h-4" /> {t.shop_catApp}</span>
@@ -437,8 +437,8 @@ export function SkinsStore({
             onClick={() => setActiveCategory('shogi')}
             className={`w-full text-left px-4 py-3.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all duration-200 border cursor-pointer ${
               activeCategory === 'shogi'
-                ? 'bg-orange-950/40 border-orange-500 text-orange-300 shadow-[0_0_12px_rgba(249,115,22,0.2)]'
-                : 'bg-slate-900/60 border-slate-850 text-slate-400 hover:text-slate-200 hover:border-slate-700'
+                ? 'btn-accent border-white/20 shadow-md'
+                : 'bg-slate-900/60 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
             }`}
           >
             <span className="flex items-center gap-1.5"><Crown className="w-4 h-4" /> {t.shop_catShogi}</span>
@@ -509,14 +509,14 @@ export function SkinsStore({
                   ) : item.isOwned ? (
                     <button
                       onClick={() => handleEquipItem(item.key, item.type)}
-                      className={`px-4 py-2 ${item.buttonBg} ${item.buttonBorder} ${item.buttonText} hover:bg-slate-950 hover:border-slate-750 hover:text-white border rounded-xl text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer select-none`}
+                      className={`px-4 py-2 ${item.buttonBg} ${item.buttonBorder} ${item.buttonText} border rounded-xl text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer select-none`}
                     >
                       {t.shop_equip}
                     </button>
                   ) : (
                     <button
                       onClick={() => handlePurchaseItem(item.key, item.price, item.type)}
-                      className="px-4 py-2 bg-gradient-to-r from-amber-500 to-yellow-600 hover:from-amber-400 hover:to-yellow-500 text-black font-black rounded-xl text-[9px] uppercase tracking-widest shadow-lg cursor-pointer transition select-none flex items-center gap-1 border border-amber-400/30 active:scale-[0.98]"
+                      className="px-4 py-2 btn-accent font-black rounded-xl text-[9px] uppercase tracking-widest shadow-lg cursor-pointer transition select-none flex items-center gap-1 border border-white/20 active:scale-[0.98]"
                     >
                       <span>{t.shop_unlock}</span>
                       <NjMoneyIcon className="w-3.5 h-3.5 shrink-0" />
@@ -549,7 +549,7 @@ export function SkinsStore({
             onClick={() => setActiveCategory('coin')}
             className={`py-2 px-1.5 min-w-[62px] shrink-0 sm:px-0 sm:min-w-0 sm:shrink rounded-xl text-[8px] sm:text-[10px] font-black uppercase tracking-wider text-center transition-all border cursor-pointer ${
               activeCategory === 'coin'
-                ? 'bg-rose-950/45 border-rose-500/40 text-rose-300 shadow-sm'
+                ? 'btn-accent border-white/20 shadow-sm'
                 : 'bg-transparent border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
@@ -560,7 +560,7 @@ export function SkinsStore({
             onClick={() => setActiveCategory('board')}
             className={`py-2 px-1.5 min-w-[62px] shrink-0 sm:px-0 sm:min-w-0 sm:shrink rounded-xl text-[8px] sm:text-[10px] font-black uppercase tracking-wider text-center transition-all border cursor-pointer ${
               activeCategory === 'board'
-                ? 'bg-emerald-950/45 border-emerald-500/40 text-emerald-300 shadow-sm'
+                ? 'btn-accent border-white/20 shadow-sm'
                 : 'bg-transparent border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
@@ -571,7 +571,7 @@ export function SkinsStore({
             onClick={() => setActiveCategory('boarder')}
             className={`py-2 px-1.5 min-w-[62px] shrink-0 sm:px-0 sm:min-w-0 sm:shrink rounded-xl text-[8px] sm:text-[10px] font-black uppercase tracking-wider text-center transition-all border cursor-pointer ${
               activeCategory === 'boarder'
-                ? 'bg-amber-950/45 border-amber-500/40 text-amber-300 shadow-sm'
+                ? 'btn-accent border-white/20 shadow-sm'
                 : 'bg-transparent border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
@@ -582,7 +582,7 @@ export function SkinsStore({
             onClick={() => setActiveCategory('theme')}
             className={`py-2 px-1.5 min-w-[62px] shrink-0 sm:px-0 sm:min-w-0 sm:shrink rounded-xl text-[8px] sm:text-[10px] font-black uppercase tracking-wider text-center transition-all border cursor-pointer ${
               activeCategory === 'theme'
-                ? 'bg-fuchsia-950/45 border-fuchsia-500/40 text-fuchsia-300 shadow-sm'
+                ? 'btn-accent border-white/20 shadow-sm'
                 : 'bg-transparent border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
@@ -593,7 +593,7 @@ export function SkinsStore({
             onClick={() => setActiveCategory('shogi')}
             className={`py-2 px-1.5 min-w-[62px] shrink-0 sm:px-0 sm:min-w-0 sm:shrink rounded-xl text-[8px] sm:text-[10px] font-black uppercase tracking-wider text-center transition-all border cursor-pointer ${
               activeCategory === 'shogi'
-                ? 'bg-orange-950/45 border-orange-500/40 text-orange-300 shadow-sm'
+                ? 'btn-accent border-white/20 shadow-sm'
                 : 'bg-transparent border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
@@ -655,14 +655,14 @@ export function SkinsStore({
                   ) : item.isOwned ? (
                     <button
                       onClick={() => handleEquipItem(item.key, item.type)}
-                      className={`px-3 py-1.5 ${item.buttonBg} ${item.buttonBorder} ${item.buttonText} hover:bg-slate-950 border rounded-lg text-[7px] font-black uppercase tracking-wider transition cursor-pointer select-none`}
+                      className={`px-3 py-1.5 ${item.buttonBg} ${item.buttonBorder} ${item.buttonText} border rounded-lg text-[7px] font-black uppercase tracking-wider transition cursor-pointer select-none`}
                     >
                       {t.shop_equip}
                     </button>
                   ) : (
                     <button
                       onClick={() => handlePurchaseItem(item.key, item.price, item.type)}
-                      className="px-3 py-1.5 bg-gradient-to-r from-amber-500 to-yellow-600 hover:from-amber-400 hover:to-yellow-500 text-black font-black rounded-lg text-[7px] uppercase tracking-wider shadow cursor-pointer transition select-none flex items-center gap-1 border border-amber-400/30"
+                      className="px-3 py-1.5 btn-accent font-black rounded-lg text-[7px] uppercase tracking-wider shadow cursor-pointer transition select-none flex items-center gap-1 border border-white/20"
                     >
                       <span>{t.shop_unlock}</span>
                       <NjMoneyIcon className="w-3 h-3 shrink-0" />

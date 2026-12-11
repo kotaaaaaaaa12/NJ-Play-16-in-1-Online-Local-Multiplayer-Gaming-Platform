@@ -421,11 +421,11 @@ export function AdminConsole() {
               onClick={() => setActiveTab(tab.id as any)}
               className={`flex items-center gap-2.5 px-5 py-3 rounded-2xl text-xs font-black uppercase tracking-wider transition-all duration-300 cursor-pointer whitespace-nowrap ${
                 isActive
-                  ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-[0_0_20px_rgba(99,102,241,0.4)] border border-indigo-400/40'
+                  ? 'btn-accent shadow-md border border-white/20'
                   : 'bg-slate-900/80 hover:bg-slate-800 border border-slate-800 text-slate-400 hover:text-white'
               }`}
             >
-              <Icon className={`w-4 h-4 ${isActive ? 'text-amber-300' : 'text-slate-400'}`} />
+              <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-slate-400'}`} />
               <span>{tab.label}</span>
             </button>
           );
@@ -449,7 +449,7 @@ export function AdminConsole() {
               <button
                 onClick={handleAdminForceLogoutAll}
                 disabled={adminUsersLoading}
-                className="w-full py-3 px-4 bg-amber-500/10 hover:bg-amber-500 hover:text-black border border-amber-500/30 text-amber-400 font-extrabold text-xs uppercase tracking-wider rounded-xl transition-all flex items-center justify-between cursor-pointer active:scale-95"
+                className="w-full py-3 px-4 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-400 font-extrabold text-xs uppercase tracking-wider rounded-xl transition-all flex items-center justify-between cursor-pointer active:scale-95"
               >
                 <span className="flex items-center gap-2"><LogOut className="w-4 h-4" /> {t.admin_terminateSessions}</span>
                 <span className="text-[10px] font-mono font-bold">{t.admin_all}</span>
@@ -461,7 +461,7 @@ export function AdminConsole() {
                 className={`w-full py-3 px-4 rounded-xl font-extrabold text-xs uppercase tracking-wider transition-all flex items-center justify-between cursor-pointer active:scale-95 ${
                   roomsConfirmDelete
                     ? 'bg-rose-600 text-white animate-pulse shadow-lg'
-                    : 'bg-rose-500/10 hover:bg-rose-600 hover:text-white border border-rose-500/30 text-rose-400'
+                    : 'bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400'
                 }`}
               >
                 <span className="flex items-center gap-2"><Trash2 className="w-4 h-4" /> {roomsConfirmDelete ? t.admin_confirmPurgeTables : t.admin_purgeTables}</span>
@@ -609,7 +609,7 @@ export function AdminConsole() {
                           <div className="flex gap-2 justify-end">
                             <button
                               onClick={() => handleAdminForceLogout(user.uid, user.username || t.admin_defaultPlayer)}
-                              className="p-2 bg-amber-500/10 hover:bg-amber-500 hover:text-black border border-amber-500/30 text-amber-400 rounded-xl transition cursor-pointer"
+                              className="p-2 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-400 rounded-xl transition cursor-pointer"
                               title={t.admin_titleForceLogout}
                             >
                               <LogOut className="w-4 h-4" />
@@ -631,7 +631,7 @@ export function AdminConsole() {
                             </button>
                             <button
                               onClick={() => setUserToDelete(user)}
-                              className="p-2 bg-rose-500/10 hover:bg-rose-600 hover:text-white border border-rose-500/30 text-rose-400 rounded-xl transition cursor-pointer"
+                              className="p-2 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400 rounded-xl transition cursor-pointer"
                               title={t.admin_titleDeletePlayer}
                             >
                               <Trash2 className="w-4 h-4" />
@@ -660,7 +660,7 @@ export function AdminConsole() {
             <button
               onClick={handleAdminDeleteAllRooms}
               disabled={deletingRooms || roomsList.length === 0}
-              className="px-4 py-2 bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/40 rounded-xl text-xs font-black uppercase tracking-wider transition cursor-pointer disabled:opacity-50 flex items-center gap-2"
+              className="px-4 py-2 bg-rose-600/20 hover:bg-rose-500/20 text-rose-300 border border-rose-500/40 rounded-xl text-xs font-black uppercase tracking-wider transition cursor-pointer disabled:opacity-50 flex items-center gap-2"
             >
               <Trash2 className="w-4 h-4" />
               <span>{roomsConfirmDelete ? t.admin_confirmPurgeRooms : t.admin_purgeRooms}</span>
@@ -716,7 +716,7 @@ export function AdminConsole() {
                       <td className="p-4 text-right">
                         <button
                           onClick={() => handleAdminDeleteSingleRoom(room.id || room.roomId)}
-                          className="p-2 bg-rose-500/10 hover:bg-rose-600 hover:text-white border border-rose-500/30 text-rose-400 rounded-xl transition cursor-pointer"
+                          className="p-2 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400 rounded-xl transition cursor-pointer"
                           title={t.admin_titleForceTerminateRoom}
                         >
                           <Trash2 className="w-4 h-4" />
@@ -808,7 +808,7 @@ export function AdminConsole() {
             <button
               onClick={saveGlobalSettings}
               disabled={settingsLoading}
-              className="px-6 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 hover:brightness-110 text-white font-black text-xs uppercase tracking-wider rounded-xl shadow-lg transition-all cursor-pointer active:scale-95"
+              className="px-6 py-3 btn-accent text-white font-black text-xs uppercase tracking-wider rounded-xl shadow-lg transition-all cursor-pointer active:scale-95"
             >
               {settingsLoading ? t.admin_saving : t.admin_saveSettings}
             </button>
@@ -877,7 +877,7 @@ export function AdminConsole() {
                   <button type="button" onClick={() => setEditingUserRecord(null)} className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-bold uppercase transition">
                     {t.cancel}
                   </button>
-                  <button type="submit" disabled={adminUpdateLoading} className="px-5 py-2 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl text-xs font-black uppercase tracking-wider shadow-lg">
+                  <button type="submit" disabled={adminUpdateLoading} className="px-5 py-2 btn-accent text-white rounded-xl text-xs font-black uppercase tracking-wider shadow-lg">
                     {adminUpdateLoading ? t.admin_saving : t.admin_applyChanges}
                   </button>
                 </div>
@@ -901,7 +901,7 @@ export function AdminConsole() {
                 <button onClick={() => setUserToDelete(null)} className="flex-1 py-2.5 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-xl text-xs uppercase">
                   {t.cancel}
                 </button>
-                <button onClick={confirmDeleteUser} className="flex-1 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-black rounded-xl text-xs uppercase shadow-lg">
+                <button onClick={confirmDeleteUser} className="flex-1 py-2.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 font-black rounded-xl text-xs uppercase shadow-lg">
                   {t.admin_delete}
                 </button>
               </div>

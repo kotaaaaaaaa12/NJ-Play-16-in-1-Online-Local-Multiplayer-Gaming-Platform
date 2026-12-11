@@ -713,3 +713,161 @@ html[data-theme="wooden-ebony"] .lobby-scope [class*="bg-slate-900"] {
   backdrop-filter: blur(18px) saturate(1.4) !important;
   -webkit-backdrop-filter: blur(18px) saturate(1.4) !important;
 }
+
+/* =========================================================
+   v1.3.7: THEME-ACCENT BUTTONS (.btn-accent) + GLASS TRANSLUCENCY
+   Kotaro: "ちゃんとテーマにそってボタンの色が変わるようにして欲しい。
+   ちゃんと liquid glass とかは透けるようにね"
+   ---------------------------------------------------------
+   The accent color of a theme IS its indigo-600 (see spec §1a):
+   default/glass = teal, light/liquid-glass = indigo,
+   cyber = cyan, royal/wooden = gold.
+   `.btn-accent` uses --btn-accent defined on <html> (NOT .lobby-scope)
+   so it works in the lobby AND in the game screen, which is
+   deliberately outside .lobby-scope. JSX replaces fixed-color
+   gradients/solids on primary buttons with this one class.
+   ========================================================= */
+
+/* ---------- Accent variables (html level) ---------- */
+html {
+  /* Fallback = the app's default theme (Frosted Teal). data-theme is
+     always set by index.html / Lobbies / useMainGameLogic, but if it
+     is ever missing the buttons still get a sane accent. */
+  --btn-accent: #14b8a6;
+  --btn-accent-hover: #0d9488;
+  --btn-accent-text: #ffffff;
+}
+html[data-theme="default"],
+html[data-theme="glass"],
+html[data-theme="glass-ui"] {
+  --btn-accent: #14b8a6;
+  --btn-accent-hover: #0d9488;
+}
+html[data-theme="light"],
+html[data-theme="light-clean"],
+html[data-theme="liquid-glass"] {
+  --btn-accent: #4f46e5;
+  --btn-accent-hover: #4338ca;
+}
+html[data-theme="cyber"],
+html[data-theme="cyber-neon"] {
+  --btn-accent: #0891b2;
+  --btn-accent-hover: #0e7490;
+}
+html[data-theme="royal"],
+html[data-theme="royal-gold"],
+html[data-theme="wooden-oak"],
+html[data-theme="wooden-walnut"],
+html[data-theme="wooden-mahogany"],
+html[data-theme="wooden-pine"],
+html[data-theme="wooden-ebony"] {
+  --btn-accent: #d97706;
+  --btn-accent-hover: #b45309;
+}
+
+/* ---------- .btn-accent utility (primary buttons) ----------
+   Layout classes (px/py/rounded/font/shadow/cursor) stay in JSX;
+   only the color part is replaced by this class. !important so it
+   beats the Tailwind color utilities it replaces. */
+.btn-accent {
+  background-color: var(--btn-accent) !important;
+  color: var(--btn-accent-text) !important;
+}
+.btn-accent:hover {
+  background-color: var(--btn-accent-hover) !important;
+}
+
+/* ---------- Glass translucency for .btn-accent ----------
+   Liquid Glass: 62% accent + blur(20px). Glass / Glass UI: 78% +
+   blur(18px). Other themes stay solid. The theme rules are more
+   specific than .btn-accent and also use !important, so they win. */
+html[data-theme="liquid-glass"] .btn-accent {
+  background-color: color-mix(in srgb, var(--btn-accent) 62%, transparent) !important;
+  backdrop-filter: blur(20px) saturate(1.5) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(1.5) !important;
+}
+html[data-theme="liquid-glass"] .btn-accent:hover {
+  background-color: color-mix(in srgb, var(--btn-accent-hover) 62%, transparent) !important;
+}
+html[data-theme="glass"] .btn-accent,
+html[data-theme="glass-ui"] .btn-accent {
+  background-color: color-mix(in srgb, var(--btn-accent) 78%, transparent) !important;
+  backdrop-filter: blur(18px) saturate(1.4) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(1.4) !important;
+}
+html[data-theme="glass"] .btn-accent:hover,
+html[data-theme="glass-ui"] .btn-accent:hover {
+  background-color: color-mix(in srgb, var(--btn-accent-hover) 78%, transparent) !important;
+}
+
+/* ---------- Existing solid indigo buttons in the lobby ----------
+   Buttons that keep bg-indigo-600/500/700 are theme-variable in the
+   lobby but stay opaque under glass themes. Make them translucent +
+   blurred there. [class~="..."] is token-exact so tints
+   (bg-indigo-600/20) are NOT matched and not double-darkened.
+   (Game-screen indigo buttons are converted to .btn-accent in JSX,
+   so this rule is .lobby-scope only.) */
+html[data-theme="liquid-glass"] .lobby-scope [class~="bg-indigo-600"] {
+  background-color: color-mix(in srgb, var(--color-indigo-600) 62%, transparent) !important;
+  backdrop-filter: blur(20px) saturate(1.5) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(1.5) !important;
+}
+html[data-theme="liquid-glass"] .lobby-scope [class~="bg-indigo-500"] {
+  background-color: color-mix(in srgb, var(--color-indigo-500) 62%, transparent) !important;
+  backdrop-filter: blur(20px) saturate(1.5) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(1.5) !important;
+}
+html[data-theme="liquid-glass"] .lobby-scope [class~="bg-indigo-700"] {
+  background-color: color-mix(in srgb, var(--color-indigo-700) 62%, transparent) !important;
+  backdrop-filter: blur(20px) saturate(1.5) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(1.5) !important;
+}
+html[data-theme="glass"] .lobby-scope [class~="bg-indigo-600"],
+html[data-theme="glass-ui"] .lobby-scope [class~="bg-indigo-600"] {
+  background-color: color-mix(in srgb, var(--color-indigo-600) 78%, transparent) !important;
+  backdrop-filter: blur(18px) saturate(1.4) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(1.4) !important;
+}
+html[data-theme="glass"] .lobby-scope [class~="bg-indigo-500"],
+html[data-theme="glass-ui"] .lobby-scope [class~="bg-indigo-500"] {
+  background-color: color-mix(in srgb, var(--color-indigo-500) 78%, transparent) !important;
+  backdrop-filter: blur(18px) saturate(1.4) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(1.4) !important;
+}
+html[data-theme="glass"] .lobby-scope [class~="bg-indigo-700"],
+html[data-theme="glass-ui"] .lobby-scope [class~="bg-indigo-700"] {
+  background-color: color-mix(in srgb, var(--color-indigo-700) 78%, transparent) !important;
+  backdrop-filter: blur(18px) saturate(1.4) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(1.4) !important;
+}
+
+/* ---------- Remaining indigo gradients in the lobby ----------
+   After the JSX conversion almost no from-indigo-* gradient should
+   remain on buttons; what is left is mostly decorative (logo tiles).
+   Under glass themes those become translucent accent gradients
+   instead of opaque, so nothing indigo stays solid on glass. */
+html[data-theme="liquid-glass"] .lobby-scope [class*="from-indigo-600"],
+html[data-theme="liquid-glass"] .lobby-scope [class*="from-indigo-500"] {
+  background-image: linear-gradient(135deg, color-mix(in srgb, var(--color-indigo-600) 62%, transparent), color-mix(in srgb, var(--color-indigo-500) 62%, transparent)) !important;
+  backdrop-filter: blur(20px) saturate(1.5) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(1.5) !important;
+}
+html[data-theme="glass"] .lobby-scope [class*="from-indigo-600"],
+html[data-theme="glass"] .lobby-scope [class*="from-indigo-500"],
+html[data-theme="glass-ui"] .lobby-scope [class*="from-indigo-600"],
+html[data-theme="glass-ui"] .lobby-scope [class*="from-indigo-500"] {
+  background-image: linear-gradient(135deg, color-mix(in srgb, var(--color-indigo-600) 78%, transparent), color-mix(in srgb, var(--color-indigo-500) 78%, transparent)) !important;
+  backdrop-filter: blur(18px) saturate(1.4) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(1.4) !important;
+}
+
+/* ---------- Tint (meaning-color) buttons: glass blur ----------
+   Meaning-color buttons are converted to translucent tints in JSX
+   (bg-rose-500/10 etc.), so the wallpaper already shows through.
+   This adds the glass blur under liquid-glass. Scoped to interactive
+   elements only (button / a / cursor-pointer) so decorative panels
+   and badges are untouched. */
+html[data-theme="liquid-glass"] :is(button, a, [class*="cursor-pointer"]):is([class*="bg-rose-"], [class*="bg-emerald-"], [class*="bg-amber-"], [class*="bg-red-"], [class*="bg-green-"], [class*="bg-yellow-"], [class*="bg-orange-"], [class*="bg-pink-"], [class*="bg-fuchsia-"], [class*="bg-cyan-"], [class*="bg-teal-"], [class*="bg-purple-"]) {
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+}
