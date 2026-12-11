@@ -3,6 +3,7 @@ import { MessageSquare, Send, X } from 'lucide-react';
 import { sendChatMessage, subscribeToChat } from '../../../services/network';
 import { getRoomChatMessages } from '../../../services/d1Client';
 import type { ChatMessage, Color } from '../../../types';
+import { useLanguage } from '../../../lib/i18n';
 
 const COLOR_TEXT: Record<string, string> = {
   red: 'text-rose-400',
@@ -29,6 +30,7 @@ interface RoomChatPanelProps {
  * that arrived while the panel was closed.
  */
 export function RoomChatPanel({ roomId, myName, myColor, players, open, onClose, onUnreadChange }: RoomChatPanelProps) {
+  const { t } = useLanguage();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
@@ -120,12 +122,12 @@ export function RoomChatPanel({ roomId, myName, myColor, players, open, onClose,
     >
       <div className="flex items-center gap-2 px-4 py-3 border-b border-slate-800">
         <MessageSquare className="w-4 h-4 text-indigo-300" />
-        <h3 className="text-sm font-black uppercase tracking-wider text-white flex-1">Room Chat</h3>
+        <h3 className="text-sm font-black uppercase tracking-wider text-white flex-1">{t.chat_roomTitle}</h3>
         <span className="text-[10px] text-slate-500 font-mono">{roomId}</span>
         <button
           onClick={onClose}
           className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
-          title="Close chat"
+          title={t.chat_closeChat}
         >
           <X className="w-4 h-4" />
         </button>
@@ -134,7 +136,7 @@ export function RoomChatPanel({ roomId, myName, myColor, players, open, onClose,
       <div ref={listRef} className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
         {messages.length === 0 && (
           <p className="text-xs text-slate-500 text-center py-8">
-            No messages yet. Say hello to the room!
+            {t.chat_empty}
           </p>
         )}
         {messages.map((m) => {
@@ -142,7 +144,7 @@ export function RoomChatPanel({ roomId, myName, myColor, players, open, onClose,
           return (
             <div key={m.id} className={`flex flex-col ${mine ? 'items-end' : 'items-start'}`}>
               <span className={`text-[10px] font-bold mb-0.5 ${mine ? 'text-indigo-300' : colorOf(m.senderName)}`}>
-                {mine ? 'You' : m.senderName}
+                {mine ? t.chat_you : m.senderName}
                 <span className="text-slate-600 font-normal ml-1.5">
                   {new Date(m.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                 </span>
@@ -167,7 +169,7 @@ export function RoomChatPanel({ roomId, myName, myColor, players, open, onClose,
           onKeyDown={(e) => {
             if (e.key === 'Enter') void handleSend();
           }}
-          placeholder="Message the room..."
+          placeholder={t.chat_placeholder}
           maxLength={500}
           className="flex-1 px-3.5 py-2.5 bg-slate-900 border border-slate-800 rounded-xl text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
         />
@@ -175,7 +177,7 @@ export function RoomChatPanel({ roomId, myName, myColor, players, open, onClose,
           onClick={() => void handleSend()}
           disabled={!draft.trim() || sending}
           className="p-2.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white rounded-xl transition cursor-pointer active:scale-95"
-          title="Send"
+          title={t.chat_send}
         >
           <Send className="w-4 h-4" />
         </button>

@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { FlagIcon } from '../FlagIcon';
-import { getLanguage, setLanguage, translations } from '../../../lib/i18n';
+import { setLanguage, useLanguage } from '../../../lib/i18n';
 import { playDiceRollSound, playNotificationSound, playMenuClickSound } from '../../../services/audio';
 import { safeStorage } from '../../../services/storage';
 
@@ -63,8 +63,7 @@ export function Settings({
   const [activeTab, setActiveTab] = useState<'audio' | 'gameplay' | 'language' | 'account'>('audio');
   const [copiedUid, setCopiedUid] = useState(false);
   const [clearedCache, setClearedCache] = useState(false);
-  const currentLang = getLanguage();
-  const t = translations[currentLang] || translations.en;
+  const { lang: currentLang, t } = useLanguage();
 
   // Language code -> flag country code (en uses GB, ar uses SA).
   // v1.2.18: only languages with actual translation data are listed —
@@ -121,10 +120,10 @@ export function Settings({
             </div>
             <div>
               <span className="text-[10px] font-black uppercase tracking-widest text-indigo-400 font-mono flex items-center gap-1">
-                <Radio className="w-2.5 h-2.5 text-indigo-400 animate-pulse" /> PREFERENCES
+                <Radio className="w-2.5 h-2.5 text-indigo-400 animate-pulse" /> {t.settings_preferences}
               </span>
               <h2 className="text-xl sm:text-2xl font-black text-white uppercase tracking-wider font-display">
-                {t.settings || 'Arcade Settings'}
+                {t.settings}
               </h2>
             </div>
           </div>
@@ -133,7 +132,7 @@ export function Settings({
             <button
               onClick={onClose}
               className="p-2 rounded-2xl bg-slate-950/60 border border-slate-700 hover:border-slate-500 text-slate-300 hover:text-white transition-all cursor-pointer active:scale-90"
-              title="Close Settings"
+              title={t.settings_closeTitle}
             >
               <X className="w-5 h-5" />
             </button>
@@ -143,10 +142,10 @@ export function Settings({
         {/* CATEGORY TABS */}
         <div className="flex items-center gap-2 p-3 sm:p-4 bg-slate-950/60 border-b border-slate-800/80 overflow-x-auto scrollbar-thin shrink-0">
           {[
-            { id: 'audio', label: 'Sound FX & Music', icon: Volume2 },
-            { id: 'gameplay', label: 'Gameplay', icon: Gamepad2 },
-            { id: 'language', label: 'Language', icon: Globe },
-            { id: 'account', label: 'Account & Device', icon: Shield },
+            { id: 'audio', label: t.settings_tabSound, icon: Volume2 },
+            { id: 'gameplay', label: t.settings_tabGameplay, icon: Gamepad2 },
+            { id: 'language', label: t.languageLabel, icon: Globe },
+            { id: 'account', label: t.settings_tabAccount, icon: Shield },
           ].map((tab) => {
             const isActive = activeTab === tab.id;
             const Icon = tab.icon;
@@ -180,10 +179,10 @@ export function Settings({
               <div className="bg-slate-950/80 border border-slate-800 p-5 rounded-3xl space-y-4 shadow-xl">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-black uppercase tracking-wider text-indigo-300 flex items-center gap-2">
-                    <Volume2 className="w-4 h-4" /> Master Volume
+                    <Volume2 className="w-4 h-4" /> {t.volume}
                   </span>
                   <span className="text-xs font-mono font-black text-amber-400">
-                    {muted ? 'MUTED' : `${Math.round(volumeLevel * 100)}%`}
+                    {muted ? t.settings_muted : `${Math.round(volumeLevel * 100)}%`}
                   </span>
                 </div>
 
@@ -199,7 +198,7 @@ export function Settings({
                         ? 'bg-rose-950/60 text-rose-400 border-rose-900/60' 
                         : 'bg-indigo-950/60 text-indigo-400 border-indigo-900/60'
                     }`}
-                    title={muted ? 'Unmute' : 'Mute'}
+                    title={muted ? t.settings_unmuteTitle : t.settings_muteTitle}
                   >
                     {muted ? <VolumeX className="w-5 h-5 text-rose-400" /> : <Volume2 className="w-5 h-5 text-indigo-400" />}
                   </button>
@@ -230,7 +229,7 @@ export function Settings({
                     className="px-4 py-2 bg-indigo-600/20 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/30 rounded-xl text-xs font-bold uppercase transition flex items-center gap-1.5 cursor-pointer"
                   >
                     <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                    <span>Test Sound FX</span>
+                    <span>{t.settings_testSound}</span>
                   </button>
                 </div>
               </div>
@@ -249,8 +248,8 @@ export function Settings({
                   <div className="flex items-center gap-3">
                     <Music className="w-5 h-5" />
                     <div className="text-left">
-                      <span className="text-xs font-black uppercase tracking-wider block">{t.music || 'Music'}</span>
-                      <span className="text-[10px] text-slate-400">Background tunes</span>
+                      <span className="text-xs font-black uppercase tracking-wider block">{t.music}</span>
+                      <span className="text-[10px] text-slate-400">{t.settings_musicDesc}</span>
                     </div>
                   </div>
                   <div className={`w-3.5 h-3.5 rounded-full ${soundSettings.music ? 'bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.8)]' : 'bg-slate-700'}`} />
@@ -268,8 +267,8 @@ export function Settings({
                   <div className="flex items-center gap-3">
                     <Gamepad2 className="w-5 h-5" />
                     <div className="text-left">
-                      <span className="text-xs font-black uppercase tracking-wider block">{t.gameSfx || 'Game SFX'}</span>
-                      <span className="text-[10px] text-slate-400">Rolls, moves & captures</span>
+                      <span className="text-xs font-black uppercase tracking-wider block">{t.gameSfx}</span>
+                      <span className="text-[10px] text-slate-400">{t.settings_gameDesc}</span>
                     </div>
                   </div>
                   <div className={`w-3.5 h-3.5 rounded-full ${soundSettings.game ? 'bg-indigo-400 shadow-[0_0_10px_rgba(99,102,241,0.8)]' : 'bg-slate-700'}`} />
@@ -287,8 +286,8 @@ export function Settings({
                   <div className="flex items-center gap-3">
                     <MessageSquare className="w-5 h-5" />
                     <div className="text-left">
-                      <span className="text-xs font-black uppercase tracking-wider block">{t.reactions || 'Reactions'}</span>
-                      <span className="text-[10px] text-slate-400">Voice & sticker emotes</span>
+                      <span className="text-xs font-black uppercase tracking-wider block">{t.reactions}</span>
+                      <span className="text-[10px] text-slate-400">{t.settings_reactionsDesc}</span>
                     </div>
                   </div>
                   <div className={`w-3.5 h-3.5 rounded-full ${soundSettings.sticker ? 'bg-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.8)]' : 'bg-slate-700'}`} />
@@ -306,8 +305,8 @@ export function Settings({
                   <div className="flex items-center gap-3">
                     <Hand className="w-5 h-5" />
                     <div className="text-left">
-                      <span className="text-xs font-black uppercase tracking-wider block">{t.touchUi || 'Touch UI'}</span>
-                      <span className="text-[10px] text-slate-400">Buttons & tab clicks</span>
+                      <span className="text-xs font-black uppercase tracking-wider block">{t.touchUi}</span>
+                      <span className="text-[10px] text-slate-400">{t.settings_uiDesc}</span>
                     </div>
                   </div>
                   <div className={`w-3.5 h-3.5 rounded-full ${soundSettings.ui ? 'bg-cyan-400 shadow-[0_0_10px_rgba(34,211,238,0.8)]' : 'bg-slate-700'}`} />
@@ -321,14 +320,14 @@ export function Settings({
             <div className="space-y-4 max-w-xl">
               <div className="bg-slate-950/80 border border-slate-800 p-5 rounded-3xl space-y-3">
                 <h4 className="text-xs font-black uppercase tracking-wider text-indigo-300">
-                  Performance & Animation Speed
+                  {t.settings_perfTitle}
                 </h4>
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  NJ Play is optimized with hardware accelerated CSS transforms and 60FPS animations.
+                  {t.settings_perfDesc}
                 </p>
                 <div className="pt-2">
                   <span className="text-[10px] font-black uppercase text-emerald-400 bg-emerald-950/60 border border-emerald-800/80 px-3 py-1 rounded-full inline-flex items-center gap-1.5">
-                    <Check className="w-3 h-3" /> High-Precision 60FPS Enabled
+                    <Check className="w-3 h-3" /> {t.settings_fpsBadge}
                   </span>
                 </div>
               </div>
@@ -339,7 +338,7 @@ export function Settings({
           {activeTab === 'language' && (
             <div className="space-y-4 max-w-xl">
               <h4 className="text-xs font-black uppercase tracking-wider text-indigo-300">
-                Choose Interface Language
+                {t.settings_chooseLang}
               </h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {LANGUAGES.map((lang) => {
@@ -375,7 +374,7 @@ export function Settings({
               {/* UID Capsule */}
               {userId && (
                 <div className="bg-slate-950/80 border border-slate-800 p-5 rounded-3xl space-y-2">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Account Identity UID</span>
+                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">{t.settings_uidLabel}</span>
                   <div className="flex items-center justify-between bg-slate-900 p-3 rounded-2xl border border-slate-800">
                     <span className="text-xs font-mono font-bold text-slate-300 truncate max-w-xs">{userId}</span>
                     <button
@@ -385,7 +384,7 @@ export function Settings({
                         setTimeout(() => setCopiedUid(false), 1500);
                       }}
                       className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition cursor-pointer"
-                      title="Copy UID"
+                      title={t.common_copyUid}
                     >
                       {copiedUid ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
                     </button>
@@ -396,14 +395,14 @@ export function Settings({
               {/* Local Storage Flush */}
               <div className="bg-slate-950/80 border border-slate-800 p-5 rounded-3xl flex items-center justify-between">
                 <div>
-                  <span className="text-xs font-black uppercase tracking-wider text-slate-200 block">Session Cache</span>
-                  <span className="text-[10px] text-slate-400">Clear temporary tab cache</span>
+                  <span className="text-xs font-black uppercase tracking-wider text-slate-200 block">{t.settings_cacheTitle}</span>
+                  <span className="text-[10px] text-slate-400">{t.settings_cacheDesc}</span>
                 </div>
                 <button
                   onClick={handleClearLocalCache}
                   className="px-4 py-2 bg-slate-900 hover:bg-slate-800 border border-slate-750 text-slate-300 text-xs font-bold rounded-xl uppercase transition cursor-pointer"
                 >
-                  {clearedCache ? 'Cleared!' : 'Flush Cache'}
+                  {clearedCache ? t.settings_cleared : t.settings_flushCache}
                 </button>
               </div>
 
@@ -419,7 +418,7 @@ export function Settings({
                     className="w-full py-3.5 px-4 bg-rose-500/10 hover:bg-rose-600 hover:text-white border border-rose-500/30 text-rose-400 font-black text-xs uppercase tracking-wider rounded-2xl transition flex items-center justify-center gap-2 cursor-pointer shadow-lg active:scale-95"
                   >
                     <LogOut className="w-4 h-4" />
-                    <span>{t.logOut || 'Logout Account'}</span>
+                    <span>{t.logOut}</span>
                   </button>
                 </div>
               )}

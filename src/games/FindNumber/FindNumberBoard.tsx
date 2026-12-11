@@ -3,6 +3,7 @@ import { GameState, Color } from '../../types';
 import { motion, AnimatePresence } from 'motion/react';
 import { makeFindMove } from "../../services/network";
 import { playDotsMoveSound } from "../../services/audio";
+import { useLanguage } from '../../lib/i18n';
 
 interface FindBoardProps {
   gameState: GameState;
@@ -22,6 +23,7 @@ export const FindBoard: React.FC<FindBoardProps> = ({
   showAdminHelper = false
 }) => {
   const isPlaying = gameState.status === 'playing';
+  const { t } = useLanguage();
   const currentNumber = gameState.findCurrentNumber;
   const board = gameState.findBoard || [];
   const claimed = gameState.findClaimed || {};
@@ -77,7 +79,7 @@ export const FindBoard: React.FC<FindBoardProps> = ({
             className="absolute inset-0 flex items-center justify-center z-[100] pointer-events-none"
           >
             <div className="bg-slate-950/95 border-4 border-emerald-500/90 rounded-[32px] px-8 py-6 flex flex-col items-center justify-center shadow-[0_0_60px_rgba(16,185,129,0.6)] backdrop-blur-md">
-              <span className="text-[10px] font-black text-emerald-400 uppercase tracking-[0.2em] mb-2">NEW TARGET NUMBER</span>
+              <span className="text-[10px] font-black text-emerald-400 uppercase tracking-[0.2em] mb-2">{t.game_findNewTargetNumber}</span>
               <span className="text-6xl sm:text-7xl font-black text-white drop-shadow-[0_0_20px_rgba(52,211,153,0.9)] animate-bounce select-none">
                 {popupNumber}
               </span>

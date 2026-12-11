@@ -13,6 +13,7 @@ import {
 } from "../../../games/Ludo/LudoLogic";
 import { Star, Medal } from 'lucide-react';
 import { safeStorage } from "../../../services/storage";
+import { useLanguage } from "../../../lib/i18n";
 import { playChessMoveSound, playCheckersMoveSound } from "../../../services/audio";
 const XoxGame = React.lazy(() => import('../../../games/XOX/XOXBoard').then(m => ({ default: m.XoxGame })));
 const Connect4Game = React.lazy(() => import('../../../games/Connect4/Connect4Board').then(m => ({ default: m.Connect4Game })));
@@ -559,6 +560,8 @@ export function Board({
   globalSettings,
   isAdmin: propIsAdmin
 }: BoardProps) {
+  // `tr` (not `t`): this file already uses `t` for board theme objects.
+  const { t: tr } = useLanguage();
   // D1 v1: no admin-by-email; admin comes from the session (always false in v1).
   const isAdmin = propIsAdmin ?? false;
 
@@ -1173,18 +1176,18 @@ export function Board({
     if (winnerIdx === -1) return null;
 
     let medalColor = 'text-yellow-400';
-    let badgeText = '1st Winner';
+    let badgeText = tr.game_winner1st;
     let badgeBg = 'from-amber-400 to-yellow-500 text-slate-950';
     let ringColor = 'border-yellow-300 shadow-yellow-500/30';
 
     if (winnerIdx === 1) {
       medalColor = 'text-slate-300';
-      badgeText = '2nd Winner';
+      badgeText = tr.game_winner2nd;
       badgeBg = 'from-slate-350 to-slate-200 text-slate-950';
       ringColor = 'border-slate-300 shadow-slate-400/30';
     } else if (winnerIdx === 2) {
       medalColor = 'text-amber-600';
-      badgeText = '3rd Winner';
+      badgeText = tr.game_winner3rd;
       badgeBg = 'from-amber-600 to-amber-700 text-white';
       ringColor = 'border-amber-600 shadow-amber-900/30';
     }
@@ -1257,8 +1260,8 @@ export function Board({
           }}
         >
           <span className="text-[10px] font-extrabold text-slate-400/90 select-none self-start leading-none">{N}</span>
-          {isStart && <span className="text-[8px] font-black text-emerald-400 uppercase tracking-widest leading-none mt-0.5">START</span>}
-          {isEnd && <span className="text-[8px] font-black text-indigo-400 uppercase tracking-widest leading-none mt-0.5 animate-pulse">FINISH</span>}
+          {isStart && <span className="text-[8px] font-black text-emerald-400 uppercase tracking-widest leading-none mt-0.5">{tr.game_snakesStart}</span>}
+          {isEnd && <span className="text-[8px] font-black text-indigo-400 uppercase tracking-widest leading-none mt-0.5 animate-pulse">{tr.game_snakesFinish}</span>}
         </div>
       );
     }
@@ -1587,9 +1590,9 @@ export function Board({
   }
 
   const playingColor = gameState.isOffline ? gameState.turn : myColor;
-  if (gameState.gameType === 'chess') { return wrapWithBorder(<React.Suspense fallback={<div className="flex-1 flex items-center justify-center text-white text-xl animate-pulse">Loading Game...</div>}><ChessBoardComponent gameState={gameState} playingColor={playingColor} onChessMove={onChessMove} canMove={canMove} /></React.Suspense>); }
+  if (gameState.gameType === 'chess') { return wrapWithBorder(<React.Suspense fallback={<div className="flex-1 flex items-center justify-center text-white text-xl animate-pulse">{tr.game_loadingGame}</div>}><ChessBoardComponent gameState={gameState} playingColor={playingColor} onChessMove={onChessMove} canMove={canMove} /></React.Suspense>); }
   // Render Checkers Board
-  if (gameState.gameType === 'checkers') { return wrapWithBorder(<React.Suspense fallback={<div className="flex-1 flex items-center justify-center text-white text-xl animate-pulse">Loading Game...</div>}><CheckersBoardComponent gameState={gameState} playingColor={playingColor} onCheckersMove={onCheckersMove} canMove={canMove} /></React.Suspense>); }
+  if (gameState.gameType === 'checkers') { return wrapWithBorder(<React.Suspense fallback={<div className="flex-1 flex items-center justify-center text-white text-xl animate-pulse">{tr.game_loadingGame}</div>}><CheckersBoardComponent gameState={gameState} playingColor={playingColor} onCheckersMove={onCheckersMove} canMove={canMove} /></React.Suspense>); }
   // Render Reversi Board
   if (gameState.gameType === 'reversi') {
     return wrapWithBorder(
@@ -1683,7 +1686,7 @@ export function Board({
         <div className="absolute -top-[100px] xs:-top-[115px] sm:-top-[135px] md:-top-[150px] left-1/2 -translate-x-1/2 z-40 flex flex-col items-center select-none pointer-events-none">
           <span className="text-[9px] xs:text-[10px] sm:text-xs font-mono font-black text-emerald-400 bg-slate-950/90 border border-emerald-500/30 px-3 py-1 rounded-full uppercase tracking-widest shadow-md mb-2 flex items-center gap-1.5 backdrop-blur-sm animate-pulse">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span>
-            FIND THIS NUMBER
+            {tr.game_findNumber}
           </span>
           
           <motion.div
@@ -1753,7 +1756,7 @@ export function Board({
               className="absolute inset-0 flex items-center justify-center z-[100] pointer-events-none"
             >
               <div className="bg-slate-950/95 border-4 border-indigo-500/90 rounded-[32px] px-8 py-6 flex flex-col items-center justify-center shadow-[0_0_60px_rgba(99,102,241,0.6)] backdrop-blur-md">
-                <span className="text-[10px] font-black text-indigo-400 uppercase tracking-[0.2em] mb-2">NEW TARGET WORD</span>
+                <span className="text-[10px] font-black text-indigo-400 uppercase tracking-[0.2em] mb-2">{tr.game_newTargetWord}</span>
                 <span className="text-4xl sm:text-5xl font-black text-white drop-shadow-[0_0_20px_rgba(139,92,246,0.9)] animate-bounce select-none tracking-wider font-mono">
                   {wordPopupWord}
                 </span>
@@ -1789,7 +1792,7 @@ export function Board({
   // Render SOS Board
   if (gameState.gameType === 'sos') {
     return wrapWithBorder(
-      <React.Suspense fallback={<div className="flex-1 flex items-center justify-center text-white text-xl animate-pulse">Loading SOS Game...</div>}>
+      <React.Suspense fallback={<div className="flex-1 flex items-center justify-center text-white text-xl animate-pulse">{tr.game_loadingSos}</div>}>
         <SOSBoard
           gameState={gameState}
           assignedColor={myColor}

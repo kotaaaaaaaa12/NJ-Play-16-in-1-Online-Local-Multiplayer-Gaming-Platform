@@ -3,6 +3,7 @@ import { GameState, Color } from '../../types';
 import { motion, AnimatePresence } from 'motion/react';
 import { makeBingoMove } from "../../services/network";
 import { playDotsMoveSound } from "../../services/audio";
+import { useLanguage } from '../../lib/i18n';
 
 interface BingoBoardProps {
   gameState: GameState;
@@ -12,6 +13,7 @@ interface BingoBoardProps {
 }
 
 export const BingoBoard: React.FC<BingoBoardProps> = ({ gameState, assignedColor, roomId, onBingoMove }) => {
+  const { t } = useLanguage();
   const isMyTurn = assignedColor && gameState.turn === assignedColor && gameState.status === 'playing';
   const myCard = (assignedColor && gameState.bingoCards) ? gameState.bingoCards[assignedColor] : null;
   const drawnNumbers = gameState.bingoDrawn || [];
@@ -29,8 +31,8 @@ export const BingoBoard: React.FC<BingoBoardProps> = ({ gameState, assignedColor
   if (!myCard) {
     return (
       <div className="flex flex-col items-center justify-center p-8 text-white h-full">
-        <h3 className="text-xl font-bold mb-2">Spectating Bingo</h3>
-        <p className="text-sm text-slate-400">Join the game to get a Bingo card.</p>
+        <h3 className="text-xl font-bold mb-2">{t.board_bingoSpectating}</h3>
+        <p className="text-sm text-slate-400">{t.board_bingoJoinToGetCard}</p>
       </div>
     );
   }

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Color, GameState } from '../../../types';
 import { X, ShieldAlert, UserX, UserCheck, PauseCircle, PlayCircle, Eye, EyeOff, Gamepad } from 'lucide-react';
+import { useLanguage, formatStr } from '../../../lib/i18n';
 
 interface AdminControlsModalProps {
   isOpen: boolean;
@@ -28,6 +29,7 @@ export function AdminControlsModal({
   globalSettings,
   onUpdateGlobalSettings
 }: AdminControlsModalProps) {
+  const { t } = useLanguage();
   if (!isOpen) return null;
 
   const activeColors = (['red', 'green', 'yellow', 'blue'] as Color[]).filter(c => gameState.players[c] !== null);
@@ -62,20 +64,20 @@ export function AdminControlsModal({
 
           <div className="flex items-center gap-3 mb-6 border-b border-slate-800 pb-4">
             <ShieldAlert className="w-6 h-6 text-rose-500" />
-            <h2 className="text-xl font-black text-slate-100 uppercase tracking-wider">Admin Controls</h2>
+            <h2 className="text-xl font-black text-slate-100 uppercase tracking-wider">{t.admin_controlsTitle}</h2>
           </div>
 
           <div className="space-y-6 max-h-[70vh] overflow-y-auto pr-1">
             {/* Global Pause */}
             <div className="bg-slate-800/50 p-4 rounded-2xl border border-slate-700/50">
-              <h3 className="text-sm font-bold text-slate-300 mb-2 uppercase tracking-wider">Global Game State</h3>
+              <h3 className="text-sm font-bold text-slate-300 mb-2 uppercase tracking-wider">{t.admin_globalGameState}</h3>
               {gameState.adminPaused ? (
                 <button
                   onClick={() => onToggleAdminPause(null, false)}
                   className="w-full py-3 bg-green-600 hover:bg-green-500 text-white font-bold rounded-xl shadow flex items-center justify-center gap-2 active:scale-95 transition-all"
                 >
                   <PlayCircle className="w-5 h-5" />
-                  Resume All (Remove Force Pause)
+                  {t.admin_resumeAll}
                 </button>
               ) : (
                 <button
@@ -83,14 +85,14 @@ export function AdminControlsModal({
                   className="w-full py-3 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-xl shadow flex items-center justify-center gap-2 active:scale-95 transition-all"
                 >
                   <PauseCircle className="w-5 h-5" />
-                  Force Pause (All Players)
+                  {t.admin_forcePauseAll}
                 </button>
               )}
             </div>
 
             {/* Individual Pause */}
             <div className="bg-slate-800/50 p-4 rounded-2xl border border-slate-700/50">
-              <h3 className="text-sm font-bold text-slate-300 mb-3 uppercase tracking-wider">Pause Specific Player</h3>
+              <h3 className="text-sm font-bold text-slate-300 mb-3 uppercase tracking-wider">{t.admin_pausePlayer}</h3>
               <div className="space-y-2">
                 {activeColors.map(color => {
                   const p = gameState.players[color];
@@ -109,14 +111,14 @@ export function AdminControlsModal({
                           onClick={() => onToggleAdminPause(color, false)}
                           className="px-3 py-1.5 bg-green-500/20 text-green-400 hover:bg-green-500/30 border border-green-500/30 rounded-lg text-xs font-bold transition-all flex items-center gap-1 active:scale-95"
                         >
-                          <UserCheck className="w-3.5 h-3.5" /> Unpause
+                          <UserCheck className="w-3.5 h-3.5" /> {t.admin_unpause}
                         </button>
                       ) : (
                         <button
                           onClick={() => onToggleAdminPause(color, true)}
                           className="px-3 py-1.5 bg-rose-500/20 text-rose-400 hover:bg-rose-500/30 border border-rose-500/30 rounded-lg text-xs font-bold transition-all flex items-center gap-1 active:scale-95"
                         >
-                          <UserX className="w-3.5 h-3.5" /> Pause
+                          <UserX className="w-3.5 h-3.5" /> {t.admin_pause}
                         </button>
                       )}
                     </div>
@@ -127,7 +129,7 @@ export function AdminControlsModal({
 
             {/* Admin Game Helpers */}
             <div className="bg-slate-800/50 p-4 rounded-2xl border border-slate-700/50 space-y-3">
-              <h3 className="text-sm font-bold text-slate-300 mb-1 uppercase tracking-wider">Admin Game Helpers</h3>
+              <h3 className="text-sm font-bold text-slate-300 mb-1 uppercase tracking-wider">{t.admin_gameHelpers}</h3>
               
               {/* Force Dice Control Toggle (only for ludo or snakes) */}
               {(gameState.gameType === 'ludo' || gameState.gameType === 'snakes') && setShowForceDicePanel ? (
@@ -141,18 +143,18 @@ export function AdminControlsModal({
                   }`}
                 >
                   <span className="flex items-center gap-2">
-                    <Gamepad className="w-4 h-4 text-amber-400" /> Force Dice Control Panel
+                    <Gamepad className="w-4 h-4 text-amber-400" /> {t.admin_forceDicePanel}
                   </span>
                   <span className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border ${
                     showForceDicePanel 
                       ? "bg-amber-400/10 text-amber-400 border-amber-400/20" 
                       : "bg-slate-950/60 text-slate-400 border-slate-800"
                   }`}>
-                    {showForceDicePanel ? "OPENED" : "CLOSED"}
+                    {showForceDicePanel ? t.admin_opened : t.admin_closed}
                   </span>
                 </button>
               ) : (gameState.gameType === 'ludo' || gameState.gameType === 'snakes') ? (
-                <p className="text-[10px] text-slate-500 italic">Dice force controller initialized.</p>
+                <p className="text-[10px] text-slate-500 italic">{t.admin_diceControllerInit}</p>
               ) : null}
 
               {/* Memory Match Admin Watch Peek Toggle (only for memory match) */}
@@ -168,18 +170,18 @@ export function AdminControlsModal({
                 >
                   <span className="flex items-center gap-2">
                     {showMemoryHints ? <Eye className="w-4 h-4 text-indigo-400" /> : <EyeOff className="w-4 h-4 text-slate-400" />}
-                    Memory Match Admin Watch
+                    {t.admin_memoryWatch}
                   </span>
                   <span className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border ${
                     showMemoryHints 
                       ? "bg-indigo-400/10 text-indigo-400 border-indigo-400/20" 
                       : "bg-slate-950/60 text-slate-400 border-slate-800"
                   }`}>
-                    {showMemoryHints ? "ACTIVE" : "INACTIVE"}
+                    {showMemoryHints ? t.admin_active : t.admin_inactive}
                   </span>
                 </button>
               ) : gameState.gameType === 'memory' ? (
-                <p className="text-[10px] text-slate-500 italic">Memory match peek controller initialized.</p>
+                <p className="text-[10px] text-slate-500 italic">{t.admin_memoryPeekInit}</p>
               ) : null}
 
               {/* Find Number Admin Helper Toggle (only for find game) */}
@@ -198,20 +200,20 @@ export function AdminControlsModal({
                 >
                   <span className="flex items-center gap-2">
                     <Eye className={`w-4 h-4 ${globalSettings?.findNumberAdminHelper ? 'text-emerald-400 animate-pulse' : 'text-slate-400'}`} />
-                    Find Number Board Helper
+                    {t.admin_findNumberHelper}
                   </span>
                   <span className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border ${
                     globalSettings?.findNumberAdminHelper 
                       ? "bg-emerald-400/10 text-emerald-400 border-emerald-400/20" 
                       : "bg-slate-950/60 text-slate-400 border-slate-800"
                   }`}>
-                    {globalSettings?.findNumberAdminHelper ? "ON" : "OFF"}
+                    {globalSettings?.findNumberAdminHelper ? t.admin_on : t.admin_off}
                   </span>
                 </button>
               )}
 
               {gameState.gameType !== 'ludo' && gameState.gameType !== 'snakes' && gameState.gameType !== 'memory' && gameState.gameType !== 'find' && (
-                <p className="text-xs text-slate-400 italic">No custom helpers for {gameState.gameType || 'this game'}.</p>
+                <p className="text-xs text-slate-400 italic">{formatStr(t.admin_noHelpersForGame, { game: gameState.gameType || t.admin_thisGame })}</p>
               )}
             </div>
           </div>

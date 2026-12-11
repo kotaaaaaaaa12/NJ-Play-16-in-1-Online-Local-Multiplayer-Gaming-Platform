@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Bell, MapPin, AlertCircle, X, ShieldAlert, Settings, ExternalLink, Copy, Check } from 'lucide-react';
 import { safeStorage } from "../../../services/storage";
+import { useLanguage } from '../../../lib/i18n';
 
 interface PermissionStatusState {
   notifications: PermissionState | 'unsupported';
@@ -9,6 +10,7 @@ interface PermissionStatusState {
 }
 
 export function PermissionChecker() {
+  const { t } = useLanguage();
   const [permissions, setPermissions] = useState<PermissionStatusState>({
     notifications: 'prompt',
     geolocation: 'prompt',
@@ -154,10 +156,10 @@ export function PermissionChecker() {
             </div>
             <div>
               <h3 className="font-bold text-slate-150 tracking-tight text-base">
-                {isInIframe ? 'Iframe Testing Notice' : 'Permissions Interrupted'}
+                {isInIframe ? t.perm_titleIframe : t.perm_titleBlocked}
               </h3>
               <p className="text-xs text-slate-400">
-                {isInIframe ? 'Push Notifications constraint' : 'Enable features for a better gameplay experience'}
+                {isInIframe ? t.perm_subtitleIframe : t.perm_subtitleBlocked}
               </p>
             </div>
           </div>
@@ -167,26 +169,26 @@ export function PermissionChecker() {
               <>
                 {/* Special Iframe Testing Mode Guide */}
                 <p className="text-xs text-slate-300 leading-relaxed">
-                  You are currently previewing NJ Play inside an <span className="text-rose-400 font-bold">iframe wrapper</span>. Browsers <span className="text-rose-400 font-bold">block push notification setup</span> inside iframes for privacy and security.
+                  {t.perm_iframeIntro1} <span className="text-rose-400 font-bold">{t.perm_iframeWrapper}</span>{t.perm_iframeIntro2} <span className="text-rose-400 font-bold">{t.perm_iframeBlock}</span>{t.perm_iframeIntro3}
                 </p>
 
                 <div className="p-4 bg-indigo-950/20 border border-indigo-500/20 rounded-2xl space-y-3">
                   <div className="flex items-center gap-2">
                     <AlertCircle className="w-4 h-4 text-indigo-400 shrink-0" />
-                    <span className="text-[11px] font-bold text-indigo-300 uppercase tracking-wide">To Test Mobile Push notifications:</span>
+                    <span className="text-[11px] font-bold text-indigo-300 uppercase tracking-wide">{t.perm_iframeTestTitle}</span>
                   </div>
                   <ul className="list-disc list-inside text-[10px] text-slate-400 space-y-2 leading-relaxed">
                     <li>
-                      Open this game using the <span className="text-indigo-200 font-semibold">Direct Tab URL</span> on Chrome/Firefox.
+                      {t.perm_iframeStep1Pre} <span className="text-indigo-200 font-semibold">{t.perm_directTabUrl}</span>{t.perm_iframeStep1Post}
                     </li>
                     <li>
-                      Login with different accounts on Chrome (desktop) and Firefox (mobile).
+                      {t.perm_iframeStep2}
                     </li>
                     <li>
-                      In the top header Settings panel, click <span className="text-emerald-400 font-bold">ENABLE</span> on both devices to grant push permission.
+                      {t.perm_iframeStep3Pre} <span className="text-emerald-400 font-bold">{t.perm_enable}</span>{t.perm_iframeStep3Post}
                     </li>
                     <li>
-                      Invite each other from your active room, and you'll receive real-time push messages!
+                      {t.perm_iframeStep4}
                     </li>
                   </ul>
                 </div>
@@ -202,7 +204,7 @@ export function PermissionChecker() {
                     <button
                       onClick={handleCopyLink}
                       className="px-3.5 py-2.5 bg-indigo-950 hover:bg-indigo-900 border border-indigo-850 text-indigo-400 rounded-xl flex items-center justify-center transition-all cursor-pointer"
-                      title="Copy Direct URL"
+                      title={t.perm_copyDirectUrl}
                     >
                       {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                     </button>
@@ -213,7 +215,7 @@ export function PermissionChecker() {
                     rel="noreferrer"
                     className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-black uppercase tracking-widest text-center flex items-center justify-center gap-2 transition-all hover:scale-[1.01] cursor-pointer"
                   >
-                    <span>Open Game in New Tab</span>
+                    <span>{t.perm_openNewTab}</span>
                     <ExternalLink className="w-3.5 h-3.5" />
                   </a>
                 </div>
@@ -222,7 +224,7 @@ export function PermissionChecker() {
               <>
                 {/* Standard Permission Blocked Guide */}
                 <p className="text-xs text-slate-350 leading-relaxed">
-                  We noticed that some browser permissions are blocked. Here is how they help you play and enjoy NJ PLay:
+                  {t.perm_blockedIntro}
                 </p>
 
                 {/* Notification Permission Card */}
@@ -233,11 +235,11 @@ export function PermissionChecker() {
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold text-slate-200">Push Notifications</span>
-                        <span className="text-[9px] font-black uppercase text-rose-400 bg-rose-950/20 px-2 py-0.5 rounded-full border border-rose-900/40">Blocked</span>
+                        <span className="text-[11px] font-bold text-slate-200">{t.pushNotifications}</span>
+                        <span className="text-[9px] font-black uppercase text-rose-400 bg-rose-950/20 px-2 py-0.5 rounded-full border border-rose-900/40">{t.perm_blocked}</span>
                       </div>
                       <p className="text-[10px] text-slate-400 leading-normal mt-1">
-                        Allows you to receive game invites and host notifications even when your tab is closed or you are on another website.
+                        {t.perm_pushDesc}
                       </p>
                     </div>
                   </div>
@@ -251,11 +253,11 @@ export function PermissionChecker() {
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold text-slate-200">Geolocation Location</span>
-                        <span className="text-[9px] font-black uppercase text-rose-400 bg-rose-950/20 px-2 py-0.5 rounded-full border border-rose-900/40">Blocked</span>
+                        <span className="text-[11px] font-bold text-slate-200">{t.perm_geolocationTitle}</span>
+                        <span className="text-[9px] font-black uppercase text-rose-400 bg-rose-950/20 px-2 py-0.5 rounded-full border border-rose-900/40">{t.perm_blocked}</span>
                       </div>
                       <p className="text-[10px] text-slate-400 leading-normal mt-1">
-                        Helps match you with low-latency regional game lobbies and multiplayer servers near you for the smoothest gameplay.
+                        {t.perm_geoDesc}
                       </p>
                     </div>
                   </div>
@@ -265,17 +267,17 @@ export function PermissionChecker() {
                 <div className="p-4 bg-indigo-950/15 border border-indigo-900/30 rounded-2xl">
                   <div className="flex items-start gap-2.5 mb-2.5">
                     <Settings className="w-4 h-4 text-indigo-400 mt-0.5 shrink-0" />
-                    <span className="text-[11px] font-bold text-indigo-200 uppercase tracking-wide">Quick Settings Restore Guide</span>
+                    <span className="text-[11px] font-bold text-indigo-200 uppercase tracking-wide">{t.perm_restoreGuide}</span>
                   </div>
                   <ol className="list-decimal list-inside text-[10px] text-slate-400 space-y-2 leading-relaxed font-medium">
                     <li>
-                      Click the <span className="text-slate-100 font-bold bg-slate-800 px-1 py-0.5 rounded border border-slate-700">Lock Icon</span> or <span className="text-slate-100 font-bold bg-slate-800 px-1 py-0.5 rounded border border-slate-700">Settings Slider</span> on the left side of your browser's URL address bar.
+                      {t.perm_step1Pre} <span className="text-slate-100 font-bold bg-slate-800 px-1 py-0.5 rounded border border-slate-700">{t.perm_lockIcon}</span>{t.perm_step1Mid}<span className="text-slate-100 font-bold bg-slate-800 px-1 py-0.5 rounded border border-slate-700">{t.perm_settingsSlider}</span>{t.perm_step1Post}
                     </li>
                     <li>
-                      Toggle <span className="text-indigo-300 font-semibold">Notifications</span> and <span className="text-indigo-300 font-semibold">Location</span> permissions to <span className="text-emerald-400 font-bold">Allow</span>.
+                      {t.perm_step2Pre} <span className="text-indigo-300 font-semibold">{t.perm_notificationsWord}</span>{t.perm_step2Mid1}<span className="text-indigo-300 font-semibold">{t.perm_locationWord}</span>{t.perm_step2Mid2}<span className="text-emerald-400 font-bold">{t.perm_allow}</span>{t.perm_step2Post}
                     </li>
                     <li>
-                      Refresh the page to apply browser permissions and start enjoying full features!
+                      {t.perm_step3}
                     </li>
                   </ol>
                 </div>
@@ -289,7 +291,7 @@ export function PermissionChecker() {
               onClick={handleDismiss}
               className="w-full py-2.5 bg-indigo-950 hover:bg-indigo-900 text-indigo-300 border border-indigo-800/40 rounded-xl text-xs font-black uppercase tracking-widest transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
             >
-              {isInIframe ? 'Dismiss Guide' : 'Understand & Close'}
+              {isInIframe ? t.perm_dismissGuide : t.perm_understandClose}
             </button>
           </div>
         </motion.div>

@@ -51,20 +51,25 @@ import { COIN_SKINS_LIST } from '../../../store/coinThemes';
 import { BOARD_SKINS_LIST } from '../../../store/boardThemes';
 import { BORDER_SKINS_LIST } from '../../../store/borderThemes';
 import { TEMPLATE_THEMES_LIST } from '../../../store/templateThemes';
+import { useLanguage, formatStr } from '../../../lib/i18n';
 
 // v1.2.6: skin price editor. Keys are `${type}_${skinKey}` — the same format
 // the store reads from globalSettings.storePrices and the purchase endpoint
 // honours. 'boarder' (not 'border') matches the server's STORE_PRICES keys.
-const SKIN_PRICE_GROUPS: { label: string; type: string; items: { key: string; name: string; price: number }[] }[] = [
-  { label: 'Dice Skins', type: 'dice', items: DICE_SKINS_LIST },
-  { label: 'Coin Skins', type: 'coin', items: COIN_SKINS_LIST },
-  { label: 'Board Skins', type: 'board', items: BOARD_SKINS_LIST },
-  { label: 'Border Skins', type: 'boarder', items: BORDER_SKINS_LIST },
-  { label: 'Themes', type: 'theme', items: TEMPLATE_THEMES_LIST as { key: string; name: string; price: number }[] },
-];
+
 
 export function AdminConsole() {
+  const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<'overview' | 'users' | 'rooms' | 'settings'>('overview');
+  // v1.2.6 skin price groups — labels come from t so they follow the
+  // active language; built here (not module-level) for that reason.
+  const skinPriceGroups: { label: string; type: string; items: { key: string; name: string; price: number }[] }[] = [
+    { label: t.admin_skinDice, type: 'dice', items: DICE_SKINS_LIST },
+    { label: t.admin_skinCoin, type: 'coin', items: COIN_SKINS_LIST },
+    { label: t.admin_skinBoard, type: 'board', items: BOARD_SKINS_LIST },
+    { label: t.admin_skinBorder, type: 'boarder', items: BORDER_SKINS_LIST },
+    { label: t.admin_skinThemes, type: 'theme', items: TEMPLATE_THEMES_LIST as { key: string; name: string; price: number }[] },
+  ];
   const [adminUsersList, setAdminUsersList] = useState<AdminUserRecord[]>([]);
   const [adminUsersLoading, setAdminUsersLoading] = useState(false);
   
@@ -119,7 +124,7 @@ export function AdminConsole() {
       });
       setAdminUsersList(records);
     } catch (err) {
-      showMessage("Failed to load player database.", 'error');
+      showMessage(t.admin_errLoadUsers, 'error');
     } finally {
       setAdminUsersLoading(false);
     }
@@ -131,7 +136,7 @@ export function AdminConsole() {
       const records = await adminGetAllRooms();
       setRoomsList(records);
     } catch (err) {
-      showMessage("Failed to load active rooms.", 'error');
+      showMessage(t.admin_errLoadRooms, 'error');
     } finally {
       setRoomsLoading(false);
     }
@@ -143,7 +148,7 @@ export function AdminConsole() {
       const s = await adminGetGlobalSettings();
       setGlobalSettings(s || { pageTheme: 'dark', startingCoins: 500 });
     } catch (err) {
-      showMessage("Failed to load configuration.", 'error');
+      showMessage(t.admin_errLoadSettings, 'error');
     } finally {
       setSettingsLoading(false);
     }
@@ -178,11 +183,11 @@ export function AdminConsole() {
         exp: adminEditExp,
         is_admin: adminEditIsAdmin,
       });
-      showMessage("Player record updated successfully.", 'success');
+      showMessage(t.admin_userUpdated, 'success');
       setEditingUserRecord(null);
       loadAdminUsers();
     } catch (err) {
-      showMessage("Failed to apply profile changes.", 'error');
+      showMessage(t.admin_errUpdateUser, 'error');
     } finally {
       setAdminUpdateLoading(false);
     }
@@ -193,10 +198,10 @@ export function AdminConsole() {
     setAdminUsersLoading(true);
     try {
       await adminDeleteUser(userToDelete.uid);
-      showMessage(`User ${userToDelete.username || 'Anonymous'} permanently removed.`, 'success');
+      showMessage(formatStr(t.admin_userDeleted, { name: userToDelete.username || t.admin_anonymous }), 'success');
       loadAdminUsers();
     } catch (err) {
-      showMessage("Failed to delete user.", 'error');
+      showMessage(t.admin_errDeleteUser, 'error');
     } finally {
       setUserToDelete(null);
       setAdminUsersLoading(false);
@@ -204,39 +209,39 @@ export function AdminConsole() {
   };
 
   const handleAdminForceLogout = async (uid: string, username: string) => {
-    if (!confirm(`Force logout ${username}?`)) return;
+    if (!confirm(formatStr(t.admin_confirmForceLogout, { name: username }))) return;
     setAdminUsersLoading(true);
     try {
       await adminForceLogoutUser(uid);
-      showMessage(`Logout signal dispatched to ${username}.`, 'success');
+      showMessage(formatStr(t.admin_logoutDispatched, { name: username }), 'success');
     } catch (err) {
-      showMessage("Failed to force logout user.", 'error');
+      showMessage(t.admin_errForceLogout, 'error');
     } finally {
       setAdminUsersLoading(false);
     }
   };
 
   const handleAdminForceLogoutAll = async () => {
-    if (!confirm(`FORCE LOGOUT ALL PLAYERS? Active sessions will be terminated.`)) return;
+    if (!confirm(t.admin_confirmForceLogoutAll)) return;
     setAdminUsersLoading(true);
     try {
       await adminForceLogoutAllUsers();
-      showMessage(`Dispatched force logout signal to all registered players.`, 'success');
+      showMessage(t.admin_logoutAllDispatched, 'success');
     } catch (err) {
-      showMessage("Failed to force logout all players.", 'error');
+      showMessage(t.admin_errForceLogoutAll, 'error');
     } finally {
       setAdminUsersLoading(false);
     }
   };
 
   const handleAdminDeleteSingleRoom = async (roomId: string) => {
-    if (!confirm("Delete and close this game room?")) return;
+    if (!confirm(t.admin_confirmDeleteRoom)) return;
     try {
       await adminDeleteRoom(roomId);
-      showMessage("Room closed.", 'success');
+      showMessage(t.admin_roomClosed, 'success');
       loadRoomsList();
     } catch(err) {
-      showMessage("Error removing room.", 'error');
+      showMessage(t.admin_errDeleteRoom, 'error');
     }
   };
 
@@ -251,10 +256,10 @@ export function AdminConsole() {
     try {
       const deletePromises = roomsList.map(room => adminDeleteRoom(room.roomId || room.id));
       await Promise.all(deletePromises);
-      showMessage(`Purged ${deletePromises.length} active match room(s).`, 'success');
+      showMessage(formatStr(t.admin_roomsPurged, { count: deletePromises.length }), 'success');
       loadRoomsList();
     } catch (err) {
-      showMessage("Room deletion execution failed.", 'error');
+      showMessage(t.admin_errDeleteRooms, 'error');
     } finally {
       setDeletingRooms(false);
     }
@@ -265,9 +270,9 @@ export function AdminConsole() {
     try {
       await adminUpdateGlobalSettings(globalSettings);
       window.dispatchEvent(new Event('globalAdminSettingsChanged'));
-      showMessage("Global arcade settings saved successfully.", 'success');
+      showMessage(t.admin_settingsSaved, 'success');
     } catch (err) {
-      showMessage("Failed to update config.", 'error');
+      showMessage(t.admin_errSaveSettings, 'error');
     } finally {
       setSettingsLoading(false);
     }
@@ -302,12 +307,12 @@ export function AdminConsole() {
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-[10px] font-black uppercase tracking-widest text-rose-400 bg-rose-950/60 border border-rose-800/80 px-2.5 py-0.5 rounded-full flex items-center gap-1">
-                  <Radio className="w-2.5 h-2.5 text-rose-400 animate-pulse" /> LIVE CONSOLE
+                  <Radio className="w-2.5 h-2.5 text-rose-400 animate-pulse" /> {t.admin_liveConsole}
                 </span>
-                <span className="text-[10px] font-mono font-bold text-slate-400">v2.0 Local Arcade</span>
+                <span className="text-[10px] font-mono font-bold text-slate-400">{t.admin_versionTag}</span>
               </div>
               <h1 className="text-2xl sm:text-3xl font-black text-white uppercase tracking-wider font-display mt-0.5">
-                Admin Command Center
+                {t.admin_title}
               </h1>
             </div>
           </div>
@@ -317,8 +322,8 @@ export function AdminConsole() {
             <div className="bg-slate-900/90 border border-slate-800 px-4 py-2.5 rounded-2xl flex items-center gap-3 shadow-inner">
               <div className="w-3 h-3 rounded-full bg-emerald-500 animate-ping" />
               <div className="flex flex-col">
-                <span className="text-[9px] font-extrabold uppercase tracking-wider text-slate-400">Server Health</span>
-                <span className="text-xs font-black text-emerald-400 font-mono">100% ONLINE</span>
+                <span className="text-[9px] font-extrabold uppercase tracking-wider text-slate-400">{t.admin_serverHealth}</span>
+                <span className="text-xs font-black text-emerald-400 font-mono">{t.admin_online}</span>
               </div>
             </div>
 
@@ -327,13 +332,13 @@ export function AdminConsole() {
                 loadAdminUsers();
                 loadRoomsList();
                 loadSettings();
-                showMessage("Database re-synchronized.", 'success');
+                showMessage(t.admin_resynced, 'success');
               }}
               className="p-3 bg-indigo-600/20 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/30 rounded-2xl transition-all cursor-pointer active:scale-95 flex items-center gap-2 text-xs font-black uppercase tracking-wider"
-              title="Refresh all metrics"
+              title={t.admin_refreshTitle}
             >
               <RefreshCw className={`w-4 h-4 ${(adminUsersLoading || roomsLoading) ? 'animate-spin' : ''}`} />
-              <span>Refresh</span>
+              <span>{t.admin_refresh}</span>
             </button>
           </div>
         </div>
@@ -345,7 +350,7 @@ export function AdminConsole() {
               <Users className="w-5 h-5" />
             </div>
             <div>
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Registered Players</span>
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">{t.admin_statPlayers}</span>
               <span className="text-xl font-black text-white font-mono">{adminUsersList.length}</span>
             </div>
           </div>
@@ -355,7 +360,7 @@ export function AdminConsole() {
               <Layers className="w-5 h-5" />
             </div>
             <div>
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Active Match Rooms</span>
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">{t.admin_statRooms}</span>
               <span className="text-xl font-black text-emerald-400 font-mono">{roomsList.length}</span>
             </div>
           </div>
@@ -365,7 +370,7 @@ export function AdminConsole() {
               <Coins className="w-5 h-5" />
             </div>
             <div>
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Total Coins in Play</span>
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">{t.admin_statCoins}</span>
               <span className="text-xl font-black text-yellow-400 font-mono">{formatCoins(totalCirculatingCoins)}</span>
             </div>
           </div>
@@ -375,7 +380,7 @@ export function AdminConsole() {
               <Trophy className="w-5 h-5" />
             </div>
             <div>
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Total Battles Won</span>
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">{t.admin_statWins}</span>
               <span className="text-xl font-black text-purple-300 font-mono">{totalWinsLogged}</span>
             </div>
           </div>
@@ -401,10 +406,10 @@ export function AdminConsole() {
       {/* LUXURY TAB SELECTOR */}
       <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-thin">
         {[
-          { id: 'overview', label: 'Dashboard & Insights', icon: Activity },
-          { id: 'users', label: `Player Database (${adminUsersList.length})`, icon: UserCheck },
-          { id: 'rooms', label: `Live Tables (${roomsList.length})`, icon: Layers },
-          { id: 'settings', label: 'Arcade Config', icon: SlidersHorizontal },
+          { id: 'overview', label: t.admin_tabOverview, icon: Activity },
+          { id: 'users', label: formatStr(t.admin_tabUsers, { count: adminUsersList.length }), icon: UserCheck },
+          { id: 'rooms', label: formatStr(t.admin_tabRooms, { count: roomsList.length }), icon: Layers },
+          { id: 'settings', label: t.admin_tabSettings, icon: SlidersHorizontal },
         ].map((tab) => {
           const isActive = activeTab === tab.id;
           const Icon = tab.icon;
@@ -433,10 +438,10 @@ export function AdminConsole() {
           {/* Quick Actions Panel */}
           <div className="bg-slate-900/80 border border-slate-800 rounded-3xl p-6 shadow-xl flex flex-col gap-4">
             <h3 className="text-sm font-black uppercase tracking-wider text-indigo-400 flex items-center gap-2">
-              <Zap className="w-4 h-4" /> Global Actions
+              <Zap className="w-4 h-4" /> {t.admin_globalActions}
             </h3>
             <p className="text-xs text-slate-400 leading-relaxed">
-              Execute high-level maintenance commands affecting all live match tables and players.
+              {t.admin_globalActionsDesc}
             </p>
             <div className="space-y-3 mt-2">
               <button
@@ -444,8 +449,8 @@ export function AdminConsole() {
                 disabled={adminUsersLoading}
                 className="w-full py-3 px-4 bg-amber-500/10 hover:bg-amber-500 hover:text-black border border-amber-500/30 text-amber-400 font-extrabold text-xs uppercase tracking-wider rounded-xl transition-all flex items-center justify-between cursor-pointer active:scale-95"
               >
-                <span className="flex items-center gap-2"><LogOut className="w-4 h-4" /> Terminate All User Sessions</span>
-                <span className="text-[10px] font-mono font-bold">ALL</span>
+                <span className="flex items-center gap-2"><LogOut className="w-4 h-4" /> {t.admin_terminateSessions}</span>
+                <span className="text-[10px] font-mono font-bold">{t.admin_all}</span>
               </button>
 
               <button
@@ -457,7 +462,7 @@ export function AdminConsole() {
                     : 'bg-rose-500/10 hover:bg-rose-600 hover:text-white border border-rose-500/30 text-rose-400'
                 }`}
               >
-                <span className="flex items-center gap-2"><Trash2 className="w-4 h-4" /> {roomsConfirmDelete ? 'CONFIRM PURGE ROOMS?' : 'Purge All Active Tables'}</span>
+                <span className="flex items-center gap-2"><Trash2 className="w-4 h-4" /> {roomsConfirmDelete ? t.admin_confirmPurgeTables : t.admin_purgeTables}</span>
                 <span className="text-[10px] font-mono font-bold">{roomsList.length}</span>
               </button>
             </div>
@@ -466,7 +471,7 @@ export function AdminConsole() {
           {/* Player Leaderboard Preview */}
           <div className="bg-slate-900/80 border border-slate-800 rounded-3xl p-6 shadow-xl flex flex-col gap-4">
             <h3 className="text-sm font-black uppercase tracking-wider text-amber-400 flex items-center gap-2">
-              <Flame className="w-4 h-4" /> Top Coins Champions
+              <Flame className="w-4 h-4" /> {t.admin_topCoins}
             </h3>
             <div className="space-y-2 mt-1">
               {[...adminUsersList]
@@ -476,7 +481,7 @@ export function AdminConsole() {
                   <div key={p.uid} className="flex items-center justify-between bg-slate-950/60 p-2.5 rounded-xl border border-slate-850">
                     <div className="flex items-center gap-2.5">
                       <span className="w-5 text-center font-black text-xs text-indigo-400">#{idx + 1}</span>
-                      <span className="text-xs font-extrabold text-white">{p.username || 'Player'}</span>
+                      <span className="text-xs font-extrabold text-white">{p.username || t.admin_defaultPlayer}</span>
                     </div>
                     <div className="flex items-center gap-1 font-mono text-xs font-bold text-yellow-400">
                       <NjMoneyIcon className="w-3.5 h-3.5 shrink-0" />
@@ -490,15 +495,15 @@ export function AdminConsole() {
           {/* System Quick Diagnostics */}
           <div className="bg-slate-900/80 border border-slate-800 rounded-3xl p-6 shadow-xl flex flex-col gap-4">
             <h3 className="text-sm font-black uppercase tracking-wider text-emerald-400 flex items-center gap-2">
-              <Radio className="w-4 h-4" /> Network & Engine
+              <Radio className="w-4 h-4" /> {t.admin_networkEngine}
             </h3>
             <div className="space-y-3 text-xs">
               <div className="flex justify-between items-center bg-slate-950/60 p-3 rounded-xl border border-slate-850">
-                <span className="text-slate-400 font-bold">Database Engine:</span>
+                <span className="text-slate-400 font-bold">{t.admin_dbEngine}</span>
                 <span className="text-emerald-400 font-mono font-black">Cloudflare D1</span>
               </div>
               <div className="flex justify-between items-center bg-slate-950/60 p-3 rounded-xl border border-slate-850">
-                <span className="text-slate-400 font-bold">Real-time Sync:</span>
+                <span className="text-slate-400 font-bold">{t.admin_realtimeSync}</span>
                 <span className="text-emerald-400 font-mono font-black">1.5s Polling</span>
               </div>
             </div>
@@ -515,7 +520,7 @@ export function AdminConsole() {
                 <Search className="absolute left-3.5 top-3 w-4 h-4 text-slate-400" />
                 <input
                   type="text"
-                  placeholder="Search by name, email or UID..."
+                  placeholder={t.admin_searchPlaceholder}
                   value={adminSearchTerm}
                   onChange={(e) => setAdminSearchTerm(e.target.value)}
                   className="w-full pl-10 pr-9 py-2 bg-slate-900 border border-slate-800 rounded-xl text-xs font-bold text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
@@ -530,7 +535,7 @@ export function AdminConsole() {
 
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold text-slate-400">
-                Showing <strong className="text-white">{filteredAdminUsers.length}</strong> of {adminUsersList.length} players
+                {t.admin_showingPre} <strong className="text-white">{filteredAdminUsers.length}</strong> {formatStr(t.admin_showingPost, { total: adminUsersList.length })}
               </span>
             </div>
           </div>
@@ -538,21 +543,21 @@ export function AdminConsole() {
           <div className="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-950/40">
             {adminUsersLoading ? (
               <div className="text-center py-16 text-xs text-indigo-400 animate-pulse font-bold uppercase tracking-wider">
-                Loading player profiles...
+                {t.admin_loadingPlayers}
               </div>
             ) : filteredAdminUsers.length === 0 ? (
               <div className="text-center py-16 text-slate-500 text-xs font-bold uppercase tracking-wider">
-                No players match your search filter.
+                {t.admin_noPlayersMatch}
               </div>
             ) : (
               <table className="w-full text-left border-collapse min-w-[600px] text-xs">
                 <thead>
                   <tr className="bg-slate-900/90 border-b border-slate-800 text-[10px] font-black uppercase text-slate-400 tracking-widest">
-                    <th className="p-4">Player Handle</th>
-                    <th className="p-4">Role</th>
+                    <th className="p-4">{t.admin_thPlayer}</th>
+                    <th className="p-4">{t.admin_thRole}</th>
                     <th className="p-4">NJ Money</th>
-                    <th className="p-4">Performance (W / L / Level)</th>
-                    <th className="p-4 text-right">Quick Actions</th>
+                    <th className="p-4">{t.admin_thPerformance}</th>
+                    <th className="p-4 text-right">{t.admin_thActions}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800/60">
@@ -573,7 +578,7 @@ export function AdminConsole() {
                             }}
                             className="font-black text-indigo-400 hover:text-indigo-300 uppercase tracking-wide text-sm flex items-center gap-1.5 cursor-pointer"
                           >
-                            <span>{user.username || 'Player'}</span>
+                            <span>{user.username || t.admin_defaultPlayer}</span>
                             <Eye className="w-3.5 h-3.5 opacity-60 hover:opacity-100" />
                           </button>
                           <span className="text-[9px] text-slate-500 font-mono block mt-0.5">UID: {user.uid}</span>
@@ -582,7 +587,7 @@ export function AdminConsole() {
                           <span className={`inline-block ml-2 text-[8px] font-black tracking-widest uppercase px-2 py-0.5 rounded ${
                             isSuperUser ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30' : 'bg-slate-800 text-slate-400'
                           }`}>
-                            {isSuperUser ? 'Admin' : 'Player'}
+                            {isSuperUser ? t.admin : t.admin_defaultPlayer}
                           </span>
                         </td>
                         <td className="p-4 font-mono font-bold text-yellow-400">
@@ -593,17 +598,17 @@ export function AdminConsole() {
                         </td>
                         <td className="p-4 font-mono">
                           <div className="flex items-center gap-2">
-                            <span className="text-emerald-400 font-bold">W: {userWins}</span>
-                            <span className="text-rose-400 font-bold">L: {userLosses}</span>
-                            <span className="text-amber-400 font-bold ml-1">Lvl {userLvl}</span>
+                            <span className="text-emerald-400 font-bold">{formatStr(t.admin_winsShort, { count: userWins })}</span>
+                            <span className="text-rose-400 font-bold">{formatStr(t.admin_lossesShort, { count: userLosses })}</span>
+                            <span className="text-amber-400 font-bold ml-1">{formatStr(t.admin_levelShort, { level: userLvl })}</span>
                           </div>
                         </td>
                         <td className="p-4">
                           <div className="flex gap-2 justify-end">
                             <button
-                              onClick={() => handleAdminForceLogout(user.uid, user.username || 'Player')}
+                              onClick={() => handleAdminForceLogout(user.uid, user.username || t.admin_defaultPlayer)}
                               className="p-2 bg-amber-500/10 hover:bg-amber-500 hover:text-black border border-amber-500/30 text-amber-400 rounded-xl transition cursor-pointer"
-                              title="Force Logout Player"
+                              title={t.admin_titleForceLogout}
                             >
                               <LogOut className="w-4 h-4" />
                             </button>
@@ -618,14 +623,14 @@ export function AdminConsole() {
                                 setAdminEditIsAdmin(user.is_admin === true);
                               }}
                               className="p-2 bg-indigo-500/10 hover:bg-indigo-600 hover:text-white border border-indigo-500/30 text-indigo-400 rounded-xl transition cursor-pointer"
-                              title="Edit Player Details"
+                              title={t.admin_titleEditPlayer}
                             >
                               <Edit className="w-4 h-4" />
                             </button>
                             <button
                               onClick={() => setUserToDelete(user)}
                               className="p-2 bg-rose-500/10 hover:bg-rose-600 hover:text-white border border-rose-500/30 text-rose-400 rounded-xl transition cursor-pointer"
-                              title="Delete Player"
+                              title={t.admin_titleDeletePlayer}
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>
@@ -647,7 +652,7 @@ export function AdminConsole() {
           <div className="flex items-center justify-between bg-slate-950/60 p-4 rounded-2xl border border-slate-800">
             <div className="flex items-center gap-3">
               <span className="text-xs font-bold text-slate-300">
-                Active Tables: <strong className="text-indigo-400 text-sm font-black">{roomsList.length}</strong>
+                {t.admin_activeTablesLabel} <strong className="text-indigo-400 text-sm font-black">{roomsList.length}</strong>
               </span>
             </div>
             <button
@@ -656,28 +661,28 @@ export function AdminConsole() {
               className="px-4 py-2 bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/40 rounded-xl text-xs font-black uppercase tracking-wider transition cursor-pointer disabled:opacity-50 flex items-center gap-2"
             >
               <Trash2 className="w-4 h-4" />
-              <span>{roomsConfirmDelete ? 'CONFIRM PURGE?' : 'Purge All Rooms'}</span>
+              <span>{roomsConfirmDelete ? t.admin_confirmPurgeRooms : t.admin_purgeRooms}</span>
             </button>
           </div>
 
           <div className="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-950/40">
             {roomsLoading ? (
               <div className="text-center py-16 text-xs text-indigo-400 animate-pulse font-bold uppercase tracking-wider">
-                Scanning table network...
+                {t.admin_scanningTables}
               </div>
             ) : roomsList.length === 0 ? (
               <div className="text-center py-16 text-slate-500 text-xs font-bold uppercase tracking-wider">
-                No active rooms currently open.
+                {t.admin_noRooms}
               </div>
             ) : (
               <table className="w-full text-left border-collapse min-w-[500px] text-xs">
                 <thead>
                   <tr className="bg-slate-900/90 border-b border-slate-800 text-[10px] font-black uppercase text-slate-400 tracking-widest">
-                    <th className="p-4">Room & Invite Code</th>
-                    <th className="p-4">Game Mode</th>
-                    <th className="p-4">Status & Bet</th>
-                    <th className="p-4">Players</th>
-                    <th className="p-4 text-right">Close Table</th>
+                    <th className="p-4">{t.admin_thRoomCode}</th>
+                    <th className="p-4">{t.admin_thGameMode}</th>
+                    <th className="p-4">{t.admin_thStatusBet}</th>
+                    <th className="p-4">{t.admin_thPlayers}</th>
+                    <th className="p-4 text-right">{t.admin_thCloseTable}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800/60">
@@ -685,7 +690,7 @@ export function AdminConsole() {
                     <tr key={room.id || room.roomId} className="hover:bg-slate-900/50 transition-colors">
                       <td className="p-4">
                         <span className="font-extrabold text-white uppercase text-sm block">{room.name || room.roomId}</span>
-                        <span className="text-[10px] text-amber-400 font-mono font-bold">CODE: {room.inviteCode || room.roomId}</span>
+                        <span className="text-[10px] text-amber-400 font-mono font-bold">{formatStr(t.admin_roomCode, { code: room.inviteCode || room.roomId })}</span>
                       </td>
                       <td className="p-4">
                         <span className="px-2.5 py-1 bg-indigo-950/60 border border-indigo-800 text-indigo-300 font-black text-[10px] uppercase rounded-lg">
@@ -710,7 +715,7 @@ export function AdminConsole() {
                         <button
                           onClick={() => handleAdminDeleteSingleRoom(room.id || room.roomId)}
                           className="p-2 bg-rose-500/10 hover:bg-rose-600 hover:text-white border border-rose-500/30 text-rose-400 rounded-xl transition cursor-pointer"
-                          title="Force Terminate Room"
+                          title={t.admin_titleForceTerminateRoom}
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -728,12 +733,12 @@ export function AdminConsole() {
       {activeTab === 'settings' && (
         <div className="bg-slate-900/80 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-6 max-w-2xl">
           <h3 className="text-base font-black uppercase tracking-wider text-indigo-300 flex items-center gap-2 font-display">
-            <Sliders className="w-5 h-5" /> Economy & Rules Settings
+            <Sliders className="w-5 h-5" /> {t.admin_settingsHeading}
           </h3>
 
           <div className="space-y-4">
             <div>
-              <label className="text-xs font-extrabold uppercase text-slate-300 block mb-1">Starting Coins for New Players</label>
+              <label className="text-xs font-extrabold uppercase text-slate-300 block mb-1">{t.admin_startingCoins}</label>
               <input
                 type="number"
                 min="0"
@@ -744,10 +749,10 @@ export function AdminConsole() {
             </div>
 
             <div>
-              <label className="text-xs font-extrabold uppercase text-slate-300 block mb-1">Global Broadcast Notification</label>
+              <label className="text-xs font-extrabold uppercase text-slate-300 block mb-1">{t.admin_broadcast}</label>
               <input
                 type="text"
-                placeholder="Message displayed to all players..."
+                placeholder={t.admin_broadcastPlaceholder}
                 value={globalSettings.broadcastMessage || ''}
                 onChange={(e) => setGlobalSettings({ ...globalSettings, broadcastMessage: e.target.value })}
                 className="w-full px-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-xs font-bold text-white focus:outline-none focus:border-indigo-500"
@@ -758,10 +763,10 @@ export function AdminConsole() {
                 default price. The store shows the override and the purchase
                 endpoint charges it. Saved together with the settings above. */}
             <div>
-              <label className="text-xs font-extrabold uppercase text-slate-300 block mb-1">Skin Prices</label>
-              <p className="text-[11px] text-slate-500 mb-2">Override a skin&apos;s price in coins. Leave blank to use the default price.</p>
+              <label className="text-xs font-extrabold uppercase text-slate-300 block mb-1">{t.admin_skinPrices}</label>
+              <p className="text-[11px] text-slate-500 mb-2">{t.admin_skinPricesDesc}</p>
               <div className="space-y-4 max-h-[420px] overflow-y-auto pr-1">
-                {SKIN_PRICE_GROUPS.map((group) => (
+                {skinPriceGroups.map((group) => (
                   <div key={group.type}>
                     <div className="text-[11px] font-black uppercase tracking-wider text-indigo-300 mb-1">{group.label}</div>
                     <div className="space-y-1">
@@ -771,7 +776,7 @@ export function AdminConsole() {
                         return (
                           <div key={k} className="flex items-center gap-2 px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg">
                             <span className="flex-1 text-xs font-bold text-white truncate">{item.name}</span>
-                            <span className="text-[11px] text-slate-500 whitespace-nowrap">default {formatCoins(item.price)}</span>
+                            <span className="text-[11px] text-slate-500 whitespace-nowrap">{formatStr(t.admin_defaultPrice, { price: formatCoins(item.price) })}</span>
                             <input
                               type="number"
                               min="0"
@@ -803,7 +808,7 @@ export function AdminConsole() {
               disabled={settingsLoading}
               className="px-6 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 hover:brightness-110 text-white font-black text-xs uppercase tracking-wider rounded-xl shadow-lg transition-all cursor-pointer active:scale-95"
             >
-              {settingsLoading ? 'Saving...' : 'Save Arcade Settings'}
+              {settingsLoading ? t.admin_saving : t.admin_saveSettings}
             </button>
           </div>
         </div>
@@ -822,7 +827,7 @@ export function AdminConsole() {
             >
               <div className="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
                 <h3 className="text-sm font-black uppercase text-indigo-400 tracking-wider flex items-center gap-2">
-                  <UserCheck className="w-4 h-4" /> Editing: {editingUserRecord.username}
+                  <UserCheck className="w-4 h-4" /> {formatStr(t.admin_editing, { name: editingUserRecord.username })}
                 </h3>
                 <button onClick={() => setEditingUserRecord(null)} className="p-1 rounded-full hover:bg-slate-800 text-slate-400 transition cursor-pointer">
                   <X className="w-5 h-5" />
@@ -832,23 +837,23 @@ export function AdminConsole() {
               <form onSubmit={handleAdminUpdateSubmit} className="space-y-4">
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Username</label>
+                    <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">{t.admin_labelUsername}</label>
                     <input type="text" required value={adminEditName} onChange={(e) => setAdminEditName(e.target.value)} className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs font-semibold text-white focus:outline-none focus:border-indigo-500" />
                   </div>
                   <div>
-                    <label className="text-[10px] uppercase font-bold text-yellow-400 block mb-1">Coins Balance</label>
+                    <label className="text-[10px] uppercase font-bold text-yellow-400 block mb-1">{t.admin_labelCoins}</label>
                     <input type="number" min="0" value={adminEditCoins} onChange={(e) => setAdminEditCoins(parseInt(e.target.value) || 0)} className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-yellow-400 font-mono font-bold" />
                   </div>
                   <div>
-                    <label className="text-[10px] uppercase font-bold text-emerald-400 block mb-1">Total Wins</label>
+                    <label className="text-[10px] uppercase font-bold text-emerald-400 block mb-1">{t.admin_labelWins}</label>
                     <input type="number" min="0" value={adminEditWins} onChange={(e) => setAdminEditWins(parseInt(e.target.value) || 0)} className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-emerald-400 font-mono font-bold" />
                   </div>
                   <div>
-                    <label className="text-[10px] uppercase font-bold text-rose-400 block mb-1">Total Losses</label>
+                    <label className="text-[10px] uppercase font-bold text-rose-400 block mb-1">{t.admin_labelLosses}</label>
                     <input type="number" min="0" value={adminEditLosses} onChange={(e) => setAdminEditLosses(parseInt(e.target.value) || 0)} className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-rose-400 font-mono font-bold" />
                   </div>
                   <div className="col-span-2">
-                    <label className="text-[10px] uppercase font-bold text-amber-400 block mb-1">Total EXP (Lvl {getPlayerLevel(adminEditExp).level})</label>
+                    <label className="text-[10px] uppercase font-bold text-amber-400 block mb-1">{formatStr(t.admin_labelExp, { level: getPlayerLevel(adminEditExp).level })}</label>
                     <input type="number" min="0" value={adminEditExp} onChange={(e) => setAdminEditExp(parseInt(e.target.value) || 0)} className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-amber-400 font-mono font-bold" />
                   </div>
                   <label className="col-span-2 flex items-center gap-3 px-3 py-2.5 bg-rose-950/40 border border-rose-500/30 rounded-xl cursor-pointer">
@@ -860,18 +865,18 @@ export function AdminConsole() {
                       className="w-4 h-4 accent-rose-500"
                     />
                     <span className="text-xs font-bold text-rose-300">
-                      Admin privileges
-                      {editingUserRecord.uid === currentUid ? ' (you cannot remove your own)' : ''}
+                      {t.admin_privileges}
+                      {editingUserRecord.uid === currentUid ? t.admin_privilegesSelf : ''}
                     </span>
                   </label>
                 </div>
 
                 <div className="flex gap-3 justify-end pt-3 border-t border-slate-800">
                   <button type="button" onClick={() => setEditingUserRecord(null)} className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-bold uppercase transition">
-                    Cancel
+                    {t.cancel}
                   </button>
                   <button type="submit" disabled={adminUpdateLoading} className="px-5 py-2 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl text-xs font-black uppercase tracking-wider shadow-lg">
-                    {adminUpdateLoading ? 'Saving...' : 'Apply Changes'}
+                    {adminUpdateLoading ? t.admin_saving : t.admin_applyChanges}
                   </button>
                 </div>
               </form>
@@ -886,16 +891,16 @@ export function AdminConsole() {
           <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
             <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="bg-slate-900 border border-rose-500/40 rounded-3xl p-6 shadow-2xl max-w-sm w-full text-center">
               <AlertCircle className="w-12 h-12 text-rose-500 mx-auto mb-3" />
-              <h3 className="text-lg font-black text-white uppercase mb-1">Delete User?</h3>
+              <h3 className="text-lg font-black text-white uppercase mb-1">{t.admin_deleteUserTitle}</h3>
               <p className="text-xs text-slate-400 mb-6">
-                Are you sure you want to permanently delete <strong className="text-white">{userToDelete.username || 'Player'}</strong>?
+                {t.admin_deleteUserConfirmPre} <strong className="text-white">{userToDelete.username || t.admin_defaultPlayer}</strong>{t.admin_deleteUserConfirmPost}
               </p>
               <div className="flex gap-3">
                 <button onClick={() => setUserToDelete(null)} className="flex-1 py-2.5 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-xl text-xs uppercase">
-                  Cancel
+                  {t.cancel}
                 </button>
                 <button onClick={confirmDeleteUser} className="flex-1 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-black rounded-xl text-xs uppercase shadow-lg">
-                  Delete
+                  {t.admin_delete}
                 </button>
               </div>
             </motion.div>

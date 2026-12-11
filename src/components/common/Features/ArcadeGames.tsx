@@ -23,6 +23,7 @@ import {
   Handshake
 } from 'lucide-react';
 import { playMenuClickSound, playNotificationSound } from "../../../services/audio";
+import { useLanguage, formatStr } from '../../../lib/i18n';
 
 // Types for the Games Arcade
 type GameType = 'menu' | 'snakes' | 'xox';
@@ -78,6 +79,7 @@ function getTileCoords(tile: number) {
 }
 
 export function ArcadeGames() {
+  const { t } = useLanguage();
   const [activeGame, setActiveGame] = useState<GameType>('menu');
 
   // Audio trigger helpers
@@ -108,10 +110,10 @@ export function ArcadeGames() {
             </div>
             <div>
               <h2 className="text-lg font-black text-white tracking-wide uppercase font-sans">
-                Games Arcade
+                {t.arcade_title}
               </h2>
               <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest font-mono">
-                {activeGame === 'menu' ? 'Select an interactive mini-game' : activeGame === 'snakes' ? 'Snakes & Ladders Classic' : 'XOX / Tic-Tac-Toe Multi'}
+                {activeGame === 'menu' ? t.arcade_subtitleMenu : activeGame === 'snakes' ? 'Snakes & Ladders Classic' : 'XOX / Tic-Tac-Toe Multi'}
               </p>
             </div>
           </div>
@@ -124,7 +126,7 @@ export function ArcadeGames() {
               }}
               className="px-3.5 py-1.5 bg-slate-800/80 hover:bg-slate-700/80 hover:text-white text-slate-300 rounded-xl border border-slate-700/50 text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 transition-all duration-200 cursor-pointer"
             >
-              <ArrowLeft className="w-3.5 h-3.5" /> Back to Arcade
+              <ArrowLeft className="w-3.5 h-3.5" /> {t.arcade_back}
             </button>
           )}
         </div>
@@ -155,7 +157,7 @@ export function ArcadeGames() {
                     <TrendingUp className="w-6 h-6 text-emerald-400" />
                   </div>
                   <span className="text-[9px] font-mono font-extrabold bg-emerald-500/10 text-emerald-300 border border-emerald-500/20 px-2 py-0.5 rounded-full uppercase tracking-wider">
-                    2-4 Players
+                    {t.arcade_snakesPlayers}
                   </span>
                 </div>
 
@@ -164,12 +166,12 @@ export function ArcadeGames() {
                     Snakes & Ladders
                   </h3>
                   <p className="text-xs text-slate-400 font-medium leading-relaxed">
-                    Roll the dice, ascend high-flying ladders, and dodge cunning snakes! Play locally with friends or custom Computer AI opponents.
+                    {t.arcade_snakesDesc}
                   </p>
                 </div>
 
                 <div className="mt-auto pt-3 border-t border-slate-900 flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-slate-500 group-hover:text-emerald-400 transition-colors relative z-10 font-mono">
-                  <span>LAUNCH GAME</span>
+                  <span>{t.arcade_launch}</span>
                   <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                 </div>
               </div>
@@ -191,7 +193,7 @@ export function ArcadeGames() {
                     <span className="text-2xl font-black font-sans text-indigo-400">XOX</span>
                   </div>
                   <span className="text-[9px] font-mono font-extrabold bg-indigo-500/10 text-indigo-300 border border-indigo-500/20 px-2 py-0.5 rounded-full uppercase tracking-wider">
-                    VS Bot or Player
+                    {t.arcade_xoxPlayers}
                   </span>
                 </div>
 
@@ -200,12 +202,12 @@ export function ArcadeGames() {
                     Tic-Tac-Toe Glow
                   </h3>
                   <p className="text-xs text-slate-400 font-medium leading-relaxed">
-                    Challenge a friend in local pass & play, or tackle our high-performance Minimax AI with selectable Easy, Medium, or Hard difficulty.
+                    {t.arcade_xoxDesc}
                   </p>
                 </div>
 
                 <div className="mt-auto pt-3 border-t border-slate-900 flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-slate-500 group-hover:text-indigo-400 transition-colors relative z-10 font-mono">
-                  <span>LAUNCH GAME</span>
+                  <span>{t.arcade_launch}</span>
                   <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                 </div>
               </div>
@@ -224,16 +226,17 @@ export function ArcadeGames() {
 // --- SNAKES & LADDERS SUB-COMPONENT ---
 // ==========================================
 function SnakesGame({ triggerSound }: { triggerSound: (t: any) => void }) {
+  const { t } = useLanguage();
   const [isPlaying, setIsPlaying] = useState(false);
   const [players, setPlayers] = useState<SnakePlayer[]>([
-    { id: 1, name: 'Player 1', color: '#3b82f6', position: 1, isComputer: false },
-    { id: 2, name: 'Computer Bot', color: '#ef4444', position: 1, isComputer: true },
+    { id: 1, name: formatStr(t.arcade_playerName, { n: 1 }), color: '#3b82f6', position: 1, isComputer: false },
+    { id: 2, name: t.arcade_computerBot, color: '#ef4444', position: 1, isComputer: true },
   ]);
   const [currentPlayerIdx, setCurrentPlayerIdx] = useState(0);
   const [diceVal, setDiceVal] = useState<number | null>(null);
   const [isRolling, setIsRolling] = useState(false);
   const [winner, setWinner] = useState<SnakePlayer | null>(null);
-  const [gameLog, setGameLog] = useState<string[]>(['Welcome! Roll the dice to start the race.']);
+  const [gameLog, setGameLog] = useState<string[]>([t.arcade_logWelcome]);
   
   // Custom Board Setup State
   const [numPlayers, setNumPlayers] = useState(2);
@@ -268,7 +271,7 @@ function SnakesGame({ triggerSound }: { triggerSound: (t: any) => void }) {
       const isBot = i >= (numPlayers - botCount);
       pList.push({
         id: i + 1,
-        name: isBot ? `AI Bot ${i + 1 - (numPlayers - botCount)}` : `Player ${i + 1}`,
+        name: isBot ? formatStr(t.arcade_aiBotName, { n: i + 1 - (numPlayers - botCount) }) : formatStr(t.arcade_playerName, { n: i + 1 }),
         color: colors[i % colors.length],
         position: 1,
         isComputer: isBot,
@@ -279,7 +282,7 @@ function SnakesGame({ triggerSound }: { triggerSound: (t: any) => void }) {
     setCurrentPlayerIdx(0);
     setDiceVal(null);
     setWinner(null);
-    setGameLog(['Game started! Good luck.']);
+    setGameLog([t.arcade_logStarted]);
     setIsPlaying(true);
   };
 
@@ -328,13 +331,13 @@ function SnakesGame({ triggerSound }: { triggerSound: (t: any) => void }) {
 
       if (newPos > 100) {
         // Must roll exact to reach 100
-        setGameLog(prev => [`${p.name} rolled a ${roll} but needs exact roll to reach 100.`, ...prev]);
+        setGameLog(prev => [formatStr(t.arcade_logExact, { name: p.name, roll }), ...prev]);
         nextTurn();
         return prevPlayers;
       }
 
       p.position = newPos;
-      let logMsg = `${p.name} rolled a ${roll} and moved to tile ${newPos}.`;
+      let logMsg = formatStr(t.arcade_logMoved, { name: p.name, roll, tile: newPos });
 
       // Check for Snakes or Ladders
       const pathHit = BOARD_PATHS.find(path => path.start === newPos);
@@ -342,10 +345,10 @@ function SnakesGame({ triggerSound }: { triggerSound: (t: any) => void }) {
         p.position = pathHit.end;
         if (pathHit.type === 'ladder') {
           triggerSound('ladder');
-          logMsg += ` JACKPOT! Climbed a ladder to tile ${pathHit.end}!`;
+          logMsg += formatStr(t.arcade_logLadder, { tile: pathHit.end });
         } else {
           triggerSound('snake');
-          logMsg += ` Ouch! Bitten by a snake! Slipped down to tile ${pathHit.end}.`;
+          logMsg += formatStr(t.arcade_logSnake, { tile: pathHit.end });
         }
       }
 
@@ -435,10 +438,10 @@ function SnakesGame({ triggerSound }: { triggerSound: (t: any) => void }) {
         <div className="w-full max-w-md mx-auto bg-slate-950/50 p-6 rounded-3xl border border-slate-800/80 space-y-5 text-left">
           <div className="space-y-1">
             <h3 className="text-sm font-black text-white uppercase tracking-wider">
-              <Gamepad2 className="w-4 h-4 text-emerald-400 inline-block align-[-2px] mr-1.5" />Setup Snakes &amp; Ladders
+              <Gamepad2 className="w-4 h-4 text-emerald-400 inline-block align-[-2px] mr-1.5" />{t.arcade_snakesSetup}
             </h3>
             <p className="text-xs text-slate-400 font-medium">
-              Choose player configurations to start. You can play completely offline against AI bots, or pass-and-play with friends.
+              {t.arcade_snakesSetupDesc}
             </p>
           </div>
 
@@ -446,7 +449,7 @@ function SnakesGame({ triggerSound }: { triggerSound: (t: any) => void }) {
             {/* Total players picker */}
             <div className="space-y-2">
               <label className="text-[10px] uppercase font-black tracking-wider text-slate-400 block font-mono">
-                Number of Players (2 to 4)
+                {t.arcade_numPlayers}
               </label>
               <div className="flex gap-2">
                 {[2, 3, 4].map((num) => (
@@ -466,7 +469,7 @@ function SnakesGame({ triggerSound }: { triggerSound: (t: any) => void }) {
                         : 'bg-slate-900 border-slate-800 text-slate-400 hover:border-slate-700'
                     }`}
                   >
-                    {num} Players
+                    {formatStr(t.arcade_playersBtn, { n: num })}
                   </button>
                 ))}
               </div>
@@ -475,7 +478,7 @@ function SnakesGame({ triggerSound }: { triggerSound: (t: any) => void }) {
             {/* AI Bots count picker */}
             <div className="space-y-2">
               <label className="text-[10px] uppercase font-black tracking-wider text-slate-400 block font-mono">
-                Computer Opponents (AI Bots)
+                {t.arcade_botOpponents}
               </label>
               <div className="flex gap-2">
                 {Array.from({ length: numPlayers }, (_, i) => i).map((count) => (
@@ -492,7 +495,7 @@ function SnakesGame({ triggerSound }: { triggerSound: (t: any) => void }) {
                         : 'bg-slate-900 border-slate-800 text-slate-400 hover:border-slate-700'
                     }`}
                   >
-                    {count === 0 ? 'No Bots' : count === 1 ? '1 Bot' : `${count} Bots`}
+                    {count === 0 ? t.arcade_noBots : count === 1 ? t.arcade_oneBot : formatStr(t.arcade_nBots, { n: count })}
                   </button>
                 ))}
               </div>
@@ -503,7 +506,7 @@ function SnakesGame({ triggerSound }: { triggerSound: (t: any) => void }) {
               onClick={handleStartGame}
               className="w-full py-4 bg-gradient-to-r from-emerald-500 to-teal-500 text-black rounded-2xl text-xs font-black uppercase tracking-widest hover:scale-[1.02] active:scale-[0.98] transition-all shadow-[0_0_20px_rgba(16,185,129,0.3)] cursor-pointer text-center"
             >
-              <Rocket className="w-4 h-4 inline-block align-[-2px] mr-1.5" />Start Arcade Race
+              <Rocket className="w-4 h-4 inline-block align-[-2px] mr-1.5" />{t.arcade_startRace}
             </button>
           </div>
         </div>
@@ -552,18 +555,18 @@ function SnakesGame({ triggerSound }: { triggerSound: (t: any) => void }) {
                     {/* Cute decorations/highlights */}
                     {tileNum === 1 && (
                       <span className="text-[7px] text-emerald-400 font-black absolute bottom-1 left-1 font-mono uppercase tracking-tighter">
-                        START
+                        {t.arcade_startTile}
                       </span>
                     )}
                     {tileNum === 100 && (
                       <span className="text-[7px] text-amber-400 font-black absolute bottom-1 right-1 font-mono uppercase tracking-tighter animate-pulse">
-                        <Crown className="w-2 h-2 inline-block align-[-1px] text-amber-400" /> GOAL
+                        <Crown className="w-2 h-2 inline-block align-[-1px] text-amber-400" /> {t.arcade_goalTile}
                       </span>
                     )}
 
                     {/* Small symbol hints inside the cell */}
-                    {hasLadderStart && <span className="absolute bottom-1 right-1 text-[8px] flex" title="Ladder Start"><TrendingUp className="w-2 h-2 text-emerald-400" /></span>}
-                    {hasSnakeStart && <span className="absolute top-1 right-1 text-[8px] flex" title="Snake Start"><Worm className="w-2 h-2 text-rose-400" /></span>}
+                    {hasLadderStart && <span className="absolute bottom-1 right-1 text-[8px] flex" title={t.arcade_ladderStart}><TrendingUp className="w-2 h-2 text-emerald-400" /></span>}
+                    {hasSnakeStart && <span className="absolute top-1 right-1 text-[8px] flex" title={t.arcade_snakeStart}><Worm className="w-2 h-2 text-rose-400" /></span>}
 
                     {/* Rendering player pieces inside this tile */}
                     <div className="flex flex-wrap gap-0.5 justify-center items-center p-1 relative z-20">
@@ -598,10 +601,10 @@ function SnakesGame({ triggerSound }: { triggerSound: (t: any) => void }) {
             {/* Bottom mini legend */}
             <div className="flex items-center gap-4 text-[9px] font-mono font-bold uppercase text-slate-500">
               <span className="flex items-center gap-1">
-                <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full" /> Ladders (Climb Up)
+                <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full" /> {t.arcade_legendLadders}
               </span>
               <span className="flex items-center gap-1">
-                <span className="w-1.5 h-1.5 bg-rose-500 rounded-full" /> Snakes (Slide Down)
+                <span className="w-1.5 h-1.5 bg-rose-500 rounded-full" /> {t.arcade_legendSnakes}
               </span>
             </div>
           </div>
@@ -613,10 +616,10 @@ function SnakesGame({ triggerSound }: { triggerSound: (t: any) => void }) {
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] uppercase font-black text-slate-400 tracking-wider font-mono">
-                  Current Turn
+                  {t.arcade_currentTurn}
                 </span>
                 <span className="text-[8px] uppercase font-black px-1.5 py-0.5 bg-slate-900 border border-slate-800 rounded-md font-mono text-slate-400">
-                  Player {currentPlayerIdx + 1} of {players.length}
+                  {formatStr(t.arcade_playerOf, { cur: currentPlayerIdx + 1, total: players.length })}
                 </span>
               </div>
 
@@ -634,13 +637,13 @@ function SnakesGame({ triggerSound }: { triggerSound: (t: any) => void }) {
                       {activePlayer.name}
                     </span>
                     <span className="text-[9px] text-slate-400 block font-mono">
-                      Tile Position: <strong className="text-white">{activePlayer.position}</strong>
+                      {t.arcade_tilePosition} <strong className="text-white">{activePlayer.position}</strong>
                     </span>
                   </div>
                 </div>
 
                 <div className="text-[10px] font-black uppercase tracking-wider text-slate-400 font-mono">
-                  {activePlayer.isComputer ? 'AI Bot' : 'Human'}
+                  {activePlayer.isComputer ? t.arcade_aiBot : t.arcade_human}
                 </div>
               </div>
 
@@ -679,7 +682,7 @@ function SnakesGame({ triggerSound }: { triggerSound: (t: any) => void }) {
                   }`}
                 >
                   <Dice5 className="w-4 h-4" />
-                  {isRolling ? 'ROLLING...' : activePlayer.isComputer ? 'BOT THINKING...' : 'ROLL DICE'}
+                  {isRolling ? t.arcade_rolling : activePlayer.isComputer ? t.arcade_botThinking : t.arcade_rollDice}
                 </button>
               </div>
             </div>
@@ -694,10 +697,10 @@ function SnakesGame({ triggerSound }: { triggerSound: (t: any) => void }) {
                 <div className="flex items-center justify-center gap-1.5"><Trophy className="w-5 h-5 text-amber-400" /><Crown className="w-5 h-5 text-yellow-300" /><PartyPopper className="w-5 h-5 text-pink-400" /></div>
                 <div>
                   <span className="text-[10px] font-black uppercase tracking-wider text-emerald-400 block font-mono">
-                    We Have A Winner!
+                    {t.arcade_winnerTitle}
                   </span>
                   <span className="text-xs font-black text-white block capitalize">
-                    {winner.name} finished first!
+                    {formatStr(t.arcade_winnerText, { name: winner.name })}
                   </span>
                 </div>
                 <button
@@ -707,7 +710,7 @@ function SnakesGame({ triggerSound }: { triggerSound: (t: any) => void }) {
                   }}
                   className="w-full mt-1 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-black rounded-lg text-[9px] font-black uppercase tracking-wider transition-all"
                 >
-                  Configure New Race
+                  {t.arcade_newRace}
                 </button>
               </motion.div>
             )}
@@ -715,7 +718,7 @@ function SnakesGame({ triggerSound }: { triggerSound: (t: any) => void }) {
             {/* Game Logs Feed list */}
             <div className="flex-1 flex flex-col gap-2 min-h-[140px] max-h-[160px] overflow-hidden">
               <span className="text-[9px] uppercase font-black text-slate-500 tracking-wider font-mono">
-                Lobby Event Logs
+                {t.arcade_eventLogs}
               </span>
               <div className="flex-1 overflow-y-auto bg-slate-950 p-2.5 rounded-xl border border-slate-900 font-mono text-[9px] leading-relaxed text-slate-400 space-y-1.5 scrollbar-thin">
                 {gameLog.map((log, idx) => (
@@ -739,6 +742,7 @@ type XoxMode = 'pvp' | 'ai';
 type XoxDifficulty = 'easy' | 'medium' | 'hard';
 
 function XoxGame({ triggerSound }: { triggerSound: (t: any) => void }) {
+  const { t } = useLanguage();
   const [isPlaying, setIsPlaying] = useState(false);
   const [mode, setMode] = useState<XoxMode>('pvp');
   const [difficulty, setDifficulty] = useState<XoxDifficulty>('medium');
@@ -925,10 +929,10 @@ function XoxGame({ triggerSound }: { triggerSound: (t: any) => void }) {
         <div className="w-full max-w-md mx-auto bg-slate-950/50 p-6 rounded-3xl border border-slate-800/80 space-y-5 text-left">
           <div className="space-y-1">
             <h3 className="text-sm font-black text-white uppercase tracking-wider">
-              <Gamepad2 className="w-4 h-4 text-indigo-400 inline-block align-[-2px] mr-1.5" />Setup Tic-Tac-Toe
+              <Gamepad2 className="w-4 h-4 text-indigo-400 inline-block align-[-2px] mr-1.5" />{t.arcade_xoxSetup}
             </h3>
             <p className="text-xs text-slate-400 font-medium">
-              A futuristic take on XOX. Play in Local PvP (Pass & Play) or face off against the smart computing algorithm.
+              {t.arcade_xoxSetupDesc}
             </p>
           </div>
 
@@ -936,7 +940,7 @@ function XoxGame({ triggerSound }: { triggerSound: (t: any) => void }) {
             {/* Play Mode picker */}
             <div className="space-y-2">
               <label className="text-[10px] uppercase font-black tracking-wider text-slate-400 block font-mono">
-                Select Game Mode
+                {t.arcade_selectMode}
               </label>
               <div className="flex gap-2">
                 <button
@@ -952,7 +956,7 @@ function XoxGame({ triggerSound }: { triggerSound: (t: any) => void }) {
                   }`}
                 >
                   <User className="w-4 h-4" />
-                  <span>Pass & Play</span>
+                  <span>{t.arcade_passPlay}</span>
                 </button>
                 <button
                   type="button"
@@ -967,7 +971,7 @@ function XoxGame({ triggerSound }: { triggerSound: (t: any) => void }) {
                   }`}
                 >
                   <Cpu className="w-4 h-4" />
-                  <span>VS Computer AI</span>
+                  <span>{t.arcade_vsAi}</span>
                 </button>
               </div>
             </div>
@@ -976,7 +980,7 @@ function XoxGame({ triggerSound }: { triggerSound: (t: any) => void }) {
             {mode === 'ai' && (
               <div className="space-y-2">
                 <label className="text-[10px] uppercase font-black tracking-wider text-slate-400 block font-mono">
-                  Bot Intelligence Level
+                  {t.arcade_botLevel}
                 </label>
                 <div className="flex gap-2">
                   {(['easy', 'medium', 'hard'] as XoxDifficulty[]).map((level) => (
@@ -993,7 +997,7 @@ function XoxGame({ triggerSound }: { triggerSound: (t: any) => void }) {
                           : 'bg-slate-900 border-slate-800 text-slate-400 hover:border-slate-700'
                       }`}
                     >
-                      {level}
+                      {level === 'easy' ? t.arcade_diffEasy : level === 'medium' ? t.arcade_diffMedium : t.arcade_diffHard}
                     </button>
                   ))}
                 </div>
@@ -1005,7 +1009,7 @@ function XoxGame({ triggerSound }: { triggerSound: (t: any) => void }) {
               onClick={handleStartGame}
               className="w-full py-4 bg-gradient-to-r from-indigo-500 to-purple-500 text-white rounded-2xl text-xs font-black uppercase tracking-widest hover:scale-[1.02] active:scale-[0.98] transition-all shadow-[0_0_20px_rgba(99,102,241,0.3)] cursor-pointer text-center"
             >
-              <Rocket className="w-4 h-4 inline-block align-[-2px] mr-1.5" />Launch Cyber Arena
+              <Rocket className="w-4 h-4 inline-block align-[-2px] mr-1.5" />{t.arcade_launchArena}
             </button>
           </div>
         </div>
@@ -1063,19 +1067,19 @@ function XoxGame({ triggerSound }: { triggerSound: (t: any) => void }) {
               {/* Leader stats counters */}
               <div>
                 <span className="text-[10px] uppercase font-black text-slate-500 tracking-wider font-mono block mb-2">
-                  Session Scores
+                  {t.arcade_sessionScores}
                 </span>
                 <div className="grid grid-cols-3 gap-2 bg-slate-950 p-2.5 rounded-xl border border-slate-900 text-center font-mono text-[10px]">
                   <div>
-                    <span className="text-slate-400 block text-[8px] uppercase">X Wins</span>
+                    <span className="text-slate-400 block text-[8px] uppercase">{t.arcade_xWins}</span>
                     <strong className="text-indigo-400 text-xs font-black">{scores.x}</strong>
                   </div>
                   <div>
-                    <span className="text-slate-400 block text-[8px] uppercase">Draws</span>
+                    <span className="text-slate-400 block text-[8px] uppercase">{t.arcade_draws}</span>
                     <strong className="text-slate-300 text-xs font-black">{scores.draws}</strong>
                   </div>
                   <div>
-                    <span className="text-slate-400 block text-[8px] uppercase">O Wins</span>
+                    <span className="text-slate-400 block text-[8px] uppercase">{t.arcade_oWins}</span>
                     <strong className="text-rose-400 text-xs font-black">{scores.o}</strong>
                   </div>
                 </div>
@@ -1086,10 +1090,10 @@ function XoxGame({ triggerSound }: { triggerSound: (t: any) => void }) {
                 <div className="p-3 bg-slate-900/60 border border-slate-850 rounded-xl flex items-center justify-between">
                   <div>
                     <span className="text-[9px] text-slate-400 font-bold uppercase tracking-wider block font-mono">
-                      Active Player
+                      {t.arcade_activePlayer}
                     </span>
                     <span className="text-xs font-extrabold text-white block">
-                      {isXNext ? 'Player X (You)' : mode === 'ai' ? 'Computer Bot' : 'Player O'}
+                      {isXNext ? t.arcade_playerXYou : mode === 'ai' ? t.arcade_computerBot : t.arcade_playerO}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
@@ -1123,10 +1127,10 @@ function XoxGame({ triggerSound }: { triggerSound: (t: any) => void }) {
                   </div>
                   <div>
                     <span className="text-[9px] uppercase font-black tracking-wider text-slate-400 font-mono block">
-                      Round Concluded
+                      {t.arcade_roundConcluded}
                     </span>
                     <span className="text-xs font-extrabold text-white block">
-                      {winnerSymbol === 'DRAW' ? "Round ends in a Draw!" : `Player ${winnerSymbol} conquers the round!`}
+                      {winnerSymbol === 'DRAW' ? t.arcade_drawResult : formatStr(t.arcade_winResult, { symbol: winnerSymbol })}
                     </span>
                   </div>
 
@@ -1136,7 +1140,7 @@ function XoxGame({ triggerSound }: { triggerSound: (t: any) => void }) {
                       onClick={handleStartGame}
                       className="flex-1 py-2 bg-slate-900 hover:bg-slate-850 border border-slate-800 text-white rounded-lg text-[9px] font-black uppercase tracking-wider transition-all"
                     >
-                      Play Again
+                      {t.arcade_playAgain}
                     </button>
                     <button
                       type="button"
@@ -1146,7 +1150,7 @@ function XoxGame({ triggerSound }: { triggerSound: (t: any) => void }) {
                       }}
                       className="flex-1 py-2 bg-indigo-650 hover:bg-indigo-505 text-white rounded-lg text-[9px] font-black uppercase tracking-wider transition-all"
                     >
-                      Exit Arena
+                      {t.arcade_exitArena}
                     </button>
                   </div>
                 </motion.div>
@@ -1160,14 +1164,14 @@ function XoxGame({ triggerSound }: { triggerSound: (t: any) => void }) {
                 onClick={handleStartGame}
                 className="w-full py-2 bg-slate-900 hover:bg-slate-850 border border-slate-800 rounded-xl text-[9px] font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer text-slate-300 hover:text-white"
               >
-                <RefreshCw className="w-3.5 h-3.5" /> Reset Board
+                <RefreshCw className="w-3.5 h-3.5" /> {t.arcade_resetBoard}
               </button>
               <button
                 type="button"
                 onClick={handleResetScores}
                 className="w-full py-2 hover:bg-red-500/15 border border-transparent hover:border-red-500/20 rounded-xl text-[9px] font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer text-slate-500 hover:text-red-400"
               >
-                Clear Stats & Scores
+                {t.arcade_clearStats}
               </button>
             </div>
 

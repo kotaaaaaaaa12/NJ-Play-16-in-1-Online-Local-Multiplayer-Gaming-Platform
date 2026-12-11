@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { ProfileModal } from '../Modals/ProfileModal';
 import { LevelUpModal } from '../Modals/LevelUpModal';
-import { getLanguage, translations, Language } from '../../../lib/i18n';
+import { useLanguage, formatStr } from '../../../lib/i18n';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Award, 
@@ -120,6 +120,7 @@ import {
   getFriendlyErrorMessage,
   getPlayerBadge,
   getActivePlayerBadge,
+  badgeDisplayLabel,
   ALL_BADGES_LIST,
   getPlayerLevel,
   updateUserSettings,
@@ -243,15 +244,7 @@ function gameTypeIcon(gameType: string | null | undefined): LucideIcon {
 }
 
 export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoading, error: parentError, pageTheme = 'dark', globalSettings = {}, onOpenSettings }: LobbiesProps) {
-  const [lang, setLang] = useState<Language>(getLanguage());
-  useEffect(() => {
-    const handleLangChange = () => {
-      setLang(getLanguage());
-    };
-    window.addEventListener('languagechange', handleLangChange);
-    return () => window.removeEventListener('languagechange', handleLangChange);
-  }, []);
-  const t = translations[lang];
+  const { t } = useLanguage();
 
   const [userName, setUserName] = useState('');
   const [infoGameType, setInfoGameType] = useState<"ludo" | "snakes" | "xox" | "chess" | "connect4" | "checkers" | "reversi" | "gomoku" | "memory" | "dots" | "bingo" | "find" | "go" | "word" | "quoridor" | "sos" | null>(null);
@@ -397,7 +390,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
             const winRate = played > 0 ? Math.round((won / played) * 100) : 0;
             return {
               uid: u.uid,
-              username: u.username || 'Anonymous',
+              username: u.username || t.common_anonymous,
               coins: u.coins ?? 500,
               exp: u.exp || 0,
               gamesPlayed: played,
@@ -719,8 +712,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       {
         id: "daily_quick_start",
         type: "daily",
-        name: "Quick Start",
-        desc: "Login once today.",
+        name: t.quest_quickStart,
+        desc: t.quest_quickStartDesc,
         curr: 1,
         total: 1,
         coins: 100,
@@ -730,8 +723,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       {
         id: "daily_first_match",
         type: "daily",
-        name: "First Match",
-        desc: "Complete 1 match in any game today.",
+        name: t.quest_firstMatch,
+        desc: t.quest_firstMatchDesc,
         curr: gamesPlayedToday,
         total: 1,
         coins: 200,
@@ -741,8 +734,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       {
         id: "daily_daily_player",
         type: "daily",
-        name: "Daily Player",
-        desc: "Complete 3 matches in any game today.",
+        name: t.quest_dailyPlayer,
+        desc: t.quest_dailyPlayerDesc,
         curr: gamesPlayedToday,
         total: 3,
         coins: 500,
@@ -752,8 +745,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       {
         id: "daily_game_explorer",
         type: "daily",
-        name: "Game Explorer",
-        desc: "Play 2 different games today.",
+        name: t.quest_gameExplorer,
+        desc: t.quest_gameExplorerDailyDesc,
         curr: gamesPlayedTodayGames.length,
         total: 2,
         coins: 700,
@@ -763,8 +756,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       {
         id: "daily_winners_path",
         type: "daily",
-        name: "Winner's Path",
-        desc: "Win 2 matches today.",
+        name: t.quest_winnersPath,
+        desc: t.quest_winnersPathDesc,
         curr: winsToday,
         total: 2,
         coins: 800,
@@ -774,8 +767,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       {
         id: "daily_skill_master",
         type: "daily",
-        name: "Skill Master",
-        desc: "Complete a special action or game today.",
+        name: t.quest_skillMaster,
+        desc: t.quest_skillMasterDesc,
         curr: specialActionToday ? 1 : 0,
         total: 1,
         coins: 1000,
@@ -785,8 +778,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       {
         id: "daily_social_player",
         type: "daily",
-        name: "Social Player",
-        desc: "Play 1 match with a friend today.",
+        name: t.quest_socialPlayer,
+        desc: t.quest_socialPlayerDesc,
         curr: friendGamesToday,
         total: 1,
         coins: 1200,
@@ -796,8 +789,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       {
         id: "daily_daily_champion",
         type: "daily",
-        name: "Daily Champion",
-        desc: "Win 5 matches today.",
+        name: t.quest_dailyChampion,
+        desc: t.quest_dailyChampionDesc,
         curr: winsToday,
         total: 5,
         coins: 2000,
@@ -809,8 +802,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       {
         id: "lifetime_beginner_journey",
         type: "permanent",
-        name: "Beginner Journey",
-        desc: "Complete 10 matches.",
+        name: t.quest_beginnerJourney,
+        desc: t.quest_beginnerJourneyDesc,
         curr: totalMatches,
         total: 10,
         coins: 10000,
@@ -820,8 +813,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       {
         id: "lifetime_game_explorer",
         type: "permanent",
-        name: "Game Explorer",
-        desc: "Play 5 different games.",
+        name: t.quest_gameExplorer,
+        desc: t.quest_gameExplorerLifetimeDesc,
         curr: uniqueGamesCount,
         total: 5,
         coins: 25000,
@@ -831,8 +824,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       {
         id: "lifetime_master_player",
         type: "permanent",
-        name: "Master Player",
-        desc: "Complete 100 wins.",
+        name: t.quest_masterPlayer,
+        desc: t.quest_masterPlayerDesc,
         curr: totalWins,
         total: 100,
         coins: 50000,
@@ -842,8 +835,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       {
         id: "lifetime_multi_game_champion",
         type: "permanent",
-        name: "Multi Game Champion",
-        desc: "Win 10 matches in 5 different games.",
+        name: t.quest_multiGameChampion,
+        desc: t.quest_multiGameChampionDesc,
         curr: multiGameWinCount,
         total: 5,
         coins: 100000,
@@ -853,8 +846,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       {
         id: "lifetime_veteran_player",
         type: "permanent",
-        name: "Veteran Player",
-        desc: "Complete 1,000 matches.",
+        name: t.quest_veteranPlayer,
+        desc: t.quest_veteranPlayerDesc,
         curr: totalMatches,
         total: 1000,
         coins: 150000,
@@ -864,8 +857,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       {
         id: "lifetime_perfect_streak",
         type: "permanent",
-        name: "Perfect Streak",
-        desc: "Complete 10 consecutive wins.",
+        name: t.quest_perfectStreak,
+        desc: t.quest_perfectStreakDesc,
         curr: maxWinStreak,
         total: 10,
         coins: 200000,
@@ -875,8 +868,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       {
         id: "lifetime_collection_master",
         type: "permanent",
-        name: "Collection Master",
-        desc: "Own 20 skins or custom items.",
+        name: t.quest_collectionMaster,
+        desc: t.quest_collectionMasterDesc,
         curr: totalSkinsCount,
         total: 20,
         coins: 250000,
@@ -886,8 +879,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       {
         id: "lifetime_social_legend",
         type: "permanent",
-        name: "Social Legend",
-        desc: "Complete 500 matches with friends.",
+        name: t.quest_socialLegend,
+        desc: t.quest_socialLegendDesc,
         curr: friendGamesPlayed,
         total: 500,
         coins: 300000,
@@ -897,8 +890,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       {
         id: "lifetime_game_master",
         type: "permanent",
-        name: "Game Master",
-        desc: "Complete 500 total wins.",
+        name: t.quest_gameMaster,
+        desc: t.quest_gameMasterDesc,
         curr: totalWins,
         total: 500,
         coins: 500000,
@@ -908,8 +901,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       {
         id: "lifetime_ultimate_legend",
         type: "permanent",
-        name: "Ultimate Legend",
-        desc: "Complete 5,000 matches.",
+        name: t.quest_ultimateLegend,
+        desc: t.quest_ultimateLegendDesc,
         curr: totalMatches,
         total: 5000,
         coins: 1000000,
@@ -1075,7 +1068,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
     setCelebrationReward({
       coins: totalCoins,
-      name: `All Completed (${completedUnclaimed.length} tasks)`
+      name: formatStr(t.quest_allCompleted, { count: completedUnclaimed.length })
     });
 
     const targetUid = userProfile?.uid || currentUser?.uid;
@@ -1136,7 +1129,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         const winRate = played > 0 ? Math.round((won / played) * 100) : 0;
         list.push({
           uid: currentUser.uid,
-          username: userProfile.username || 'You',
+          username: userProfile.username || t.common_you,
           gamesPlayed: played,
           wins: won,
           gamesWon: won,
@@ -1346,7 +1339,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       }
 
       if (notif.type === 'friend_request') {
-        const myUsername = userProfile?.username || currentUser?.displayName || 'Player';
+        const myUsername = userProfile?.username || currentUser?.displayName || t.common_player;
         setFriendsLoading(true);
         setFriendError(null);
         setFriendSuccess(null);
@@ -1361,12 +1354,12 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
           // Reload friends catalog after adding
           const list = await getFriendsList(targetUid);
           setFriends(list);
-          setFriendSuccess(`Successfully connected as friends with ${notif.fromUsername}!`);
+          setFriendSuccess(formatStr(t.toast_friendConnected, { name: notif.fromUsername }));
         } catch (err: any) {
           console.error("Accept friend request error:", err);
           // v1.2.4: surface the server's reason (e.g. 'request already
           // handled') instead of a generic message.
-          setFriendError(err?.message || 'Failed to accept friend request.');
+          setFriendError(err?.message || t.error_acceptFriend);
         } finally {
           setFriendsLoading(false);
           // Reset states after a visual timeout so dropdown updates smoothly
@@ -1386,14 +1379,14 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
       const fetched = await fetchRoom(cleanCode).catch(() => null);
       if (!fetched?.room?.state) {
-        setLocalError('Room does not exist.');
+        setLocalError(t.error_roomNotExist);
         setCheckingRoom(false);
         return;
       }
 
       const state = fetched.room.state as any;
       if (state.status !== 'waiting') {
-        setLocalError('Game has already started.');
+        setLocalError(t.error_gameStarted);
         setCheckingRoom(false);
         return;
       }
@@ -1411,7 +1404,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
       if (existingCol) {
         const actualUserName = isGuest ? (userName || '').trim() : (userProfile?.username || userName || '').trim();
-        onJoinRoom(actualUserName || 'Player', cleanCode, existingCol);
+        onJoinRoom(actualUserName || t.common_player, cleanCode, existingCol);
         setCheckingRoom(false);
         await removeNotification(targetUid, notif.id);
         setShowNotificationsDropdown(false);
@@ -1429,7 +1422,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       }
 
       if (occupied.length >= 4) {
-        setLocalError('This room is full (4 players maximum).');
+        setLocalError(t.error_roomFull4);
         setCheckingRoom(false);
         return;
       }
@@ -1455,7 +1448,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       setShowNotificationsDropdown(false);
     } catch (err) {
       console.error("Accept invite error:", err);
-      setLocalError('Failed to verify room details from invitation.');
+      setLocalError(t.error_verifyInvite);
     } finally {
       setCheckingRoom(false);
     }
@@ -1613,7 +1606,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       setAdminUsersList(records);
     } catch (err) {
       console.error(err);
-      setAdminActionError("Failed to fetch player database. Verify permissions.");
+      setAdminActionError(t.error_fetchPlayers);
     } finally {
       setAdminUsersLoading(false);
     }
@@ -1635,10 +1628,10 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     setAdminActionSuccess(null);
     try {
       await adminDeleteAllRooms();
-      setAdminActionSuccess("Deleted all rooms.");
+      setAdminActionSuccess(t.toast_roomsDeleted);
     } catch (err: any) {
       console.error(err);
-      setAdminActionError("Failed to delete game rooms: " + (err.message || String(err)));
+      setAdminActionError(t.error_deleteRoomsPrefix + (err.message || String(err)));
     } finally {
       setDeletingRooms(false);
     }
@@ -1656,12 +1649,12 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     try {
       if (isRegistering) {
         if (!userName.trim()) {
-          setAuthError('Username is required for registration.');
+          setAuthError(t.error_usernameRequired);
           setAuthLoading(false);
           return;
         }
         if (authPassword !== authPasswordConfirm) {
-          setAuthError('Passwords do not match.');
+          setAuthError(t.error_passwordMismatch);
           setAuthLoading(false);
           return;
         }
@@ -1727,11 +1720,11 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     if (!activeUid) return;
     const cleanName = (editUsernameInput || '').trim().toLowerCase();
     if (cleanName.length < 2 || cleanName.length > 15) {
-      setEditProfileError('Username must be between 2 and 15 characters.');
+      setEditProfileError(t.error_usernameLength);
       return;
     }
     if (!/^[a-z0-9_]+$/.test(cleanName)) {
-      setEditProfileError('Username must only contain lowercase letters, numbers, and underscores (no spaces/symbols). Example: naufal_01');
+      setEditProfileError(t.error_usernameChars);
       return;
     }
 
@@ -1742,7 +1735,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     try {
       const available = await isUsernameAvailable(cleanName);
       if (!available) {
-        setEditProfileError('Warning: This username already exists.');
+        setEditProfileError(t.error_usernameExists);
         setEditProfileLoading(false);
         return;
       }
@@ -1751,12 +1744,12 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       // The profile fields below it are not — updateUserSettings throws in v1.
       if (editPasswordInput.trim()) {
         if (editPasswordInput.trim().length < 8) {
-          setEditProfileError('New password must be at least 8 characters long.');
+          setEditProfileError(t.error_passwordLength);
           setEditProfileLoading(false);
           return;
         }
         if (!editCurrentPasswordInput.trim()) {
-          setEditProfileError('Enter your current password to change it.');
+          setEditProfileError(t.error_currentPasswordRequired);
           setEditProfileLoading(false);
           return;
         }
@@ -1774,7 +1767,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         photoURL: editPhotoURL
       });
       setEditPasswordInput('');
-      setEditProfileSuccess('Profile successfully updated!');
+      setEditProfileSuccess(t.toast_profileUpdated);
       setUserName(cleanName);
       
       setTimeout(() => {
@@ -1784,10 +1777,10 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     } catch (err: any) {
       console.error(err);
       if (passwordChanged) {
-        setEditProfileSuccess('Password changed. Profile details cannot be saved in v1 yet.');
+        setEditProfileSuccess(t.toast_passwordChanged);
         setEditPasswordInput('');
       } else {
-        setEditProfileError(err?.message || 'Error updating profile.');
+        setEditProfileError(err?.message || t.error_updateProfile);
       }
     } finally {
       setEditProfileLoading(false);
@@ -1801,7 +1794,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     setSearchedUserResult(null);
 
     if (!userProfile) {
-      setFriendError('Please sign in or register to add friends.');
+      setFriendError(t.error_signInToAddFriends);
       return;
     }
 
@@ -1809,7 +1802,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     if (!searchTarget) return;
 
     if (searchTarget.toLowerCase() === userProfile.username.toLowerCase()) {
-      setFriendError("You cannot send a friend request to yourself.");
+      setFriendError(t.error_friendSelf);
       return;
     }
 
@@ -1820,17 +1813,17 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         // Check if already friends
         const isAlreadyFriend = friends.some(f => f.uid === dbUser.uid);
         if (isAlreadyFriend) {
-          setFriendSuccess(`You are already friends with ${dbUser.username}!`);
+          setFriendSuccess(formatStr(t.toast_alreadyFriends, { name: dbUser.username }));
         } else {
           // D1 v1: no endpoint to check for an already-sent request.
           setSentRequestStatus(null);
           setSearchedUserResult(dbUser);
         }
       } else {
-        setFriendError('User with this username does not exist.');
+        setFriendError(t.error_userNotExist);
       }
     } catch (err: any) {
-      setFriendError(err?.message || 'Error occurred during search.');
+      setFriendError(err?.message || t.error_searchFailed);
     } finally {
       setFriendsLoading(false);
     }
@@ -1839,7 +1832,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
   const handleSendFriendRequest = async (targetUser: UserProfile) => {
     const myUid = userProfile?.uid || currentUser?.uid;
     if (!myUid || !userProfile) {
-      setFriendError('Please log in to send friend requests.');
+      setFriendError(t.error_loginToSendFriend);
       return;
     }
     setFriendsLoading(true);
@@ -1847,11 +1840,11 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     setFriendSuccess(null);
     try {
       await sendFriendRequest(myUid, userProfile.username, targetUser.uid);
-      setFriendSuccess(`Friend connection request sent to ${targetUser.username}!`);
+      setFriendSuccess(formatStr(t.toast_friendRequestSent, { name: targetUser.username }));
       setSearchedUserResult(null);
       setFriendSearch('');
     } catch (err: any) {
-      setFriendError(err?.message || 'Failed to send friend request.');
+      setFriendError(err?.message || t.error_sendFriendFailed);
     } finally {
       setFriendsLoading(false);
     }
@@ -1865,12 +1858,12 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     setFriendSuccess(null);
     try {
       await cancelFriendRequest(myUid, targetUser.uid);
-      setFriendSuccess(`Friend connection request to ${targetUser.username} has been cancelled.`);
+      setFriendSuccess(formatStr(t.toast_friendRequestCancelled, { name: targetUser.username }));
       setSearchedUserResult(null);
       setSentRequestStatus(null);
       setFriendSearch('');
     } catch (err: any) {
-      setFriendError(err?.message || 'Failed to cancel friend request.');
+      setFriendError(err?.message || t.error_cancelFriendFailed);
     } finally {
       setFriendsLoading(false);
     }
@@ -1891,10 +1884,10 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       await deleteFriend(myUid, friendToDelete.uid);
       const list = await getFriendsList(myUid);
       setFriends(list);
-      setFriendSuccess(`${friendToDelete.username} removed from friends successfully.`);
+      setFriendSuccess(formatStr(t.toast_friendRemoved, { name: friendToDelete.username }));
     } catch (err) {
       console.error(err);
-      setFriendError('Failed to remove friend.');
+      setFriendError(t.error_removeFriendFailed);
     } finally {
       setFriendsLoading(false);
       setFriendToDelete(null);
@@ -1908,9 +1901,9 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
   // heard anything.
   const handleChallengeFriend = async (friend: FriendItem) => {
     const myUid = userProfile?.uid || currentUser?.uid;
-    const myUsername = userProfile?.username || currentUser?.displayName || 'Player';
+    const myUsername = userProfile?.username || currentUser?.displayName || t.common_player;
     if (!myUid || !userProfile) {
-      setFriendError('Please log in to challenge friends.');
+      setFriendError(t.error_loginToChallenge);
       return;
     }
     setFriendsLoading(true);
@@ -1918,14 +1911,14 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     setFriendSuccess(null);
     try {
       const finalFee = entryFeeType === 'preset' ? selectedEntryFee : (customEntryFee === '' ? 500 : customEntryFee);
-      const roomId = await onCreateRoom(myUsername, 'red', `${myUsername}'s Table`, finalFee, requireSixToOpen, doubleTokenSafeBlock, requireKillToEnterHome, oneCoinOutside, gameType, snakeRollAfterSix);
-      if (!roomId) throw new Error('Failed to create game room.');
+      const roomId = await onCreateRoom(myUsername, 'red', formatStr(t.room_tableName, { name: myUsername }), finalFee, requireSixToOpen, doubleTokenSafeBlock, requireKillToEnterHome, oneCoinOutside, gameType, snakeRollAfterSix);
+      if (!roomId) throw new Error(t.error_createRoomFailed);
       await sendGameInvite(myUid, myUsername, friend.uid, roomId, gameType);
-      setFriendSuccess(`Challenge sent to ${friend.username}!`);
+      setFriendSuccess(formatStr(t.toast_challengeSent, { name: friend.username }));
       setTimeout(() => setFriendSuccess(null), 4000);
     } catch (err: any) {
       console.error("Challenge friend error:", err);
-      setFriendError(err?.message || 'Failed to send challenge.');
+      setFriendError(err?.message || t.error_challengeFailed);
     } finally {
       setFriendsLoading(false);
     }
@@ -1941,11 +1934,11 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     try {
       const list = await getFriendsList(targetUid);
       setFriends(list);
-      setFriendSuccess('Friends list updated!');
+      setFriendSuccess(t.toast_friendsUpdated);
       setTimeout(() => setFriendSuccess(null), 3000);
     } catch (err: any) {
       console.error("Refresh friends error:", err);
-      setFriendError('Failed to refresh friends list.');
+      setFriendError(t.error_refreshFriendsFailed);
       setTimeout(() => setFriendError(null), 3000);
     } finally {
       setFriendsLoading(false);
@@ -1973,7 +1966,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     try {
       const isAvail = await isUsernameAvailable(adminEditName);
       if (!isAvail) {
-        setAdminActionError('Warning: This username is already taken.');
+        setAdminActionError(t.error_usernameTaken);
         setAdminUpdateLoading(false);
         return;
       }
@@ -1986,19 +1979,19 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         exp: adminEditExp,
       });
 
-      setAdminActionSuccess(`Updated ${adminEditName} successfully!`);
+      setAdminActionSuccess(formatStr(t.toast_adminUserUpdated, { name: adminEditName }));
       setEditingUserRecord(null);
       loadAdminUsers();
     } catch (err) {
       console.error(err);
-      setAdminActionError("Failed to update user profile details.");
+      setAdminActionError(t.error_adminUpdateFailed);
     } finally {
       setAdminUpdateLoading(false);
     }
   };
 
   const handleAdminDeleteUser = async (uid: string, username: string) => {
-    if (!confirm(`Are you absolutely sure you want to delete ${username}? This will erase their game stats, friends relationships, and access.`)) return;
+    if (!confirm(formatStr(t.confirm_deleteUser, { name: username }))) return;
 
     setAdminUsersLoading(true);
     setAdminActionError(null);
@@ -2006,17 +1999,17 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
     try {
       await adminDeleteUser(uid);
-      setAdminActionSuccess(`Deleted user ${username} successfully.`);
+      setAdminActionSuccess(formatStr(t.toast_userDeleted, { name: username }));
       loadAdminUsers();
     } catch (err) {
       console.error(err);
-      setAdminActionError("Failed to delete user profile.");
+      setAdminActionError(t.error_deleteUserFailed);
       setAdminUsersLoading(false);
     }
   };
 
   const handleAdminForceLogout = async (uid: string, username: string) => {
-    if (!confirm(`Are you sure you want to forcefully logout ${username}?`)) return;
+    if (!confirm(formatStr(t.confirm_forceLogout, { name: username }))) return;
 
     setAdminUsersLoading(true);
     setAdminActionError(null);
@@ -2024,17 +2017,17 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
     try {
       await adminForceLogoutUser(uid);
-      setAdminActionSuccess(`Sent force logout signal to ${username}.`);
+      setAdminActionSuccess(formatStr(t.toast_forceLogoutSent, { name: username }));
       setAdminUsersLoading(false);
     } catch (err) {
       console.error(err);
-      setAdminActionError("Failed to force logout user.");
+      setAdminActionError(t.error_forceLogoutFailed);
       setAdminUsersLoading(false);
     }
   };
 
   const handleAdminForceLogoutAll = async () => {
-    if (!confirm(`Are you absolutely sure you want to FORCE LOGOUT ALL USERS?`)) return;
+    if (!confirm(t.confirm_forceLogoutAll)) return;
 
     setAdminUsersLoading(true);
     setAdminActionError(null);
@@ -2042,17 +2035,17 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
     try {
       await adminForceLogoutAllUsers();
-      setAdminActionSuccess(`Sent force logout signal to all users.`);
+      setAdminActionSuccess(t.toast_forceLogoutAllSent);
       setAdminUsersLoading(false);
     } catch (err) {
       console.error(err);
-      setAdminActionError("Failed to force logout all users.");
+      setAdminActionError(t.error_forceLogoutAllFailed);
       setAdminUsersLoading(false);
     }
   };
 
   const copyCredsToClipboard = (record: AdminUserRecord) => {
-    const credTxt = `User: ${record.username}`;
+    const credTxt = formatStr(t.common_userLabel, { name: record.username });
     navigator.clipboard.writeText(credTxt);
     setCopiedUid(record.uid);
     setTimeout(() => setCopiedUid(null), 1500);
@@ -2082,14 +2075,14 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     try {
       const fetched = await fetchRoom(upperRoomCode).catch(() => null);
       if (!fetched?.room?.state) {
-        setLocalError('Room does not exist.');
+        setLocalError(t.error_roomNotExist);
         setCheckingRoom(false);
         return;
       }
 
       const state = fetched.room.state as any;
       if (state.status !== 'waiting') {
-        setLocalError('Game has already started.');
+        setLocalError(t.error_gameStarted);
         setCheckingRoom(false);
         return;
       }
@@ -2115,7 +2108,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
       // Find occupied colors
       const occupied: Color[] = [];
-      let hostNameVal = 'Another player';
+      let hostNameVal = t.common_anotherPlayer;
       if (state.players) {
         Object.keys(state.players).forEach((key) => {
           if (state.players[key as Color] !== null) {
@@ -2130,7 +2123,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
       const maxAllowed = (state.gameType === 'ludo' || state.gameType === 'snakes' || state.gameType === 'memory' || state.gameType === 'dots' || state.gameType === 'bingo' || state.gameType === 'find' || state.gameType === 'sos') ? 4 : 2;
       if (occupied.length >= maxAllowed) {
-        setLocalError(`This room is full (${maxAllowed} players maximum).`);
+        setLocalError(formatStr(t.error_roomFull, { max: maxAllowed }));
         setCheckingRoom(false);
         return;
       }
@@ -2148,7 +2141,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       setShowColorSelection(true);
     } catch (err) {
       console.error(err);
-      setLocalError('Failed to verify room details. Please try again.');
+      setLocalError(t.error_verifyRoomFailed);
     } finally {
       setCheckingRoom(false);
     }
@@ -2160,7 +2153,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     const actualUserName = isGuest ? (userName || '').trim() : (userProfile?.username || userName || '').trim();
     if (pendingMode === 'create') {
       const finalFee = entryFeeType === 'preset' ? selectedEntryFee : (customEntryFee === '' ? 500 : customEntryFee);
-      const finalRoomName = `${actualUserName}'s Table`;
+      const finalRoomName = formatStr(t.room_tableName, { name: actualUserName });
       onCreateRoom(actualUserName, selectedColor, finalRoomName, finalFee, requireSixToOpen, doubleTokenSafeBlock, requireKillToEnterHome, oneCoinOutside, gameType, snakeRollAfterSix);
     } else {
       onJoinRoom(actualUserName, (roomCode || '').trim().toUpperCase(), selectedColor);
@@ -2218,7 +2211,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
             ...prev,
             ...fullProfile,
             uid: friend.uid,
-            username: fullProfile.username || friend.username || 'Player',
+            username: fullProfile.username || friend.username || t.common_player,
           }) : null);
         }
       } catch (err) {
@@ -2236,7 +2229,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       : guestCoins;
     
     if (currentCoins < price) {
-      alert(`Insufficient NJ Money! You need ${formatCoins(price)} NJ Money to buy this theme/skin. Earn NJ Money by playing matches!`);
+      alert(formatStr(t.error_insufficientMoney, { amount: formatCoins(price) }));
       return;
     }
     
@@ -2302,7 +2295,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         safeStorage.setItem('ownedBorderSkins', JSON.stringify(ownedBorderSkins));
         safeStorage.setItem('ownedThemeTemplates', JSON.stringify(ownedThemeTemplates));
         setUserProfile((prev: any) => prev ? { ...prev, coins: currentCoins } : null);
-        alert("Purchase failed. Please try again.");
+        alert(t.error_purchaseFailed);
       }
     } else {
       setGuestCoins(nextCoins);
@@ -2436,7 +2429,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
   const userLevel = userProfile ? getPlayerLevel(userProfile.exp ?? 0).level : 1;
 
   if (!isAuthInitialized) {
-    return <LoadingScreen message="Loading Realm..." minDurationMs={1500} />;
+    return <LoadingScreen message={t.lobby_loadingRealm} minDurationMs={1500} />;
   }
 
   return (
@@ -2453,11 +2446,11 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
               <button
                 onClick={() => openEditProfile()}
                 className="relative w-8 h-8 xs:w-9 xs:h-9 rounded-xl bg-gradient-to-tr from-indigo-600 via-purple-600 to-indigo-700 border-2 border-indigo-400/60 p-0.5 flex items-center justify-center shrink-0 active:scale-95 transition-transform cursor-pointer shadow-md"
-                title="Open Profile"
+                title={t.lobby_openProfile}
               >
                 <div className="w-full h-full rounded-lg overflow-hidden bg-slate-900 flex items-center justify-center">
                   {userProfile?.photoURL ? (
-                    <img loading="lazy" src={userProfile.photoURL} alt="Profile" className="w-full h-full object-cover scale-[1.35]" referrerPolicy="no-referrer" />
+                    <img loading="lazy" src={userProfile.photoURL} alt={t.common_profile} className="w-full h-full object-cover scale-[1.35]" referrerPolicy="no-referrer" />
                   ) : (
                     <span className="text-xs font-black text-white uppercase">
                       {(userProfile?.username || 'U').charAt(0)}
@@ -2467,7 +2460,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                 {/* Level Badge */}
                 <span 
                   className="absolute -bottom-1 -right-1 min-w-[14px] h-3.5 px-0.5 bg-gradient-to-r from-amber-500 to-yellow-500 border border-slate-950 rounded-full flex items-center justify-center text-[8px] font-black text-black shadow-md font-mono z-10 leading-none select-none"
-                  title={`Level ${userLevel}`}
+                  title={formatStr(t.common_level, { level: userLevel })}
                 >
                   {userLevel}
                 </span>
@@ -2479,7 +2472,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                 className="flex flex-col text-left min-w-0 shrink cursor-pointer"
               >
                 <span className="text-[11px] xs:text-xs font-black text-white truncate max-w-[70px] xs:max-w-[100px] leading-tight tracking-wide">
-                  {userProfile?.username || 'Player'}
+                  {userProfile?.username || t.common_player}
                 </span>
               </button>
             </>
@@ -2514,7 +2507,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                 setShowAdminModal(true);
               }}
               className="p-1.5 xs:p-2 bg-rose-950/80 border border-rose-500/50 text-rose-300 hover:text-rose-200 rounded-xl flex items-center justify-center active:scale-90 transition-transform cursor-pointer shadow-sm shadow-rose-950/50"
-              title="Admin Panel"
+              title={t.common_adminPanel}
             >
               <Shield className="w-3.5 h-3.5 xs:w-4 xs:h-4 text-rose-400" />
             </button>
@@ -2524,7 +2517,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
             <button
               onClick={onOpenSettings}
               className="p-1.5 xs:p-2 bg-slate-900 border border-slate-800 text-indigo-300 rounded-xl flex items-center justify-center active:scale-90 transition-transform cursor-pointer"
-              title="Settings"
+              title={t.settings}
             >
               <SettingsIcon className="w-3.5 h-3.5 xs:w-4 xs:h-4" />
             </button>
@@ -2534,7 +2527,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
             <button
               onClick={handleToggleNotifications}
               className="relative p-1.5 xs:p-2 bg-slate-900 border border-slate-800 text-indigo-300 rounded-xl flex items-center justify-center active:scale-90 transition-transform cursor-pointer"
-              title="Notifications"
+              title={t.common_notifications}
             >
               <Bell className="w-3.5 h-3.5 xs:w-4 xs:h-4" />
               {notifications.filter(n => !n.isRead).length > 0 && (
@@ -2553,7 +2546,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
               }}
               className="px-2.5 py-1 bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-extrabold text-[10px] xs:text-[11px] rounded-xl shadow-md uppercase tracking-wider cursor-pointer active:scale-95 transition-all"
             >
-              Sign In
+              {t.signIn}
             </button>
           )}
         </div>
@@ -2574,7 +2567,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
               NJ PLAY
             </span>
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest hidden xl:inline">
-              {t.arenaSubtitle || "Multiplayer Arena"}
+              {t.arenaSubtitle}
             </span>
           </div>
         </div>
@@ -2582,11 +2575,11 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         {/* TOP NAVIGATION TABS */}
         <nav className="flex items-center gap-1 bg-slate-900/90 border border-slate-800 p-1 rounded-2xl shadow-inner shrink-0">
           {[
-            { id: 'table', label: t.play || 'Play', icon: Gamepad2 },
-            { id: 'friends', label: t.friends || 'Friends', icon: Users },
-            { id: 'store', label: t.shop || 'Shop', icon: ShoppingBag },
-            { id: 'leaderboard', label: t.stats || 'Stats', icon: Trophy },
-            { id: 'achievements', label: t.tasks || 'Tasks', icon: Award },
+            { id: 'table', label: t.play, icon: Gamepad2 },
+            { id: 'friends', label: t.friends, icon: Users },
+            { id: 'store', label: t.shop, icon: ShoppingBag },
+            { id: 'leaderboard', label: t.stats, icon: Trophy },
+            { id: 'achievements', label: t.tasks, icon: Award },
           ].map((tab) => {
             const isActive = currentTab === tab.id;
             const Icon = tab.icon;
@@ -2625,12 +2618,12 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
               setShowDailySpin(true);
             }}
             className="px-2.5 py-1.5 sm:px-3 bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-600 hover:from-amber-400 hover:to-yellow-300 text-black font-black text-[11px] uppercase tracking-wider rounded-xl shadow-lg shadow-amber-500/30 cursor-pointer active:scale-95 transition-all flex items-center gap-1.5 border border-amber-300 select-none animate-pulse"
-            title="Free Daily Spin Wheel"
+            title={t.lobby_freeDailySpin}
           >
             <Sparkles className="w-3.5 h-3.5 fill-current" />
             {/* v1.2.13: icon-only below xl — the text pushed the header past
                 iPad widths and cut off the settings/bell icons. */}
-            <span className="hidden xl:inline font-mono">Daily Spin</span>
+            <span className="hidden xl:inline font-mono">{t.lobby_dailySpin}</span>
           </button>
 
           {!isAlreadyStandalone && (
@@ -2641,11 +2634,11 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                 setShowInstallModal(true);
               }}
               className="px-2.5 py-1.5 sm:px-3 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-extrabold text-[11px] uppercase tracking-wider rounded-xl shadow-md cursor-pointer active:scale-95 transition-all flex items-center gap-1.5 select-none"
-              title="Install Web App"
+              title={t.lobby_installWebApp}
             >
               <Download className="w-3.5 h-3.5 animate-bounce" /> 
               {/* v1.2.13: icon-only below xl (same header-overflow reason). */}
-              <span className="hidden xl:inline">Install</span>
+              <span className="hidden xl:inline">{t.lobby_install}</span>
             </button>
           )}
 
@@ -2655,12 +2648,12 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
               <div 
                 onClick={() => openEditProfile()}
                 className="flex items-center gap-2 bg-slate-900 border border-slate-800 hover:border-indigo-500/50 p-1 pr-2.5 rounded-xl cursor-pointer transition-all shadow-sm group"
-                title="View Profile"
+                title={t.lobby_viewProfile}
               >
                 <div className="relative w-7 h-7 rounded-lg bg-gradient-to-tr from-indigo-600 via-purple-600 to-indigo-700 border border-indigo-400/60 p-0.5 flex items-center justify-center shrink-0 shadow-sm">
                   <div className="w-full h-full rounded-md overflow-hidden bg-slate-900 flex items-center justify-center">
                     {userProfile?.photoURL ? (
-                      <img loading="lazy" src={userProfile.photoURL} alt="Profile" className="w-full h-full object-cover scale-[1.35]" referrerPolicy="no-referrer" />
+                      <img loading="lazy" src={userProfile.photoURL} alt={t.common_profile} className="w-full h-full object-cover scale-[1.35]" referrerPolicy="no-referrer" />
                     ) : (
                       <span className="text-[10px] font-black text-white uppercase">
                         {(userProfile?.username || 'U').charAt(0)}
@@ -2669,19 +2662,19 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   </div>
                   <span 
                     className="absolute -bottom-1 -right-1 min-w-[13px] h-3 px-0.5 bg-gradient-to-r from-amber-500 to-yellow-500 border border-slate-950 rounded-full flex items-center justify-center text-[7px] font-black text-black shadow-sm font-mono z-10 leading-none select-none"
-                    title={`Level ${userLevel}`}
+                    title={formatStr(t.common_level, { level: userLevel })}
                   >
                     {userLevel}
                   </span>
                 </div>
 
                 <span className="text-[11px] lg:text-xs font-extrabold text-white truncate max-w-[80px] lg:max-w-[110px] leading-none">
-                  {userProfile?.username || 'Player'}
+                  {userProfile?.username || t.common_player}
                 </span>
               </div>
 
               {/* Coin Balance */}
-              <div id="header-coins-counter" className="flex items-center gap-1.5 bg-slate-950/90 py-1.5 px-2.5 rounded-xl border border-yellow-500/30 text-yellow-500 shadow-sm" title={t.wallet || "Your Wallet"}>
+              <div id="header-coins-counter" className="flex items-center gap-1.5 bg-slate-950/90 py-1.5 px-2.5 rounded-xl border border-yellow-500/30 text-yellow-500 shadow-sm" title={t.wallet}>
                 <NjMoneyIcon className="w-3.5 h-3.5 shrink-0" />
                 <span className="text-[11px] font-black font-mono tracking-wider">
                   {formatCoins(userProfile ? (userProfile.coins !== undefined ? userProfile.coins : 500) : guestCoins)}
@@ -2699,7 +2692,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                       setShowAdminModal(true);
                     }}
                     className="p-1.5 lg:p-2 bg-rose-950/80 hover:bg-rose-900 border border-rose-500/50 text-rose-300 hover:text-rose-200 rounded-xl transition cursor-pointer flex items-center justify-center select-none shadow-sm shadow-rose-950/50"
-                    title="Admin Panel"
+                    title={t.common_adminPanel}
                   >
                     <Shield className="w-3.5 h-3.5 lg:w-4 lg:h-4 text-rose-400" />
                   </button>
@@ -2709,7 +2702,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   <button
                     onClick={onOpenSettings}
                     className="p-1.5 lg:p-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-indigo-300 hover:text-indigo-200 rounded-xl transition cursor-pointer flex items-center justify-center select-none"
-                    title="Settings"
+                    title={t.settings}
                   >
                     <SettingsIcon className="w-3.5 h-3.5 lg:w-4 lg:h-4" />
                   </button>
@@ -2719,7 +2712,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   <button
                     onClick={handleToggleNotifications}
                     className="p-1.5 lg:p-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-indigo-300 hover:text-indigo-200 rounded-xl transition cursor-pointer flex items-center justify-center select-none"
-                    title="Notifications"
+                    title={t.common_notifications}
                   >
                     <Bell className="w-3.5 h-3.5 lg:w-4 lg:h-4" />
                     {notifications.filter(n => !n.isRead).length > 0 && (
@@ -2746,7 +2739,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                 }}
                 className="px-3 py-1.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-extrabold text-xs uppercase tracking-wider rounded-xl shadow-md cursor-pointer transition-all active:scale-95"
               >
-                Sign In
+                {t.signIn}
               </button>
             </div>
           )}
@@ -2777,7 +2770,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   <div className="w-8 h-8 bg-gradient-to-br from-indigo-600 to-purple-800 border border-indigo-400 rounded-xl flex flex-col items-center justify-center relative shadow-md">
                     <span className="text-[11px] font-black text-white tracking-tighter leading-none select-none">NJ</span>
                   </div>
-                  <span className="font-black text-sm tracking-widest text-white">{t.menu || 'MENU'}</span>
+                  <span className="font-black text-sm tracking-widest text-white">{t.menu}</span>
                 </div>
                 <button
                   onClick={() => setShowMobileMenu(false)}
@@ -2799,20 +2792,20 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                     }}
                     className="w-full px-4 py-4 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-750 text-white font-black text-xs uppercase tracking-wider rounded-xl shadow-md cursor-pointer transition flex items-center justify-center gap-2 mb-4"
                   >
-                    <LogIn className="w-4 h-4" /> Sign In
+                    <LogIn className="w-4 h-4" /> {t.signIn}
                   </button>
                 ) : (
                   <div className="bg-slate-900 border border-slate-750 rounded-2xl p-4 flex flex-col gap-3 mb-4 shadow-xl">
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-full bg-indigo-600 text-sm font-black text-white flex items-center justify-center uppercase shadow-inner overflow-hidden">
                         {userProfile?.photoURL ? (
-                          <img loading="lazy" src={userProfile.photoURL} alt="Profile" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                          <img loading="lazy" src={userProfile.photoURL} alt={t.common_profile} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
                         ) : (
                           (userProfile?.username || 'U').charAt(0)
                         )}
                       </div>
                       <div>
-                        <div className="text-sm font-extrabold text-white capitalize">{userProfile?.username || 'Player'}</div>
+                        <div className="text-sm font-extrabold text-white capitalize">{userProfile?.username || t.common_player}</div>
                         <div id="mobile-coins-counter" className="flex items-center gap-1.5 mt-1 text-yellow-500 font-mono text-[11px] font-black tracking-wider">
                           <NjMoneyIcon className="w-4 h-4 shrink-0" /> {formatCoins(userProfile?.coins !== undefined ? userProfile.coins : 500)} NJ Money
                         </div>
@@ -2827,7 +2820,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                           }}
                           className="w-full py-2 bg-slate-850 hover:bg-slate-800 border-slate-750 border text-slate-300 font-bold text-[10px] uppercase tracking-wider rounded-xl transition flex items-center justify-center gap-1.5"
                        >
-                         <UserCheck2 className="w-3.5 h-3.5" /> Profile
+                         <UserCheck2 className="w-3.5 h-3.5" /> {t.common_profile}
                        </button>
                     </div>
                   </div>
@@ -2842,7 +2835,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                     className="w-full px-4 py-3 bg-emerald-500/20 border border-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 font-extrabold text-xs uppercase tracking-wider rounded-xl transition flex items-center gap-2"
                   >
                     <Download className="w-4 h-4" />
-                    <span>Install App</span>
+                    <span>{t.lobby_installApp}</span>
                   </button>
                 )}
 
@@ -2855,7 +2848,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                     className="w-full px-4 py-3 bg-slate-900 border border-slate-750 hover:bg-slate-800 text-indigo-300 font-extrabold text-xs uppercase tracking-wider rounded-xl transition flex items-center gap-2"
                   >
                     <SettingsIcon className="w-4 h-4" />
-                    <span>Settings</span>
+                    <span>{t.settings}</span>
                   </button>
                 )}
 
@@ -2863,15 +2856,15 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
                 {/* MOBILE NAVIGATION TABS */}
                 <div className="flex flex-col gap-2 mt-2 pt-2 border-t border-slate-800">
-                  <span className="text-[10px] uppercase font-black text-slate-500 tracking-wider mb-1 px-1">{t.navigation || 'Navigation'}</span>
+                  <span className="text-[10px] uppercase font-black text-slate-500 tracking-wider mb-1 px-1">{t.navigation}</span>
                   
                   {[
-                    { id: 'table', label: 'Play', icon: Gamepad2 },
-                    { id: 'friends', label: 'Friends', icon: Users },
-                    { id: 'store', label: 'Shop', icon: ShoppingBag },
-                    { id: 'info', label: 'Info', icon: Info },
-                    { id: 'leaderboard', label: 'Leaderboard', icon: Trophy },
-                    { id: 'achievements', label: t.tasks || 'Tasks', icon: Award },
+                    { id: 'table', label: t.play, icon: Gamepad2 },
+                    { id: 'friends', label: t.friends, icon: Users },
+                    { id: 'store', label: t.shop, icon: ShoppingBag },
+                    { id: 'info', label: t.info, icon: Info },
+                    { id: 'leaderboard', label: t.common_leaderboard, icon: Trophy },
+                    { id: 'achievements', label: t.tasks, icon: Award },
                   ].map((tab) => {
                     const isActive = currentTab === tab.id;
                     const TabIcon = tab.icon;
@@ -2965,7 +2958,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
             >
               {currentTab === 'table' && <div className="absolute inset-0 bg-white/20 blur-md rounded-2xl mix-blend-overlay" />}
               
-              <span className="relative z-10">Play</span>
+              <span className="relative z-10">{t.play}</span>
             </button>
 
             <button
@@ -2982,7 +2975,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
             >
               {currentTab === 'friends' && <div className="absolute inset-0 bg-white/20 blur-md rounded-2xl mix-blend-overlay" />}
              
-              <span className="relative z-10">Friends</span>
+              <span className="relative z-10">{t.friends}</span>
             </button>
 
             <button
@@ -2999,7 +2992,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
             >
               {currentTab === 'store' && <div className="absolute inset-0 bg-white/20 blur-md rounded-2xl mix-blend-overlay" />}
              
-              <span className="relative z-10">Shop</span>
+              <span className="relative z-10">{t.shop}</span>
             </button>
 
 
@@ -3018,7 +3011,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
             >
               {currentTab === 'info' && <div className="absolute inset-0 bg-white/20 blur-md rounded-2xl mix-blend-overlay" />}
               
-              <span className="relative z-10">Info</span>
+              <span className="relative z-10">{t.info}</span>
             </button>
 
             <button
@@ -3035,7 +3028,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
             >
               {currentTab === 'leaderboard' && <div className="absolute inset-0 bg-white/20 blur-md rounded-2xl mix-blend-overlay" />}
              
-              <span className="relative z-10">Leaderboard</span>
+              <span className="relative z-10">{t.common_leaderboard}</span>
             </button>
 
             <button
@@ -3068,7 +3061,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
               className="flex items-center gap-2 px-4 py-2 bg-slate-800/80 hover:bg-slate-700 border border-slate-700/80 rounded-xl text-xs font-black uppercase tracking-wider text-slate-200 hover:text-white transition-all active:scale-95 shadow-lg"
             >
               <ArrowLeft className="w-4 h-4" />
-              Go Back
+              {t.common_goBack}
             </button>
           </div>
         )}
@@ -3077,7 +3070,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         <AnimatePresence mode="wait">
           {currentTab === 'store' && (
             <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }} className="w-full relative z-10">
-              <React.Suspense fallback={<div className="w-full py-16 flex items-center justify-center text-slate-400 font-bold animate-pulse">Loading Store...</div>}>
+              <React.Suspense fallback={<div className="w-full py-16 flex items-center justify-center text-slate-400 font-bold animate-pulse">{t.common_loadingStore}</div>}>
                 <SkinsStore
                   userProfile={userProfile}
                   guestCoins={guestCoins}
@@ -3102,7 +3095,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
           {currentTab === 'info' && (
             <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }} className="w-full relative z-10">
-              <React.Suspense fallback={<div className="w-full py-16 flex items-center justify-center text-slate-400 font-bold animate-pulse">Loading Info...</div>}>
+              <React.Suspense fallback={<div className="w-full py-16 flex items-center justify-center text-slate-400 font-bold animate-pulse">{t.common_loadingInfo}</div>}>
                 <InfoTab />
               </React.Suspense>
             </motion.div>
@@ -3117,12 +3110,12 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   </div>
                   <div>
                     <h2 className="text-xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-slate-100 to-indigo-300 uppercase tracking-tight">
-                      {leaderboardSubTab === 'global' ? 'Global Leaderboard' : 'Friends Leaderboard'}
+                      {leaderboardSubTab === 'global' ? t.lobby_globalLeaderboard : t.lobby_friendsLeaderboard}
                     </h2>
                     <p className="text-slate-400 mt-0.5 sm:mt-1 font-medium text-xs sm:text-sm">
                       {leaderboardSubTab === 'global' 
-                        ? 'See how you stack up against the best players worldwide.' 
-                        : 'See how you rank among your connected buddy network.'}
+                        ? t.lobby_globalLeaderboardDesc 
+                        : t.lobby_friendsLeaderboardDesc}
                     </p>
                   </div>
                 </div>
@@ -3135,7 +3128,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                          : 'text-slate-400 hover:text-white'
                      }`}
                    >
-                     Global
+                     {t.lobby_global}
                    </button>
                    <button
                      onClick={() => setLeaderboardSubTab('friends')}
@@ -3145,7 +3138,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                          : 'text-slate-400 hover:text-white'
                      }`}
                    >
-                     Friends
+                     {t.friends}
                    </button>
                 </div>
               </div>
@@ -3163,7 +3156,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                     </div>
                     <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl overflow-hidden border-2 border-slate-300 shadow-md mb-2 bg-slate-800">
                       {globalLeaderboard[1].photoURL ? (
-                        <img src={globalLeaderboard[1].photoURL} alt="2nd" className="w-full h-full object-cover" />
+                        <img src={globalLeaderboard[1].photoURL} alt={t.lobby_second} className="w-full h-full object-cover" />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center font-black text-slate-300 text-lg">
                           {(globalLeaderboard[1].username || 'U').charAt(0)}
@@ -3174,7 +3167,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                       {globalLeaderboard[1].username}
                     </span>
                     <span className="text-[9px] sm:text-[10px] font-bold text-slate-400 font-mono">
-                      {globalLeaderboard[1].wins} Wins
+                      {formatStr(t.common_winsCount, { count: globalLeaderboard[1].wins })}
                     </span>
                   </div>
 
@@ -3188,7 +3181,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                     </div>
                     <div className="w-14 h-14 sm:w-20 sm:h-20 rounded-2xl overflow-hidden border-2 border-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.5)] mb-2 bg-slate-800">
                       {globalLeaderboard[0].photoURL ? (
-                        <img src={globalLeaderboard[0].photoURL} alt="1st" className="w-full h-full object-cover" />
+                        <img src={globalLeaderboard[0].photoURL} alt={t.lobby_first} className="w-full h-full object-cover" />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center font-black text-amber-300 text-xl">
                           {(globalLeaderboard[0].username || 'U').charAt(0)}
@@ -3199,7 +3192,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                       {globalLeaderboard[0].username}
                     </span>
                     <span className="text-[10px] sm:text-xs font-black text-amber-400 font-mono">
-                      {globalLeaderboard[0].wins} Wins
+                      {formatStr(t.common_winsCount, { count: globalLeaderboard[0].wins })}
                     </span>
                   </div>
 
@@ -3213,7 +3206,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                     </div>
                     <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl overflow-hidden border-2 border-orange-400 shadow-md mb-2 bg-slate-800">
                       {globalLeaderboard[2].photoURL ? (
-                        <img src={globalLeaderboard[2].photoURL} alt="3rd" className="w-full h-full object-cover" />
+                        <img src={globalLeaderboard[2].photoURL} alt={t.lobby_third} className="w-full h-full object-cover" />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center font-black text-orange-300 text-lg">
                           {(globalLeaderboard[2].username || 'U').charAt(0)}
@@ -3224,7 +3217,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                       {globalLeaderboard[2].username}
                     </span>
                     <span className="text-[9px] sm:text-[10px] font-bold text-slate-400 font-mono">
-                      {globalLeaderboard[2].wins} Wins
+                      {formatStr(t.common_winsCount, { count: globalLeaderboard[2].wins })}
                     </span>
                   </div>
                 </div>
@@ -3232,17 +3225,17 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
               <div className="bg-slate-800/30 border border-slate-700/50 rounded-2xl overflow-hidden">
                 <div className="grid grid-cols-[28px_1fr_64px_68px] sm:grid-cols-[40px_1fr_96px_96px] gap-1 sm:gap-4 p-2 sm:p-4 mb-2 bg-slate-800/50 text-[9px] sm:text-[10px] font-black uppercase text-slate-400 tracking-wider">
-                  <div className="text-center">Rank</div>
-                  <div>Player</div>
-                  <div className="text-right">Win Rate</div>
-                  <div className="text-right">XP Rating</div>
+                  <div className="text-center">{t.lobby_rank}</div>
+                  <div>{t.common_player}</div>
+                  <div className="text-right">{t.lobby_winRate}</div>
+                  <div className="text-right">{t.lobby_xpRating}</div>
                 </div>
                 
                 <div className="space-y-1 p-1 sm:p-2">
                   {leaderboardLoading && leaderboardSubTab === 'global' ? (
-                    <div className="py-8 text-center text-slate-400 font-bold animate-pulse">Loading Leaderboard...</div>
+                    <div className="py-8 text-center text-slate-400 font-bold animate-pulse">{t.lobby_loadingLeaderboard}</div>
                   ) : (leaderboardSubTab === 'global' ? globalLeaderboard : sortedFriendsLeaderboard).length === 0 ? (
-                    <div className="py-8 text-center text-slate-500 font-bold">No players found in this list.</div>
+                    <div className="py-8 text-center text-slate-500 font-bold">{t.lobby_noPlayersFound}</div>
                   ) : (
                     (leaderboardSubTab === 'global' ? globalLeaderboard : sortedFriendsLeaderboard).map((player, i) => {
                       const rank = i + 1;
@@ -3277,7 +3270,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                             <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 overflow-hidden">
                                <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-slate-700 border border-slate-600 flex items-center justify-center text-[10px] sm:text-xs text-white overflow-hidden shrink-0">
                                  {player.photoURL ? (
-                                   <img loading="lazy" src={player.photoURL} alt="Profile" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                                   <img loading="lazy" src={player.photoURL} alt={t.common_profile} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
                                  ) : (
                                    (player.username || '?').charAt(0)
                                  )}
@@ -3285,7 +3278,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                                <span className="font-bold text-white text-xs sm:text-sm truncate capitalize flex items-center gap-1 min-w-0">
                                  <span className="truncate">{player.username}</span>
                                  {player.countryFlag && (
-                                   <span className="shrink-0 flex items-center" title={player.countryName || 'Country'}>
+                                   <span className="shrink-0 flex items-center" title={player.countryName || t.common_country}>
                                      <FlagIcon code={player.countryFlag} className="w-4 h-3 sm:w-5 sm:h-4 object-cover rounded-[2px]" />
                                    </span>
                                  )}
@@ -3328,18 +3321,18 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                        <div className={`text-center font-black text-indigo-400 text-xs sm:text-base`}>
                          #{(() => {
                            const idx = (leaderboardSubTab === 'global' ? globalLeaderboard : sortedFriendsLeaderboard).findIndex(p => p.uid === currentUser.uid);
-                           return idx !== -1 ? idx + 1 : (leaderboardSubTab === 'global' ? '100+' : 'Not Ranked');
+                           return idx !== -1 ? idx + 1 : (leaderboardSubTab === 'global' ? '100+' : t.lobby_notRanked);
                          })()}
                        </div>
                        <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 overflow-hidden">
                           <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-indigo-900 border border-indigo-500 flex items-center justify-center text-[10px] sm:text-xs overflow-hidden shrink-0">
                             {userProfile.photoURL ? (
-                              <img loading="lazy" src={userProfile.photoURL} alt="Profile" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                              <img loading="lazy" src={userProfile.photoURL} alt={t.common_profile} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
                             ) : (
-                              'You'
+                              t.common_you
                             )}
                           </div>
-                          <span className="font-bold text-white text-xs sm:text-sm capitalize truncate min-w-0">{userProfile.username} (You)</span>
+                          <span className="font-bold text-white text-xs sm:text-sm capitalize truncate min-w-0">{formatStr(t.common_youSuffix, { name: userProfile.username })}</span>
                        </div>
                        <div className="text-right text-emerald-400 font-mono font-bold text-xs sm:text-sm truncate">
                          {userProfile.gamesPlayed ? Math.round(((userProfile.wins ?? 0) / userProfile.gamesPlayed) * 100) : 0}%
@@ -3364,15 +3357,15 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                     <Shield className="w-8 h-8 text-white" />
                   </div>
                   <div>
-                    <h2 className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-indigo-300 via-slate-200 to-indigo-300 uppercase tracking-tight">Badges & Ranks</h2>
-                    <p className="text-slate-400 mt-1 font-medium text-sm">Play matches to unlock prestigious badges and level up your player rank!</p>
+                    <h2 className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-indigo-300 via-slate-200 to-indigo-300 uppercase tracking-tight">{t.lobby_badgesRanks}</h2>
+                    <p className="text-slate-400 mt-1 font-medium text-sm">{t.lobby_badgesDesc}</p>
                   </div>
                 </div>
                 
                 <div className="flex flex-wrap items-center gap-4">
                   {/* Progress summary stats */}
                   <div className="px-4 py-2.5 bg-slate-950/50 border border-slate-800/80 rounded-xl text-center">
-                    <div className="text-[10px] text-slate-500 font-extrabold uppercase tracking-wider">Unlocked Ranks</div>
+                    <div className="text-[10px] text-slate-500 font-extrabold uppercase tracking-wider">{t.lobby_unlockedRanks}</div>
                     <div className="text-indigo-400 font-mono text-xl font-black">
                       {ALL_BADGES_LIST.filter(b => (userProfile?.gamesPlayed ?? 0) >= b.gamesRequired).length} / {ALL_BADGES_LIST.length}
                     </div>
@@ -3389,7 +3382,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                       achSubTab === 'rank' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-white'
                     }`}
                   >
-                    Ranks
+                    {t.lobby_ranks}
                   </button>
                   <button 
                     onClick={() => setAchSubTab('level')}
@@ -3397,7 +3390,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                       achSubTab === 'level' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-white'
                     }`}
                   >
-                    Levels
+                    {t.lobby_levels}
                   </button>
                 </div>
               </div>
@@ -3425,10 +3418,10 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                               <BadgeSvg badgeKey={badge.key} size={36} isUnlocked={isUnlocked} />
                               <div>
                                 <h3 className={`font-black text-sm tracking-tight ${isUnlocked ? badge.colorClass : 'text-slate-400'}`}>
-                                  {badge.label}
+                                  {badgeDisplayLabel(badge.label, t)}
                                 </h3>
                                 <p className="text-[10px] text-slate-500 font-semibold uppercase mt-0.5 tracking-wider">
-                                  {badge.gamesRequired === 0 ? 'Welcome Badge' : `${badge.gamesRequired} Games`}
+                                  {badge.gamesRequired === 0 ? t.badge_welcome : formatStr(t.badge_gamesRequired, { count: badge.gamesRequired })}
                                 </p>
                               </div>
                             </div>
@@ -3436,11 +3429,11 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                             {/* Completed Status Checkmark */}
                             {isUnlocked ? (
                               <span className="text-emerald-400 text-[10px] font-black bg-emerald-400/10 px-2 py-0.5 rounded-md border border-emerald-400/20">
-                                UNLOCKED
+                                {t.common_unlocked}
                               </span>
                             ) : (
                               <span className="text-slate-500 text-[10px] font-black bg-slate-950/40 px-2 py-0.5 rounded-md border border-slate-900/30">
-                                LOCKED
+                                {t.common_locked}
                               </span>
                             )}
                           </div>
@@ -3448,8 +3441,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                           {/* Description */}
                           <p className="text-slate-400 text-xs font-medium leading-relaxed mb-4">
                             {badge.gamesRequired === 0 
-                              ? "Unlocked automatically upon starting your gaming journey!" 
-                              : `Play a total of ${badge.gamesRequired} completed games to unlock this rank.`}
+                              ? t.badge_welcomeDesc 
+                              : formatStr(t.badge_unlockDesc, { count: badge.gamesRequired })}
                           </p>
                         </div>
 
@@ -3457,8 +3450,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                         <div className="mt-4 pt-3 border-t border-slate-800/40">
                           <div>
                             <div className="flex items-center justify-between text-[10px] font-mono text-slate-500 font-bold mb-1">
-                              <span>Progress</span>
-                              <span>{gamesPlayed} / {badge.gamesRequired} Games</span>
+                              <span>{t.common_progress}</span>
+                              <span>{formatStr(t.badge_progressGames, { played: gamesPlayed, required: badge.gamesRequired })}</span>
                             </div>
                             <div className="w-full h-2 bg-slate-950 rounded-full border border-slate-800 overflow-hidden">
                               <div 
@@ -3477,15 +3470,15 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
               {achSubTab === 'level' && (
                 <div className="bg-slate-900/40 border border-slate-800/80 rounded-2xl p-4 sm:p-6 shadow-inner">
-                  <h3 className="text-lg font-black text-indigo-300 uppercase tracking-widest mb-4">Experience Required Per Level</h3>
+                  <h3 className="text-lg font-black text-indigo-300 uppercase tracking-widest mb-4">{t.lobby_expPerLevel}</h3>
                   <div className="overflow-hidden rounded-xl border border-slate-700/50">
                     <div className="max-h-[500px] overflow-y-auto scrollbar-thin scrollbar-thumb-slate-700">
                       <table className="w-full text-left text-sm text-slate-300">
                         <thead className="bg-slate-800/80 sticky top-0 z-10 backdrop-blur-md">
                           <tr>
-                            <th className="px-4 py-3 font-black text-xs uppercase tracking-wider text-slate-400">Level</th>
-                            <th className="px-4 py-3 font-black text-xs uppercase tracking-wider text-slate-400">Progress</th>
-                            <th className="px-4 py-3 font-black text-xs uppercase tracking-wider text-slate-400 text-right">Total EXP Needed</th>
+                            <th className="px-4 py-3 font-black text-xs uppercase tracking-wider text-slate-400">{t.lobby_levelHeader}</th>
+                            <th className="px-4 py-3 font-black text-xs uppercase tracking-wider text-slate-400">{t.common_progress}</th>
+                            <th className="px-4 py-3 font-black text-xs uppercase tracking-wider text-slate-400 text-right">{t.lobby_totalExpNeeded}</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-800/50">
@@ -3503,8 +3496,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                               return (
                                 <tr key={lvl} className={`transition-colors hover:bg-slate-800/30 ${isCurrentLvl ? 'bg-indigo-900/20' : ''}`}>
                                   <td className="px-4 py-3 font-bold w-[30%] sm:w-1/3">
-                                    <span className={isCurrentLvl ? 'text-indigo-400' : 'text-slate-200'}>Level {lvl}</span>
-                                    {isCurrentLvl && <span className="ml-2 text-[10px] uppercase font-black text-indigo-500 bg-indigo-500/10 px-1.5 py-0.5 rounded border border-indigo-500/20 hidden sm:inline-block">Current</span>}
+                                    <span className={isCurrentLvl ? 'text-indigo-400' : 'text-slate-200'}>{formatStr(t.common_level, { level: lvl })}</span>
+                                    {isCurrentLvl && <span className="ml-2 text-[10px] uppercase font-black text-indigo-500 bg-indigo-500/10 px-1.5 py-0.5 rounded border border-indigo-500/20 hidden sm:inline-block">{t.common_current}</span>}
                                   </td>
                                   <td className="px-4 py-3 w-[40%] sm:w-1/3">
                                     <div className="w-full max-w-[120px] h-2 bg-slate-950 rounded-full border border-slate-800 overflow-hidden relative">
@@ -3527,7 +3520,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                     </div>
                   </div>
                   <div className="mt-4 text-xs text-slate-500 text-center uppercase tracking-widest font-semibold">
-                    EXP requirement grows progressively with each level
+                    {t.lobby_expGrows}
                   </div>
                 </div>
               )}
@@ -3542,13 +3535,13 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
               <div className="bg-gradient-to-r from-indigo-950/80 via-slate-900/90 to-purple-950/80 border border-indigo-500/30 rounded-3xl p-6 sm:p-8 backdrop-blur-2xl shadow-2xl flex flex-col md:flex-row items-center justify-between gap-6">
                 <div className="space-y-1.5 text-center md:text-left">
                   <div className="inline-flex items-center gap-2 bg-indigo-500/10 border border-indigo-500/30 px-3.5 py-1 rounded-full text-indigo-400 text-[10px] font-black tracking-widest uppercase">
-                    <Users className="w-3.5 h-3.5" /> Social Arena Network
+                    <Users className="w-3.5 h-3.5" /> {t.friend_socialArena}
                   </div>
                   <h2 className="text-2xl sm:text-3xl font-black text-white uppercase tracking-tight font-display">
-                    Friends Command Center
+                    {t.friend_commandCenter}
                   </h2>
                   <p className="text-xs text-slate-400 font-medium">
-                    Search players, check online battle status, and send instant match invites across all 16 arcade games.
+                    {t.friend_commandCenterDesc}
                   </p>
                 </div>
 
@@ -3557,7 +3550,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   <div className="flex gap-2">
                     <input
                       type="text"
-                      placeholder="Search player username..."
+                      placeholder={t.friend_searchPlaceholder}
                       value={friendSearch}
                       onChange={(e) => setFriendSearch(e.target.value)}
                       className="flex-grow min-w-0 px-4 py-2.5 bg-slate-950/90 border border-slate-700/80 focus:border-indigo-500 rounded-xl text-xs text-white placeholder-slate-500 outline-none transition shadow-inner font-medium"
@@ -3567,7 +3560,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                       disabled={friendsLoading}
                       className="shrink-0 px-4 py-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white text-xs font-black uppercase tracking-wider rounded-xl transition cursor-pointer active:scale-95 shadow-md flex items-center gap-1.5"
                     >
-                      <UserPlus className="w-3.5 h-3.5" /> Add
+                      <UserPlus className="w-3.5 h-3.5" /> {t.friend_add}
                     </button>
                   </div>
                   {friendError && <p className="text-[10px] text-rose-400 font-bold px-1">{friendError}</p>}
@@ -3581,11 +3574,11 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   <div 
                     onClick={() => handleOpenUserProfilePopup(searchedUserResult)}
                     className="flex items-center gap-3.5 min-w-0 cursor-pointer group hover:opacity-95 transition"
-                    title="Click to view profile card"
+                    title={t.friend_clickViewProfile}
                   >
                     <div className="w-12 h-12 rounded-2xl bg-indigo-600/20 border border-indigo-500/40 flex items-center justify-center text-sm font-black text-indigo-300 overflow-hidden shrink-0 shadow-md">
                       {searchedUserResult.photoURL ? (
-                        <img src={searchedUserResult.photoURL} alt="Profile" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                        <img src={searchedUserResult.photoURL} alt={t.common_profile} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
                       ) : (
                         searchedUserResult.username.charAt(0).toUpperCase()
                       )}
@@ -3593,7 +3586,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                     <div className="min-w-0">
                       <div className="font-black text-white text-sm uppercase truncate group-hover:text-indigo-300 transition">{searchedUserResult.username}</div>
                       <div className="text-[10px] text-slate-400 uppercase font-bold flex items-center gap-1.5">
-                        <span>Level {getPlayerLevel(searchedUserResult.exp || 0).level}</span>
+                        <span>{formatStr(t.common_level, { level: getPlayerLevel(searchedUserResult.exp || 0).level })}</span>
                         <span>•</span>
                         <span className="text-amber-400 font-mono flex items-center gap-0.5">
                           <NjMoneyIcon className="w-3 h-3" /> {formatCoins(searchedUserResult.coins ?? 500)}
@@ -3607,7 +3600,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                       disabled={friendsLoading}
                       className="shrink-0 px-4 py-2 bg-rose-600/20 hover:bg-rose-600/30 text-rose-400 border border-rose-500/40 text-xs font-black uppercase tracking-wider rounded-xl transition cursor-pointer active:scale-95 disabled:opacity-50"
                     >
-                      {friendsLoading ? '...' : 'Cancel Request'}
+                      {friendsLoading ? '...' : t.friend_cancelRequest}
                     </button>
                   ) : (
                     <button
@@ -3616,7 +3609,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                       className="shrink-0 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black uppercase tracking-wider rounded-xl transition cursor-pointer active:scale-95 shadow-md disabled:opacity-50 flex items-center gap-1.5"
                     >
                       <UserPlus className="w-3.5 h-3.5" />
-                      {friendsLoading ? '...' : sentRequestStatus === 'rejected' ? 'Resend Invite' : 'Send Friend Request'}
+                      {friendsLoading ? '...' : sentRequestStatus === 'rejected' ? t.friend_resendInvite : t.friend_sendRequest}
                     </button>
                   )}
                 </div>
@@ -3627,10 +3620,10 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                 <div className="flex items-center justify-between border-b border-slate-850 pb-4">
                   <div className="flex items-center gap-2">
                     <h3 className="text-sm font-black uppercase tracking-wider text-slate-200">
-                      Connected Friends ({friends.length})
+                      {formatStr(t.friend_connectedFriends, { count: friends.length })}
                     </h3>
                     <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 rounded-full">
-                      {friends.filter(f => f.lastActive && (Date.now() - f.lastActive < 120000)).length} Online
+                      {formatStr(t.friend_onlineCount, { count: friends.filter(f => f.lastActive && (Date.now() - f.lastActive < 120000)).length })}
                     </span>
                   </div>
 
@@ -3643,14 +3636,14 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                           : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
                       }`}
                     >
-                      {isDeleteMode ? 'Done' : 'Manage List'}
+                      {isDeleteMode ? t.common_done : t.friend_manageList}
                     </button>
                     <button 
                       onClick={handleRefreshFriends} 
                       disabled={friendsLoading} 
                       className="px-3 py-1.5 bg-slate-900 hover:bg-slate-850 border border-slate-800 text-slate-400 hover:text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition active:scale-95"
                     >
-                      <RefreshCw className={`w-3.5 h-3.5 ${friendsLoading ? 'animate-spin' : ''}`} /> Refresh
+                      <RefreshCw className={`w-3.5 h-3.5 ${friendsLoading ? 'animate-spin' : ''}`} /> {t.common_refresh}
                     </button>
                   </div>
                 </div>
@@ -3658,9 +3651,9 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                 {friends.length === 0 ? (
                   <div className="text-center py-12 border border-dashed border-slate-850 rounded-2xl bg-slate-950/40 space-y-2">
                     <Users className="w-10 h-10 text-slate-600 mx-auto" />
-                    <h4 className="text-sm font-black text-slate-400 uppercase">Your Friends List is Empty</h4>
+                    <h4 className="text-sm font-black text-slate-400 uppercase">{t.friend_listEmpty}</h4>
                     <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                      Use the search bar above to find friends by username and build your battle crew!
+                      {t.friend_emptyHint}
                     </p>
                   </div>
                 ) : (
@@ -3669,11 +3662,11 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                       const badgeInfo = getActivePlayerBadge(friendItem.gamesPlayed || 0, friendItem.selectedBadgeKey);
                       const isOnline = friendItem.lastActive ? (Date.now() - friendItem.lastActive < 120000) : false;
                       
-                      let statusLabel = 'Offline';
+                      let statusLabel = t.friend_offline;
                       if (friendItem.isPlaying) {
-                        statusLabel = 'In Battle';
+                        statusLabel = t.friend_inBattle;
                       } else if (isOnline) {
-                        statusLabel = 'Online';
+                        statusLabel = t.friend_online;
                       }
                       const statusColor = friendItem.isPlaying 
                         ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' 
@@ -3690,12 +3683,12 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                             <div 
                               onClick={() => handleOpenUserProfilePopup(friendItem)}
                               className="flex items-center gap-3 min-w-0 cursor-pointer group flex-1"
-                              title="View player profile"
+                              title={t.friend_viewProfile}
                             >
                               <div className="relative">
                                 <div className="w-11 h-11 rounded-2xl bg-slate-800 border border-slate-750 flex items-center justify-center text-sm font-black text-indigo-300 overflow-hidden shrink-0 group-hover:border-indigo-400 transition">
                                   {friendItem.photoURL ? (
-                                    <img loading="lazy" src={friendItem.photoURL} alt="Profile" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                                    <img loading="lazy" src={friendItem.photoURL} alt={t.common_profile} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
                                   ) : (
                                     (friendItem.username || 'F').charAt(0).toUpperCase()
                                   )}
@@ -3705,12 +3698,12 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
                               <div className="min-w-0">
                                 <div className="font-extrabold text-white text-xs capitalize truncate group-hover:text-indigo-300 transition flex items-center gap-1.5">
-                                  <span className="truncate">{friendItem.username || 'Friend'}</span>
+                                  <span className="truncate">{friendItem.username || t.common_friend}</span>
                                   {(() => {
                                     const lvl = getPlayerLevel(friendItem.exp || 0).level;
                                     return (
                                       <span className="text-[9px] font-black px-1.5 py-0.2 rounded bg-indigo-950 border border-indigo-500/40 text-indigo-300 shrink-0">
-                                        Lv.{lvl}
+                                        {formatStr(t.common_levelShort, { level: lvl })}
                                       </span>
                                     );
                                   })()}
@@ -3734,7 +3727,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                                   }
                                 }}
                                 className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 cursor-pointer transition"
-                                title={isFav ? "Remove favorite" : "Mark favorite"}
+                                title={isFav ? t.friend_removeFavorite : t.friend_markFavorite}
                               >
                                 <Star className={`w-3.5 h-3.5 ${isFav ? 'fill-yellow-400 text-yellow-400' : 'text-slate-400'}`} />
                               </button>
@@ -3752,18 +3745,18 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                               disabled={friendsLoading}
                               className="flex-1 py-2 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-black text-[10px] uppercase tracking-wider rounded-xl transition cursor-pointer active:scale-95 shadow-md flex items-center justify-center gap-1.5 disabled:opacity-50"
                             >
-                              <Swords className="w-3.5 h-3.5 text-amber-300" /> Challenge
+                              <Swords className="w-3.5 h-3.5 text-amber-300" /> {t.friend_challenge}
                             </button>
 
                             {isDeleteMode && (
                               <button 
                                 onClick={() => {
-                                  if (window.confirm(`Are you sure you want to remove ${friendItem.username} from friends?`)) {
+                                  if (window.confirm(formatStr(t.confirm_removeFriend, { name: friendItem.username }))) {
                                     handleRemoveFriend(friendItem);
                                   }
                                 }} 
                                 className="px-3 py-2 bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 border border-rose-500/20 rounded-xl text-[10px] font-black uppercase transition cursor-pointer"
-                                title="Remove friend"
+                                title={t.friend_removeFriend}
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -3783,10 +3776,10 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
               <div className="bg-slate-950/85 backdrop-blur-xl rounded-3xl border border-slate-900 p-6 sm:p-8 shadow-2xl space-y-6">
                 <div className="text-center">
                   <div className="w-16 h-16 mx-auto mb-3 flex items-center justify-center">
-                    <img src="/njplay.png" alt="NJ Play Logo" className="w-full h-full object-contain drop-shadow-md" />
+                    <img src="/njplay.png" alt={t.common_njPlayLogo} className="w-full h-full object-contain drop-shadow-md" />
                   </div>
                   <h3 className="text-xl font-black tracking-widest uppercase text-white font-display">NJ Play Kingdom</h3>
-                  <p className="text-[11px] text-slate-400 mt-1.5 max-w-[280px] mx-auto leading-relaxed">Save your progress, connect with friends, and claim exclusive battle items.</p>
+                  <p className="text-[11px] text-slate-400 mt-1.5 max-w-[280px] mx-auto leading-relaxed">{t.auth_loginDesc}</p>
                 </div>
 
                 
@@ -3807,7 +3800,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                     }`}
                   >
                     <LogIn className="w-4 h-4" />
-                    Sign In
+                    {t.signIn}
                   </button>
                   <button
                     type="button"
@@ -3822,7 +3815,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                     }`}
                   >
                     <UserPlus className="w-4 h-4" />
-                    Sign Up
+                    {t.auth_signUp}
                   </button>
                 </div>
 
@@ -3835,7 +3828,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
                   <input
                     type="text"
-                    placeholder="Username (ID)"
+                    placeholder={t.auth_usernameId}
                     value={userName}
                     onChange={(e) => setUserName(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '').substring(0, 15))}
                     className="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-800 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition font-medium"
@@ -3843,13 +3836,13 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                     required
                   />
                   {isRegistering && (
-                    <p className="text-[10px] text-slate-500 -mt-1 px-1">2–15 characters: lowercase letters, numbers and _ only. No email needed.</p>
+                    <p className="text-[10px] text-slate-500 -mt-1 px-1">{t.auth_usernameHint}</p>
                   )}
 
                   {isRegistering && (
                     <input
                       type={showAuthPassword ? "text" : "password"}
-                      placeholder="Confirm Password"
+                      placeholder={t.auth_confirmPassword}
                       value={authPasswordConfirm}
                       onChange={(e) => setAuthPasswordConfirm(e.target.value)}
                       className="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-800 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition font-medium"
@@ -3861,7 +3854,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   {isRegistering && userName.trim().toLowerCase() === 'admin' && (
                     <input
                       type={showAuthPassword ? "text" : "password"}
-                      placeholder="Admin Password (ADMIN_PASSWORD secret)"
+                      placeholder={t.auth_adminPassword}
                       value={authAdminPassword}
                       onChange={(e) => setAuthAdminPassword(e.target.value)}
                       className="w-full px-4 py-3 rounded-xl bg-slate-900 border border-amber-800 text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition font-medium"
@@ -3873,7 +3866,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   <div className="relative">
                     <input
                       type={showAuthPassword ? "text" : "password"}
-                      placeholder="Password"
+                      placeholder={t.auth_password}
                       value={authPassword}
                       onChange={(e) => setAuthPassword(e.target.value)}
                       minLength={8}
@@ -3898,9 +3891,9 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                     {authLoading ? (
                       <span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                     ) : isRegistering ? (
-                      'Create Account'
+                      t.auth_createAccount
                     ) : (
-                      'Sign In'
+                      t.signIn
                     )}
                   </button>
                 </form>
@@ -3914,9 +3907,9 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
               <div className="bg-slate-950/85 backdrop-blur-xl rounded-3xl border border-slate-900 p-6 shadow-2xl space-y-6">
                 <div className="border-b border-slate-900 pb-4">
                   <h3 className="text-sm font-black uppercase tracking-widest text-indigo-400 border-l-4 border-indigo-500 pl-2 font-display flex items-center gap-2">
-                    <User className="w-4 h-4 shrink-0" /> Player Profile Control
+                    <User className="w-4 h-4 shrink-0" /> {t.profile_controlTitle}
                   </h3>
-                  <p className="text-[10px] text-slate-400 mt-1 uppercase font-semibold">Manage your identity, view experience stats, and equip unlocked badges</p>
+                  <p className="text-[10px] text-slate-400 mt-1 uppercase font-semibold">{t.profile_controlDesc}</p>
                 </div>
 
                 {(() => {
@@ -3924,7 +3917,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   const levelInfo = getPlayerLevel(userProfile?.exp ?? 0);
                   const formattedJoinDate = userProfile?.createdAt && typeof userProfile.createdAt.toDate === 'function'
                     ? userProfile.createdAt.toDate().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })
-                    : (userProfile?.createdAt ? new Date(userProfile.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) : 'Recently Joined');
+                    : (userProfile?.createdAt ? new Date(userProfile.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) : t.profile_recentlyJoined);
 
                   return (
                     <div className="space-y-6">
@@ -3945,7 +3938,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                         <div className="flex items-center gap-4">
                           <div className="w-16 h-16 rounded-2xl bg-indigo-600/20 border border-indigo-500/35 flex flex-col items-center justify-center text-indigo-400 shrink-0 font-display relative shadow-sm overflow-hidden">
                             {userProfile?.photoURL ? (
-                              <img loading="lazy" src={userProfile.photoURL} alt="Profile" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                              <img loading="lazy" src={userProfile.photoURL} alt={t.common_profile} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
                             ) : (
                               <span className="text-2xl font-black">
                                 {((userProfile?.username || 'P').charAt(0)).toUpperCase()}
@@ -3953,9 +3946,9 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                             )}
                             <img
                               src={badgeInfo.icon}
-                              alt={badgeInfo.label}
+                              alt={badgeDisplayLabel(badgeInfo.label, t)}
                               className="absolute -bottom-1 -right-1 w-5 h-5 object-contain"
-                              title={badgeInfo.label}
+                              title={badgeDisplayLabel(badgeInfo.label, t)}
                             />
                           </div>
                           <div className="min-w-0 flex-1">
@@ -3964,19 +3957,19 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                                 {userProfile?.username}
                               </h4>
                               <span className={`text-[9px] font-extrabold px-2 py-0.5 rounded-md bg-slate-900 border border-slate-800 ${badgeInfo.colorClass} flex items-center gap-1`}>
-                                <img src={badgeInfo.icon} alt={badgeInfo.label} className="w-3.5 h-3.5 object-contain" />
-                                {badgeInfo.label}
+                                <img src={badgeInfo.icon} alt={badgeDisplayLabel(badgeInfo.label, t)} className="w-3.5 h-3.5 object-contain" />
+                                {badgeDisplayLabel(badgeInfo.label, t)}
                               </span>
                             </div>
 
                             <p className="text-[10px] text-slate-400 mt-1 font-bold">
-                              Joined: <span className="text-indigo-300 font-mono font-medium">{formattedJoinDate}</span>
+                              {t.profile_joined} <span className="text-indigo-300 font-mono font-medium">{formattedJoinDate}</span>
                             </p>
 
                             <div className="flex flex-wrap gap-1 mt-1">
                               {userProfile?.gender && (
                                 <span className="text-[9px] font-extrabold tracking-wider bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 px-1.5 py-0.5 rounded-md capitalize">
-                                  {userProfile.gender === 'male' ? 'Male' : userProfile.gender === 'female' ? 'Female' : 'Other'}
+                                  {userProfile.gender === 'male' ? t.profile_male : userProfile.gender === 'female' ? t.profile_female : t.profile_other}
                                 </span>
                               )}
                               {userProfile?.countryFlag && (
@@ -3990,7 +3983,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
                         {userProfile?.bio && (
                           <div className="bg-slate-950/60 p-3 rounded-xl border border-slate-900">
-                            <span className="text-[8px] font-black uppercase text-slate-550 tracking-wider block mb-0.5">Bio</span>
+                            <span className="text-[8px] font-black uppercase text-slate-550 tracking-wider block mb-0.5">{t.profile_bio}</span>
                             <p className="text-xs text-slate-300 italic font-medium leading-relaxed break-words">
                               "{userProfile.bio}"
                             </p>
@@ -4000,15 +3993,15 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                         {/* Stats grid */}
                         <div className="grid grid-cols-3 gap-3 text-center pt-2 border-t border-slate-850/40">
                           <div className="p-2 bg-slate-950/40 rounded-xl border border-slate-900">
-                            <span className="text-[8px] font-bold text-slate-400 uppercase tracking-wide block">Matches</span>
+                            <span className="text-[8px] font-bold text-slate-400 uppercase tracking-wide block">{t.common_matches}</span>
                             <span className="text-sm font-black text-slate-100 mt-0.5 block">{userProfile?.gamesPlayed ?? 0}</span>
                           </div>
                           <div className="p-2 bg-slate-950/40 rounded-xl border border-slate-900">
-                            <span className="text-[8px] font-bold text-slate-400 uppercase tracking-wide block">Wins</span>
+                            <span className="text-[8px] font-bold text-slate-400 uppercase tracking-wide block">{t.common_wins}</span>
                             <span className="text-sm font-black text-emerald-400 mt-0.5 block">{userProfile?.wins ?? 0}</span>
                           </div>
                           <div className="p-2 bg-slate-950/40 rounded-xl border border-slate-900">
-                            <span className="text-[8px] font-bold text-slate-400 uppercase tracking-wide block">Win Rate</span>
+                            <span className="text-[8px] font-bold text-slate-400 uppercase tracking-wide block">{t.lobby_winRate}</span>
                             <span className="text-sm font-black text-indigo-350 mt-0.5 block">
                               {userProfile?.gamesPlayed ? Math.round((userProfile.wins ?? 0) / userProfile.gamesPlayed * 100) : 0}%
                             </span>
@@ -4040,7 +4033,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                               className="px-2.5 py-1 bg-gradient-to-r from-amber-500/20 via-yellow-500/20 to-amber-500/20 hover:from-amber-500/30 hover:to-yellow-500/30 border border-amber-500/40 text-amber-300 rounded-lg text-[9px] font-extrabold uppercase tracking-wider flex items-center gap-1 transition cursor-pointer shadow-sm active:scale-95"
                             >
                               <Sparkles className="w-3 h-3 text-yellow-400 animate-pulse" />
-                              <span>Test Level Up</span>
+                              <span>{t.profile_testLevelUp}</span>
                             </button>
                           </div>
                         </div>
@@ -4052,10 +4045,10 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                       <div className="bg-slate-900/50 border border-slate-850 p-5 rounded-2xl space-y-4">
                         <div className="flex items-center justify-between">
                           <span className="text-[10px] uppercase font-black text-slate-400 tracking-wider flex items-center gap-1.5">
-                            <Trophy className="w-3.5 h-3.5 text-amber-400 shrink-0" /> Select Public Badge
+                            <Trophy className="w-3.5 h-3.5 text-amber-400 shrink-0" /> {t.profile_selectBadge}
                           </span>
                           <span className="text-[8px] font-bold text-slate-500 uppercase tracking-widest font-mono">
-                            Tap to equip
+                            {t.profile_tapToEquip}
                           </span>
                         </div>
                         
@@ -4110,7 +4103,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                       {/* Edit Profile Form fields */}
                       <form onSubmit={handleUpdateProfileSubmit} className="space-y-4 pt-2">
                         <div>
-                          <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Edit Handle ID</label>
+                          <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">{t.profile_editHandleId}</label>
                           <input
                             type="text"
                             required
@@ -4121,27 +4114,27 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                             placeholder="naufal_01"
                           />
                           <p className="text-[9px] text-slate-500 mt-1 pl-1 leading-normal">
-                            Only lowercase letters, numbers, and underscores (e.g. naufal_01, 12naufal_).
+                            {t.lobbyProfile_usernameHint}
                           </p>
                         </div>
 
                         <div>
-                          <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1.5">Profile Photo / Avatar</label>
+                          <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1.5">{t.profile_photoAvatar}</label>
                           <div className="space-y-2 mb-3">
                             <input
                               type="url"
                               value={editPhotoURL}
                               onChange={(e) => setEditPhotoURL(e.target.value)}
-                              placeholder="Paste custom image link (https://...)"
+                              placeholder={t.profile_pasteImageLink}
                               className="w-full px-4 py-3 bg-slate-900 border border-slate-800 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 font-mono mt-0.5"
                             />
                             <p className="text-[9px] text-slate-500 pl-1">
-                              Tip: Paste any web image URL, or choose an illustration avatar from the grid below:
+                              {t.profile_avatarTip}
                             </p>
                           </div>
 
                           <div className="bg-slate-950/45 p-3.5 border border-slate-850 rounded-2xl">
-                            <span className="text-[8.5px] uppercase font-black text-slate-500 tracking-wider block mb-2">Select Preloaded Avatar</span>
+                            <span className="text-[8.5px] uppercase font-black text-slate-500 tracking-wider block mb-2">{t.profile_selectAvatar}</span>
                             <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
                               {[
                                 "Lucky", "King", "Queen", "Knight",
@@ -4174,7 +4167,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                         </div>
 
                         <div>
-                          <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1.5">Select Gender</label>
+                          <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1.5">{t.profile_selectGender}</label>
                           <div className="grid grid-cols-3 gap-2">
                             {(['male', 'female', 'other'] as const).map((g) => {
                               const active = editGender === g;
@@ -4189,7 +4182,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                                       : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
                                     }`}
                                 >
-                                  {g === 'male' ? 'Male' : g === 'female' ? 'Female' : 'Other'}
+                                  {g === 'male' ? t.profile_male : g === 'female' ? t.profile_female : t.profile_other}
                                 </button>
                               );
                             })}
@@ -4197,7 +4190,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                         </div>
 
                         <div>
-                          <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1.5">Select Your Location (Country)</label>
+                          <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1.5">{t.profile_selectLocation}</label>
                           <div className="relative">
                             <select
                               value={editCountryName ? `${editCountryName}|${editCountryFlag}` : ""}
@@ -4214,7 +4207,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                               }}
                               className="w-full px-4 py-3 bg-slate-900 border border-slate-800 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 font-extrabold cursor-pointer appearance-none"
                             >
-                              <option value="">No Location Selected</option>
+                              <option value="">{t.profile_noLocation}</option>
                               {COUNTRIES_LIST.map((country) => (
                                 <option key={country.code} value={`${country.name}|${country.flag}`}>
                                   {country.name}
@@ -4228,32 +4221,32 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                         </div>
 
                         <div>
-                          <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1.5">Tell about yourself (Bio)</label>
+                          <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1.5">{t.lobbyProfile_bioLabel}</label>
                           <textarea
                             value={editBio}
                             onChange={(e) => setEditBio(e.target.value)}
                             className="w-full px-4 py-2.5 bg-slate-900 border border-slate-800 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 font-semibold"
-                            placeholder="Write something about yourself..."
+                            placeholder={t.lobbyProfile_bioPlaceholder}
                             maxLength={125}
                             rows={3}
                           />
                         </div>
 
                         <div>
-                          <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1.5">Current Password</label>
+                          <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1.5">{t.lobbyProfile_currentPassword}</label>
                           <input
                             type="password"
                             value={editCurrentPasswordInput}
                             onChange={(e) => setEditCurrentPasswordInput(e.target.value)}
                             className="w-full px-4 py-2.5 bg-slate-900 border border-slate-800 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 font-mono"
-                            placeholder="Required to change your password"
+                            placeholder={t.profile_currentPasswordHint}
                             autoComplete="current-password"
                           />
                         </div>
 
                         <div>
                           <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1.5 flex items-center justify-between">
-                            <span>Change / Set Account Password</span>
+                            <span>{t.lobbyProfile_changePassword}</span>
                           </label>
                           <div className="relative">
                             <input
@@ -4261,7 +4254,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                               value={editPasswordInput}
                               onChange={(e) => setEditPasswordInput(e.target.value)}
                               className="w-full px-4 py-2.5 bg-slate-900 border border-slate-800 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 font-mono"
-                              placeholder="Leave blank to keep current password"
+                              placeholder={t.profile_newPasswordHint}
                               minLength={8}
                             />
                             <button
@@ -4273,7 +4266,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                             </button>
                           </div>
                           <p className="text-[9px] text-slate-500 mt-1 pl-1 leading-normal">
-                            Enter a new password here to update your account password.
+                            {t.profile_newPasswordHint2}
                           </p>
                         </div>
 
@@ -4283,14 +4276,14 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                             onClick={() => setCurrentTab('table')}
                             className="w-1/3 py-3 bg-slate-900 border border-slate-800 hover:bg-slate-800 text-slate-400 hover:text-white rounded-xl text-xs font-extrabold uppercase transition cursor-pointer"
                           >
-                            Cancel
+                            {t.cancel}
                           </button>
                           <button
                             type="submit"
                             disabled={editProfileLoading || !(editUsernameInput || '').trim()}
                             className="w-2/3 py-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-extrabold uppercase shadow transition flex items-center justify-center shrink-0 disabled:opacity-50 cursor-pointer"
                           >
-                            {editProfileLoading ? 'Saving...' : 'Update Profile'}
+                            {editProfileLoading ? t.common_saving : t.profile_updateProfile}
                           </button>
                         </div>
                       </form>
@@ -4323,10 +4316,10 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                     </div>
                     <div className="space-y-0.5">
                       <h3 className="text-xs sm:text-sm font-black text-indigo-200 uppercase tracking-wider">
-                        Sign In to Unlock Full Access
+                        {t.lobby_signInUnlock}
                       </h3>
                       <p className="text-[11px] text-slate-400 leading-normal">
-                        Save coins, level up, equip 3D skins, complete missions, and challenge friends across all 16 games.
+                        {t.lobby_signInUnlockDesc}
                       </p>
                     </div>
                   </div>
@@ -4337,7 +4330,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                     }}
                     className="px-5 py-2.5 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-750 text-white font-black text-xs uppercase tracking-wider rounded-xl shadow-lg shadow-indigo-600/30 cursor-pointer transition flex items-center gap-2 shrink-0 hover:scale-105 active:scale-95"
                   >
-                    <LogIn className="w-4 h-4" /> Sign In / Register
+                    <LogIn className="w-4 h-4" /> {t.auth_signInRegister}
                   </button>
                 </div>
               )}
@@ -4352,13 +4345,13 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   <div className="space-y-1.5 text-center lg:text-left">
                     <div className="inline-flex items-center gap-2 bg-gradient-to-r from-amber-500/20 to-rose-500/20 border border-amber-500/30 px-3.5 py-1 rounded-full text-amber-300 text-[10px] font-black tracking-widest uppercase shadow-sm">
                       <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
-                      <Zap className="w-3.5 h-3.5 text-amber-300 shrink-0" /> 16 Multiplayer Arcade Games • 100% Zero Latency
+                      <Zap className="w-3.5 h-3.5 text-amber-300 shrink-0" /> {t.lobby_heroBadge}
                     </div>
                     <h1 className="text-2xl sm:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-slate-100 via-slate-200 to-indigo-300 uppercase tracking-tight font-display drop-shadow-md">
-                      Battle Arena Hub
+                      {t.lobby_heroTitle}
                     </h1>
                     <p className="text-xs sm:text-sm text-slate-400 max-w-xl leading-relaxed font-medium">
-                      Host custom tables, battle friends online with high stakes, or play local matches with instant turnaround.
+                      {t.lobby_heroDesc}
                     </p>
                   </div>
 
@@ -4374,7 +4367,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                             : 'text-slate-400 hover:text-white hover:bg-slate-900/60'
                         }`}
                       >
-                        <Sparkles className="w-4 h-4 text-amber-300" /> Host Match
+                        <Sparkles className="w-4 h-4 text-amber-300" /> {t.lobby_hostMatch}
                       </button>
                       <button
                         type="button"
@@ -4385,7 +4378,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                             : 'text-slate-400 hover:text-white hover:bg-slate-900/60'
                         }`}
                       >
-                        <UserPlus className="w-4 h-4 text-indigo-300" /> Join Code
+                        <UserPlus className="w-4 h-4 text-indigo-300" /> {t.lobby_joinCode}
                       </button>
                     </div>
 
@@ -4401,9 +4394,9 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                           setActionType('create');
                         }}
                         className="w-full sm:w-auto px-4 py-3 bg-indigo-600/20 hover:bg-indigo-600/40 text-indigo-300 hover:text-white border border-indigo-500/30 hover:border-indigo-400 text-xs font-black uppercase tracking-wider rounded-2xl transition-all cursor-pointer flex items-center justify-center gap-2 shadow-sm hover:scale-105 active:scale-95"
-                        title="Pick a random game"
+                        title={t.lobby_pickRandomGame}
                       >
-                        <span className="inline-flex items-center gap-1.5"><Dices className="w-4 h-4" /> Quick Random</span>
+                        <span className="inline-flex items-center gap-1.5"><Dices className="w-4 h-4" /> {t.lobby_quickRandom}</span>
                       </button>
                     )}
                   </div>
@@ -4421,14 +4414,14 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                           <div>
                             <div className="flex items-center gap-2">
                               <span className="text-xs sm:text-sm font-black text-white uppercase tracking-wider font-display">
-                                Daily Victory Streak: {Math.max(1, userProfile?.streak || userProfile?.currentWinStreak || 1)} Days
+                                {formatStr(t.streak_daily, { days: Math.max(1, userProfile?.streak || userProfile?.currentWinStreak || 1) })}
                               </span>
                               <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">
-                                +{(Math.max(1, userProfile?.streak || 1) * 15)}% Bonus EXP
+                                {formatStr(t.streak_bonusExp, { percent: (Math.max(1, userProfile?.streak || 1) * 15) })}
                               </span>
                             </div>
                             <span className="text-[10px] text-slate-400 font-medium block">
-                              Play daily matches to maintain your multiplier and unlock VIP milestones!
+                              {t.streak_hint}
                             </span>
                           </div>
                         </div>
@@ -4442,20 +4435,20 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                           }}
                           className="px-3 py-1.5 bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-black font-black text-[10px] uppercase tracking-wider rounded-xl shadow-md cursor-pointer active:scale-95 transition flex items-center gap-1.5 shrink-0"
                         >
-                          <Sparkles className="w-3.5 h-3.5 fill-current" /> Free Spin
+                          <Sparkles className="w-3.5 h-3.5 fill-current" /> {t.spin_freeSpin}
                         </button>
                       </div>
 
                       {/* 7 Day Milestones Grid */}
                       <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
                         {[
-                          { day: 1, reward: '500', icon: Coins, label: 'Day 1' },
-                          { day: 2, reward: '1K', icon: Coins, label: 'Day 2' },
-                          { day: 3, reward: '2.5K', icon: Gift, label: 'Day 3' },
-                          { day: 4, reward: '5K', icon: Coins, label: 'Day 4' },
-                          { day: 5, reward: '10K', icon: Gem, label: 'Day 5' },
-                          { day: 6, reward: '25K', icon: Zap, label: 'Day 6' },
-                          { day: 7, reward: '50K', icon: Crown, label: 'Day 7 VIP' },
+                          { day: 1, reward: '500', icon: Coins, label: formatStr(t.streak_day, { day: 1 }) },
+                          { day: 2, reward: '1K', icon: Coins, label: formatStr(t.streak_day, { day: 2 }) },
+                          { day: 3, reward: '2.5K', icon: Gift, label: formatStr(t.streak_day, { day: 3 }) },
+                          { day: 4, reward: '5K', icon: Coins, label: formatStr(t.streak_day, { day: 4 }) },
+                          { day: 5, reward: '10K', icon: Gem, label: formatStr(t.streak_day, { day: 5 }) },
+                          { day: 6, reward: '25K', icon: Zap, label: formatStr(t.streak_day, { day: 6 }) },
+                          { day: 7, reward: '50K', icon: Crown, label: t.streak_day7vip },
                         ].map((m) => {
                           const MilestoneIcon = m.icon;
                           const currentStreak = Math.max(1, userProfile?.streak || userProfile?.currentWinStreak || 1);
@@ -4493,10 +4486,10 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                     {/* Category Filter Pills */}
                     <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 w-full md:w-auto">
                       {[
-                        { id: 'all', label: 'All Games (16)', icon: Gamepad2 },
-                        { id: 'board', label: 'Classic Boards (3)', icon: Dices },
-                        { id: 'strategy', label: 'Strategy & Duo (8)', icon: Brain },
-                        { id: 'speed', label: 'Speed & Fun (5)', icon: Zap },
+                        { id: 'all', label: t.game_filterAll, icon: Gamepad2 },
+                        { id: 'board', label: t.game_filterClassic, icon: Dices },
+                        { id: 'strategy', label: t.game_filterStrategy, icon: Brain },
+                        { id: 'speed', label: t.game_filterSpeed, icon: Zap },
                       ].map((cat) => {
                         const CatIcon = cat.icon;
                         const isCatActive = selectedCategoryFilter === cat.id;
@@ -4527,7 +4520,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                       <Search className="absolute left-3.5 top-2.5 w-4 h-4 text-slate-500" />
                       <input
                         type="text"
-                        placeholder="Search any game..."
+                        placeholder={t.game_searchPlaceholder}
                         value={gameSearchQuery}
                         onChange={(e) => setGameSearchQuery(e.target.value)}
                         className="w-full pl-10 pr-8 py-2 bg-slate-900/90 border border-slate-750 focus:border-indigo-500 rounded-xl text-xs text-white placeholder-slate-500 outline-none transition"
@@ -4558,31 +4551,31 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                         NJ ONLINE ARENA
                       </span>
                       <h2 className="text-2xl font-black text-white uppercase tracking-wider font-display mt-2">
-                        Enter Room Code
+                        {t.room_enterCode}
                       </h2>
                       <p className="text-xs text-slate-400 mt-2 leading-relaxed">
-                        Enter a friend's 6-digit room code to join their multiplayer match instantly.
+                        {t.room_enterCodeDesc}
                       </p>
                     </div>
 
                     <form onSubmit={handleJoin} className="space-y-6">
                       {!isGuest && (
                         <div className="bg-slate-900/70 p-3.5 rounded-2xl border border-slate-800 flex items-center justify-between">
-                          <span className="text-xs text-slate-400 font-medium">Playing as</span>
+                          <span className="text-xs text-slate-400 font-medium">{t.room_playingAs}</span>
                           <span className="text-sm font-bold text-indigo-300 flex items-center gap-1.5">
-                            <UserCheck className="w-4 h-4" /> {userProfile?.username || 'Player'}
+                            <UserCheck className="w-4 h-4" /> {userProfile?.username || t.common_player}
                           </span>
                         </div>
                       )}
 
                       <div>
                         <label className="block text-xs font-bold text-slate-400 uppercase mb-2 tracking-wider">
-                          6-digit Room Code
+                          {t.room_codeLabel}
                         </label>
                         <input
                           type="text"
                           required
-                          placeholder="EX: LUDO99"
+                          placeholder={t.room_codeExample}
                           value={roomCode}
                           onChange={(e) => setRoomCode(e.target.value.toUpperCase())}
                           className="w-full px-4 py-4 bg-slate-900 border border-slate-750 rounded-2xl focus:bg-slate-950 outline-none transition-all font-black tracking-widest text-center text-xl text-emerald-400 placeholder:text-slate-500 placeholder:tracking-normal placeholder:text-sm uppercase font-mono shadow-inner"
@@ -4595,7 +4588,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                         disabled={isLoading || checkingRoom || !(isGuest ? (userName || '').trim() : (userProfile?.username || userName || '').trim()) || !(roomCode || '').trim()}
                         className="w-full py-4 bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 hover:from-blue-600 hover:to-indigo-600 text-white font-black rounded-2xl shadow-xl shadow-indigo-500/20 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-all text-xs uppercase tracking-wider hover:scale-[1.01] active:scale-[0.99]"
                       >
-                        {checkingRoom || isLoading ? 'Verifying Room...' : 'Claim Color & Join Table'}
+                        {checkingRoom || isLoading ? t.room_verifying : t.room_claimJoin}
                       </button>
                     </form>
                   </div>
@@ -4606,26 +4599,26 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   <div className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-3 sm:gap-4 lg:gap-5 w-full">
                     {[
                       // --- CLASSIC BOARD ---
-                      { id: 'ludo', label: 'Ludo Kings', icon: Dices, category: 'board', players: '2-4P', tag: 'Classic', desc: 'Roll the dice and race your tokens home safely.' },
-                      { id: 'snakes', label: 'Snake Ladder', icon: Worm, category: 'board', players: '2-4P', tag: 'Classic', desc: 'Avoid slippery snakes and climb ladders.' },
-                      { id: 'bingo', label: 'Bingo', icon: CircleDot, category: 'board', players: '2-4P', tag: 'Party', desc: 'Bingo grid match! Get 5 lines first.' },
+                      { id: 'ludo', label: 'Ludo Kings', icon: Dices, category: 'board', players: '2-4P', tag: t.game_tagClassic, desc: t.game_descLudo },
+                      { id: 'snakes', label: 'Snake Ladder', icon: Worm, category: 'board', players: '2-4P', tag: t.game_tagClassic, desc: t.game_descSnakes },
+                      { id: 'bingo', label: 'Bingo', icon: CircleDot, category: 'board', players: '2-4P', tag: t.game_tagParty, desc: t.game_descBingo },
 
                       // --- STRATEGY & DUO ---
-                      { id: 'chess', label: 'Chess', icon: Crown, category: 'strategy', players: '2P', tag: 'Strategy', desc: 'Standard Chess. Dominate with strategy and tactics.' },
-                      { id: 'checkers', label: 'Checkers', icon: Flag, category: 'strategy', players: '2P', tag: 'Tactics', desc: 'Standard Checkers. Capture all opponent pieces.' },
-                      { id: 'quoridor', label: 'Quoridor', icon: BrickWall, category: 'strategy', players: '2P', tag: 'Maze', desc: 'Guide your pawn home while blocking rivals with walls.' },
-                      { id: 'go', label: 'Go (Weiqi)', icon: Circle, category: 'strategy', players: '2P', tag: 'Master', desc: 'Capture territory and stones in this ancient strategy game.' },
-                      { id: 'reversi', label: 'Othello', icon: Circle, category: 'strategy', players: '2P', tag: 'Tactics', desc: 'Trap opponent pieces to flip them to your color.' },
-                      { id: 'gomoku', label: 'Gomoku', icon: Circle, category: 'strategy', players: '2P', tag: 'Five', desc: 'Place stones to get 5 in a row.' },
-                      { id: 'connect4', label: 'Connect 4', icon: Circle, category: 'strategy', players: '2P', tag: 'Drop', desc: 'Drop chips to connect four in a row.' },
-                      { id: 'xox', label: 'Tic-Tac-Toe', icon: X, category: 'strategy', players: '2P', tag: 'Quick', desc: 'Classic Tic-Tac-Toe. Align 3 marks to win.' },
+                      { id: 'chess', label: 'Chess', icon: Crown, category: 'strategy', players: '2P', tag: t.game_tagStrategy, desc: t.game_descChess },
+                      { id: 'checkers', label: 'Checkers', icon: Flag, category: 'strategy', players: '2P', tag: t.game_tagTactics, desc: t.game_descCheckers },
+                      { id: 'quoridor', label: 'Quoridor', icon: BrickWall, category: 'strategy', players: '2P', tag: t.game_tagMaze, desc: t.game_descQuoridor },
+                      { id: 'go', label: 'Go (Weiqi)', icon: Circle, category: 'strategy', players: '2P', tag: t.game_tagMaster, desc: t.game_descGo },
+                      { id: 'reversi', label: 'Othello', icon: Circle, category: 'strategy', players: '2P', tag: t.game_tagTactics, desc: t.game_descReversi },
+                      { id: 'gomoku', label: 'Gomoku', icon: Circle, category: 'strategy', players: '2P', tag: t.game_tagFive, desc: t.game_descGomoku },
+                      { id: 'connect4', label: 'Connect 4', icon: Circle, category: 'strategy', players: '2P', tag: t.game_tagDrop, desc: t.game_descConnect4 },
+                      { id: 'xox', label: 'Tic-Tac-Toe', icon: X, category: 'strategy', players: '2P', tag: t.game_tagQuick, desc: t.game_descXox },
 
                       // --- SPEED & FUN ---
-                      { id: 'find', label: 'Find Number', icon: Search, category: 'speed', players: '2-4P', tag: 'Speed', desc: 'Race to find target numbers in a grid.' },
-                      { id: 'word', label: 'Find Word', icon: Type, category: 'speed', players: '2-4P', tag: 'Word', desc: 'Find all hidden words in the character grid.' },
-                      { id: 'memory', label: 'Memory Match', icon: Brain, category: 'speed', players: '2-4P', tag: 'Brain', desc: 'Flip hidden cards and memorize positions to collect pairs.' },
-                      { id: 'dots', label: 'Dot & Box', icon: Grid2x2, category: 'speed', players: '2-4P', tag: 'Logic', desc: 'Connect dots to form boxes and score points.' },
-                      { id: 'sos', label: 'SOS Game', icon: Type, category: 'speed', players: '2-4P', tag: 'Pattern', desc: 'Place S or O to form SOS lines.' },
+                      { id: 'find', label: 'Find Number', icon: Search, category: 'speed', players: '2-4P', tag: t.game_tagSpeed, desc: t.game_descFind },
+                      { id: 'word', label: 'Find Word', icon: Type, category: 'speed', players: '2-4P', tag: t.game_tagWord, desc: t.game_descWord },
+                      { id: 'memory', label: 'Memory Match', icon: Brain, category: 'speed', players: '2-4P', tag: t.game_tagBrain, desc: t.game_descMemory },
+                      { id: 'dots', label: 'Dot & Box', icon: Grid2x2, category: 'speed', players: '2-4P', tag: t.game_tagLogic, desc: t.game_descDots },
+                      { id: 'sos', label: 'SOS Game', icon: Type, category: 'speed', players: '2-4P', tag: t.game_tagPattern, desc: t.game_descSos },
                     ]
                       .filter((b) => {
                         if (selectedCategoryFilter !== 'all' && b.category !== selectedCategoryFilter) return false;
@@ -4668,7 +4661,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                                 setInfoGameType(board.id as any);
                               }}
                               className="absolute top-2 right-2 w-6 h-6 rounded-full bg-slate-950/85 hover:bg-indigo-600 border border-white/10 hover:border-indigo-400 flex items-center justify-center text-slate-300 hover:text-white transition-all duration-200 cursor-pointer shadow-lg active:scale-90 opacity-80 group-hover:opacity-100 z-10"
-                              title={`How to play ${board.label}`}
+                              title={formatStr(t.game_howToPlay, { game: board.label })}
                             >
                               <HelpCircle className="w-3.5 h-3.5" />
                             </button>
@@ -4694,7 +4687,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                     onClick={handleBackToMenu}
                     className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-800 hover:border-slate-700 bg-slate-900/60 text-xs font-bold text-slate-300 hover:text-white transition cursor-pointer hover:scale-105 active:scale-95 shadow-md"
                   >
-                    <ArrowLeft className="w-4 h-4" /> Back to Games
+                    <ArrowLeft className="w-4 h-4" /> {t.common_backToGames}
                   </button>
 
                   <div className="bg-slate-950/90 border border-slate-800/90 backdrop-blur-2xl rounded-[2.5rem] p-6 sm:p-10 shadow-2xl relative overflow-hidden space-y-8">
@@ -4712,10 +4705,10 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                         </div>
                         <div>
                           <span className="text-[9px] font-black uppercase tracking-widest text-indigo-400 bg-indigo-950/80 border border-indigo-900/80 px-3 py-0.5 rounded-full inline-block">
-                            {gameType.replace('_', ' ').toUpperCase()} ARENA SETUP
+                            {formatStr(t.room_arenaSetup, { game: gameType.replace('_', ' ').toUpperCase() })}
                           </span>
                           <h2 className="text-xl sm:text-2xl font-black text-white uppercase tracking-wider font-display mt-1">
-                            Lobby Setup &amp; Stakes
+                            {t.room_setupTitle}
                           </h2>
                         </div>
                       </div>
@@ -4723,10 +4716,10 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                       {/* Turn Timer & Player Limit Info */}
                       <div className="flex items-center gap-2">
                         <span className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-[11px] font-black uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
-                          <Clock className="w-3.5 h-3.5 text-amber-400" /> 20s Turn
+                          <Clock className="w-3.5 h-3.5 text-amber-400" /> {t.room_turnTimer}
                         </span>
                         <span className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-[11px] font-black uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
-                          <Users className="w-3.5 h-3.5 text-indigo-400" /> 2-4 Players
+                          <Users className="w-3.5 h-3.5 text-indigo-400" /> {t.room_playersRange}
                         </span>
                       </div>
                     </div>
@@ -4737,9 +4730,9 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
                         {!isGuest && (
                           <div className="bg-slate-900/80 p-3.5 rounded-2xl border border-slate-800/80 flex items-center justify-between shadow-inner">
-                            <span className="text-xs text-slate-400 font-bold uppercase tracking-wider">Host Player</span>
+                            <span className="text-xs text-slate-400 font-bold uppercase tracking-wider">{t.room_hostPlayer}</span>
                             <span className="text-xs font-black text-indigo-300 flex items-center gap-2 bg-indigo-950/60 border border-indigo-500/30 px-3 py-1 rounded-xl">
-                              <UserCheck className="w-4 h-4 text-emerald-400" /> {userProfile?.username || 'Player'}
+                              <UserCheck className="w-4 h-4 text-emerald-400" /> {userProfile?.username || t.common_player}
                             </span>
                           </div>
                         )}
@@ -4748,10 +4741,10 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                         <div className="space-y-3.5">
                           <div className="flex items-center justify-between">
                             <label className="block text-xs font-black text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
-                              <span className="inline-flex items-center gap-1.5"><Ticket className="w-4 h-4 text-amber-400" /> Select Match Stake (Entry Fee)</span>
+                              <span className="inline-flex items-center gap-1.5"><Ticket className="w-4 h-4 text-amber-400" /> {t.room_selectStake}</span>
                             </label>
                             <span className="text-[10px] font-mono font-bold text-amber-400">
-                              Selected: {formatCoins(entryFeeType === 'preset' ? selectedEntryFee : (typeof customEntryFee === 'number' ? customEntryFee : 500))} NJ
+                              {formatStr(t.room_selectedStake, { amount: formatCoins(entryFeeType === 'preset' ? selectedEntryFee : (typeof customEntryFee === 'number' ? customEntryFee : 500)) })}
                             </span>
                           </div>
 
@@ -4766,7 +4759,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                                   : 'text-slate-400 hover:text-white hover:bg-slate-900/60'
                               }`}
                             >
-                              <span className="inline-flex items-center justify-center gap-1.5"><Dices className="w-4 h-4" /> Casino Chips Presets</span>
+                              <span className="inline-flex items-center justify-center gap-1.5"><Dices className="w-4 h-4" /> {t.room_casinoChips}</span>
                             </button>
                             <button
                               type="button"
@@ -4777,7 +4770,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                                   : 'text-slate-400 hover:text-white hover:bg-slate-900/60'
                               }`}
                             >
-                              <span className="inline-flex items-center justify-center gap-1.5"><Pencil className="w-4 h-4" /> Custom Bet Amount</span>
+                              <span className="inline-flex items-center justify-center gap-1.5"><Pencil className="w-4 h-4" /> {t.room_customBet}</span>
                             </button>
                           </div>
 
@@ -4818,7 +4811,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                                       {formatCoins(fee)}
                                     </span>
                                     <span className="text-[8px] font-black uppercase tracking-widest text-slate-500 group-hover:text-slate-400">
-                                      {fee >= 1000000 ? 'High Roller' : fee >= 10000 ? 'Pro Stake' : 'Standard'}
+                                      {fee >= 1000000 ? t.room_tierHighRoller : fee >= 10000 ? t.room_tierProStake : t.room_tierStandard}
                                     </span>
                                   </button>
                                 );
@@ -4853,14 +4846,14 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                                         setCustomEntryFee(500);
                                       }
                                     }}
-                                    placeholder="Enter bet amount (min 500)"
+                                    placeholder={t.room_betPlaceholder}
                                     className="w-full px-4 py-3 bg-slate-950 border border-slate-800 rounded-xl focus:border-amber-500 outline-none transition-all font-black text-amber-400 text-sm font-mono"
                                   />
                                 </div>
 
                                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                                   <span className="text-[10px] text-slate-500 uppercase font-bold tracking-wider">
-                                    Min: 500 · Max: {formatCoins(maxCoins)} NJ
+                                    {formatStr(t.room_minMax, { min: 500, max: formatCoins(maxCoins) })}
                                   </span>
                                   <div className="flex items-center gap-1.5">
                                     <button
@@ -4868,7 +4861,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                                       onClick={() => { playMenuClickSound(); setCustomEntryFee(500); }}
                                       className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-black text-slate-300 uppercase cursor-pointer"
                                     >
-                                      Min
+                                      {t.room_min}
                                     </button>
                                     <button
                                       type="button"
@@ -4882,7 +4875,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                                       onClick={() => { playMenuClickSound(); setCustomEntryFee(maxCoins); }}
                                       className="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-[10px] font-black text-amber-300 uppercase cursor-pointer"
                                     >
-                                      Max
+                                      {t.room_max}
                                     </button>
                                   </div>
                                 </div>
@@ -4895,7 +4888,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                             <div className="flex items-center gap-2">
                               <Trophy className="w-4 h-4 text-amber-400 animate-bounce" />
                               <span className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
-                                <Trophy className="w-3.5 h-3.5 text-amber-400" /> Estimated Winner Prize Pool
+                                <Trophy className="w-3.5 h-3.5 text-amber-400" /> {t.room_prizePool}
                               </span>
                             </div>
                             <span className="text-xs sm:text-sm font-black font-mono text-emerald-400 flex items-center gap-1">
@@ -4911,13 +4904,13 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                         {gameType === 'ludo' && (
                           <div className="bg-slate-900/80 p-5 rounded-2xl border border-slate-800/90 space-y-4 animate-fade-in">
                             <h3 className="text-xs uppercase tracking-wider font-black text-indigo-300 flex items-center gap-2">
-                              <span className="inline-flex items-center gap-1.5"><SettingsIcon className="w-4 h-4 text-indigo-300" /> Ludo Match Custom Rules</span>
+                              <span className="inline-flex items-center gap-1.5"><SettingsIcon className="w-4 h-4 text-indigo-300" /> {t.room_ludoRules}</span>
                             </h3>
                             
                             <div className="flex flex-row items-center justify-between gap-3 pt-1">
                               <div className="flex flex-col gap-0.5">
-                                <span className="text-xs font-bold text-slate-200">Require 6 to Open</span>
-                                <span className="text-[10px] text-slate-500">Only 6 can release tokens (off allows 1 or 6)</span>
+                                <span className="text-xs font-bold text-slate-200">{t.room_requireSix}</span>
+                                <span className="text-[10px] text-slate-500">{t.room_requireSixDesc}</span>
                               </div>
                               <button
                                 type="button"
@@ -4932,8 +4925,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
                             <div className="flex flex-row items-center justify-between gap-3">
                               <div className="flex flex-col gap-0.5">
-                                <span className="text-xs font-bold text-slate-200">Double Token Blockade</span>
-                                <span className="text-[10px] text-slate-500">2 matching tokens shield against capture</span>
+                                <span className="text-xs font-bold text-slate-200">{t.room_doubleToken}</span>
+                                <span className="text-[10px] text-slate-500">{t.room_doubleTokenDesc}</span>
                               </div>
                               <button
                                 type="button"
@@ -4948,8 +4941,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
                             <div className="flex flex-row items-center justify-between gap-3">
                               <div className="flex flex-col gap-0.5">
-                                <span className="text-xs font-bold text-slate-200">{t.requireKill || 'Require Kill to Enter Home'}</span>
-                                <span className="text-[10px] text-slate-500">Player must kill at least one opponent token to enter home</span>
+                                <span className="text-xs font-bold text-slate-200">{t.requireKill}</span>
+                                <span className="text-[10px] text-slate-500">{t.room_requireKillDesc}</span>
                               </div>
                               <button
                                 type="button"
@@ -4964,8 +4957,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
                             <div className="flex flex-row items-center justify-between gap-3">
                               <div className="flex flex-col gap-0.5">
-                                <span className="text-xs font-bold text-slate-200">{t.oneCoinOutside || 'One Coin Outside Mode'}</span>
-                                <span className="text-[10px] text-slate-500">Start with 1 token already on the board</span>
+                                <span className="text-xs font-bold text-slate-200">{t.oneCoinOutside}</span>
+                                <span className="text-[10px] text-slate-500">{t.room_oneCoinDesc}</span>
                               </div>
                               <button
                                 type="button"
@@ -4983,13 +4976,13 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                         {gameType === 'snakes' && (
                           <div className="bg-slate-900/80 p-5 rounded-2xl border border-slate-800/90 space-y-4 animate-fade-in">
                             <h3 className="text-xs uppercase tracking-wider font-black text-teal-300 flex items-center gap-2">
-                              <span className="inline-flex items-center gap-1.5"><Worm className="w-4 h-4 text-teal-300" /> Snakes & Ladders Rules</span>
+                              <span className="inline-flex items-center gap-1.5"><Worm className="w-4 h-4 text-teal-300" /> {t.room_snakesRules}</span>
                             </h3>
                             
                             <div className="flex flex-row items-center justify-between gap-3 pt-1">
                               <div className="flex flex-col gap-0.5">
-                                <span className="text-xs font-bold text-slate-200">{t.rollAfterSix || 'Roll after 6 inside board'}</span>
-                                <span className="text-[10px] text-slate-500">Allow extra turn when rolling a 6 while on the board</span>
+                                <span className="text-xs font-bold text-slate-200">{t.rollAfterSix}</span>
+                                <span className="text-[10px] text-slate-500">{t.room_rollSixDesc}</span>
                               </div>
                               <button
                                 type="button"
@@ -5010,7 +5003,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                           className="w-full py-4.5 bg-gradient-to-r from-rose-500 via-pink-500 to-amber-500 hover:from-rose-400 hover:to-amber-400 text-white font-black rounded-2xl shadow-xl shadow-rose-500/25 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-all text-sm uppercase tracking-wider flex items-center justify-center gap-2 hover:scale-[1.01] active:scale-[0.99]"
                         >
                           <Sparkles className="w-5 h-5 text-amber-300 animate-pulse" />
-                          <span className="inline-flex items-center gap-2">{isLoading ? 'Booting Match Room...' : (<><Zap className="w-4 h-4" /> Create Battle Table & Choose Color</>)}</span>
+                          <span className="inline-flex items-center gap-2">{isLoading ? t.room_booting : (<><Zap className="w-4 h-4" /> {t.room_createTable}</>)}</span>
                         </button>
                       </form>
                     )}
@@ -5032,11 +5025,11 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         <div className="w-full max-w-md mx-auto relative group rounded-none px-1 py-1">
           <div className="flex items-center w-full select-none justify-around relative z-20">
             {[
-              { id: 'leaderboard', label: t.stats || 'Stats', img: '/footerimage/leaderboard.png' },
-              { id: 'store', label: t.shop || 'Shop', img: '/footerimage/shop.png' },
-              { id: 'table', label: t.play || 'Play', img: '/footerimage/home.png', isCenter: true },
-              { id: 'friends', label: t.friends || 'Friends', img: '/footerimage/friends.png' },
-              { id: 'achievements', label: t.tasks || 'Tasks', img: '/footerimage/task.png' },
+              { id: 'leaderboard', label: t.stats, img: '/footerimage/leaderboard.png' },
+              { id: 'store', label: t.shop, img: '/footerimage/shop.png' },
+              { id: 'table', label: t.play, img: '/footerimage/home.png', isCenter: true },
+              { id: 'friends', label: t.friends, img: '/footerimage/friends.png' },
+              { id: 'achievements', label: t.tasks, img: '/footerimage/task.png' },
             ].map((tab) => {
               const isActive = currentTab === tab.id || (tab.id === 'table' && currentTab === 'login' && !isGuest);
               const isCenter = tab.isCenter;
@@ -5139,11 +5132,11 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                 <div className="flex items-center gap-2">
                   <Bell className="w-5 h-5 text-indigo-400" />
                   <h3 className="text-sm font-black text-white uppercase tracking-wider">
-                    {t.inboxNotifications || 'Inbox Notifications'}
+                    {t.inboxNotifications}
                   </h3>
                   {notifications.filter(n => !n.isRead).length > 0 && (
                     <span className="bg-red-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full">
-                      {notifications.filter(n => !n.isRead).length} New
+                      {formatStr(t.notif_newCount, { count: notifications.filter(n => !n.isRead).length })}
                     </span>
                   )}
                 </div>
@@ -5153,16 +5146,16 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                       type="button"
                       onClick={handleClearAllNotifications}
                       className="px-2.5 py-1 text-[10px] font-black uppercase tracking-wider bg-rose-950/40 border border-rose-900/60 text-rose-400 hover:bg-rose-900/60 hover:text-white rounded-xl transition-all duration-200 cursor-pointer flex items-center gap-1 shadow-sm active:scale-95 select-none"
-                      title="Clear all notifications"
+                      title={t.notif_clearAllTitle}
                     >
                       <Trash2 className="w-3 h-3" />
-                      <span>Clear All</span>
+                      <span>{t.notif_clearAll}</span>
                     </button>
                   )}
                   <button
                     onClick={() => setShowNotificationsDropdown(false)}
                     className="p-1.5 hover:bg-slate-800 rounded-xl text-slate-400 hover:text-white transition cursor-pointer select-none"
-                    title="Close modal"
+                    title={t.common_closeModal}
                   >
                     <X className="w-5 h-5" />
                   </button>
@@ -5188,7 +5181,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                     <Bell className="w-8 h-8 text-slate-600" />
                   </div>
                   <p className="text-sm italic">
-                    No notifications or invitations yet.
+                    {t.notif_empty}
                   </p>
                 </div>
               ) : (
@@ -5206,15 +5199,15 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                         {notif.type === 'friend_request' ? (
                           <div className="text-xs">
                             <span className="font-extrabold capitalize text-indigo-400">{notif.fromUsername}</span>
-                            <span className="text-slate-300 font-medium"> sent you a friend connection request.</span>
+                            <span className="text-slate-300 font-medium">{t.notif_friendRequest}</span>
                           </div>
                         ) : notif.type === 'gift' ? (
                           <div className="text-xs w-full">
                             <div className="flex items-center gap-1.5 text-pink-400 font-extrabold text-[10px] uppercase tracking-widest mb-1.5">
-                              <span className="inline-flex items-center gap-1.5"><Gift className="w-3.5 h-3.5" /> Gift Received</span>
+                              <span className="inline-flex items-center gap-1.5"><Gift className="w-3.5 h-3.5" /> {t.notif_giftReceived}</span>
                             </div>
                             <span className="font-extrabold capitalize text-indigo-400">{notif.fromUsername}</span>
-                            <span className="text-slate-300 font-medium"> sent you a gift of </span>
+                            <span className="text-slate-300 font-medium">{t.notif_giftSent}</span>
                             <span className="text-yellow-400 font-black font-mono inline-flex items-center gap-1"><NjMoneyIcon className="w-3.5 h-3.5 shrink-0" />{(notif.amount || 0).toLocaleString()} NJ</span>
                             {notif.message && (
                               <div className="text-slate-400 italic text-[11px] mt-2 px-3 py-2 bg-slate-950 border border-slate-900 rounded-xl leading-relaxed break-words">
@@ -5225,7 +5218,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                         ) : (
                           <div className="text-xs">
                             <span className="font-extrabold capitalize text-indigo-400">{notif.fromUsername}</span>
-                            <span className="text-slate-300 font-medium"> invited you to an NJ Play board:</span>
+                            <span className="text-slate-300 font-medium">{t.notif_invitedBoard}</span>
                             <div className="text-yellow-400 font-bold tracking-widest mt-2 uppercase text-xs font-mono bg-slate-950 py-1.5 px-3 rounded-xl border border-slate-800 text-center shadow-inner">
                               {notif.roomId}
                             </div>
@@ -5239,7 +5232,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                             type="button"
                             onClick={(e) => handleDeleteSingleNotification(notif.id, e)}
                             className="p-1 hover:bg-rose-950/40 border border-transparent hover:border-rose-900/50 text-slate-500 hover:text-rose-400 rounded-lg transition-all cursor-pointer"
-                            title="Delete notification"
+                            title={t.notif_delete}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -5257,7 +5250,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                               onClick={() => handleAcceptInvite(notif)}
                               className="flex-grow py-2 px-3 bg-gradient-to-r from-pink-600 to-fuchsia-600 hover:from-pink-500 hover:to-fuchsia-500 text-white font-black text-[10px] uppercase tracking-wider rounded-xl shadow-lg hover:shadow-pink-500/20 active:scale-95 transition-all cursor-pointer"
                             >
-                              Awesome, Thanks!
+                              {t.notif_giftThanks}
                             </button>
                           ) : (
                             <>
@@ -5266,27 +5259,27 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                                 onClick={() => handleAcceptInvite(notif)}
                                 className="flex-grow py-2 px-3 bg-indigo-600 hover:bg-indigo-500 text-white font-black text-[10px] uppercase tracking-wider rounded-xl shadow-lg hover:shadow-indigo-500/20 active:scale-95 transition-all cursor-pointer"
                               >
-                                {notif.type === 'friend_request' ? 'Accept Connection' : 'Accept & Play'}
+                                {notif.type === 'friend_request' ? t.notif_acceptConnection : t.notif_acceptPlay}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleRejectInvite(notif)}
                                 className="py-2 px-3 bg-slate-950 hover:bg-rose-950/30 border border-slate-850 hover:border-rose-900/50 text-slate-400 hover:text-rose-400 font-black text-[10px] uppercase tracking-wider rounded-xl active:scale-95 transition-all cursor-pointer"
                               >
-                                Reject
+                                {t.reject}
                               </button>
                             </>
                           )}
                         </div>
                       ) : (
                         <div className="flex items-center justify-between mt-1 pt-2 border-t border-slate-900">
-                          <span className="text-[9px] font-black uppercase text-slate-500 tracking-wider">Status History</span>
+                          <span className="text-[9px] font-black uppercase text-slate-500 tracking-wider">{t.notif_statusHistory}</span>
                           <span className={`text-[9px] font-black uppercase tracking-widest px-2.5 py-1 rounded-lg border ${
                             notif.status === 'accepted' 
                               ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' 
                               : 'bg-rose-500/10 text-rose-400 border-rose-500/20'
                           }`}>
-                            {notif.status === 'accepted' ? (notif.type === 'gift' ? (<span className="inline-flex items-center gap-1"><Check className="w-3 h-3" /> Received</span>) : (<span className="inline-flex items-center gap-1"><Check className="w-3 h-3" /> Accepted</span>)) : (<span className="inline-flex items-center gap-1"><X className="w-3 h-3" /> Rejected</span>)}
+                            {notif.status === 'accepted' ? (notif.type === 'gift' ? (<span className="inline-flex items-center gap-1"><Check className="w-3 h-3" /> {t.notif_received}</span>) : (<span className="inline-flex items-center gap-1"><Check className="w-3 h-3" /> {t.notif_accepted}</span>)) : (<span className="inline-flex items-center gap-1"><X className="w-3 h-3" /> {t.notif_rejected}</span>)}
                           </span>
                         </div>
                       )}
@@ -5363,10 +5356,10 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   <Gamepad2 className="w-8 h-8 animate-bounce" />
                 </div>
                 <h3 className="text-lg font-black tracking-wide text-white uppercase">
-                  Invitation Options
+                  {t.invite_title}
                 </h3>
                 <p className="text-xs text-slate-400 mt-2 max-w-[280px] mx-auto leading-relaxed">
-                  You are invited to join local lobby <span className="text-emerald-400 font-extrabold font-mono tracking-wider">{invitePromptData.cleanCode}</span>. How would you like to join?
+                  {t.invite_descBefore}<span className="text-emerald-400 font-extrabold font-mono tracking-wider">{invitePromptData.cleanCode}</span>{t.invite_descAfter}
                 </p>
               </div>
 
@@ -5376,11 +5369,11 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   onClick={() => {
                     setShowInvitePrompt(false);
                     const actualUserName = isGuest ? (userName || '').trim() : (userProfile?.username || userName || '').trim();
-                    onJoinRoom(actualUserName || 'Player', invitePromptData.cleanCode, invitePromptData.defaultAvailable);
+                    onJoinRoom(actualUserName || t.common_player, invitePromptData.cleanCode, invitePromptData.defaultAvailable);
                   }}
                   className="py-3.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl font-bold text-xs uppercase tracking-wider cursor-pointer shadow-lg active:scale-97 transition-all flex items-center justify-center gap-2"
                 >
-                  <Gamepad2 className="w-4 h-4" /> Go to Game
+                  <Gamepad2 className="w-4 h-4" /> {t.invite_goToGame}
                 </button>
 
                 <button
@@ -5394,7 +5387,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   }}
                   className="py-3.5 bg-slate-800 hover:bg-slate-755 border border-slate-700 hover:border-indigo-500 text-slate-200 rounded-xl font-bold text-xs uppercase tracking-wider cursor-pointer active:scale-97 transition-all flex items-center justify-center gap-2"
                 >
-                  <ArrowLeftRight className="w-4 h-4" /> Select Color
+                  <ArrowLeftRight className="w-4 h-4" /> {t.invite_selectColor}
                 </button>
 
                 <button
@@ -5402,7 +5395,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   onClick={() => setShowInvitePrompt(false)}
                   className="py-2 text-[11px] text-slate-500 hover:text-slate-350 hover:underline font-bold uppercase transition"
                 >
-                  Cancel
+                  {t.cancel}
                 </button>
               </div>
             </motion.div>
@@ -5442,15 +5435,15 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
               <div className="text-center mb-5">
                 <span className="text-[10px] font-black uppercase text-indigo-400 tracking-widest bg-indigo-950/50 border border-indigo-900 px-3 py-1 rounded-full">
-                  Step 2 of 2
+                  {t.room_step2}
                 </span>
                 <h3 className="text-lg font-black tracking-wide text-white mt-3 uppercase">
-                  Select Game Color
+                  {t.room_selectColor}
                 </h3>
                 <p className="text-xs text-slate-400 mt-1 max-w-[240px] mx-auto leading-relaxed">
                   {pendingMode === 'create'
-                    ? 'Pick your battle color to create the lobby.'
-                    : 'Claim a preferred faction. Occupied slots are locked.'}
+                    ? t.room_pickColor
+                    : t.room_claimFaction}
                 </p>
               </div>
 
@@ -5459,17 +5452,17 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   <div className="flex items-center gap-1.5 mb-1 justify-center text-yellow-500">
                     <NjMoneyIcon className="w-4 h-4 shrink-0" />
                     <span className="text-[9px] font-black uppercase tracking-widest">
-                      STAKES AT STAKE
+                      {t.room_stakesAtStake}
                     </span>
                   </div>
                   <p className="text-center text-xs leading-relaxed text-slate-200">
-                    Player <strong className="text-rose-400 font-extrabold capitalize">{roomHostName || 'Another player'}</strong> created this room with <strong className="text-yellow-400 font-mono font-black text-sm inline-flex items-center gap-1"><NjMoneyIcon className="w-4 h-4 shrink-0" /> {roomEntryFee}</strong> NJ Money.
+                    {t.room_stakesPrefix}<strong className="text-rose-400 font-extrabold capitalize">{roomHostName || t.common_anotherPlayer}</strong>{t.room_stakesMid}<strong className="text-yellow-400 font-mono font-black text-sm inline-flex items-center gap-1"><NjMoneyIcon className="w-4 h-4 shrink-0" /> {roomEntryFee}</strong>{t.room_stakesSuffix}
                   </p>
                   <p className="text-center text-[9px] text-slate-400 uppercase font-bold mt-2 leading-snug">
-                    Do you like to join?
+                    {t.room_likeToJoin}
                   </p>
                   <p className="text-center text-[8px] text-slate-500 font-medium mt-1 uppercase tracking-wider">
-                    If you wish to host a table with a different coin value, you can cancel this and create your own.
+                    {t.room_hostDifferent}
                   </p>
                 </div>
               )}
@@ -5537,16 +5530,16 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                         {isOccupied && (
                           <div className="absolute inset-0 bg-slate-950/60 rounded-2xl flex flex-col items-center justify-center gap-1">
                             <Lock className="w-4 h-4 text-red-500" />
-                            <span className="text-[8px] font-black uppercase tracking-wider text-red-400">LOCKED</span>
+                            <span className="text-[8px] font-black uppercase tracking-wider text-red-400">{t.common_locked}</span>
                           </div>
                         )}
                       </AnimatePresence>
 
                       <span className="text-base font-black capitalize tracking-wide select-none">
-                        {col}
+                        {col === 'red' ? t.color_red : col === 'green' ? t.color_green : col === 'yellow' ? t.color_yellow : t.color_blue}
                       </span>
                       <span className="text-[9px] font-black tracking-widest mt-1 opacity-80 select-none text-slate-400">
-                        {isOccupied ? 'TAKEN' : 'SELECT'}
+                        {isOccupied ? t.room_taken : t.room_select}
                       </span>
                     </button>
                   );
@@ -5561,14 +5554,14 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   onClick={() => setShowColorSelection(false)}
                   className="w-1/3 py-3 bg-slate-800 hover:bg-slate-750 text-slate-400 hover:text-white font-bold rounded-xl transition cursor-pointer text-xs uppercase"
                 >
-                  Cancel
+                  {t.cancel}
                 </button>
                 <button
                   type="button"
                   onClick={handleConfirmColorSelection}
                   className="w-2/3 py-3 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-650 hover:to-purple-750 text-white font-bold rounded-xl shadow-lg shadow-indigo-950/20 active:scale-[0.98] transition cursor-pointer text-xs uppercase tracking-wider"
                 >
-                  Confirm & Play
+                  {t.room_confirmPlay}
                 </button>
               </div>
 
@@ -5600,10 +5593,10 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   <AlertTriangle className="w-6 h-6 text-red-500 animate-pulse" />
                 </div>
                 <h3 className="text-base font-black tracking-wide text-white uppercase">
-                  Delete Friend?
+                  {t.friend_deleteTitle}
                 </h3>
                 <p className="text-xs text-slate-400 mt-2 leading-relaxed">
-                  Are you sure you want to remove <span className="text-red-400 font-bold capitalize">{friendToDelete.username}</span> from your friends list? This action is irreversible.
+                  {t.friend_deletePrefix}<span className="text-red-400 font-bold capitalize">{friendToDelete.username}</span>{t.friend_deleteSuffix}
                 </p>
               </div>
 
@@ -5613,7 +5606,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   onClick={() => setShowDeleteFriendWarning(false)}
                   className="w-1/2 py-2.5 bg-slate-850 hover:bg-slate-800 border border-slate-800 hover:border-slate-750 text-slate-400 hover:text-white font-bold rounded-xl transition cursor-pointer text-xs uppercase"
                 >
-                  Cancel
+                  {t.cancel}
                 </button>
                 <button
                   type="button"
@@ -5621,7 +5614,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   disabled={friendsLoading}
                   className="w-1/2 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl shadow-lg transition cursor-pointer text-xs uppercase disabled:opacity-50"
                 >
-                  {friendsLoading ? 'Removing...' : 'Delete'}
+                  {friendsLoading ? t.common_removing : t.common_delete}
                 </button>
               </div>
             </motion.div>
@@ -5652,10 +5645,10 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   <LogOut className="w-5 h-5 text-indigo-400 animate-pulse" />
                 </div>
                 <h3 className="text-base font-black tracking-wide text-white uppercase">
-                  Log Out Table?
+                  {t.auth_logoutTitle}
                 </h3>
                 <p className="text-xs text-slate-400 mt-2 leading-relaxed">
-                  Are you sure you want to log out of your account? You will need to sign back in with your credentials to access your friends list.
+                  {t.auth_logoutDesc}
                 </p>
               </div>
 
@@ -5665,14 +5658,14 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   onClick={() => setShowLogoutWarning(false)}
                   className="w-1/2 py-2.5 bg-slate-850 hover:bg-slate-800 border border-slate-800 hover:border-slate-750 text-slate-400 hover:text-white font-bold rounded-xl transition cursor-pointer text-xs uppercase"
                 >
-                  Cancel
+                  {t.cancel}
                 </button>
                 <button
                   type="button"
                   onClick={confirmLogout}
                   className="w-1/2 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl shadow-lg transition cursor-pointer text-xs uppercase"
                 >
-                  Log Out
+                  {t.logOut}
                 </button>
               </div>
             </motion.div>
@@ -5713,7 +5706,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                 <div className="relative w-16 h-16 mx-auto mb-3">
                   <div className="w-full h-full rounded-full bg-slate-850 border-2 border-indigo-500 flex items-center justify-center text-2xl uppercase font-black text-indigo-300 overflow-hidden">
                     {selectedFriendProfile.photoURL ? (
-                      <img loading="lazy" src={selectedFriendProfile.photoURL} alt="Profile" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                      <img loading="lazy" src={selectedFriendProfile.photoURL} alt={t.common_profile} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
                     ) : (
                       (selectedFriendProfile.username || 'P').charAt(0)
                     )}
@@ -5742,7 +5735,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                       setTimeout(() => setCopiedUsername(null), 1500);
                     }}
                     className="p-1 hover:bg-slate-800 rounded-lg text-slate-400 hover:text-white transition cursor-pointer flex items-center gap-1 bg-slate-950/60 border border-slate-800"
-                    title="Copy Username"
+                    title={t.profile_copyUsername}
                   >
                     {copiedUsername === selectedFriendProfile.username ? (
                       <Check className="w-3.5 h-3.5 text-emerald-400" />
@@ -5768,7 +5761,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                           ? 'bg-emerald-500 animate-pulse'
                           : 'bg-slate-500'
                     }`} />
-                    {selectedFriendProfile.isPlaying ? 'In Game' : (selectedFriendProfile.lastActive && Date.now() - selectedFriendProfile.lastActive < 120000) ? 'Online' : 'Offline'}
+                    {selectedFriendProfile.isPlaying ? t.profile_inGame : (selectedFriendProfile.lastActive && Date.now() - selectedFriendProfile.lastActive < 120000) ? t.friend_online : t.friend_offline}
                   </span>
                 </div>
 
@@ -5778,8 +5771,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   return (
                     <div className="mt-1.5 flex items-center justify-center gap-1.5">
                       <span className={`text-[10px] bg-slate-900/90 px-2.5 py-0.5 rounded-full font-extrabold tracking-wider uppercase border border-slate-800 ${friendBadge.colorClass} flex items-center gap-1.5 shadow-sm`}>
-                        <img src={friendBadge.icon} alt={friendBadge.label} className="w-3.5 h-3.5 object-contain" />
-                        <span>{selectedFriendProfile.titleSelected || friendBadge.label}</span>
+                        <img src={friendBadge.icon} alt={badgeDisplayLabel(friendBadge.label, t)} className="w-3.5 h-3.5 object-contain" />
+                        <span>{selectedFriendProfile.titleSelected || badgeDisplayLabel(friendBadge.label, t)}</span>
                       </span>
                     </div>
                   );
@@ -5791,7 +5784,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   return (
                     <div className="mt-2 flex items-center justify-center gap-2">
                       <span className="text-[11px] font-mono font-black text-indigo-300 bg-indigo-950/40 border border-indigo-900/40 px-2 py-0.5 rounded-md">
-                        Level {friendLevelInfo.level}
+                        {formatStr(t.common_level, { level: friendLevelInfo.level })}
                       </span>
                       <span className="text-[10px] text-slate-400 font-bold">
                         {selectedFriendProfile.exp ?? 0} EXP
@@ -5820,7 +5813,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                       setTimeout(() => setCopiedUid(null), 1500);
                     }}
                     className="p-1 hover:bg-slate-800 rounded text-slate-400 hover:text-white transition cursor-pointer"
-                    title="Copy User ID to clipboard"
+                    title={t.profile_copyUserId}
                   >
                     {copiedUid === selectedFriendProfile.uid ? (
                       <Check className="w-3.5 h-3.5 text-emerald-400" />
@@ -5833,9 +5826,9 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
               {/* Bio Section */}
               <div className="py-3 border-b border-slate-800 text-center">
-                <p className="text-[9px] font-black uppercase text-slate-400 tracking-wider mb-1">About Player</p>
+                <p className="text-[9px] font-black uppercase text-slate-400 tracking-wider mb-1">{t.profile_aboutPlayer}</p>
                 <p className="text-xs text-slate-300 italic px-4 leading-normal">
-                  {selectedFriendProfile.bio || "No custom bio written yet."}
+                  {selectedFriendProfile.bio || t.profile_noBio}
                 </p>
               </div>
 
@@ -5848,23 +5841,23 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                 return (
                   <div className="py-3 space-y-2 border-b border-slate-800">
                     <span className="text-[10px] uppercase font-black text-slate-400 tracking-wider flex items-center gap-1.5">
-                      <Trophy className="w-3.5 h-3.5 text-yellow-500" /> Player Performance
+                      <Trophy className="w-3.5 h-3.5 text-yellow-500" /> {t.profile_performance}
                     </span>
                     <div className="grid grid-cols-3 gap-2 text-center">
                       <div className="bg-slate-950/60 p-2 rounded-xl border border-slate-850">
-                        <span className="text-[8px] text-slate-400 font-bold uppercase tracking-wider block">Played</span>
+                        <span className="text-[8px] text-slate-400 font-bold uppercase tracking-wider block">{t.common_played}</span>
                         <span className="text-xs font-black text-white mt-0.5 block">{sPlayed}</span>
                       </div>
                       <div className="bg-slate-950/60 p-2 rounded-xl border border-slate-850">
-                        <span className="text-[8px] text-slate-400 font-bold uppercase tracking-wider block">Wins</span>
+                        <span className="text-[8px] text-slate-400 font-bold uppercase tracking-wider block">{t.common_wins}</span>
                         <span className="text-xs font-black text-emerald-400 mt-0.5 block">{sWins}</span>
                       </div>
                       <div className="bg-slate-950/60 p-2 rounded-xl border border-slate-850">
-                        <span className="text-[8px] text-slate-400 font-bold uppercase tracking-wider block">Losses</span>
+                        <span className="text-[8px] text-slate-400 font-bold uppercase tracking-wider block">{t.common_losses}</span>
                         <span className="text-xs font-black text-rose-400 mt-0.5 block">{sLosses}</span>
                       </div>
                       <div className="bg-slate-950/60 p-2 rounded-xl border border-slate-850">
-                        <span className="text-[8px] text-slate-400 font-bold uppercase tracking-wider block">Win Rate</span>
+                        <span className="text-[8px] text-slate-400 font-bold uppercase tracking-wider block">{t.lobby_winRate}</span>
                         <span className="text-xs font-black text-indigo-300 mt-0.5 block">{sWinRate}%</span>
                       </div>
                       <div className="bg-slate-950/60 p-2 rounded-xl border border-slate-850">
@@ -5885,10 +5878,10 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
               <div className="space-y-2 pb-5 border-b border-slate-800 pt-2">
                 <div className="flex justify-between items-center">
                   <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-wider flex items-center gap-1.5">
-                    <Trophy className="w-3.5 h-3.5 text-amber-400" /> Special Badges
+                    <Trophy className="w-3.5 h-3.5 text-amber-400" /> {t.profile_specialBadges}
                   </h4>
                   <span className="text-[8px] font-mono text-slate-500 font-bold uppercase">
-                    {ALL_BADGES_LIST.filter(b => (selectedFriendProfile.gamesPlayed ?? 0) >= b.gamesRequired).length} / {ALL_BADGES_LIST.length} Unlocked
+                    {formatStr(t.profile_badgesUnlocked, { unlocked: ALL_BADGES_LIST.filter(b => (selectedFriendProfile.gamesPlayed ?? 0) >= b.gamesRequired).length, total: ALL_BADGES_LIST.length })}
                   </span>
                 </div>
                 
@@ -5914,11 +5907,11 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                           <div className="bg-slate-955 border border-slate-800 text-[10px] font-bold text-white px-2.5 py-1.5 rounded-xl shadow-2xl flex flex-col items-center gap-0.5">
                             <span className="text-indigo-300 font-black">{b.label}</span>
                             <span className="text-[8px] text-slate-455">
-                              {b.gamesRequired === 0 ? 'Joined Rookie' : `Requires ${b.gamesRequired} matches`}
+                              {b.gamesRequired === 0 ? t.badge_joinedRookie : formatStr(t.badge_requiresMatches, { count: b.gamesRequired })}
                             </span>
                             {isSelected && (
                               <span className="text-[6px] bg-indigo-500 text-white px-1.5 py-0.5 rounded-full uppercase mt-1 font-black tracking-wide">
-                                Equipped
+                                {t.badge_equipped}
                               </span>
                             )}
                           </div>
@@ -5939,13 +5932,13 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                       {friends.some(f => f.uid === selectedFriendProfile.uid) ? (
                         <div className="flex items-center justify-center gap-2 bg-emerald-500/10 border border-emerald-500/30 p-2.5 rounded-xl">
                           <span className="text-emerald-400 font-bold text-xs flex items-center gap-1">
-                            <Check className="w-3.5 h-3.5" /> Connected Friend
+                            <Check className="w-3.5 h-3.5" /> {t.friend_connected}
                           </span>
                         </div>
                       ) : sentRequestUids[selectedFriendProfile.uid] ? (
                         <div className="flex items-center justify-center gap-2 bg-indigo-500/10 border border-indigo-500/30 p-2.5 rounded-xl">
                           <span className="text-indigo-400 font-bold text-xs flex items-center justify-center gap-1.5">
-                            <Mail className="w-3.5 h-3.5" /> Friend Request Sent (Pending)
+                            <Mail className="w-3.5 h-3.5" /> {t.friend_requestPending}
                           </span>
                         </div>
                       ) : (
@@ -5953,7 +5946,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                           type="button"
                           disabled={friendsLoading}
                           onClick={async () => {
-                            const myUsername = userProfile?.username || currentUser?.displayName || 'Player';
+                            const myUsername = userProfile?.username || currentUser?.displayName || t.common_player;
                             setFriendsLoading(true);
                             try {
                               await sendFriendRequest(myUid, myUsername, selectedFriendProfile.uid);
@@ -5970,7 +5963,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                           {friendsLoading ? (
                             <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                           ) : (
-                            (<span className="inline-flex items-center gap-1.5"><Plus className="w-4 h-4" /> Send Friend Request</span>)
+                            (<span className="inline-flex items-center gap-1.5"><Plus className="w-4 h-4" /> {t.friend_sendRequest}</span>)
                           )}
                         </button>
                       )}
@@ -6024,7 +6017,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
               </motion.div>
 
               <h3 className="text-3xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-slate-100 via-slate-200 to-indigo-300 uppercase">
-                REWARD UNLOCKED!
+                {t.reward_unlocked}
               </h3>
               
               <p className="text-slate-400 text-xs font-semibold uppercase tracking-widest mt-1">
@@ -6043,16 +6036,16 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
                 {/* Badge earned */}
                 <div className="bg-slate-950/60 border border-slate-800 rounded-2xl p-4 flex items-center justify-between shadow-inner">
-                  <span className="text-slate-400 font-extrabold text-xs uppercase tracking-wider">Unique Badge</span>
+                  <span className="text-slate-400 font-extrabold text-xs uppercase tracking-wider">{t.reward_uniqueBadge}</span>
                   <span className="text-sm font-black text-pink-300 tracking-wide flex items-center gap-1.5">
                     <Coins className="w-5 h-5 text-amber-400" />
-                    NJ Money Reward
+                    {t.reward_njMoneyReward}
                   </span>
                 </div>
               </div>
 
               <p className="text-slate-400 text-xs font-medium leading-relaxed mb-6">
-                Your brand new badge has been added to your profile shelf, and gold coins have been credited to your purse! Keep playing to unlock all badges!
+                {t.reward_desc}
               </p>
 
               <motion.button
@@ -6060,7 +6053,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                 onClick={() => setCelebrationReward(null)}
                 className="w-full py-4 bg-gradient-to-r from-pink-500 via-rose-500 to-amber-500 hover:brightness-110 active:scale-95 text-white font-black tracking-widest rounded-2xl shadow-lg shadow-pink-500/20 cursor-pointer text-sm uppercase transition-all"
               >
-                Awesome, thank you!
+                {t.reward_awesome}
               </motion.button>
             </motion.div>
           </div>
@@ -6109,35 +6102,35 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
               <div className="text-center mb-5">
                 <span className="text-[10px] font-black uppercase text-indigo-400 tracking-widest bg-indigo-950/50 border border-indigo-900/60 px-3 py-1 rounded-full">
-                  Step 1 of 2
+                  {t.room_step1}
                 </span>
                 <h3 className="text-xl font-black tracking-wide text-white mt-3 uppercase font-display">
-                  Select Game Board
+                  {t.game_selectBoard}
                 </h3>
                 <p className="text-xs text-slate-400 mt-1 max-w-[320px] mx-auto leading-relaxed">
-                  Choose a game category and select a board to set up in your room.
+                  {t.game_selectBoardDesc}
                 </p>
               </div>
 
               {/* Grid of Game Options */}
               <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3 mb-6 max-w-4xl mx-auto">
                 {[
-                  { id: 'xox', label: 'XOX', icon: X, desc: 'Classic Tic-Tac-Toe. Align three marks to win.' },
-                  { id: 'chess', label: 'Chess', icon: Crown, desc: 'Standard Chess. Dominate with strategy and tactics.' },
-                  { id: 'checkers', label: 'Checkers', icon: Flag, desc: 'Standard Checkers. Capture all opponent pieces or block their moves.' },
-                  { id: 'reversi', label: 'Othello', icon: Circle, desc: 'Trap your opponent\'s pieces to flip them to your color.' },
-                  { id: 'dots', label: 'Dots & Boxes', icon: Grid2x2, desc: 'Connect dots to form boxes and score points.' },
-                  { id: 'gomoku', label: 'Gomoku', icon: Circle, desc: 'Place stones to get exactly five in a row to win.' },
-                  { id: 'memory', label: 'Memory', icon: Brain, desc: 'Flip pairs of hidden cards to find all matching pairs.' },
-                  { id: 'bingo', label: 'Bingo', icon: CircleDot, desc: '10x10 Bingo. Be the first to get 5 lines.' },
-                  { id: 'find', label: 'Find Number', icon: Search, desc: 'Race to find the target number in a 10x10 grid.' },
-                  { id: 'ludo', label: 'Ludo Kings', icon: Dices, desc: 'Roll the dice and race your tokens home safely.' },
-                  { id: 'connect4', label: 'Connect 4', icon: Circle, desc: 'Drop chips to connect four in a row.' },
-                  { id: 'snakes', label: 'Snakes & Ladders', icon: Worm, desc: 'Avoid slippery snakes and climb ladders.' },
-                  { id: 'go', label: 'Go', icon: Circle, desc: 'Capture territory and stones in this ancient game of strategy.' },
-                  { id: 'word', label: 'Word Finder', icon: Type, desc: 'Find all hidden words in the character grid.' },
-                  { id: 'quoridor', label: 'Quoridor', icon: BrickWall, desc: 'Guide your pawn home while blocking rivals with walls.' },
-                  { id: 'sos', label: 'SOS Game', icon: Type, desc: 'Place S or O to form SOS lines on a 10x10 board.' }
+                  { id: 'xox', label: 'XOX', icon: X, desc: t.game_descXoxAlt },
+                  { id: 'chess', label: 'Chess', icon: Crown, desc: t.game_descChess },
+                  { id: 'checkers', label: 'Checkers', icon: Flag, desc: t.game_descCheckersAlt },
+                  { id: 'reversi', label: 'Othello', icon: Circle, desc: t.game_descReversiAlt },
+                  { id: 'dots', label: 'Dots & Boxes', icon: Grid2x2, desc: t.game_descDots },
+                  { id: 'gomoku', label: 'Gomoku', icon: Circle, desc: t.game_descGomokuAlt },
+                  { id: 'memory', label: 'Memory', icon: Brain, desc: t.game_descMemoryAlt },
+                  { id: 'bingo', label: 'Bingo', icon: CircleDot, desc: t.game_descBingoAlt },
+                  { id: 'find', label: 'Find Number', icon: Search, desc: t.game_descFindAlt },
+                  { id: 'ludo', label: 'Ludo Kings', icon: Dices, desc: t.game_descLudo },
+                  { id: 'connect4', label: 'Connect 4', icon: Circle, desc: t.game_descConnect4 },
+                  { id: 'snakes', label: 'Snakes & Ladders', icon: Worm, desc: t.game_descSnakes },
+                  { id: 'go', label: 'Go', icon: Circle, desc: t.game_descGoAlt },
+                  { id: 'word', label: 'Word Finder', icon: Type, desc: t.game_descWord },
+                  { id: 'quoridor', label: 'Quoridor', icon: BrickWall, desc: t.game_descQuoridor },
+                  { id: 'sos', label: 'SOS Game', icon: Type, desc: t.game_descSosAlt }
                 ].map((item) => (
                   <button
                     key={item.id}
@@ -6176,7 +6169,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   onClick={() => setShowBoardSelectionPopup(false)}
                   className="px-6 py-2 border border-slate-750 hover:bg-slate-800 text-slate-400 hover:text-white font-extrabold rounded-xl transition-all text-[11px] uppercase tracking-wider cursor-pointer"
                 >
-                  Cancel
+                  {t.cancel}
                 </button>
               </div>
             </motion.div>
@@ -6242,14 +6235,14 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                 <div className="flex items-center gap-2">
                   <Shield className="w-5 h-5 text-rose-400" />
                   <span className="text-sm sm:text-base font-black text-white uppercase tracking-wider">
-                    NJ Player Admin Console
+                    {t.admin_consoleTitle}
                   </span>
                 </div>
                 <button
                   onClick={() => setShowAdminModal(false)}
                   className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white font-bold text-xs uppercase rounded-xl border border-slate-700 cursor-pointer transition active:scale-95 flex items-center gap-1.5"
                 >
-                  <X className="w-3.5 h-3.5" /> Close
+                  <X className="w-3.5 h-3.5" /> {t.common_close}
                 </button>
               </div>
               <div className="flex-1 overflow-y-auto pr-1">

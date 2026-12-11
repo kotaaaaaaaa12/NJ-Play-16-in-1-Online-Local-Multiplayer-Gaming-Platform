@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+
 export type Language = 'en' | 'ar' | 'ph' | 'bn' | 'ja';
 
 export interface Translations {
@@ -48,10 +50,1513 @@ export interface Translations {
   joinRoomCode: string;
   playOffline: string;
   localVs: string;
+  admin_active: string;
+  admin_activeTablesLabel: string;
+  admin_all: string;
+  admin_anonymous: string;
+  admin_applyChanges: string;
+  admin_broadcast: string;
+  admin_broadcastPlaceholder: string;
+  admin_closed: string;
+  admin_confirmDeleteRoom: string;
+  admin_confirmForceLogout: string;
+  admin_confirmForceLogoutAll: string;
+  admin_confirmPurgeRooms: string;
+  admin_confirmPurgeTables: string;
+  admin_consoleTitle: string;
+  admin_controlsTitle: string;
+  admin_dbEngine: string;
+  admin_defaultPlayer: string;
+  admin_defaultPrice: string;
+  admin_delete: string;
+  admin_deleteUserConfirmPost: string;
+  admin_deleteUserConfirmPre: string;
+  admin_deleteUserTitle: string;
+  admin_diceControllerInit: string;
+  admin_editing: string;
+  admin_errDeleteRoom: string;
+  admin_errDeleteRooms: string;
+  admin_errDeleteUser: string;
+  admin_errForceLogout: string;
+  admin_errForceLogoutAll: string;
+  admin_errLoadRooms: string;
+  admin_errLoadSettings: string;
+  admin_errLoadUsers: string;
+  admin_errSaveSettings: string;
+  admin_errUpdateUser: string;
+  admin_findNumberHelper: string;
+  admin_forceDicePanel: string;
+  admin_forcePauseAll: string;
+  admin_gameHelpers: string;
+  admin_globalActions: string;
+  admin_globalActionsDesc: string;
+  admin_globalGameState: string;
+  admin_inactive: string;
+  admin_labelCoins: string;
+  admin_labelExp: string;
+  admin_labelLosses: string;
+  admin_labelUsername: string;
+  admin_labelWins: string;
+  admin_levelShort: string;
+  admin_liveConsole: string;
+  admin_loadingPlayers: string;
+  admin_logoutAllDispatched: string;
+  admin_logoutDispatched: string;
+  admin_lossesShort: string;
+  admin_memoryPeekInit: string;
+  admin_memoryWatch: string;
+  admin_networkEngine: string;
+  admin_noHelpersForGame: string;
+  admin_noPlayersMatch: string;
+  admin_noRooms: string;
+  admin_off: string;
+  admin_on: string;
+  admin_online: string;
+  admin_opened: string;
+  admin_pause: string;
+  admin_pausePlayer: string;
+  admin_privileges: string;
+  admin_privilegesSelf: string;
+  admin_purgeRooms: string;
+  admin_purgeTables: string;
+  admin_realtimeSync: string;
+  admin_refresh: string;
+  admin_refreshTitle: string;
+  admin_resumeAll: string;
+  admin_resynced: string;
+  admin_roomClosed: string;
+  admin_roomCode: string;
+  admin_roomsPurged: string;
+  admin_saveSettings: string;
+  admin_saving: string;
+  admin_scanningTables: string;
+  admin_searchPlaceholder: string;
+  admin_serverHealth: string;
+  admin_settingsHeading: string;
+  admin_settingsSaved: string;
+  admin_showingPost: string;
+  admin_showingPre: string;
+  admin_skinBoard: string;
+  admin_skinBorder: string;
+  admin_skinCoin: string;
+  admin_skinDice: string;
+  admin_skinPrices: string;
+  admin_skinPricesDesc: string;
+  admin_skinThemes: string;
+  admin_startingCoins: string;
+  admin_statCoins: string;
+  admin_statPlayers: string;
+  admin_statRooms: string;
+  admin_statWins: string;
+  admin_tabOverview: string;
+  admin_tabRooms: string;
+  admin_tabSettings: string;
+  admin_tabUsers: string;
+  admin_terminateSessions: string;
+  admin_thActions: string;
+  admin_thCloseTable: string;
+  admin_thGameMode: string;
+  admin_thPerformance: string;
+  admin_thPlayer: string;
+  admin_thPlayers: string;
+  admin_thRole: string;
+  admin_thRoomCode: string;
+  admin_thStatusBet: string;
+  admin_thisGame: string;
+  admin_title: string;
+  admin_titleDeletePlayer: string;
+  admin_titleEditPlayer: string;
+  admin_titleForceLogout: string;
+  admin_titleForceTerminateRoom: string;
+  admin_topCoins: string;
+  admin_unpause: string;
+  admin_userDeleted: string;
+  admin_userUpdated: string;
+  admin_versionTag: string;
+  admin_winsShort: string;
+  arcade_activePlayer: string;
+  arcade_aiBot: string;
+  arcade_aiBotName: string;
+  arcade_back: string;
+  arcade_botLevel: string;
+  arcade_botOpponents: string;
+  arcade_botThinking: string;
+  arcade_clearStats: string;
+  arcade_computerBot: string;
+  arcade_currentTurn: string;
+  arcade_diffEasy: string;
+  arcade_diffHard: string;
+  arcade_diffMedium: string;
+  arcade_drawResult: string;
+  arcade_draws: string;
+  arcade_eventLogs: string;
+  arcade_exitArena: string;
+  arcade_goalTile: string;
+  arcade_human: string;
+  arcade_ladderStart: string;
+  arcade_launch: string;
+  arcade_launchArena: string;
+  arcade_legendLadders: string;
+  arcade_legendSnakes: string;
+  arcade_logExact: string;
+  arcade_logLadder: string;
+  arcade_logMoved: string;
+  arcade_logSnake: string;
+  arcade_logStarted: string;
+  arcade_logWelcome: string;
+  arcade_nBots: string;
+  arcade_newRace: string;
+  arcade_noBots: string;
+  arcade_numPlayers: string;
+  arcade_oWins: string;
+  arcade_oneBot: string;
+  arcade_passPlay: string;
+  arcade_playAgain: string;
+  arcade_playerName: string;
+  arcade_playerO: string;
+  arcade_playerOf: string;
+  arcade_playerXYou: string;
+  arcade_playersBtn: string;
+  arcade_resetBoard: string;
+  arcade_rollDice: string;
+  arcade_rolling: string;
+  arcade_roundConcluded: string;
+  arcade_selectMode: string;
+  arcade_sessionScores: string;
+  arcade_snakeStart: string;
+  arcade_snakesDesc: string;
+  arcade_snakesPlayers: string;
+  arcade_snakesSetup: string;
+  arcade_snakesSetupDesc: string;
+  arcade_startRace: string;
+  arcade_startTile: string;
+  arcade_subtitleMenu: string;
+  arcade_tilePosition: string;
+  arcade_title: string;
+  arcade_vsAi: string;
+  arcade_winResult: string;
+  arcade_winnerText: string;
+  arcade_winnerTitle: string;
+  arcade_xWins: string;
+  arcade_xoxDesc: string;
+  arcade_xoxPlayers: string;
+  arcade_xoxSetup: string;
+  arcade_xoxSetupDesc: string;
+  auth_adminPassword: string;
+  auth_confirmPassword: string;
+  auth_createAccount: string;
+  auth_loginDesc: string;
+  auth_logoutDesc: string;
+  auth_logoutTitle: string;
+  auth_password: string;
+  auth_signInRegister: string;
+  auth_signUp: string;
+  auth_usernameHint: string;
+  auth_usernameId: string;
+  badge_champion: string;
+  badge_cosmicEmperor: string;
+  badge_elite: string;
+  badge_equipped: string;
+  badge_expert: string;
+  badge_gamesRequired: string;
+  badge_grandmaster: string;
+  badge_joinedRookie: string;
+  badge_knight: string;
+  badge_legendary: string;
+  badge_master: string;
+  badge_pro: string;
+  badge_progressGames: string;
+  badge_requiresMatches: string;
+  badge_rookie: string;
+  badge_skilled: string;
+  badge_supremeGod: string;
+  badge_unlockDesc: string;
+  badge_veteran: string;
+  badge_warrior: string;
+  badge_welcome: string;
+  badge_welcomeDesc: string;
+  board_bingoJoinToGetCard: string;
+  board_bingoSpectating: string;
+  chat_cat_endgame: string;
+  chat_cat_friendly: string;
+  chat_cat_hype: string;
+  chat_cat_tactics: string;
+  chat_closeChat: string;
+  chat_empty: string;
+  chat_msg_closeMatch: string;
+  chat_msg_gg: string;
+  chat_msg_goodLuck: string;
+  chat_msg_haveFun: string;
+  chat_msg_hello: string;
+  chat_msg_hurryUp: string;
+  chat_msg_letsGo: string;
+  chat_msg_myBad: string;
+  chat_msg_niceMove: string;
+  chat_msg_proGamer: string;
+  chat_msg_rematch: string;
+  chat_msg_thanks: string;
+  chat_msg_thinking: string;
+  chat_msg_unbelievable: string;
+  chat_msg_victoryMine: string;
+  chat_msg_wellPlayed: string;
+  chat_placeholder: string;
+  chat_quickTitle: string;
+  chat_roomTitle: string;
+  chat_send: string;
+  chat_you: string;
+  colorBlue: string;
+  colorGreen: string;
+  colorRed: string;
+  colorYellow: string;
+  color_blue: string;
+  color_green: string;
+  color_red: string;
+  color_yellow: string;
+  common_adminPanel: string;
+  common_anonymous: string;
+  common_anotherPlayer: string;
+  common_backToGames: string;
+  common_close: string;
+  common_closeModal: string;
+  common_copyUid: string;
+  common_country: string;
+  common_current: string;
+  common_delete: string;
+  common_done: string;
+  common_equipped: string;
+  common_friend: string;
+  common_goBack: string;
+  common_leaderboard: string;
+  common_level: string;
+  common_levelShort: string;
+  common_loadingInfo: string;
+  common_loadingNjPlay: string;
+  common_loadingRealm: string;
+  common_loadingStore: string;
+  common_locked: string;
+  common_losses: string;
+  common_matches: string;
+  common_njPlayLogo: string;
+  common_notifications: string;
+  common_played: string;
+  common_player: string;
+  common_profile: string;
+  common_progress: string;
+  common_refresh: string;
+  common_removing: string;
+  common_rollNow: string;
+  common_saving: string;
+  common_unlocked: string;
+  common_userLabel: string;
+  common_wins: string;
+  common_winsCount: string;
+  common_you: string;
+  common_youSuffix: string;
+  confirm_deleteUser: string;
+  confirm_forceLogout: string;
+  confirm_forceLogoutAll: string;
+  confirm_removeFriend: string;
+  error_acceptFriend: string;
+  error_adminPasswordRequired: string;
+  error_adminRequired: string;
+  error_adminUpdateFailed: string;
+  error_alreadyClaimed: string;
+  error_alreadyFriends: string;
+  error_alreadyOwned: string;
+  error_avatarFormat: string;
+  error_avatarTooBig: string;
+  error_cancelFriendFailed: string;
+  error_cannotAddSelf: string;
+  error_cannotGiftSelf: string;
+  error_cannotPassReversi: string;
+  error_cannotRejoin: string;
+  error_challengeFailed: string;
+  error_checkersNoPiece: string;
+  error_checkersNotYours: string;
+  error_chessFenInvalid: string;
+  error_claimFailed: string;
+  error_connect4Full: string;
+  error_createRoomFailed: string;
+  error_currentPasswordRequired: string;
+  error_currentPasswordWrong: string;
+  error_deleteRoomsPrefix: string;
+  error_deleteUserFailed: string;
+  error_diceAlreadyRolled: string;
+  error_fetchPlayers: string;
+  error_forceLogoutAllFailed: string;
+  error_forceLogoutFailed: string;
+  error_friendSelf: string;
+  error_gameFinished: string;
+  error_gameFinished2: string;
+  error_gameStarted: string;
+  error_giftFailed: string;
+  error_goOccupied: string;
+  error_gomokuOccupied: string;
+  error_illegalCheckers: string;
+  error_illegalGoSuicide: string;
+  error_illegalReversi: string;
+  error_insufficientCoins: string;
+  error_insufficientMoney: string;
+  error_internal: string;
+  error_invalidAdminPassword: string;
+  error_invalidChessSquare: string;
+  error_invalidCredentials: string;
+  error_loginRequired: string;
+  error_loginToChallenge: string;
+  error_loginToSendFriend: string;
+  error_newPasswordShort: string;
+  error_newPasswordShortClient: string;
+  error_notFound: string;
+  error_notInProgress: string;
+  error_notParticipant: string;
+  error_notParticipant2: string;
+  error_notYourTurn: string;
+  error_onlyHostReset: string;
+  error_onlyHostStart: string;
+  error_passwordLength: string;
+  error_passwordMismatch: string;
+  error_passwordShort: string;
+  error_passwordShortClient: string;
+  error_pleaseRetry: string;
+  error_profileSaveFailed: string;
+  error_purchaseFailed: string;
+  error_refreshFriendsFailed: string;
+  error_removeFriendFailed: string;
+  error_requestAlreadySent: string;
+  error_requestFailed: string;
+  error_reversiOccupied: string;
+  error_roomFull: string;
+  error_roomFull4: string;
+  error_roomNotExist: string;
+  error_roomNotFound: string;
+  error_searchFailed: string;
+  error_sendFriendFailed: string;
+  error_serverPurchaseFailed: string;
+  error_serverRoomFull: string;
+  error_serverUsernameTaken: string;
+  error_signInToAddFriends: string;
+  error_sosFilled: string;
+  error_spinCooldown: string;
+  error_unauthorized: string;
+  error_unknownSkin: string;
+  error_updateProfile: string;
+  error_userNotExist: string;
+  error_userNotFound: string;
+  error_usernameChars: string;
+  error_usernameExists: string;
+  error_usernameLength: string;
+  error_usernameRequired: string;
+  error_usernameRules: string;
+  error_usernameRulesClient: string;
+  error_usernameTaken: string;
+  error_verifyInvite: string;
+  error_verifyRoomFailed: string;
+  error_versionConflict: string;
+  error_versionMismatch: string;
+  error_xoxTaken: string;
+  friend_add: string;
+  friend_cancelRequest: string;
+  friend_challenge: string;
+  friend_clickViewProfile: string;
+  friend_commandCenter: string;
+  friend_commandCenterDesc: string;
+  friend_connected: string;
+  friend_connectedFriends: string;
+  friend_deletePrefix: string;
+  friend_deleteSuffix: string;
+  friend_deleteTitle: string;
+  friend_emptyHint: string;
+  friend_inBattle: string;
+  friend_listEmpty: string;
+  friend_manageList: string;
+  friend_markFavorite: string;
+  friend_offline: string;
+  friend_online: string;
+  friend_onlineCount: string;
+  friend_removeFavorite: string;
+  friend_removeFriend: string;
+  friend_requestPending: string;
+  friend_resendInvite: string;
+  friend_searchPlaceholder: string;
+  friend_sendRequest: string;
+  friend_socialArena: string;
+  friend_viewProfile: string;
+  game_aGame: string;
+  game_acceptDraw: string;
+  game_acceptPlay: string;
+  game_acceptSwap: string;
+  game_activeLabel: string;
+  game_addBot: string;
+  game_addBotHint: string;
+  game_adminDice: string;
+  game_arenaRoster: string;
+  game_arenaSuffix: string;
+  game_autoFillBot: string;
+  game_botBadge: string;
+  game_busyMode: string;
+  game_busyModeTitle: string;
+  game_busyOn: string;
+  game_champion: string;
+  game_chatShort: string;
+  game_checkmateTitle: string;
+  game_chessBishop: string;
+  game_chessBlackVictorious: string;
+  game_chessCheck: string;
+  game_chessCheckmate: string;
+  game_chessDraw: string;
+  game_chessKnight: string;
+  game_chessPiece: string;
+  game_chessPromotePawn: string;
+  game_chessQueen: string;
+  game_chessRook: string;
+  game_chessStalemate: string;
+  game_chessWhiteVictorious: string;
+  game_claimCoins: string;
+  game_close: string;
+  game_codeCopied: string;
+  game_colorBlue: string;
+  game_colorGreen: string;
+  game_colorRed: string;
+  game_colorSwapTitle: string;
+  game_colorYellow: string;
+  game_connectionAlert: string;
+  game_connectionLost: string;
+  game_connectionLostBody: string;
+  game_copyCode: string;
+  game_copyCodeTitle: string;
+  game_copyInviteCodeTitle: string;
+  game_copyLink: string;
+  game_copyLinkTitle: string;
+  game_countryTitle: string;
+  game_dataLabel: string;
+  game_decline: string;
+  game_descBingo: string;
+  game_descBingoAlt: string;
+  game_descCheckers: string;
+  game_descCheckersAlt: string;
+  game_descChess: string;
+  game_descConnect4: string;
+  game_descDots: string;
+  game_descFind: string;
+  game_descFindAlt: string;
+  game_descGo: string;
+  game_descGoAlt: string;
+  game_descGomoku: string;
+  game_descGomokuAlt: string;
+  game_descLudo: string;
+  game_descMemory: string;
+  game_descMemoryAlt: string;
+  game_descQuoridor: string;
+  game_descReversi: string;
+  game_descReversiAlt: string;
+  game_descSnakes: string;
+  game_descSos: string;
+  game_descSosAlt: string;
+  game_descWord: string;
+  game_descXox: string;
+  game_descXoxAlt: string;
+  game_dismissTitle: string;
+  game_drawAccepted: string;
+  game_drawAgreed: string;
+  game_drawButton: string;
+  game_drawDeclinedAction: string;
+  game_drawNoWinner: string;
+  game_drawOffered: string;
+  game_drawOfferedAction: string;
+  game_drawReasonDraw: string;
+  game_drawReasonFiftyMove: string;
+  game_drawReasonInsufficient: string;
+  game_drawReasonMutual: string;
+  game_drawReasonStalemate: string;
+  game_drawReasonThreefold: string;
+  game_drawRequest: string;
+  game_drawTitle: string;
+  game_drawWait: string;
+  game_drawWaiting: string;
+  game_emergencyHide: string;
+  game_entryLabel: string;
+  game_errorChangeGame: string;
+  game_errorConnection: string;
+  game_errorConnectionRetry: string;
+  game_errorCreateRoom: string;
+  game_errorKicked: string;
+  game_errorRoomInactive: string;
+  game_errorStartGame: string;
+  game_filterAll: string;
+  game_filterClassic: string;
+  game_filterSpeed: string;
+  game_filterStrategy: string;
+  game_findNewTargetNumber: string;
+  game_findNumber: string;
+  game_friendlyMatch: string;
+  game_hostBadge: string;
+  game_howToPlay: string;
+  game_inviteFriends: string;
+  game_joinRematch: string;
+  game_kickPlayerMsg: string;
+  game_kickPlayerTitle: string;
+  game_kickTitle: string;
+  game_killsTitle: string;
+  game_launchBattle: string;
+  game_leaveLobby: string;
+  game_leaveMatch: string;
+  game_leaveRoomBody: string;
+  game_leaveRoomTitle: string;
+  game_leaveShort: string;
+  game_linkCopied: string;
+  game_loadingBoard: string;
+  game_loadingGame: string;
+  game_loadingLobbies: string;
+  game_loadingSos: string;
+  game_lobbySession: string;
+  game_localMatchStarted: string;
+  game_ludoManagedDesc: string;
+  game_ludoMultiplayer: string;
+  game_mainLobby: string;
+  game_makeHostTitle: string;
+  game_matchEntryFee: string;
+  game_matchReset: string;
+  game_memoryCardsWillHide: string;
+  game_memoryMemorizeAll: string;
+  game_movePawnTitle: string;
+  game_needTwoPlayers: string;
+  game_newTargetWord: string;
+  game_noFriends: string;
+  game_noLegalMoves: string;
+  game_offlineBadge: string;
+  game_offlineMode: string;
+  game_openPod: string;
+  game_pass: string;
+  game_pauseTitle: string;
+  game_pauseTurn: string;
+  game_pausedByAdmin: string;
+  game_pausedByAdminYou: string;
+  game_pausedFrozen: string;
+  game_pausedOn: string;
+  game_pingTitle: string;
+  game_placeLetter: string;
+  game_playAgain: string;
+  game_playerFallback: string;
+  game_playerName: string;
+  game_progressTitle: string;
+  game_quickChatTitle: string;
+  game_quoridorNoTrapping: string;
+  game_reactionCluck: string;
+  game_reactionCool: string;
+  game_reactionFart: string;
+  game_reactionHonk: string;
+  game_reactionLol: string;
+  game_reactionMad: string;
+  game_reactionOmg: string;
+  game_reactionSad: string;
+  game_readyToLaunch: string;
+  game_reasonLabel: string;
+  game_reconnectPaused: string;
+  game_reconnecting: string;
+  game_removeBotTitle: string;
+  game_requestSwapTitle: string;
+  game_resignationTitle: string;
+  game_rolledA: string;
+  game_rolledNoMoves: string;
+  game_rolledThreeSixes: string;
+  game_roomChatTitle: string;
+  game_roomCodeLabel: string;
+  game_roomLabel: string;
+  game_rulesInfoTitle: string;
+  game_rulesShort: string;
+  game_runnerUp: string;
+  game_searchPlaceholder: string;
+  game_selectBoard: string;
+  game_selectBoardDesc: string;
+  game_selectGameSwitch: string;
+  game_sendInvite: string;
+  game_sendInviteHint: string;
+  game_sendReactionTitle: string;
+  game_sended: string;
+  game_showResults: string;
+  game_slotAvailable: string;
+  game_snakesDesc: string;
+  game_snakesFinish: string;
+  game_snakesStart: string;
+  game_someone: string;
+  game_spectateBoard: string;
+  game_stakedAmount: string;
+  game_stakedTitle: string;
+  game_swapButton: string;
+  game_swapRequestBody: string;
+  game_swapWaiting: string;
+  game_switchGame: string;
+  game_tagBrain: string;
+  game_tagClassic: string;
+  game_tagDrop: string;
+  game_tagFive: string;
+  game_tagLogic: string;
+  game_tagMaster: string;
+  game_tagMaze: string;
+  game_tagParty: string;
+  game_tagPattern: string;
+  game_tagQuick: string;
+  game_tagSpeed: string;
+  game_tagStrategy: string;
+  game_tagTactics: string;
+  game_tagWord: string;
+  game_thirdPlace: string;
+  game_toastCoinsGift: string;
+  game_toastFriendOnline: string;
+  game_toastFriendReqSuffix: string;
+  game_toastFriendRequest: string;
+  game_toastGiftMid: string;
+  game_toastGiftSuffix: string;
+  game_toastInviteMid: string;
+  game_toastInvitePost: string;
+  game_toastInvitePre: string;
+  game_totalPoolReward: string;
+  game_totalPot: string;
+  game_transferHostMsg: string;
+  game_transferHostTitle: string;
+  game_turnExpired: string;
+  game_victoryPodium: string;
+  game_viewProfile: string;
+  game_waitingHostLaunch: string;
+  game_waitingHostRematch: string;
+  game_waitingReconnect: string;
+  game_waitingSecondPlayer: string;
+  game_wallHTitle: string;
+  game_wallVTitle: string;
+  game_winReasonForfeit: string;
+  game_winner1st: string;
+  game_winner2nd: string;
+  game_winner3rd: string;
+  game_wordSpelling: string;
+  game_yesConfirm: string;
+  game_yesLeave: string;
+  game_youBadge: string;
+  game_youSuffix: string;
+  game_yourControls: string;
+  gameinfo_bingo_how1: string;
+  gameinfo_bingo_how2: string;
+  gameinfo_bingo_how3: string;
+  gameinfo_bingo_overview: string;
+  gameinfo_bingo_rule1: string;
+  gameinfo_bingo_rule2: string;
+  gameinfo_bingo_tip1: string;
+  gameinfo_checkers_how1: string;
+  gameinfo_checkers_how2: string;
+  gameinfo_checkers_how3: string;
+  gameinfo_checkers_overview: string;
+  gameinfo_checkers_rule1: string;
+  gameinfo_checkers_rule2: string;
+  gameinfo_checkers_rule3: string;
+  gameinfo_checkers_tip1: string;
+  gameinfo_checkers_tip2: string;
+  gameinfo_checkers_tip3: string;
+  gameinfo_chess_how1: string;
+  gameinfo_chess_how2: string;
+  gameinfo_chess_how3: string;
+  gameinfo_chess_overview: string;
+  gameinfo_chess_rule1: string;
+  gameinfo_chess_rule2: string;
+  gameinfo_chess_tip1: string;
+  gameinfo_chess_tip2: string;
+  gameinfo_chess_tip3: string;
+  gameinfo_connect4_how1: string;
+  gameinfo_connect4_how2: string;
+  gameinfo_connect4_how3: string;
+  gameinfo_connect4_overview: string;
+  gameinfo_connect4_rule1: string;
+  gameinfo_connect4_rule2: string;
+  gameinfo_connect4_tip1: string;
+  gameinfo_connect4_tip2: string;
+  gameinfo_connect4_tip3: string;
+  gameinfo_dots_how1: string;
+  gameinfo_dots_how2: string;
+  gameinfo_dots_overview: string;
+  gameinfo_dots_rule1: string;
+  gameinfo_dots_rule2: string;
+  gameinfo_dots_tip1: string;
+  gameinfo_dots_tip2: string;
+  gameinfo_fallbackHow: string;
+  gameinfo_fallbackOverview: string;
+  gameinfo_fallbackRule: string;
+  gameinfo_fallbackTip: string;
+  gameinfo_find_how1: string;
+  gameinfo_find_how2: string;
+  gameinfo_find_overview: string;
+  gameinfo_find_rule1: string;
+  gameinfo_find_tip1: string;
+  gameinfo_go_how1: string;
+  gameinfo_go_how2: string;
+  gameinfo_go_how3: string;
+  gameinfo_go_overview: string;
+  gameinfo_go_rule1: string;
+  gameinfo_go_rule2: string;
+  gameinfo_go_rule3: string;
+  gameinfo_go_tip1: string;
+  gameinfo_go_tip2: string;
+  gameinfo_go_tip3: string;
+  gameinfo_gomoku_how1: string;
+  gameinfo_gomoku_how2: string;
+  gameinfo_gomoku_overview: string;
+  gameinfo_gomoku_rule1: string;
+  gameinfo_gomoku_tip1: string;
+  gameinfo_gomoku_tip2: string;
+  gameinfo_gotIt: string;
+  gameinfo_howTo: string;
+  gameinfo_instructions: string;
+  gameinfo_ludo_how1: string;
+  gameinfo_ludo_how2: string;
+  gameinfo_ludo_how3: string;
+  gameinfo_ludo_how4: string;
+  gameinfo_ludo_how5: string;
+  gameinfo_ludo_overview: string;
+  gameinfo_ludo_rule1: string;
+  gameinfo_ludo_rule2: string;
+  gameinfo_ludo_rule3: string;
+  gameinfo_ludo_tip1: string;
+  gameinfo_ludo_tip2: string;
+  gameinfo_ludo_tip3: string;
+  gameinfo_memory_how1: string;
+  gameinfo_memory_how2: string;
+  gameinfo_memory_how3: string;
+  gameinfo_memory_overview: string;
+  gameinfo_memory_rule1: string;
+  gameinfo_memory_rule2: string;
+  gameinfo_memory_tip1: string;
+  gameinfo_memory_tip2: string;
+  gameinfo_overview: string;
+  gameinfo_quoridor_how1: string;
+  gameinfo_quoridor_how2: string;
+  gameinfo_quoridor_how3: string;
+  gameinfo_quoridor_overview: string;
+  gameinfo_quoridor_rule1: string;
+  gameinfo_quoridor_rule2: string;
+  gameinfo_quoridor_rule3: string;
+  gameinfo_quoridor_rule4: string;
+  gameinfo_quoridor_tip1: string;
+  gameinfo_quoridor_tip2: string;
+  gameinfo_quoridor_tip3: string;
+  gameinfo_reversi_how1: string;
+  gameinfo_reversi_how2: string;
+  gameinfo_reversi_how3: string;
+  gameinfo_reversi_overview: string;
+  gameinfo_reversi_rule1: string;
+  gameinfo_reversi_rule2: string;
+  gameinfo_reversi_rule3: string;
+  gameinfo_reversi_tip1: string;
+  gameinfo_reversi_tip2: string;
+  gameinfo_reversi_tip3: string;
+  gameinfo_rules: string;
+  gameinfo_snakes_how1: string;
+  gameinfo_snakes_how2: string;
+  gameinfo_snakes_how3: string;
+  gameinfo_snakes_how4: string;
+  gameinfo_snakes_overview: string;
+  gameinfo_snakes_rule1: string;
+  gameinfo_snakes_rule2: string;
+  gameinfo_snakes_rule3: string;
+  gameinfo_snakes_tip1: string;
+  gameinfo_snakes_tip2: string;
+  gameinfo_snakes_tip3: string;
+  gameinfo_sos_how1: string;
+  gameinfo_sos_how2: string;
+  gameinfo_sos_how3: string;
+  gameinfo_sos_overview: string;
+  gameinfo_sos_rule1: string;
+  gameinfo_sos_rule2: string;
+  gameinfo_sos_rule3: string;
+  gameinfo_sos_tip1: string;
+  gameinfo_sos_tip2: string;
+  gameinfo_sos_tip3: string;
+  gameinfo_tips: string;
+  gameinfo_word_how1: string;
+  gameinfo_word_how2: string;
+  gameinfo_word_how3: string;
+  gameinfo_word_overview: string;
+  gameinfo_word_rule1: string;
+  gameinfo_word_rule2: string;
+  gameinfo_word_rule3: string;
+  gameinfo_word_tip1: string;
+  gameinfo_word_tip2: string;
+  gameinfo_xox_how1: string;
+  gameinfo_xox_how2: string;
+  gameinfo_xox_how3: string;
+  gameinfo_xox_how4: string;
+  gameinfo_xox_overview: string;
+  gameinfo_xox_rule1: string;
+  gameinfo_xox_rule2: string;
+  gameinfo_xox_rule3: string;
+  gameinfo_xox_tip1: string;
+  gameinfo_xox_tip2: string;
+  gameinfo_xox_tip3: string;
+  info_cfNote: string;
+  info_cfStep1: string;
+  info_cfStep2: string;
+  info_cfStep3: string;
+  info_cfStep4: string;
+  info_cloudflareHeading: string;
+  info_cloudflareIntro: string;
+  info_customHeading: string;
+  info_customIntroPost: string;
+  info_customIntroPre: string;
+  info_eco1Body: string;
+  info_eco1Title: string;
+  info_eco2Body: string;
+  info_eco2Title: string;
+  info_eco3Post: string;
+  info_eco3Pre: string;
+  info_eco3Title: string;
+  info_economyHeading: string;
+  info_eq1Body: string;
+  info_eq1Title: string;
+  info_eq2Body: string;
+  info_eq2Title: string;
+  info_eq3Post: string;
+  info_eq3Pre: string;
+  info_eq3Title: string;
+  info_eq4Mid: string;
+  info_eq4Post: string;
+  info_eq4Pre: string;
+  info_eq4Title: string;
+  info_equipHeading: string;
+  info_equipped: string;
+  info_faq1A: string;
+  info_faq1Q: string;
+  info_faq2A: string;
+  info_faq2Q: string;
+  info_faq3A: string;
+  info_faq3Q: string;
+  info_faq4A: string;
+  info_faq4Q: string;
+  info_faqHeading: string;
+  info_friendsTab: string;
+  info_levelsHeading: string;
+  info_lobbiesHeading: string;
+  info_lobby1Body: string;
+  info_lobby1Title: string;
+  info_lobby2Body: string;
+  info_lobby2Title: string;
+  info_lobby3Body: string;
+  info_lobby3Title: string;
+  info_lvl1Body: string;
+  info_lvl1Title: string;
+  info_lvl2Post: string;
+  info_lvl2Pre: string;
+  info_lvl2Title: string;
+  info_lvl3Post: string;
+  info_lvl3Pre: string;
+  info_lvl3Title: string;
+  info_lvl4Post: string;
+  info_lvl4Pre: string;
+  info_lvl4Title: string;
+  info_lvl5Body: string;
+  info_lvl5Title: string;
+  info_offlinePassPlay: string;
+  info_onlineArena: string;
+  info_pwaDesktop: string;
+  info_pwaHeading: string;
+  info_pwaIntro: string;
+  info_pwaNote: string;
+  info_rankChampion: string;
+  info_rankCosmicEmperor: string;
+  info_rankElite: string;
+  info_rankExpert: string;
+  info_rankGames: string;
+  info_rankGamesPlayed: string;
+  info_rankGrandmaster: string;
+  info_rankKnight: string;
+  info_rankLegendary: string;
+  info_rankMaster: string;
+  info_rankPro: string;
+  info_rankRookie: string;
+  info_rankSkilled: string;
+  info_rankSupremeGod: string;
+  info_rankVeteran: string;
+  info_rankWarrior: string;
+  info_rules1Post: string;
+  info_rules1Pre: string;
+  info_rules1Title: string;
+  info_rules2Mid: string;
+  info_rules2Post: string;
+  info_rules2Pre: string;
+  info_rules2SixPlural: string;
+  info_rules2Title: string;
+  info_rules3Body: string;
+  info_rules3Title: string;
+  info_rules4Body: string;
+  info_rules4Title: string;
+  info_rules5Body: string;
+  info_rules5Title: string;
+  info_rules6Body: string;
+  info_rules6Title: string;
+  info_rulesHeading: string;
+  info_skinBoard: string;
+  info_skinDice: string;
+  info_skinTokens: string;
+  info_skinsShop: string;
+  info_soc1Body: string;
+  info_soc1Title: string;
+  info_soc2Mid1: string;
+  info_soc2Mid2: string;
+  info_soc2Post: string;
+  info_soc2Pre: string;
+  info_soc2Title: string;
+  info_soc3Body: string;
+  info_soc3Title: string;
+  info_soc4Body: string;
+  info_soc4Title: string;
+  info_socialHeading: string;
+  info_socialIntroPost: string;
+  info_socialIntroPre: string;
+  info_statusInMatch: string;
+  info_statusOffline: string;
+  info_statusOnline: string;
+  info_strategiesHeading: string;
+  info_strategy1Body: string;
+  info_strategy1Title: string;
+  info_strategy2Body: string;
+  info_strategy2Title: string;
+  info_strategy3Body: string;
+  info_strategy3Title: string;
+  info_subtitle: string;
+  info_tabCustom: string;
+  info_tabEconomy: string;
+  info_tabPlatforms: string;
+  info_tabRules: string;
+  info_tabSocial: string;
+  info_title: string;
+  info_version: string;
+  install_addBtn: string;
+  install_addHome: string;
+  install_fullscreen: string;
+  install_installNow: string;
+  install_installedDesc: string;
+  install_installedTitle: string;
+  install_instantLaunch: string;
+  install_iosStep1a: string;
+  install_iosStep1b: string;
+  install_iosStep2a: string;
+  install_iosStep2b: string;
+  install_iosStep3a: string;
+  install_iosStep3b: string;
+  install_iosTitle: string;
+  install_noBorders: string;
+  install_prompt: string;
+  install_shareBtn: string;
+  install_title: string;
+  install_zeroLatency: string;
+  invite_descAfter: string;
+  invite_descBefore: string;
+  invite_goToGame: string;
+  invite_selectColor: string;
+  invite_title: string;
+  levelup_autoClose: string;
+  levelup_bonusLabel: string;
+  levelup_claimClose: string;
+  levelup_congrats: string;
+  levelup_level: string;
+  levelup_newLevel: string;
+  levelup_previous: string;
+  levelup_rewardsTitle: string;
+  levelup_threshold: string;
+  levelup_tierBronze: string;
+  levelup_tierDiamond: string;
+  levelup_tierGold: string;
+  levelup_tierLegendary: string;
+  levelup_tierSilver: string;
+  levelup_tierSupreme: string;
+  levelup_title: string;
+  loading_step1: string;
+  loading_step2: string;
+  loading_step3: string;
+  loading_step4: string;
+  loading_step5: string;
+  loading_step6: string;
+  loading_systemLoading: string;
+  lobbyProfile_bioLabel: string;
+  lobbyProfile_bioPlaceholder: string;
+  lobbyProfile_changePassword: string;
+  lobbyProfile_currentPassword: string;
+  lobbyProfile_usernameHint: string;
+  lobby_badgesDesc: string;
+  lobby_badgesRanks: string;
+  lobby_dailySpin: string;
+  lobby_expGrows: string;
+  lobby_expPerLevel: string;
+  lobby_first: string;
+  lobby_freeDailySpin: string;
+  lobby_friendsLeaderboard: string;
+  lobby_friendsLeaderboardDesc: string;
+  lobby_global: string;
+  lobby_globalLeaderboard: string;
+  lobby_globalLeaderboardDesc: string;
+  lobby_heroBadge: string;
+  lobby_heroDesc: string;
+  lobby_heroTitle: string;
+  lobby_hostMatch: string;
+  lobby_install: string;
+  lobby_installApp: string;
+  lobby_installWebApp: string;
+  lobby_joinCode: string;
+  lobby_levelHeader: string;
+  lobby_levels: string;
+  lobby_loadingLeaderboard: string;
+  lobby_loadingRealm: string;
+  lobby_noPlayersFound: string;
+  lobby_notRanked: string;
+  lobby_openProfile: string;
+  lobby_pickRandomGame: string;
+  lobby_quickRandom: string;
+  lobby_rank: string;
+  lobby_ranks: string;
+  lobby_second: string;
+  lobby_signInUnlock: string;
+  lobby_signInUnlockDesc: string;
+  lobby_third: string;
+  lobby_totalExpNeeded: string;
+  lobby_unlockedRanks: string;
+  lobby_viewProfile: string;
+  lobby_winRate: string;
+  lobby_xpRating: string;
+  notif_acceptConnection: string;
+  notif_acceptPlay: string;
+  notif_accepted: string;
+  notif_clearAll: string;
+  notif_clearAllTitle: string;
+  notif_delete: string;
+  notif_empty: string;
+  notif_friendRequest: string;
+  notif_giftReceived: string;
+  notif_giftSent: string;
+  notif_giftThanks: string;
+  notif_invitedBoard: string;
+  notif_newCount: string;
+  notif_received: string;
+  notif_rejected: string;
+  notif_statusHistory: string;
+  perm_allow: string;
+  perm_blocked: string;
+  perm_blockedIntro: string;
+  perm_copyDirectUrl: string;
+  perm_directTabUrl: string;
+  perm_dismissGuide: string;
+  perm_enable: string;
+  perm_geoDesc: string;
+  perm_geolocationTitle: string;
+  perm_iframeBlock: string;
+  perm_iframeIntro1: string;
+  perm_iframeIntro2: string;
+  perm_iframeIntro3: string;
+  perm_iframeStep1Post: string;
+  perm_iframeStep1Pre: string;
+  perm_iframeStep2: string;
+  perm_iframeStep3Post: string;
+  perm_iframeStep3Pre: string;
+  perm_iframeStep4: string;
+  perm_iframeTestTitle: string;
+  perm_iframeWrapper: string;
+  perm_locationWord: string;
+  perm_lockIcon: string;
+  perm_notificationsWord: string;
+  perm_openNewTab: string;
+  perm_pushDesc: string;
+  perm_restoreGuide: string;
+  perm_settingsSlider: string;
+  perm_step1Mid: string;
+  perm_step1Post: string;
+  perm_step1Pre: string;
+  perm_step2Mid1: string;
+  perm_step2Mid2: string;
+  perm_step2Post: string;
+  perm_step2Pre: string;
+  perm_step3: string;
+  perm_subtitleBlocked: string;
+  perm_subtitleIframe: string;
+  perm_titleBlocked: string;
+  perm_titleIframe: string;
+  perm_understandClose: string;
+  profile_aboutPlayer: string;
+  profile_addFriend: string;
+  profile_addFriendFail: string;
+  profile_anonymous: string;
+  profile_avatarAlt: string;
+  profile_avatarHint: string;
+  profile_avatarLabel: string;
+  profile_avatarTip: string;
+  profile_badgesTitle: string;
+  profile_badgesUnlocked: string;
+  profile_battles: string;
+  profile_bio: string;
+  profile_bioLabel: string;
+  profile_bioPlaceholder: string;
+  profile_canvasUnsupported: string;
+  profile_changeAvatar: string;
+  profile_changePassword: string;
+  profile_chooseImage: string;
+  profile_confirmPassword: string;
+  profile_controlDesc: string;
+  profile_controlTitle: string;
+  profile_convertFail: string;
+  profile_copyUserId: string;
+  profile_copyUsername: string;
+  profile_country: string;
+  profile_cropAlt: string;
+  profile_cropHint: string;
+  profile_cropReadError: string;
+  profile_cropTitle: string;
+  profile_currentPassword: string;
+  profile_currentPasswordHint: string;
+  profile_defaultBadge: string;
+  profile_displayName: string;
+  profile_editHandleId: string;
+  profile_errorOccurred: string;
+  profile_female: string;
+  profile_friendAdded: string;
+  profile_gamesToUnlock: string;
+  profile_identityTitle: string;
+  profile_inGame: string;
+  profile_joined: string;
+  profile_levelProgress: string;
+  profile_losses: string;
+  profile_lvl: string;
+  profile_male: string;
+  profile_newPassword: string;
+  profile_newPasswordHint: string;
+  profile_newPasswordHint2: string;
+  profile_noBadgesDesc: string;
+  profile_noBadgesTitle: string;
+  profile_noBio: string;
+  profile_noLocation: string;
+  profile_other: string;
+  profile_pasteImageLink: string;
+  profile_performance: string;
+  profile_photoAvatar: string;
+  profile_playerName: string;
+  profile_preview: string;
+  profile_pwdEnterCurrent: string;
+  profile_pwdFail: string;
+  profile_pwdMinLength: string;
+  profile_pwdMismatch: string;
+  profile_pwdSuccess: string;
+  profile_recentlyJoined: string;
+  profile_remove: string;
+  profile_removeFail: string;
+  profile_saveChanges: string;
+  profile_saveFail: string;
+  profile_saveSuccess: string;
+  profile_saving: string;
+  profile_selectAvatar: string;
+  profile_selectBadge: string;
+  profile_selectCountry: string;
+  profile_selectGender: string;
+  profile_selectLocation: string;
+  profile_sending: string;
+  profile_setPassword: string;
+  profile_specialBadges: string;
+  profile_tabBadges: string;
+  profile_tabEdit: string;
+  profile_tabOverview: string;
+  profile_tapToEquip: string;
+  profile_testLevelUp: string;
+  profile_trophiesEarned: string;
+  profile_unlockedFromStart: string;
+  profile_updateProfile: string;
+  profile_updating: string;
+  profile_uploadFail: string;
+  profile_uploading: string;
+  profile_useIcon: string;
+  profile_usernameHint: string;
+  profile_usernameInvalid: string;
+  profile_winRate: string;
+  profile_wins: string;
+  profile_zoomAria: string;
+  quest_allCompleted: string;
+  quest_beginnerJourney: string;
+  quest_beginnerJourneyDesc: string;
+  quest_collectionMaster: string;
+  quest_collectionMasterDesc: string;
+  quest_dailyChampion: string;
+  quest_dailyChampionDesc: string;
+  quest_dailyPlayer: string;
+  quest_dailyPlayerDesc: string;
+  quest_firstMatch: string;
+  quest_firstMatchDesc: string;
+  quest_gameExplorer: string;
+  quest_gameExplorerDailyDesc: string;
+  quest_gameExplorerLifetimeDesc: string;
+  quest_gameMaster: string;
+  quest_gameMasterDesc: string;
+  quest_masterPlayer: string;
+  quest_masterPlayerDesc: string;
+  quest_multiGameChampion: string;
+  quest_multiGameChampionDesc: string;
+  quest_perfectStreak: string;
+  quest_perfectStreakDesc: string;
+  quest_quickStart: string;
+  quest_quickStartDesc: string;
+  quest_skillMaster: string;
+  quest_skillMasterDesc: string;
+  quest_socialLegend: string;
+  quest_socialLegendDesc: string;
+  quest_socialPlayer: string;
+  quest_socialPlayerDesc: string;
+  quest_ultimateLegend: string;
+  quest_ultimateLegendDesc: string;
+  quest_veteranPlayer: string;
+  quest_veteranPlayerDesc: string;
+  quest_winnersPath: string;
+  quest_winnersPathDesc: string;
+  quota_alertPercent: string;
+  quota_clearFlag: string;
+  quota_confirmReset: string;
+  quota_d1Deletes: string;
+  quota_d1Reads: string;
+  quota_d1Writes: string;
+  quota_flagCleared: string;
+  quota_healthCritical: string;
+  quota_healthExhausted: string;
+  quota_healthNormal: string;
+  quota_healthWarning: string;
+  quota_limitPerDay: string;
+  quota_opsPerMin: string;
+  quota_resetCounters: string;
+  quota_resetCountersTitle: string;
+  quota_resetSuccess: string;
+  quota_roomPurges: string;
+  quota_subtitle: string;
+  quota_title: string;
+  quota_warning80: string;
+  reward_awesome: string;
+  reward_desc: string;
+  reward_njMoneyReward: string;
+  reward_uniqueBadge: string;
+  reward_unlocked: string;
+  room_arenaSetup: string;
+  room_betPlaceholder: string;
+  room_booting: string;
+  room_casinoChips: string;
+  room_claimFaction: string;
+  room_claimJoin: string;
+  room_codeExample: string;
+  room_codeLabel: string;
+  room_confirmPlay: string;
+  room_createTable: string;
+  room_customBet: string;
+  room_doubleToken: string;
+  room_doubleTokenDesc: string;
+  room_enterCode: string;
+  room_enterCodeDesc: string;
+  room_hostDifferent: string;
+  room_hostPlayer: string;
+  room_likeToJoin: string;
+  room_ludoRules: string;
+  room_max: string;
+  room_min: string;
+  room_minMax: string;
+  room_oneCoinDesc: string;
+  room_pickColor: string;
+  room_playersRange: string;
+  room_playingAs: string;
+  room_prizePool: string;
+  room_requireKillDesc: string;
+  room_requireSix: string;
+  room_requireSixDesc: string;
+  room_rollSixDesc: string;
+  room_select: string;
+  room_selectColor: string;
+  room_selectStake: string;
+  room_selectedStake: string;
+  room_setupTitle: string;
+  room_snakesRules: string;
+  room_stakesAtStake: string;
+  room_stakesMid: string;
+  room_stakesPrefix: string;
+  room_stakesSuffix: string;
+  room_step1: string;
+  room_step2: string;
+  room_tableName: string;
+  room_taken: string;
+  room_tierHighRoller: string;
+  room_tierProStake: string;
+  room_tierStandard: string;
+  room_turnTimer: string;
+  room_verifying: string;
+  settings_cacheDesc: string;
+  settings_cacheTitle: string;
+  settings_chooseLang: string;
+  settings_cleared: string;
+  settings_closeTitle: string;
+  settings_flushCache: string;
+  settings_fpsBadge: string;
+  settings_gameDesc: string;
+  settings_musicDesc: string;
+  settings_muteTitle: string;
+  settings_muted: string;
+  settings_perfDesc: string;
+  settings_perfTitle: string;
+  settings_preferences: string;
+  settings_reactionsDesc: string;
+  settings_tabAccount: string;
+  settings_tabGameplay: string;
+  settings_tabSound: string;
+  settings_testSound: string;
+  settings_uiDesc: string;
+  settings_uidLabel: string;
+  settings_unmuteTitle: string;
+  shop_active: string;
+  shop_balanceLabel: string;
+  shop_catApp: string;
+  shop_catBoard: string;
+  shop_catBoarder: string;
+  shop_catDice: string;
+  shop_catTitleBoard: string;
+  shop_catTitleBoarder: string;
+  shop_catTitleCoin: string;
+  shop_catTitleDice: string;
+  shop_catTitleTheme: string;
+  shop_catToken: string;
+  shop_customColorAria: string;
+  shop_customizeDesc: string;
+  shop_customizeTitle: string;
+  shop_directory: string;
+  shop_equip: string;
+  shop_hintBoard: string;
+  shop_hintBoarder: string;
+  shop_hintCoin: string;
+  shop_hintDice: string;
+  shop_hintTheme: string;
+  shop_localOnly: string;
+  shop_localOnlyNote: string;
+  shop_resetAll: string;
+  shop_shortBoard: string;
+  shop_shortDice: string;
+  shop_shortFrame: string;
+  shop_shortTheme: string;
+  shop_shortToken: string;
+  shop_unlock: string;
+  shop_wallpaperCustom: string;
+  shop_wallpaperDesc: string;
+  shop_wallpaperTitle: string;
+  spin_cooldownAlert: string;
+  spin_credited: string;
+  spin_freeReward: string;
+  spin_freeSpin: string;
+  spin_nextIn: string;
+  spin_sectorCoins: string;
+  spin_sectorJackpot: string;
+  spin_sectorMystery: string;
+  spin_spinFree: string;
+  spin_spinning: string;
+  spin_subtitle: string;
+  spin_title: string;
+  spin_wonCoins: string;
+  spin_youWon: string;
+  streak_bonusExp: string;
+  streak_daily: string;
+  streak_day: string;
+  streak_day7vip: string;
+  streak_hint: string;
+  theme_desc_cyber: string;
+  theme_desc_default: string;
+  theme_desc_ebony: string;
+  theme_desc_glass: string;
+  theme_desc_light: string;
+  theme_desc_liquidGlass: string;
+  theme_desc_mahogany: string;
+  theme_desc_oak: string;
+  theme_desc_pine: string;
+  theme_desc_royal: string;
+  theme_desc_walnut: string;
+  toast_adminUserUpdated: string;
+  toast_alreadyFriends: string;
+  toast_challengeSent: string;
+  toast_forceLogoutAllSent: string;
+  toast_forceLogoutSent: string;
+  toast_friendConnected: string;
+  toast_friendRemoved: string;
+  toast_friendRequestCancelled: string;
+  toast_friendRequestSent: string;
+  toast_friendsUpdated: string;
+  toast_passwordChanged: string;
+  toast_profileUpdated: string;
+  toast_roomsDeleted: string;
+  toast_userDeleted: string;
 }
 
-export const translations: Record<Language, Translations> = {
+// v1.2.22: English is the complete source of truth. Every other language
+// is partial — a missing key falls back to English at runtime via getT(),
+// so a new key only ever needs en + ja to ship. ar/ph/bn keep their
+// existing 47-key blocks; new keys fall back to English there until
+// someone translates them.
+export const translations: {
+  en: Translations;
+  ar: Partial<Translations>;
+  ph: Partial<Translations>;
+  bn: Partial<Translations>;
+  ja: Partial<Translations>;
+} = {
   en: {
+    error_adminPasswordRequired: "admin registration requires the admin password",
+    error_adminRequired: "admin required",
+    error_alreadyClaimed: "already claimed",
+    error_alreadyFriends: "already friends",
+    error_alreadyOwned: "already owned",
+    error_avatarFormat: "avatar must be a WebP, PNG or JPEG image",
+    error_avatarTooBig: "avatar must be 200KB or less",
+    error_cannotAddSelf: "cannot add yourself",
+    error_cannotGiftSelf: "cannot gift yourself",
+    error_cannotPassReversi: "Cannot pass while a legal Reversi move exists",
+    error_cannotRejoin: "you cannot rejoin a game you have left",
+    error_checkersNoPiece: "Checkers: no piece on the from-square",
+    error_checkersNotYours: "Checkers: that piece is not yours",
+    error_chessFenInvalid: "Chess FEN is invalid",
+    error_claimFailed: "claim failed, please retry",
+    error_connect4Full: "Connect 4 column is full",
+    error_currentPasswordWrong: "current password is incorrect",
+    error_diceAlreadyRolled: "dice already rolled for this turn",
+    error_gameFinished: "game has already finished",
+    error_gameFinished2: "this game has already finished",
+    error_giftFailed: "gift failed",
+    error_goOccupied: "Go intersection is already occupied",
+    error_gomokuOccupied: "Gomoku cell is already occupied",
+    error_illegalCheckers: "Illegal Checkers move",
+    error_illegalGoSuicide: "Illegal Go move: suicide is not allowed",
+    error_illegalReversi: "Illegal Reversi move: it flips no discs",
+    error_insufficientCoins: "insufficient coins",
+    error_internal: "internal error",
+    error_invalidAdminPassword: "invalid admin password",
+    error_invalidChessSquare: "Invalid chess square",
+    error_invalidCredentials: "invalid username or password",
+    error_loginRequired: "login required",
+    error_newPasswordShort: "new password must be at least 8 characters",
+    error_newPasswordShortClient: "New password must be at least 8 characters",
+    error_notFound: "not found",
+    error_notInProgress: "game is not in progress",
+    error_notParticipant: "not a participant of this room",
+    error_notParticipant2: "not a participant",
+    error_notYourTurn: "not your turn",
+    error_onlyHostReset: "only the host can reset the room",
+    error_onlyHostStart: "only the host can start the game",
+    error_passwordShort: "password must be at least 8 characters",
+    error_passwordShortClient: "Password must be at least 8 characters",
+    error_pleaseRetry: "please retry",
+    error_profileSaveFailed: "profile save failed, please retry",
+    error_requestAlreadySent: "request already sent",
+    error_requestFailed: "request failed",
+    error_reversiOccupied: "Reversi cell is already occupied",
+    error_roomNotFound: "room not found",
+    error_serverPurchaseFailed: "purchase failed, please retry",
+    error_serverRoomFull: "room is full (4 players maximum)",
+    error_serverUsernameTaken: "username already taken",
+    error_sosFilled: "SOS cell is already filled",
+    error_spinCooldown: "spin is on cooldown",
+    error_unauthorized: "unauthorized",
+    error_unknownSkin: "unknown skin",
+    error_userNotFound: "user not found",
+    error_usernameRules: "username must be 2-15 chars of lowercase letters, digits, or _",
+    error_usernameRulesClient: "Username must be 2-15 characters: lowercase letters, numbers and _ only",
+    error_versionConflict: "version conflict, retry",
+    error_versionMismatch: "version mismatch",
+    error_xoxTaken: "XOX cell is already taken",
     play: "Play",
     stats: "Stats",
     shop: "Shop",
@@ -98,7 +1603,1375 @@ export const translations: Record<Language, Translations> = {
     createRoom: "Create Room",
     joinRoomCode: "Join Room",
     playOffline: "Play Offline",
-    localVs: "Local VS"
+    localVs: "Local VS",
+    admin_active: "ACTIVE",
+    admin_activeTablesLabel: "Active Tables:",
+    admin_all: "ALL",
+    admin_anonymous: "Anonymous",
+    admin_applyChanges: "Apply Changes",
+    admin_broadcast: "Global Broadcast Notification",
+    admin_broadcastPlaceholder: "Message displayed to all players...",
+    admin_closed: "CLOSED",
+    admin_confirmDeleteRoom: "Delete and close this game room?",
+    admin_confirmForceLogout: "Force logout {name}?",
+    admin_confirmForceLogoutAll: "FORCE LOGOUT ALL PLAYERS? Active sessions will be terminated.",
+    admin_confirmPurgeRooms: "CONFIRM PURGE?",
+    admin_confirmPurgeTables: "CONFIRM PURGE ROOMS?",
+    admin_consoleTitle: "NJ Player Admin Console",
+    admin_controlsTitle: "Admin Controls",
+    admin_dbEngine: "Database Engine:",
+    admin_defaultPlayer: "Player",
+    admin_defaultPrice: "default {price}",
+    admin_delete: "Delete",
+    admin_deleteUserConfirmPost: "?",
+    admin_deleteUserConfirmPre: "Are you sure you want to permanently delete",
+    admin_deleteUserTitle: "Delete User?",
+    admin_diceControllerInit: "Dice force controller initialized.",
+    admin_editing: "Editing: {name}",
+    admin_errDeleteRoom: "Error removing room.",
+    admin_errDeleteRooms: "Room deletion execution failed.",
+    admin_errDeleteUser: "Failed to delete user.",
+    admin_errForceLogout: "Failed to force logout user.",
+    admin_errForceLogoutAll: "Failed to force logout all players.",
+    admin_errLoadRooms: "Failed to load active rooms.",
+    admin_errLoadSettings: "Failed to load configuration.",
+    admin_errLoadUsers: "Failed to load player database.",
+    admin_errSaveSettings: "Failed to update config.",
+    admin_errUpdateUser: "Failed to apply profile changes.",
+    admin_findNumberHelper: "Find Number Board Helper",
+    admin_forceDicePanel: "Force Dice Control Panel",
+    admin_forcePauseAll: "Force Pause (All Players)",
+    admin_gameHelpers: "Admin Game Helpers",
+    admin_globalActions: "Global Actions",
+    admin_globalActionsDesc: "Execute high-level maintenance commands affecting all live match tables and players.",
+    admin_globalGameState: "Global Game State",
+    admin_inactive: "INACTIVE",
+    admin_labelCoins: "Coins Balance",
+    admin_labelExp: "Total EXP (Lvl {level})",
+    admin_labelLosses: "Total Losses",
+    admin_labelUsername: "Username",
+    admin_labelWins: "Total Wins",
+    admin_levelShort: "Lvl {level}",
+    admin_liveConsole: "LIVE CONSOLE",
+    admin_loadingPlayers: "Loading player profiles...",
+    admin_logoutAllDispatched: "Dispatched force logout signal to all registered players.",
+    admin_logoutDispatched: "Logout signal dispatched to {name}.",
+    admin_lossesShort: "L: {count}",
+    admin_memoryPeekInit: "Memory match peek controller initialized.",
+    admin_memoryWatch: "Memory Match Admin Watch",
+    admin_networkEngine: "Network & Engine",
+    admin_noHelpersForGame: "No custom helpers for {game}.",
+    admin_noPlayersMatch: "No players match your search filter.",
+    admin_noRooms: "No active rooms currently open.",
+    admin_off: "OFF",
+    admin_on: "ON",
+    admin_online: "100% ONLINE",
+    admin_opened: "OPENED",
+    admin_pause: "Pause",
+    admin_pausePlayer: "Pause Specific Player",
+    admin_privileges: "Admin privileges",
+    admin_privilegesSelf: " (you cannot remove your own)",
+    admin_purgeRooms: "Purge All Rooms",
+    admin_purgeTables: "Purge All Active Tables",
+    admin_realtimeSync: "Real-time Sync:",
+    admin_refresh: "Refresh",
+    admin_refreshTitle: "Refresh all metrics",
+    admin_resumeAll: "Resume All (Remove Force Pause)",
+    admin_resynced: "Database re-synchronized.",
+    admin_roomClosed: "Room closed.",
+    admin_roomCode: "CODE: {code}",
+    admin_roomsPurged: "Purged {count} active match room(s).",
+    admin_saveSettings: "Save Arcade Settings",
+    admin_saving: "Saving...",
+    admin_scanningTables: "Scanning table network...",
+    admin_searchPlaceholder: "Search by name, email or UID...",
+    admin_serverHealth: "Server Health",
+    admin_settingsHeading: "Economy & Rules Settings",
+    admin_settingsSaved: "Global arcade settings saved successfully.",
+    admin_showingPost: "of {total} players",
+    admin_showingPre: "Showing",
+    admin_skinBoard: "Board Skins",
+    admin_skinBorder: "Border Skins",
+    admin_skinCoin: "Coin Skins",
+    admin_skinDice: "Dice Skins",
+    admin_skinPrices: "Skin Prices",
+    admin_skinPricesDesc: "Override a skin's price in coins. Leave blank to use the default price.",
+    admin_skinThemes: "Themes",
+    admin_startingCoins: "Starting Coins for New Players",
+    admin_statCoins: "Total Coins in Play",
+    admin_statPlayers: "Registered Players",
+    admin_statRooms: "Active Match Rooms",
+    admin_statWins: "Total Battles Won",
+    admin_tabOverview: "Dashboard & Insights",
+    admin_tabRooms: "Live Tables ({count})",
+    admin_tabSettings: "Arcade Config",
+    admin_tabUsers: "Player Database ({count})",
+    admin_terminateSessions: "Terminate All User Sessions",
+    admin_thActions: "Quick Actions",
+    admin_thCloseTable: "Close Table",
+    admin_thGameMode: "Game Mode",
+    admin_thPerformance: "Performance (W / L / Level)",
+    admin_thPlayer: "Player Handle",
+    admin_thPlayers: "Players",
+    admin_thRole: "Role",
+    admin_thRoomCode: "Room & Invite Code",
+    admin_thStatusBet: "Status & Bet",
+    admin_thisGame: "this game",
+    admin_title: "Admin Command Center",
+    admin_titleDeletePlayer: "Delete Player",
+    admin_titleEditPlayer: "Edit Player Details",
+    admin_titleForceLogout: "Force Logout Player",
+    admin_titleForceTerminateRoom: "Force Terminate Room",
+    admin_topCoins: "Top Coins Champions",
+    admin_unpause: "Unpause",
+    admin_userDeleted: "User {name} permanently removed.",
+    admin_userUpdated: "Player record updated successfully.",
+    admin_versionTag: "v2.0 Local Arcade",
+    admin_winsShort: "W: {count}",
+    arcade_activePlayer: "Active Player",
+    arcade_aiBot: "AI Bot",
+    arcade_aiBotName: "AI Bot {n}",
+    arcade_back: "Back to Arcade",
+    arcade_botLevel: "Bot Intelligence Level",
+    arcade_botOpponents: "Computer Opponents (AI Bots)",
+    arcade_botThinking: "BOT THINKING...",
+    arcade_clearStats: "Clear Stats & Scores",
+    arcade_computerBot: "Computer Bot",
+    arcade_currentTurn: "Current Turn",
+    arcade_diffEasy: "Easy",
+    arcade_diffHard: "Hard",
+    arcade_diffMedium: "Medium",
+    arcade_drawResult: "Round ends in a Draw!",
+    arcade_draws: "Draws",
+    arcade_eventLogs: "Lobby Event Logs",
+    arcade_exitArena: "Exit Arena",
+    arcade_goalTile: "GOAL",
+    arcade_human: "Human",
+    arcade_ladderStart: "Ladder Start",
+    arcade_launch: "LAUNCH GAME",
+    arcade_launchArena: "Launch Cyber Arena",
+    arcade_legendLadders: "Ladders (Climb Up)",
+    arcade_legendSnakes: "Snakes (Slide Down)",
+    arcade_logExact: "{name} rolled a {roll} but needs exact roll to reach 100.",
+    arcade_logLadder: "JACKPOT! Climbed a ladder to tile {tile}!",
+    arcade_logMoved: "{name} rolled a {roll} and moved to tile {tile}.",
+    arcade_logSnake: "Ouch! Bitten by a snake! Slipped down to tile {tile}.",
+    arcade_logStarted: "Game started! Good luck.",
+    arcade_logWelcome: "Welcome! Roll the dice to start the race.",
+    arcade_nBots: "{n} Bots",
+    arcade_newRace: "Configure New Race",
+    arcade_noBots: "No Bots",
+    arcade_numPlayers: "Number of Players (2 to 4)",
+    arcade_oWins: "O Wins",
+    arcade_oneBot: "1 Bot",
+    arcade_passPlay: "Pass & Play",
+    arcade_playAgain: "Play Again",
+    arcade_playerName: "Player {n}",
+    arcade_playerO: "Player O",
+    arcade_playerOf: "Player {cur} of {total}",
+    arcade_playerXYou: "Player X (You)",
+    arcade_playersBtn: "{n} Players",
+    arcade_resetBoard: "Reset Board",
+    arcade_rollDice: "ROLL DICE",
+    arcade_rolling: "ROLLING...",
+    arcade_roundConcluded: "Round Concluded",
+    arcade_selectMode: "Select Game Mode",
+    arcade_sessionScores: "Session Scores",
+    arcade_snakeStart: "Snake Start",
+    arcade_snakesDesc: "Roll the dice, ascend high-flying ladders, and dodge cunning snakes! Play locally with friends or custom Computer AI opponents.",
+    arcade_snakesPlayers: "2-4 Players",
+    arcade_snakesSetup: "Setup Snakes & Ladders",
+    arcade_snakesSetupDesc: "Choose player configurations to start. You can play completely offline against AI bots, or pass-and-play with friends.",
+    arcade_startRace: "Start Arcade Race",
+    arcade_startTile: "START",
+    arcade_subtitleMenu: "Select an interactive mini-game",
+    arcade_tilePosition: "Tile Position:",
+    arcade_title: "Games Arcade",
+    arcade_vsAi: "VS Computer AI",
+    arcade_winResult: "Player {symbol} conquers the round!",
+    arcade_winnerText: "{name} finished first!",
+    arcade_winnerTitle: "We Have A Winner!",
+    arcade_xWins: "X Wins",
+    arcade_xoxDesc: "Challenge a friend in local pass & play, or tackle our high-performance Minimax AI with selectable Easy, Medium, or Hard difficulty.",
+    arcade_xoxPlayers: "VS Bot or Player",
+    arcade_xoxSetup: "Setup Tic-Tac-Toe",
+    arcade_xoxSetupDesc: "A futuristic take on XOX. Play in Local PvP (Pass & Play) or face off against the smart computing algorithm.",
+    auth_adminPassword: "Admin Password (ADMIN_PASSWORD secret)",
+    auth_confirmPassword: "Confirm Password",
+    auth_createAccount: "Create Account",
+    auth_loginDesc: "Save your progress, connect with friends, and claim exclusive battle items.",
+    auth_logoutDesc: "Are you sure you want to log out of your account? You will need to sign back in with your credentials to access your friends list.",
+    auth_logoutTitle: "Log Out Table?",
+    auth_password: "Password",
+    auth_signInRegister: "Sign In / Register",
+    auth_signUp: "Sign Up",
+    auth_usernameHint: "2–15 characters: lowercase letters, numbers and _ only. No email needed.",
+    auth_usernameId: "Username (ID)",
+    badge_champion: "Champion",
+    badge_cosmicEmperor: "Cosmic Emperor",
+    badge_elite: "Elite",
+    badge_equipped: "Equipped",
+    badge_expert: "Expert",
+    badge_gamesRequired: "{count} Games",
+    badge_grandmaster: "Grandmaster",
+    badge_joinedRookie: "Joined Rookie",
+    badge_knight: "Knight",
+    badge_legendary: "Legendary",
+    badge_master: "Master",
+    badge_pro: "Pro",
+    badge_progressGames: "{played} / {required} Games",
+    badge_requiresMatches: "Requires {count} matches",
+    badge_rookie: "Rookie",
+    badge_skilled: "Skilled",
+    badge_supremeGod: "Supreme God",
+    badge_unlockDesc: "Play a total of {count} completed games to unlock this rank.",
+    badge_veteran: "Veteran",
+    badge_warrior: "Warrior",
+    badge_welcome: "Welcome Badge",
+    badge_welcomeDesc: "Unlocked automatically upon starting your gaming journey!",
+    board_bingoJoinToGetCard: "Join the game to get a Bingo card.",
+    board_bingoSpectating: "Spectating Bingo",
+    chat_cat_endgame: "Endgame",
+    chat_cat_friendly: "Friendly",
+    chat_cat_hype: "Hype",
+    chat_cat_tactics: "Tactics",
+    chat_closeChat: "Close chat",
+    chat_empty: "No messages yet. Say hello to the room!",
+    chat_msg_closeMatch: "Close match!",
+    chat_msg_gg: "Good game (GG)!",
+    chat_msg_goodLuck: "Good luck!",
+    chat_msg_haveFun: "Have fun!",
+    chat_msg_hello: "Hello everyone!",
+    chat_msg_hurryUp: "Hurry up!",
+    chat_msg_letsGo: "Let's go!",
+    chat_msg_myBad: "Oops, my bad!",
+    chat_msg_niceMove: "Nice move!",
+    chat_msg_proGamer: "Pro gamer!",
+    chat_msg_rematch: "Rematch?",
+    chat_msg_thanks: "Thanks!",
+    chat_msg_thinking: "Thinking...",
+    chat_msg_unbelievable: "Unbelievable!",
+    chat_msg_victoryMine: "Victory is mine!",
+    chat_msg_wellPlayed: "Well played!",
+    chat_placeholder: "Message the room...",
+    chat_quickTitle: "Quick Chat",
+    chat_roomTitle: "Room Chat",
+    chat_send: "Send",
+    chat_you: "You",
+    colorBlue: "Blue",
+    colorGreen: "Green",
+    colorRed: "Red",
+    colorYellow: "Yellow",
+    color_blue: "Blue",
+    color_green: "Green",
+    color_red: "Red",
+    color_yellow: "Yellow",
+    common_adminPanel: "Admin Panel",
+    common_anonymous: "Anonymous",
+    common_anotherPlayer: "Another player",
+    common_backToGames: "Back to Games",
+    common_close: "Close",
+    common_closeModal: "Close modal",
+    common_copyUid: "Copy UID",
+    common_country: "Country",
+    common_current: "Current",
+    common_delete: "Delete",
+    common_done: "Done",
+    common_equipped: "Equipped",
+    common_friend: "Friend",
+    common_goBack: "Go Back",
+    common_leaderboard: "Leaderboard",
+    common_level: "Level {level}",
+    common_levelShort: "Lv.{level}",
+    common_loadingInfo: "Loading Info...",
+    common_loadingNjPlay: "Loading NJ Play...",
+    common_loadingRealm: "Loading Realm...",
+    common_loadingStore: "Loading Store...",
+    common_locked: "LOCKED",
+    common_losses: "Losses",
+    common_matches: "Matches",
+    common_njPlayLogo: "NJ Play Logo",
+    common_notifications: "Notifications",
+    common_played: "Played",
+    common_player: "Player",
+    common_profile: "Profile",
+    common_progress: "Progress",
+    common_refresh: "Refresh",
+    common_removing: "Removing...",
+    common_rollNow: "Roll Now",
+    common_saving: "Saving...",
+    common_unlocked: "UNLOCKED",
+    common_userLabel: "User: {name}",
+    common_wins: "Wins",
+    common_winsCount: "{count} Wins",
+    common_you: "You",
+    common_youSuffix: "{name} (You)",
+    confirm_deleteUser: "Are you absolutely sure you want to delete {name}? This will erase their game stats, friends relationships, and access.",
+    confirm_forceLogout: "Are you sure you want to forcefully logout {name}?",
+    confirm_forceLogoutAll: "Are you absolutely sure you want to FORCE LOGOUT ALL USERS?",
+    confirm_removeFriend: "Are you sure you want to remove {name} from friends?",
+    error_acceptFriend: "Failed to accept friend request.",
+    error_adminUpdateFailed: "Failed to update user profile details.",
+    error_cancelFriendFailed: "Failed to cancel friend request.",
+    error_challengeFailed: "Failed to send challenge.",
+    error_createRoomFailed: "Failed to create game room.",
+    error_currentPasswordRequired: "Enter your current password to change it.",
+    error_deleteRoomsPrefix: "Failed to delete game rooms: ",
+    error_deleteUserFailed: "Failed to delete user profile.",
+    error_fetchPlayers: "Failed to fetch player database. Verify permissions.",
+    error_forceLogoutAllFailed: "Failed to force logout all users.",
+    error_forceLogoutFailed: "Failed to force logout user.",
+    error_friendSelf: "You cannot send a friend request to yourself.",
+    error_gameStarted: "Game has already started.",
+    error_insufficientMoney: "Insufficient NJ Money! You need {amount} NJ Money to buy this theme/skin. Earn NJ Money by playing matches!",
+    error_loginToChallenge: "Please log in to challenge friends.",
+    error_loginToSendFriend: "Please log in to send friend requests.",
+    error_passwordLength: "New password must be at least 8 characters long.",
+    error_passwordMismatch: "Passwords do not match.",
+    error_purchaseFailed: "Purchase failed. Please try again.",
+    error_refreshFriendsFailed: "Failed to refresh friends list.",
+    error_removeFriendFailed: "Failed to remove friend.",
+    error_roomFull: "This room is full ({max} players maximum).",
+    error_roomFull4: "This room is full (4 players maximum).",
+    error_roomNotExist: "Room does not exist.",
+    error_searchFailed: "Error occurred during search.",
+    error_sendFriendFailed: "Failed to send friend request.",
+    error_signInToAddFriends: "Please sign in or register to add friends.",
+    error_updateProfile: "Error updating profile.",
+    error_userNotExist: "User with this username does not exist.",
+    error_usernameChars: "Username must only contain lowercase letters, numbers, and underscores (no spaces/symbols). Example: naufal_01",
+    error_usernameExists: "Warning: This username already exists.",
+    error_usernameLength: "Username must be between 2 and 15 characters.",
+    error_usernameRequired: "Username is required for registration.",
+    error_usernameTaken: "Warning: This username is already taken.",
+    error_verifyInvite: "Failed to verify room details from invitation.",
+    error_verifyRoomFailed: "Failed to verify room details. Please try again.",
+    friend_add: "Add",
+    friend_cancelRequest: "Cancel Request",
+    friend_challenge: "Challenge",
+    friend_clickViewProfile: "Click to view profile card",
+    friend_commandCenter: "Friends Command Center",
+    friend_commandCenterDesc: "Search players, check online battle status, and send instant match invites across all 16 arcade games.",
+    friend_connected: "Connected Friend",
+    friend_connectedFriends: "Connected Friends ({count})",
+    friend_deletePrefix: "Are you sure you want to remove ",
+    friend_deleteSuffix: " from your friends list? This action is irreversible.",
+    friend_deleteTitle: "Delete Friend?",
+    friend_emptyHint: "Use the search bar above to find friends by username and build your battle crew!",
+    friend_inBattle: "In Battle",
+    friend_listEmpty: "Your Friends List is Empty",
+    friend_manageList: "Manage List",
+    friend_markFavorite: "Mark favorite",
+    friend_offline: "Offline",
+    friend_online: "Online",
+    friend_onlineCount: "{count} Online",
+    friend_removeFavorite: "Remove favorite",
+    friend_removeFriend: "Remove friend",
+    friend_requestPending: "Friend Request Sent (Pending)",
+    friend_resendInvite: "Resend Invite",
+    friend_searchPlaceholder: "Search player username...",
+    friend_sendRequest: "Send Friend Request",
+    friend_socialArena: "Social Arena Network",
+    friend_viewProfile: "View player profile",
+    game_aGame: "a game",
+    game_acceptDraw: "Accept Draw",
+    game_acceptPlay: "Accept & Play",
+    game_acceptSwap: "Accept & Swap",
+    game_activeLabel: "ACTIVE",
+    game_addBot: "+ Add Bot",
+    game_addBotHint: "Don't want to wait? Add smart AI bots to fill empty seats and start playing immediately!",
+    game_adminDice: "Admin Dice",
+    game_arenaRoster: "Arena Roster ({count}/4)",
+    game_arenaSuffix: "Arena",
+    game_autoFillBot: "Auto-Fill AI Bot",
+    game_botBadge: "BOT",
+    game_busyMode: "Busy Mode",
+    game_busyModeTitle: "Busy Mode: AI assistant automatically rolls and plays on your behalf.",
+    game_busyOn: "Busy: ON",
+    game_champion: "Champion",
+    game_chatShort: "Chat",
+    game_checkmateTitle: "CHECKMATE",
+    game_chessBishop: "Bishop",
+    game_chessBlackVictorious: "Black Victorious",
+    game_chessCheck: "CHECK!",
+    game_chessCheckmate: "CHECKMATE!",
+    game_chessDraw: "DRAW",
+    game_chessKnight: "Knight",
+    game_chessPiece: "chess piece",
+    game_chessPromotePawn: "Promote Pawn",
+    game_chessQueen: "Queen",
+    game_chessRook: "Rook",
+    game_chessStalemate: "Stalemate",
+    game_chessWhiteVictorious: "White Victorious",
+    game_claimCoins: "Claim Coins!",
+    game_close: "Close",
+    game_codeCopied: "Code Copied!",
+    game_colorBlue: "Blue",
+    game_colorGreen: "Green",
+    game_colorRed: "Red",
+    game_colorSwapTitle: "Color Swap Request",
+    game_colorYellow: "Yellow",
+    game_connectionAlert: "Connection Alert",
+    game_connectionLost: "Connection Lost",
+    game_connectionLostBody: "reconnect please check internet connection",
+    game_copyCode: "Copy Code",
+    game_copyCodeTitle: "Copy 4-digit code",
+    game_copyInviteCodeTitle: "Copy Invite Code",
+    game_copyLink: "Copy Link",
+    game_copyLinkTitle: "Copy Invite Link",
+    game_countryTitle: "Country",
+    game_dataLabel: "Data",
+    game_decline: "Decline",
+    game_descBingo: "Bingo grid match! Get 5 lines first.",
+    game_descBingoAlt: "10x10 Bingo. Be the first to get 5 lines.",
+    game_descCheckers: "Standard Checkers. Capture all opponent pieces.",
+    game_descCheckersAlt: "Standard Checkers. Capture all opponent pieces or block their moves.",
+    game_descChess: "Standard Chess. Dominate with strategy and tactics.",
+    game_descConnect4: "Drop chips to connect four in a row.",
+    game_descDots: "Connect dots to form boxes and score points.",
+    game_descFind: "Race to find target numbers in a grid.",
+    game_descFindAlt: "Race to find the target number in a 10x10 grid.",
+    game_descGo: "Capture territory and stones in this ancient strategy game.",
+    game_descGoAlt: "Capture territory and stones in this ancient game of strategy.",
+    game_descGomoku: "Place stones to get 5 in a row.",
+    game_descGomokuAlt: "Place stones to get exactly five in a row to win.",
+    game_descLudo: "Roll the dice and race your tokens home safely.",
+    game_descMemory: "Flip hidden cards and memorize positions to collect pairs.",
+    game_descMemoryAlt: "Flip pairs of hidden cards to find all matching pairs.",
+    game_descQuoridor: "Guide your pawn home while blocking rivals with walls.",
+    game_descReversi: "Trap opponent pieces to flip them to your color.",
+    game_descReversiAlt: "Trap your opponent's pieces to flip them to your color.",
+    game_descSnakes: "Avoid slippery snakes and climb ladders.",
+    game_descSos: "Place S or O to form SOS lines.",
+    game_descSosAlt: "Place S or O to form SOS lines on a 10x10 board.",
+    game_descWord: "Find all hidden words in the character grid.",
+    game_descXox: "Classic Tic-Tac-Toe. Align 3 marks to win.",
+    game_descXoxAlt: "Classic Tic-Tac-Toe. Align three marks to win.",
+    game_dismissTitle: "Dismiss",
+    game_drawAccepted: "Draw request accepted.",
+    game_drawAgreed: "Draw agreed.",
+    game_drawButton: "Draw",
+    game_drawDeclinedAction: "{color} declined the draw request.",
+    game_drawNoWinner: "Nobody managed to claim victory. It was a perfectly matched tie round!",
+    game_drawOffered: "Your opponent has offered a draw.",
+    game_drawOfferedAction: "{color} offered a draw.",
+    game_drawReasonDraw: "Draw",
+    game_drawReasonFiftyMove: "50-Move Rule",
+    game_drawReasonInsufficient: "Insufficient Material",
+    game_drawReasonMutual: "Mutual Agreement",
+    game_drawReasonStalemate: "Stalemate",
+    game_drawReasonThreefold: "Threefold Repetition",
+    game_drawRequest: "Draw Request",
+    game_drawTitle: "DRAW",
+    game_drawWait: "Wait",
+    game_drawWaiting: "Waiting for Opponent...",
+    game_emergencyHide: "Emergency Hide",
+    game_entryLabel: "ENTRY:",
+    game_errorChangeGame: "Could not change lobby game type.",
+    game_errorConnection: "Connection failure.",
+    game_errorConnectionRetry: "Connection failed. Please retry.",
+    game_errorCreateRoom: "Failed to create game room.",
+    game_errorKicked: "You were kicked from the room.",
+    game_errorRoomInactive: "Room is no longer active.",
+    game_errorStartGame: "Could not start game.",
+    game_filterAll: "All Games (16)",
+    game_filterClassic: "Classic Boards (3)",
+    game_filterSpeed: "Speed & Fun (5)",
+    game_filterStrategy: "Strategy & Duo (8)",
+    game_findNewTargetNumber: "NEW TARGET NUMBER",
+    game_findNumber: "FIND THIS NUMBER",
+    game_friendlyMatch: "Friendly Match (Local Play)",
+    game_hostBadge: "Host",
+    game_howToPlay: "How to play {game}",
+    game_inviteFriends: "Invite Friends",
+    game_joinRematch: "Join Rematch Lobby",
+    game_kickPlayerMsg: "Are you sure you want to remove {name} from the room?",
+    game_kickPlayerTitle: "Kick Player",
+    game_kickTitle: "Kick {name}",
+    game_killsTitle: "Kills",
+    game_launchBattle: "Launch Battle Arena ({count}/4 Players)",
+    game_leaveLobby: "Leave Lobby",
+    game_leaveMatch: "Leave Match",
+    game_leaveRoomBody: "Are you sure you want to leave? If a match is in progress, leaving will disrupt the game for other players.",
+    game_leaveRoomTitle: "Leave Room?",
+    game_leaveShort: "Leave",
+    game_linkCopied: "Link Copied!",
+    game_loadingBoard: "Loading Game Board...",
+    game_loadingGame: "Loading Game...",
+    game_loadingLobbies: "Loading NJ Play Lobbies...",
+    game_loadingSos: "Loading SOS Game...",
+    game_lobbySession: "Lobby Interactive Session",
+    game_localMatchStarted: "Local pass-and-play {game} match started!",
+    game_ludoManagedDesc: "Ludo is managed dynamically through the main Board view. Enjoy double-token blocks, safe cells, rolling for home, and 4-player split battle zones!",
+    game_ludoMultiplayer: "Ludo Multiplayer",
+    game_mainLobby: "Main Lobby",
+    game_makeHostTitle: "Make {name} the Host",
+    game_matchEntryFee: "Match Entry Fee",
+    game_matchReset: "Match reset! Pass and Play rematch has officially begun.",
+    game_memoryCardsWillHide: "Cards will hide when time finishes",
+    game_memoryMemorizeAll: "Memorize All Items!",
+    game_movePawnTitle: "Move Pawn",
+    game_needTwoPlayers: "* Need at least 2 players joined to launch the battle board.",
+    game_newTargetWord: "NEW TARGET WORD",
+    game_noFriends: "No friends added yet. Add friends on the main lobbies screen to connect and invite them!",
+    game_noLegalMoves: "No legal moves",
+    game_offlineBadge: "OFFLINE",
+    game_offlineMode: "Offline Mode",
+    game_openPod: "Open Pod",
+    game_pass: "Pass",
+    game_pauseTitle: "Pause Turn: Freezes your timer so you can step away without losing your turn.",
+    game_pauseTurn: "Pause Turn",
+    game_pausedByAdmin: "Game Paused by Admin",
+    game_pausedByAdminYou: "You Are Paused by Admin",
+    game_pausedFrozen: "All moves and timers are frozen until resumed by the admin.",
+    game_pausedOn: "Paused: ON",
+    game_pingTitle: "Ping: {ms}ms",
+    game_placeLetter: "Place Letter",
+    game_playAgain: "Play Again",
+    game_playerFallback: "Player",
+    game_playerName: "Player {n}",
+    game_progressTitle: "Progress",
+    game_quickChatTitle: "Quick Chat",
+    game_quoridorNoTrapping: "No Trapping! A wall cannot completely block any player's path to their goal.",
+    game_reactionCluck: "CLUCK",
+    game_reactionCool: "COOL",
+    game_reactionFart: "FART",
+    game_reactionHonk: "HONK",
+    game_reactionLol: "LOL",
+    game_reactionMad: "MAD",
+    game_reactionOmg: "OMG",
+    game_reactionSad: "SAD",
+    game_readyToLaunch: "Ready to Launch",
+    game_reasonLabel: "Reason",
+    game_reconnectPaused: "Match is paused. Opponent has 60 seconds to rejoin before forfeiting.",
+    game_reconnecting: "Attempting to reconnect...",
+    game_removeBotTitle: "Remove Bot",
+    game_requestSwapTitle: "Request color exchange with {name}",
+    game_resignationTitle: "RESIGNATION",
+    game_rolledA: "{color} rolled a {val}!",
+    game_rolledNoMoves: "{color} rolled a {val} (no possible moves). Turn passed to {next}.",
+    game_rolledThreeSixes: "{color} rolled three 6s in a row! Turn passed to {next}.",
+    game_roomChatTitle: "Room Chat",
+    game_roomCodeLabel: "Room Code:",
+    game_roomLabel: "Room:",
+    game_rulesInfoTitle: "Game Rules & Info",
+    game_rulesShort: "Rules (i)",
+    game_runnerUp: "Runner-Up",
+    game_searchPlaceholder: "Search any game...",
+    game_selectBoard: "Select Game Board",
+    game_selectBoardDesc: "Choose a game category and select a board to set up in your room.",
+    game_selectGameSwitch: "Select Game to Switch",
+    game_sendInvite: "Send Invite",
+    game_sendInviteHint: "• Pressing \"Send Invite\" triggers an instantaneous game notification directly on your friend's UI!",
+    game_sendReactionTitle: "Send reaction",
+    game_sended: "Sended",
+    game_showResults: "Show Results",
+    game_slotAvailable: "{color} Slot Available",
+    game_snakesDesc: "Snakes & Ladders is rendered using our custom SVG overlay and dynamic token mapping. Watch out for dangerous cobras and slide up majestic ladders!",
+    game_snakesFinish: "FINISH",
+    game_snakesStart: "START",
+    game_someone: "Someone",
+    game_spectateBoard: "Spectate Board",
+    game_stakedAmount: "STAKED AMOUNT",
+    game_stakedTitle: "{name} staked {fee} NJ",
+    game_swapButton: "Swap",
+    game_swapRequestBody: " (playing as {fromColor}) requests to swap colors with you (you are playing as {toColor}). Do you accept?",
+    game_swapWaiting: "Waiting for {name} to accept your color swap request...",
+    game_switchGame: "Switch Game",
+    game_tagBrain: "Brain",
+    game_tagClassic: "Classic",
+    game_tagDrop: "Drop",
+    game_tagFive: "Five",
+    game_tagLogic: "Logic",
+    game_tagMaster: "Master",
+    game_tagMaze: "Maze",
+    game_tagParty: "Party",
+    game_tagPattern: "Pattern",
+    game_tagQuick: "Quick",
+    game_tagSpeed: "Speed",
+    game_tagStrategy: "Strategy",
+    game_tagTactics: "Tactics",
+    game_tagWord: "Word",
+    game_thirdPlace: "3rd Place",
+    game_toastCoinsGift: "Coins Gift",
+    game_toastFriendOnline: "Friend Online",
+    game_toastFriendReqSuffix: " sent you a friend request!",
+    game_toastFriendRequest: "Friend Request",
+    game_toastGiftMid: " sent you a gift of ",
+    game_toastGiftSuffix: " NJ Money!",
+    game_toastInviteMid: " is online and inviting you to play ",
+    game_toastInvitePost: "!",
+    game_toastInvitePre: "Your friend ",
+    game_totalPoolReward: "Total Pool Reward",
+    game_totalPot: "TOTAL POT:",
+    game_transferHostMsg: "Are you sure you want to transfer host privileges to {name}?",
+    game_transferHostTitle: "Transfer Host",
+    game_turnExpired: "{color}'s turn expired. Passed to {next}.",
+    game_victoryPodium: "VICTORY PODIUM",
+    game_viewProfile: "View profile",
+    game_waitingHostLaunch: "Waiting for host to launch the match arena...",
+    game_waitingHostRematch: "Waiting for host to initiate rematch...",
+    game_waitingReconnect: "Waiting for opponent to reconnect ({sec}s)",
+    game_waitingSecondPlayer: "Waiting for 2nd Player",
+    game_wallHTitle: "Horizontal Wall ({count} left)",
+    game_wallVTitle: "Vertical Wall ({count} left)",
+    game_winReasonForfeit: "Opponent Forfeit",
+    game_winner1st: "1st Winner",
+    game_winner2nd: "2nd Winner",
+    game_winner3rd: "3rd Winner",
+    game_wordSpelling: "Spelling:",
+    game_yesConfirm: "Yes, Confirm",
+    game_yesLeave: "Yes, Leave",
+    game_youBadge: "YOU",
+    game_youSuffix: "(You)",
+    game_yourControls: "Your Controls ({color})",
+    gameinfo_bingo_how1: "Each player is given a grid card with random numbers.",
+    gameinfo_bingo_how2: "Numbers are drawn randomly one by one.",
+    gameinfo_bingo_how3: "Mark off the drawn numbers on your card.",
+    gameinfo_bingo_overview: "The classic game of numbers and lines. Complete rows, columns, or diagonals on your card to call BINGO!",
+    gameinfo_bingo_rule1: "Line Completion: Form lines horizontally, vertically, or diagonally.",
+    gameinfo_bingo_rule2: "Winning: Be the first to claim lines or full card to win.",
+    gameinfo_bingo_tip1: "Keep alert to mark numbers as soon as they are called.",
+    gameinfo_checkers_how1: "Played on an 8x8 grid. Players use White or Black pieces on the dark squares.",
+    gameinfo_checkers_how2: "Pieces can only move diagonally onto empty dark squares.",
+    gameinfo_checkers_how3: "Normal pieces can only move forward diagonally. When a piece reaches the opposite end of the board, it becomes a King!",
+    gameinfo_checkers_overview: "The classic game of diagonal leaps. Leap over opponent pieces to capture them, promote your checkers to Kings, and clear the board.",
+    gameinfo_checkers_rule1: "Winning: Capture all opponent pieces, or block the opponent so they have no valid moves left on their turn.",
+    gameinfo_checkers_rule2: "Jumping/Capturing: Jump over an adjacent opponent's piece diagonally into an empty cell immediately behind it to capture and remove it.",
+    gameinfo_checkers_rule3: "King Promotion: Kings can move diagonally both forward and backward, giving them immense board mobility.",
+    gameinfo_checkers_tip1: "Keep your back row intact for as long as possible to prevent opponent promotions.",
+    gameinfo_checkers_tip2: "Center control is important, but do not leave your checkers isolated near the edges where they can be cornered.",
+    gameinfo_checkers_tip3: "Sacrifice pieces when needed to set up dual capture jumps or block critical opponent lines.",
+    gameinfo_chess_how1: "Played on an 8x8 grid. Players select either White or Black colors.",
+    gameinfo_chess_how2: "White always moves first, followed by Black.",
+    gameinfo_chess_how3: "Each piece has unique move patterns: Pawns move forward, Knights jump in L-shapes, Bishops slide diagonally, Rooks slide straight, Queens slide in any direction, and Kings move 1 step.",
+    gameinfo_chess_overview: "The royal game of strategy. Command your army, coordinate your pieces, and trap the enemy King while protecting your own.",
+    gameinfo_chess_rule1: "Winning: Checkmate the opponent's King, or capture the opponent's King to instantly end the match with victory.",
+    gameinfo_chess_rule2: "Capturing: Move your piece to a square occupied by an opponent's piece to capture it and remove it from the board.",
+    gameinfo_chess_tip1: "Control the center four squares early in the game to command the board flow.",
+    gameinfo_chess_tip2: "Develop your Knights and Bishops early before launching major attacks with your Queen.",
+    gameinfo_chess_tip3: "Always protect your King by keeping pawns in front of it and castling early if possible.",
+    gameinfo_connect4_how1: "Played on a vertical grid with 7 columns and 6 rows.",
+    gameinfo_connect4_how2: "Take turns choosing a column to drop your colored disc into.",
+    gameinfo_connect4_how3: "The disc falls to the lowest available unoccupied cell in that column.",
+    gameinfo_connect4_overview: "A beloved vertical grid connection game. Drop gravity-bound discs to outmaneuver your opponent's defensive blocks.",
+    gameinfo_connect4_rule1: "Winning: Align four of your colored discs in a continuous straight line—either horizontally, vertically, or diagonally.",
+    gameinfo_connect4_rule2: "Draw: If the board is completely filled with discs and no line of four is formed, the match is a draw.",
+    gameinfo_connect4_tip1: "Focus on the middle column—it provides the most connection pathways.",
+    gameinfo_connect4_tip2: "Always scan the board to block your opponent's groups of three before they drop the final fourth disc.",
+    gameinfo_connect4_tip3: "Look for double threats: creating two win-paths simultaneously so the opponent can only block one.",
+    gameinfo_dots_how1: "The board consists of a grid of dots.",
+    gameinfo_dots_how2: "On your turn, draw a single horizontal or vertical line between two adjacent unjoined dots.",
+    gameinfo_dots_overview: "Connect dots to form boxes. Claim as many boxes as you can to dominate the grid!",
+    gameinfo_dots_rule1: "Completing a Box: If your line completes a 1x1 square box, you claim that box, earn 1 point, and MUST immediately take another turn.",
+    gameinfo_dots_rule2: "Winning: The game ends when no more lines can be placed. The player who has claimed the most boxes wins.",
+    gameinfo_dots_tip1: "Avoid completing the third side of any box early in the game, as your opponent will immediately claim it.",
+    gameinfo_dots_tip2: "Try to create 'chains' of boxes that you can claim all at once when your opponent is forced to open one.",
+    gameinfo_fallbackHow: "Take turns making your moves according to the board rules.",
+    gameinfo_fallbackOverview: "Classic strategic turn-based game.",
+    gameinfo_fallbackRule: "Play strategically to outsmart your opponents!",
+    gameinfo_fallbackTip: "Observe your opponents' pieces and plan your moves ahead.",
+    gameinfo_find_how1: "Navigate the map to locate targets or find pathways.",
+    gameinfo_find_how2: "Be fast to avoid obstacles and find the shortest path.",
+    gameinfo_find_overview: "A fast-paced puzzle race to find the correct path or hidden treasures.",
+    gameinfo_find_rule1: "Reach the destination first to win.",
+    gameinfo_find_tip1: "Observe the map structure before rushing into moves.",
+    gameinfo_go_how1: "Played on a 9x9 grid board.",
+    gameinfo_go_how2: "Black moves first, followed by White. Take turns placing a single stone on empty line intersections.",
+    gameinfo_go_how3: "If a player has no moves or wants to finish, they can press the Pass button.",
+    gameinfo_go_overview: "Go is an ancient 9x9 board game of strategy. Players take turns placing stones, aiming to surround more empty territory than their opponent.",
+    gameinfo_go_rule1: "Stones are placed on line intersections (not inside squares).",
+    gameinfo_go_rule2: "Stones or groups must have 'liberties' (adjacent empty intersections) to stay on the board. A stone/group with 0 liberties is captured and removed.",
+    gameinfo_go_rule3: "Suicide Rule: You cannot place a stone on an intersection that has 0 liberties, unless that move captures opponent stones to create liberties.",
+    gameinfo_go_tip1: "Prioritize capturing corners and edges first; they require fewer stones to secure territory.",
+    gameinfo_go_tip2: "Keep your stones connected so they share liberties and are harder to capture.",
+    gameinfo_go_tip3: "Don't rush to save single stones. Focus on overall board influence and group connections.",
+    gameinfo_gomoku_how1: "Played on a grid. Players alternate placing stones/markers of their color.",
+    gameinfo_gomoku_how2: "Each player aims to align their markers on empty intersection points.",
+    gameinfo_gomoku_overview: "An elegant abstract strategy game where players alternate turns placing stones to create a continuous line of five.",
+    gameinfo_gomoku_rule1: "Winning: The first player to align exactly five of their stones in a continuous horizontal, vertical, or diagonal line wins the game.",
+    gameinfo_gomoku_tip1: "Always look for open-ended lines of three or four to force defensive blocks.",
+    gameinfo_gomoku_tip2: "Create double threats where you have two separate lines of three, making it impossible for the opponent to block both.",
+    gameinfo_gotIt: "Got It • Let's Play!",
+    gameinfo_howTo: "How to Play & Rules",
+    gameinfo_instructions: "Gameplay Instructions",
+    gameinfo_ludo_how1: "Each player has 4 tokens colored red, green, yellow, or blue.",
+    gameinfo_ludo_how2: "Players take turns in clockwise order. Roll the die to determine movement.",
+    gameinfo_ludo_how3: "A token can only enter active play when you roll a 6 (or a 1 if configured in rules).",
+    gameinfo_ludo_how4: "Roll a 6 to earn an extra roll! However, rolling three consecutive 6s voids your turn.",
+    gameinfo_ludo_how5: "Navigate all 4 of your tokens around the board and up your colored home path to the center base to win.",
+    gameinfo_ludo_overview: "Ludo is a strategy board game for 2 to 4 players, in which players race their four tokens from start to finish according to rolls of a single die.",
+    gameinfo_ludo_rule1: "Capture: Land on an opponent's token to capture it and send it back to their base yard. Capturing also awards you an extra roll!",
+    gameinfo_ludo_rule2: "Safe Zones: Star-marked cells and colored starting columns are safe zones. Tokens on safe zones cannot be captured.",
+    gameinfo_ludo_rule3: "Double Block: If configured, having two of your tokens on the same spot forms a blockade that opponents cannot land on or bypass.",
+    gameinfo_ludo_tip1: "Keep tokens on safe zones when an opponent is lurking closely behind.",
+    gameinfo_ludo_tip2: "Spread your tokens to maximize tactical blocking opportunities.",
+    gameinfo_ludo_tip3: "Prioritize capturing opponent tokens to delay their progress and gain free bonus rolls.",
+    gameinfo_memory_how1: "All cards are laid face down.",
+    gameinfo_memory_how2: "On your turn, flip two cards face up.",
+    gameinfo_memory_how3: "If the cards match, you keep the pair and earn points, and you get to go again.",
+    gameinfo_memory_overview: "Test your focus and memory! Flip cards to find matching pairs under the tiles.",
+    gameinfo_memory_rule1: "No Match: If the two flipped cards do not match, they are flipped back face down after a brief pause and your turn ends.",
+    gameinfo_memory_rule2: "Winning: The player with the most matched pairs once all cards have been paired wins the game.",
+    gameinfo_memory_tip1: "Pay close attention even during your opponents' turns to memorize the positions of flipped cards.",
+    gameinfo_memory_tip2: "Keep a mental map of card locations to complete matches faster when you flip their partner.",
+    gameinfo_overview: "Overview",
+    gameinfo_quoridor_how1: "Each player's pawn starts on their own home edge.",
+    gameinfo_quoridor_how2: "On your turn, you can either: move your pawn one tile orthogonally, OR place a wall.",
+    gameinfo_quoridor_how3: "Wall placement: drag/click between tiles to place a horizontal or vertical block.",
+    gameinfo_quoridor_overview: "A tense maze-building board game. Guide your pawn to the opposite side of the board, placing wooden walls to block your opponents' path.",
+    gameinfo_quoridor_rule1: "Pawns can move 1 step orthogonally. You can jump over adjacent pawns.",
+    gameinfo_quoridor_rule2: "Walls block movement. You cannot pass through them.",
+    gameinfo_quoridor_rule3: "No Trap Rule: You are strictly forbidden from placing a wall that completely blocks a pawn from reaching its goal; there must always be at least one open path.",
+    gameinfo_quoridor_rule4: "Each player has a maximum of 5 walls per match. Use them wisely!",
+    gameinfo_quoridor_tip1: "Place walls to delay opponents, but keep a reserve of walls for late-game defensive blocks.",
+    gameinfo_quoridor_tip2: "Try to force your opponent into long, winding detours to gain turn advantages.",
+    gameinfo_quoridor_tip3: "Pay close attention to your own open path to prevent getting boxed in.",
+    gameinfo_reversi_how1: "Played on an 8x8 grid. Players are assigned White or Black disks.",
+    gameinfo_reversi_how2: "Take turns placing a disk of your color on the board.",
+    gameinfo_reversi_how3: "To make a valid move, you must trap one or more of your opponent's disks between your newly placed disk and another disk of your color along a horizontal, vertical, or diagonal line.",
+    gameinfo_reversi_overview: "The strategic game of trapping and flipping opponent disks. Flip your opponent's disks by trapping them between your own to take over the board.",
+    gameinfo_reversi_rule1: "Flipping: All of the opponent's trapped disks are flipped to your color.",
+    gameinfo_reversi_rule2: "No Moves: If a player has no valid trapping moves, their turn is skipped.",
+    gameinfo_reversi_rule3: "Winning: The game ends when the board is full or neither player can make a move. The player with the most disks of their color wins.",
+    gameinfo_reversi_tip1: "Corners are incredibly powerful! Once you take a corner, it can never be flipped.",
+    gameinfo_reversi_tip2: "Avoid taking squares adjacent to corners early in the game, as they can give your opponent easy access to the corners.",
+    gameinfo_reversi_tip3: "Keep your early game moves compact to limit your opponent's options.",
+    gameinfo_rules: "Key Game Rules",
+    gameinfo_snakes_how1: "All player coins start outside the board near their profile.",
+    gameinfo_snakes_how2: "Take turns rolling the single die. You must roll a 6 to enter your coin into square 1 of the board.",
+    gameinfo_snakes_how3: "Once inside, roll and move your coin forward the rolled number of squares following the grid path.",
+    gameinfo_snakes_how4: "The first player to reach square 100 EXACTLY wins the match.",
+    gameinfo_snakes_overview: "An ancient Indian classic board game where players race to the 100th square. It is a pure race of speed, climbing ladders to advance rapidly and avoiding slippery snakes that slide you backward.",
+    gameinfo_snakes_rule1: "Ladders: Land on the base of a ladder to automatically climb up to its top square, gaining huge ground.",
+    gameinfo_snakes_rule2: "Snakes: Land on the head of a snake to be swallowed, sliding down to the tip of its tail.",
+    gameinfo_snakes_rule3: "No 6-Roll Streak (Optional): If the 'Roll after 6' setting is turned off, rolling a 6 will move your coin 6 steps but will NOT grant another roll. Turn passes immediately!",
+    gameinfo_snakes_tip1: "Hope for high rolls near the start to secure safety early on.",
+    gameinfo_snakes_tip2: "Beware of squares 99, 95, and 88, which host dangerous snakes that drag you far back.",
+    gameinfo_snakes_tip3: "Patience is key — landing exactly on 100 requires precise matching rolls.",
+    gameinfo_sos_how1: "Select either the S or O letter using the action buttons near the timer.",
+    gameinfo_sos_how2: "Click on an empty cell on the 10x10 board to place your chosen letter.",
+    gameinfo_sos_how3: "The board automatically highlights your completed SOS lines in your player color.",
+    gameinfo_sos_overview: "SOS is a classic tactical connection game. Players take turns placing 'S' or 'O' letters to form continuous SOS sequences on a 10x10 board.",
+    gameinfo_sos_rule1: "Objective: The player who creates the most 'SOS' lines (horizontal, vertical, or diagonal) is the winner!",
+    gameinfo_sos_rule2: "Bonus Turn: Forming an 'SOS' line awards you 1 point and grants you an immediate bonus turn.",
+    gameinfo_sos_rule3: "Game End: The game ends when the board is completely full of letters. The player with the highest score wins.",
+    gameinfo_sos_tip1: "Be careful not to place a letter that lets your opponent immediately complete an SOS line on their next turn.",
+    gameinfo_sos_tip2: "Try to spot potential dual completions where placing one letter completes multiple SOS lines at once.",
+    gameinfo_sos_tip3: "Look ahead at empty spaces and force your opponent into unfavorable placements.",
+    gameinfo_tips: "Winning Tips & Tricks",
+    gameinfo_word_how1: "A 10x10 letter grid is generated along with a secret word list.",
+    gameinfo_word_how2: "Click/touch and drag to highlight letters that spell words in the list.",
+    gameinfo_word_how3: "The board automatically highlights your solved words in your player color!",
+    gameinfo_word_overview: "A competitive grid search game. Find hidden words within a 10x10 matrix of letters to claim points and win.",
+    gameinfo_word_rule1: "Only words from the active word list can be claimed.",
+    gameinfo_word_rule2: "Each letter found yields 10 points. Longer words give larger score gains.",
+    gameinfo_word_rule3: "The game ends when all words in the list are found. The player with the highest score is crowned the victor.",
+    gameinfo_word_tip1: "Scan the grid methodically for rare letters like Z, X, Q, or W to quickly isolate word coordinates.",
+    gameinfo_word_tip2: "Move fast — other players are looking at the same board in real-time!",
+    gameinfo_xox_how1: "Played on a classic 3x3 grid by exactly 2 players.",
+    gameinfo_xox_how2: "Player 1 is always assigned the 'X' symbol and moves first.",
+    gameinfo_xox_how3: "Player 2 is always assigned the 'O' symbol and moves second.",
+    gameinfo_xox_how4: "Take turns placing your symbol in empty grid squares.",
+    gameinfo_xox_overview: "The ultimate 3x3 grid alignment game. Fast-paced, tactical, and requires strategic planning to outsmart your opponent.",
+    gameinfo_xox_rule1: "Winning: Place three of your symbols in a continuous horizontal, vertical, or diagonal line to win.",
+    gameinfo_xox_rule2: "Draw: If all 9 grid cells are filled and neither player has formed a line of three, the match ends in a draw.",
+    gameinfo_xox_rule3: "Rematch: Press 'Play Again' to instantly swap turns and start a fresh arena round.",
+    gameinfo_xox_tip1: "Starting in the center square is highly advantageous, giving you the most potential pathways.",
+    gameinfo_xox_tip2: "Always block your opponent's line of two immediately to prevent them from securing a win.",
+    gameinfo_xox_tip3: "Try to set up 'forks'—situations where you have two separate pathways to form three-in-a-row.",
+    info_cfNote: "All accounts, coins, skins, and 16 multiplayer arcade games run on Cloudflare Workers + D1.",
+    info_cfStep1: "# 1. Install Node.js dependencies",
+    info_cfStep2: "# 2. Run local development server",
+    info_cfStep3: "# 3. Access in any browser",
+    info_cfStep4: "# 4. Build for standalone production",
+    info_cloudflareHeading: "Cloudflare Hosting",
+    info_cloudflareIntro: "NJ Play runs on Cloudflare Workers with a D1 database:",
+    info_customHeading: "Skins Store Catalog",
+    info_customIntroPost: " in the header and browse three categories:",
+    info_customIntroPre: "Personalize your matches by acquiring beautiful themes from the shop! Simply click",
+    info_eco1Body: "Gold coins are the premium currency used to purchase board skins, dice patterns, and custom tokens in the Skins Shop.",
+    info_eco1Title: "Customizing Items:",
+    info_eco2Body: "Join public tables with entry fees. The winner of the game takes home the aggregate coin pot minus minor lobby fees!",
+    info_eco2Title: "Earning in Lobbies:",
+    info_eco3Post: "to their wallet.",
+    info_eco3Pre: "Open any registered friend's profile from the Lobbies interface to send them a gift! Presets let you instantly transfer",
+    info_eco3Title: "NJ Money Gift System:",
+    info_economyHeading: "Gold Coins & Rewards",
+    info_eq1Body: "Purchased items will immediately trigger a choice to equip them.",
+    info_eq1Title: "Auto-Equip on Buy:",
+    info_eq2Body: "Open your own profile statistics page by clicking your avatar in the upper right. Scroll down to your Inventory panel to see your unlocked collection!",
+    info_eq2Title: "Profile Inventory:",
+    info_eq3Post: " indicator will activate.",
+    info_eq3Pre: "Just click any unlocked skin card in your inventory. A green checkmark",
+    info_eq3Title: "Equipping items:",
+    info_eq4Mid: " matches and ",
+    info_eq4Post: " games!",
+    info_eq4Pre: "Equipped skins are applied universally, meaning your custom board theme, dice animations, and token icons will show up in both",
+    info_eq4Title: "Universal Application:",
+    info_equipHeading: "Equipping Your Cosmetics",
+    info_equipped: "Equipped",
+    info_faq1A: "A: Yes! Our local server preserves the room state in real-time. Simply refresh your page, make sure you are logged into the same account, and you will see an \"Active Game Detected\" or simply enter the same room code to resume play!",
+    info_faq1Q: "Q: I lost connection mid-game! Can I reconnect?",
+    info_faq2A: "A: Absolutely. When playing in a Public or Private room, your board skin, custom-colored tiles, special dice designs, and unique token icons are broadcasted real-time to all spectators and opponents.",
+    info_faq2Q: "Q: Do other players see my equipped skins?",
+    info_faq3A: "A: Click your profile icon in the top header. You can change your nickname, select from dozens of retro/cyber avatars, or purchase higher-tier titles with gold coins to custom craft your identity!",
+    info_faq3Q: "Q: How can I change my profile avatar?",
+    info_faq4A: "A: Yes. The dice roll uses standard cryptographically secure pseudo-random number generation (PRNG) directly through JavaScript's local math libraries combined with server seed calculations to ensure 100% fair roll probability.",
+    info_faq4Q: "Q: Is the dice roll truly fair?",
+    info_faqHeading: "Frequently Asked Questions",
+    info_friendsTab: "Friends Tab",
+    info_levelsHeading: "Levels & Ranks",
+    info_lobbiesHeading: "Lobbies & Game Modes",
+    info_lobby1Body: "Host a room with customizable player counts (2, 3, or 4 players) and toggle between stakes to allow anyone in the global lobby list to join your table.",
+    info_lobby1Title: "Public Live Rooms",
+    info_lobby2Body: "Toggle on the private match option to lock your room. Share your unique auto-generated Room Code with friends via instant messengers. Only players entering the correct code can join!",
+    info_lobby2Title: "Private Code Matchmaking",
+    info_lobby3Body: "No internet? Select the Offline Pass-and-Play mode to play on a single screen. Set individual usernames, colors, and pass the device around!",
+    info_lobby3Title: "Offline Local Party Mode",
+    info_lvl1Body: "Earn experience points (XP) dynamically as you play matches.",
+    info_lvl1Title: "XP Accumulation:",
+    info_lvl2Post: "per victory.",
+    info_lvl2Pre: "Slaying the competition grants a whopping",
+    info_lvl2Title: "Winning Bonus:",
+    info_lvl3Post: "for completing the game.",
+    info_lvl3Pre: "Even if you lose a hard-fought battle, you receive",
+    info_lvl3Title: "Participation Reward:",
+    info_lvl4Post: ". Every time you level up, you gain bragging rights and level-locked skin store items.",
+    info_lvl4Pre: "Each level requires",
+    info_lvl4Title: "Level Up Boundary:",
+    info_lvl5Body: "Ranks represent your cumulative experience:",
+    info_lvl5Title: "Ranks by Matches Played:",
+    info_offlinePassPlay: "Offline Pass & Play",
+    info_onlineArena: "Online Arena",
+    info_pwaDesktop: "Click install icon in the address bar",
+    info_pwaHeading: "Mobile Web App / PWA",
+    info_pwaIntro: "NJ Play is fully responsive and installable as a Progressive Web App (PWA) on iOS, Android, and Desktop:",
+    info_pwaNote: "Enjoy full-screen, ultra-low latency multiplayer games with touch gestures, responsive board views, and instant real-time synchronization.",
+    info_rankChampion: "CHAMPION",
+    info_rankCosmicEmperor: "COSMIC EMPEROR",
+    info_rankElite: "ELITE",
+    info_rankExpert: "EXPERT",
+    info_rankGames: "{count} Games",
+    info_rankGamesPlayed: "0 Games Played",
+    info_rankGrandmaster: "GRANDMASTER",
+    info_rankKnight: "KNIGHT",
+    info_rankLegendary: "LEGENDARY",
+    info_rankMaster: "MASTER",
+    info_rankPro: "PRO",
+    info_rankRookie: "ROOKIE",
+    info_rankSkilled: "SKILLED",
+    info_rankSupremeGod: "SUPREME GOD",
+    info_rankVeteran: "VETERAN",
+    info_rankWarrior: "WARRIOR",
+    info_rules1Post: "to deploy a token from the start yard to the active board path.",
+    info_rules1Pre: "Roll a",
+    info_rules1Title: "Releasing Tokens:",
+    info_rules2Mid: "gives you a free extra turn. Beware: Rolling three consecutive",
+    info_rules2Post: "triggers a penalty, wasting your entire turn!",
+    info_rules2Pre: "A roll of",
+    info_rules2SixPlural: "6s",
+    info_rules2Title: "Consecutive Rolls:",
+    info_rules3Body: "Land directly on an opponent's token to capture it, instantly sending it back to their start yard. Capturing grants you an immediate bonus roll!",
+    info_rules3Title: "Combat & Capturing:",
+    info_rules4Body: "Board spaces marked with stars (including the starting spaces of each player) are secure sanctuaries. Tokens on star spaces cannot be captured.",
+    info_rules4Title: "Safe Zones:",
+    info_rules5Body: "If you position two of your own tokens on the same space, they form a solid barrier. Opposing tokens cannot leap over or land on this blockade unless they roll an exact path or also possess a block.",
+    info_rules5Title: "Blockade Tactics:",
+    info_rules6Body: "Guide all four of your tokens through the full color track, up the home pathway, and into the center home zone to win the crown.",
+    info_rules6Title: "Victory Path:",
+    info_rulesHeading: "Core Rules & Gameplay",
+    info_skinBoard: "Board Skins",
+    info_skinDice: "Dice Skins",
+    info_skinTokens: "Token Shapes",
+    info_skinsShop: "Skins Shop",
+    info_soc1Body: "Use the friend search box to find users instantly by their username or email. Send a request with one click.",
+    info_soc1Title: "Search & Invite:",
+    info_soc2Mid1: ", ",
+    info_soc2Mid2: ", or ",
+    info_soc2Post: ".",
+    info_soc2Pre: "See instantly if your friends are",
+    info_soc2Title: "Friend Status Indicator:",
+    info_soc3Body: "Click any friend's name to view their complete gaming stats card (Win/Loss ratio, total coins, active badges, current levels).",
+    info_soc3Title: "Direct Profiler:",
+    info_soc4Body: "Send free gold coins daily from your surplus to support your friends' custom store purchases.",
+    info_soc4Title: "Interactive Gifting:",
+    info_socialHeading: "Friends System",
+    info_socialIntroPost: " to build an interactive community:",
+    info_socialIntroPre: "Connect with players around the globe. Logged-in players can access the",
+    info_statusInMatch: "In-Match",
+    info_statusOffline: "Offline",
+    info_statusOnline: "Online (Idle)",
+    info_strategiesHeading: "Pro Strategies",
+    info_strategy1Body: "Leave a token parked on a safe star zone near the opponent's path entrance. It acts as an unavoidable hazard that forces opponents to play defensively.",
+    info_strategy1Title: "The Safe Zone Anchor",
+    info_strategy2Body: "Instead of rushing one token all the way home, move multiple tokens out to maintain a solid board presence. This lets you seize opportunities or construct blockades easily.",
+    info_strategy2Title: "Balanced Distribution",
+    info_strategy3Body: "Build blockades right before your home path entrance to prevent fast-running opponent tokens from sliding past you or sneaking in.",
+    info_strategy3Title: "Blockade Choking",
+    info_subtitle: "Learn the deep rules, mechanics, progression system, and how to export native clients.",
+    info_tabCustom: "Skins & Customization",
+    info_tabEconomy: "Economy & Levels",
+    info_tabPlatforms: "Desktop & APK Guide",
+    info_tabRules: "Game Rules & Strategy",
+    info_tabSocial: "Friends & Social Lobby",
+    info_title: "Ultimate Ludo King Guide",
+    info_version: "Version 2.4 (Stable Release)",
+    install_addBtn: "Add",
+    install_addHome: "Add to Home Screen",
+    install_fullscreen: "Fullscreen Mode",
+    install_installNow: "Install NJ Play Now",
+    install_installedDesc: "You can now open NJ Play directly from your home screen.",
+    install_installedTitle: "App is Installed!",
+    install_instantLaunch: "Instant Launch",
+    install_iosStep1a: "Tap the",
+    install_iosStep1b: "button in Safari's menu.",
+    install_iosStep2a: "Scroll down and select",
+    install_iosStep2b: ".",
+    install_iosStep3a: "Tap",
+    install_iosStep3b: "in the top right corner.",
+    install_iosTitle: "How to Install on iPhone / iPad (Safari):",
+    install_noBorders: "No browser borders",
+    install_prompt: "Click below to add NJ Play directly to your device desktop or mobile app launcher:",
+    install_shareBtn: "Share",
+    install_title: "Install NJ Play App",
+    install_zeroLatency: "Play with 0 latency",
+    invite_descAfter: ". How would you like to join?",
+    invite_descBefore: "You are invited to join local lobby ",
+    invite_goToGame: "Go to Game",
+    invite_selectColor: "Select Color",
+    invite_title: "Invitation Options",
+    levelup_autoClose: "Auto closing in",
+    levelup_bonusLabel: "Bonus NJ Money",
+    levelup_claimClose: "Claim & Close",
+    levelup_congrats: "Congratulations! You reached",
+    levelup_level: "Level {n}",
+    levelup_newLevel: "New Level",
+    levelup_previous: "Previous",
+    levelup_rewardsTitle: "Threshold Level Rewards",
+    levelup_threshold: "Threshold Reached",
+    levelup_tierBronze: "Bronze Adventurer",
+    levelup_tierDiamond: "Diamond Strategist",
+    levelup_tierGold: "Gold Challenger",
+    levelup_tierLegendary: "Legendary Grandmaster",
+    levelup_tierSilver: "Silver Competitor",
+    levelup_tierSupreme: "Supreme Champion",
+    levelup_title: "LEVEL UP!",
+    loading_step1: "Connecting to Game Realm...",
+    loading_step2: "Syncing Player Credentials...",
+    loading_step3: "Loading Board Assets & Skins...",
+    loading_step4: "Verifying Session Security...",
+    loading_step5: "Initializing Game Engine...",
+    loading_step6: "Almost Ready...",
+    loading_systemLoading: "SYSTEM LOADING",
+    lobbyProfile_bioLabel: "Tell about yourself (Bio)",
+    lobbyProfile_bioPlaceholder: "Write something about yourself...",
+    lobbyProfile_changePassword: "Change / Set Account Password",
+    lobbyProfile_currentPassword: "Current Password",
+    lobbyProfile_usernameHint: "Only lowercase letters, numbers, and underscores (e.g. naufal_01, 12naufal_).",
+    lobby_badgesDesc: "Play matches to unlock prestigious badges and level up your player rank!",
+    lobby_badgesRanks: "Badges & Ranks",
+    lobby_dailySpin: "Daily Spin",
+    lobby_expGrows: "EXP requirement grows progressively with each level",
+    lobby_expPerLevel: "Experience Required Per Level",
+    lobby_first: "1st",
+    lobby_freeDailySpin: "Free Daily Spin Wheel",
+    lobby_friendsLeaderboard: "Friends Leaderboard",
+    lobby_friendsLeaderboardDesc: "See how you rank among your connected buddy network.",
+    lobby_global: "Global",
+    lobby_globalLeaderboard: "Global Leaderboard",
+    lobby_globalLeaderboardDesc: "See how you stack up against the best players worldwide.",
+    lobby_heroBadge: "16 Multiplayer Arcade Games • 100% Zero Latency",
+    lobby_heroDesc: "Host custom tables, battle friends online with high stakes, or play local matches with instant turnaround.",
+    lobby_heroTitle: "Battle Arena Hub",
+    lobby_hostMatch: "Host Match",
+    lobby_install: "Install",
+    lobby_installApp: "Install App",
+    lobby_installWebApp: "Install Web App",
+    lobby_joinCode: "Join Code",
+    lobby_levelHeader: "Level",
+    lobby_levels: "Levels",
+    lobby_loadingLeaderboard: "Loading Leaderboard...",
+    lobby_loadingRealm: "Loading Realm...",
+    lobby_noPlayersFound: "No players found in this list.",
+    lobby_notRanked: "Not Ranked",
+    lobby_openProfile: "Open Profile",
+    lobby_pickRandomGame: "Pick a random game",
+    lobby_quickRandom: "Quick Random",
+    lobby_rank: "Rank",
+    lobby_ranks: "Ranks",
+    lobby_second: "2nd",
+    lobby_signInUnlock: "Sign In to Unlock Full Access",
+    lobby_signInUnlockDesc: "Save coins, level up, equip 3D skins, complete missions, and challenge friends across all 16 games.",
+    lobby_third: "3rd",
+    lobby_totalExpNeeded: "Total EXP Needed",
+    lobby_unlockedRanks: "Unlocked Ranks",
+    lobby_viewProfile: "View Profile",
+    lobby_winRate: "Win Rate",
+    lobby_xpRating: "XP Rating",
+    notif_acceptConnection: "Accept Connection",
+    notif_acceptPlay: "Accept & Play",
+    notif_accepted: "Accepted",
+    notif_clearAll: "Clear All",
+    notif_clearAllTitle: "Clear all notifications",
+    notif_delete: "Delete notification",
+    notif_empty: "No notifications or invitations yet.",
+    notif_friendRequest: " sent you a friend connection request.",
+    notif_giftReceived: "Gift Received",
+    notif_giftSent: " sent you a gift of ",
+    notif_giftThanks: "Awesome, Thanks!",
+    notif_invitedBoard: " invited you to an NJ Play board:",
+    notif_newCount: "{count} New",
+    notif_received: "Received",
+    notif_rejected: "Rejected",
+    notif_statusHistory: "Status History",
+    perm_allow: "Allow",
+    perm_blocked: "Blocked",
+    perm_blockedIntro: "We noticed that some browser permissions are blocked. Here is how they help you play and enjoy NJ PLay:",
+    perm_copyDirectUrl: "Copy Direct URL",
+    perm_directTabUrl: "Direct Tab URL",
+    perm_dismissGuide: "Dismiss Guide",
+    perm_enable: "ENABLE",
+    perm_geoDesc: "Helps match you with low-latency regional game lobbies and multiplayer servers near you for the smoothest gameplay.",
+    perm_geolocationTitle: "Geolocation Location",
+    perm_iframeBlock: "block push notification setup",
+    perm_iframeIntro1: "You are currently previewing NJ Play inside an",
+    perm_iframeIntro2: ". Browsers",
+    perm_iframeIntro3: " inside iframes for privacy and security.",
+    perm_iframeStep1Post: " on Chrome/Firefox.",
+    perm_iframeStep1Pre: "Open this game using the",
+    perm_iframeStep2: "Login with different accounts on Chrome (desktop) and Firefox (mobile).",
+    perm_iframeStep3Post: " on both devices to grant push permission.",
+    perm_iframeStep3Pre: "In the top header Settings panel, click",
+    perm_iframeStep4: "Invite each other from your active room, and you'll receive real-time push messages!",
+    perm_iframeTestTitle: "To Test Mobile Push notifications:",
+    perm_iframeWrapper: "iframe wrapper",
+    perm_locationWord: "Location",
+    perm_lockIcon: "Lock Icon",
+    perm_notificationsWord: "Notifications",
+    perm_openNewTab: "Open Game in New Tab",
+    perm_pushDesc: "Allows you to receive game invites and host notifications even when your tab is closed or you are on another website.",
+    perm_restoreGuide: "Quick Settings Restore Guide",
+    perm_settingsSlider: "Settings Slider",
+    perm_step1Mid: " or ",
+    perm_step1Post: " on the left side of your browser's URL address bar.",
+    perm_step1Pre: "Click the",
+    perm_step2Mid1: " and ",
+    perm_step2Mid2: " permissions to ",
+    perm_step2Post: ".",
+    perm_step2Pre: "Toggle",
+    perm_step3: "Refresh the page to apply browser permissions and start enjoying full features!",
+    perm_subtitleBlocked: "Enable features for a better gameplay experience",
+    perm_subtitleIframe: "Push Notifications constraint",
+    perm_titleBlocked: "Permissions Interrupted",
+    perm_titleIframe: "Iframe Testing Notice",
+    perm_understandClose: "Understand & Close",
+    profile_aboutPlayer: "About Player",
+    profile_addFriend: "Add Friend",
+    profile_addFriendFail: "Could not add friend",
+    profile_anonymous: "Anonymous Player",
+    profile_avatarAlt: "Avatar",
+    profile_avatarHint: "Any image works — JPG, PNG, anything. Pick one to crop it and save it as your icon.",
+    profile_avatarLabel: "Avatar",
+    profile_avatarTip: "Tip: Paste any web image URL, or choose an illustration avatar from the grid below:",
+    profile_badgesTitle: "Unlocked Badges ({count})",
+    profile_badgesUnlocked: "{unlocked} / {total} Unlocked",
+    profile_battles: "Battles Played",
+    profile_bio: "Bio",
+    profile_bioLabel: "Bio / Status",
+    profile_bioPlaceholder: "Tell other players about your gaming style...",
+    profile_canvasUnsupported: "Canvas is not supported in this browser.",
+    profile_changeAvatar: "Change Avatar",
+    profile_changePassword: "Change Password",
+    profile_chooseImage: "Please choose an image file.",
+    profile_confirmPassword: "Confirm new password",
+    profile_controlDesc: "Manage your identity, view experience stats, and equip unlocked badges",
+    profile_controlTitle: "Player Profile Control",
+    profile_convertFail: "Could not convert that image.",
+    profile_copyUserId: "Copy User ID to clipboard",
+    profile_copyUsername: "Copy Username",
+    profile_country: "Country",
+    profile_cropAlt: "Crop preview",
+    profile_cropHint: "Drag to move · slider to zoom · any image works (JPG, PNG, …).",
+    profile_cropReadError: "Could not read that image. Try a JPG or PNG.",
+    profile_cropTitle: "Choose your icon",
+    profile_currentPassword: "Current password",
+    profile_currentPasswordHint: "Required to change your password",
+    profile_defaultBadge: "Arcade Champion",
+    profile_displayName: "Display Name",
+    profile_editHandleId: "Edit Handle ID",
+    profile_errorOccurred: "Error occurred",
+    profile_female: "Female",
+    profile_friendAdded: "Friend Added",
+    profile_gamesToUnlock: "{n} games to unlock",
+    profile_identityTitle: "Identity Details",
+    profile_inGame: "In Game",
+    profile_joined: "Joined:",
+    profile_levelProgress: "Level Progression",
+    profile_losses: "Total Losses",
+    profile_lvl: "Lvl {n}",
+    profile_male: "Male",
+    profile_newPassword: "New password (min 8 characters)",
+    profile_newPasswordHint: "Leave blank to keep current password",
+    profile_newPasswordHint2: "Enter a new password here to update your account password.",
+    profile_noBadgesDesc: "Play matches across NJ Play to earn and showcase exclusive profile badges!",
+    profile_noBadgesTitle: "No Badges Unlocked Yet",
+    profile_noBio: "No custom bio written yet.",
+    profile_noLocation: "No Location Selected",
+    profile_other: "Other",
+    profile_pasteImageLink: "Paste custom image link (https://...)",
+    profile_performance: "Player Performance",
+    profile_photoAvatar: "Profile Photo / Avatar",
+    profile_playerName: "Player",
+    profile_preview: "Preview",
+    profile_pwdEnterCurrent: "Please enter your current password.",
+    profile_pwdFail: "Failed to update password.",
+    profile_pwdMinLength: "Password must be at least 8 characters.",
+    profile_pwdMismatch: "Passwords do not match.",
+    profile_pwdSuccess: "Password successfully updated!",
+    profile_recentlyJoined: "Recently Joined",
+    profile_remove: "Remove",
+    profile_removeFail: "Failed to remove avatar.",
+    profile_saveChanges: "Save Profile Changes",
+    profile_saveFail: "Failed to save settings.",
+    profile_saveSuccess: "Profile settings saved successfully!",
+    profile_saving: "Saving...",
+    profile_selectAvatar: "Select Preloaded Avatar",
+    profile_selectBadge: "Select Public Badge",
+    profile_selectCountry: "Select Country",
+    profile_selectGender: "Select Gender",
+    profile_selectLocation: "Select Your Location (Country)",
+    profile_sending: "Sending...",
+    profile_setPassword: "Set New Password",
+    profile_specialBadges: "Special Badges",
+    profile_tabBadges: "Badges",
+    profile_tabEdit: "Edit Profile",
+    profile_tabOverview: "Overview",
+    profile_tapToEquip: "Tap to equip",
+    profile_testLevelUp: "Test Level Up",
+    profile_trophiesEarned: "{earned} / {total} Trophies Earned",
+    profile_unlockedFromStart: "Unlocked from the start",
+    profile_updateProfile: "Update Profile",
+    profile_updating: "Updating...",
+    profile_uploadFail: "Failed to upload avatar.",
+    profile_uploading: "Uploading...",
+    profile_useIcon: "Use this icon",
+    profile_usernameHint: "This is your account username — 2-15 chars, lowercase letters, digits or _.",
+    profile_usernameInvalid: "Username must be 2-15 chars of lowercase letters, digits, or _.",
+    profile_winRate: "Win Rate",
+    profile_wins: "Total Wins",
+    profile_zoomAria: "Zoom",
+    quest_allCompleted: "All Completed ({count} tasks)",
+    quest_beginnerJourney: "Beginner Journey",
+    quest_beginnerJourneyDesc: "Complete 10 matches.",
+    quest_collectionMaster: "Collection Master",
+    quest_collectionMasterDesc: "Own 20 skins or custom items.",
+    quest_dailyChampion: "Daily Champion",
+    quest_dailyChampionDesc: "Win 5 matches today.",
+    quest_dailyPlayer: "Daily Player",
+    quest_dailyPlayerDesc: "Complete 3 matches in any game today.",
+    quest_firstMatch: "First Match",
+    quest_firstMatchDesc: "Complete 1 match in any game today.",
+    quest_gameExplorer: "Game Explorer",
+    quest_gameExplorerDailyDesc: "Play 2 different games today.",
+    quest_gameExplorerLifetimeDesc: "Play 5 different games.",
+    quest_gameMaster: "Game Master",
+    quest_gameMasterDesc: "Complete 500 total wins.",
+    quest_masterPlayer: "Master Player",
+    quest_masterPlayerDesc: "Complete 100 wins.",
+    quest_multiGameChampion: "Multi Game Champion",
+    quest_multiGameChampionDesc: "Win 10 matches in 5 different games.",
+    quest_perfectStreak: "Perfect Streak",
+    quest_perfectStreakDesc: "Complete 10 consecutive wins.",
+    quest_quickStart: "Quick Start",
+    quest_quickStartDesc: "Login once today.",
+    quest_skillMaster: "Skill Master",
+    quest_skillMasterDesc: "Complete a special action or game today.",
+    quest_socialLegend: "Social Legend",
+    quest_socialLegendDesc: "Complete 500 matches with friends.",
+    quest_socialPlayer: "Social Player",
+    quest_socialPlayerDesc: "Play 1 match with a friend today.",
+    quest_ultimateLegend: "Ultimate Legend",
+    quest_ultimateLegendDesc: "Complete 5,000 matches.",
+    quest_veteranPlayer: "Veteran Player",
+    quest_veteranPlayerDesc: "Complete 1,000 matches.",
+    quest_winnersPath: "Winner's Path",
+    quest_winnersPathDesc: "Win 2 matches today.",
+    quota_alertPercent: "{percent}% (ALERT)",
+    quota_clearFlag: "Clear Quota Flag",
+    quota_confirmReset: "Reset local daily quota tracking statistics?",
+    quota_d1Deletes: "D1 Deletes",
+    quota_d1Reads: "D1 Reads",
+    quota_d1Writes: "D1 Writes",
+    quota_flagCleared: "Quota status flag cleared.",
+    quota_healthCritical: "80%+ LIMIT ALERT",
+    quota_healthExhausted: "QUOTA EXHAUSTED",
+    quota_healthNormal: "NORMAL",
+    quota_healthWarning: "MODERATE CONSUMPTION",
+    quota_limitPerDay: "Limit: {limit} / day",
+    quota_opsPerMin: "{count} ops / min",
+    quota_resetCounters: "Reset Counters",
+    quota_resetCountersTitle: "Reset daily counter",
+    quota_resetSuccess: "Daily tracking metrics reset successfully.",
+    quota_roomPurges: "Room purges & resets",
+    quota_subtitle: "Local operation tracking for D1 database operations.",
+    quota_title: "Real-Time Quota Monitor",
+    quota_warning80: "80%+ Warning",
+    reward_awesome: "Awesome, thank you!",
+    reward_desc: "Your brand new badge has been added to your profile shelf, and gold coins have been credited to your purse! Keep playing to unlock all badges!",
+    reward_njMoneyReward: "NJ Money Reward",
+    reward_uniqueBadge: "Unique Badge",
+    reward_unlocked: "REWARD UNLOCKED!",
+    room_arenaSetup: "{game} ARENA SETUP",
+    room_betPlaceholder: "Enter bet amount (min 500)",
+    room_booting: "Booting Match Room...",
+    room_casinoChips: "Casino Chips Presets",
+    room_claimFaction: "Claim a preferred faction. Occupied slots are locked.",
+    room_claimJoin: "Claim Color & Join Table",
+    room_codeExample: "EX: LUDO99",
+    room_codeLabel: "6-digit Room Code",
+    room_confirmPlay: "Confirm & Play",
+    room_createTable: "Create Battle Table & Choose Color",
+    room_customBet: "Custom Bet Amount",
+    room_doubleToken: "Double Token Blockade",
+    room_doubleTokenDesc: "2 matching tokens shield against capture",
+    room_enterCode: "Enter Room Code",
+    room_enterCodeDesc: "Enter a friend's 6-digit room code to join their multiplayer match instantly.",
+    room_hostDifferent: "If you wish to host a table with a different coin value, you can cancel this and create your own.",
+    room_hostPlayer: "Host Player",
+    room_likeToJoin: "Do you like to join?",
+    room_ludoRules: "Ludo Match Custom Rules",
+    room_max: "Max",
+    room_min: "Min",
+    room_minMax: "Min: {min} · Max: {max} NJ",
+    room_oneCoinDesc: "Start with 1 token already on the board",
+    room_pickColor: "Pick your battle color to create the lobby.",
+    room_playersRange: "2-4 Players",
+    room_playingAs: "Playing as",
+    room_prizePool: "Estimated Winner Prize Pool",
+    room_requireKillDesc: "Player must kill at least one opponent token to enter home",
+    room_requireSix: "Require 6 to Open",
+    room_requireSixDesc: "Only 6 can release tokens (off allows 1 or 6)",
+    room_rollSixDesc: "Allow extra turn when rolling a 6 while on the board",
+    room_select: "SELECT",
+    room_selectColor: "Select Game Color",
+    room_selectStake: "Select Match Stake (Entry Fee)",
+    room_selectedStake: "Selected: {amount} NJ",
+    room_setupTitle: "Lobby Setup & Stakes",
+    room_snakesRules: "Snakes & Ladders Rules",
+    room_stakesAtStake: "STAKES AT STAKE",
+    room_stakesMid: " created this room with ",
+    room_stakesPrefix: "Player ",
+    room_stakesSuffix: " NJ Money.",
+    room_step1: "Step 1 of 2",
+    room_step2: "Step 2 of 2",
+    room_tableName: "{name}'s Table",
+    room_taken: "TAKEN",
+    room_tierHighRoller: "High Roller",
+    room_tierProStake: "Pro Stake",
+    room_tierStandard: "Standard",
+    room_turnTimer: "20s Turn",
+    room_verifying: "Verifying Room...",
+    settings_cacheDesc: "Clear temporary tab cache",
+    settings_cacheTitle: "Session Cache",
+    settings_chooseLang: "Choose Interface Language",
+    settings_cleared: "Cleared!",
+    settings_closeTitle: "Close Settings",
+    settings_flushCache: "Flush Cache",
+    settings_fpsBadge: "High-Precision 60FPS Enabled",
+    settings_gameDesc: "Rolls, moves & captures",
+    settings_musicDesc: "Background tunes",
+    settings_muteTitle: "Mute",
+    settings_muted: "MUTED",
+    settings_perfDesc: "NJ Play is optimized with hardware accelerated CSS transforms and 60FPS animations.",
+    settings_perfTitle: "Performance & Animation Speed",
+    settings_preferences: "PREFERENCES",
+    settings_reactionsDesc: "Voice & sticker emotes",
+    settings_tabAccount: "Account & Device",
+    settings_tabGameplay: "Gameplay",
+    settings_tabSound: "Sound FX & Music",
+    settings_testSound: "Test Sound FX",
+    settings_uiDesc: "Buttons & tab clicks",
+    settings_uidLabel: "Account Identity UID",
+    settings_unmuteTitle: "Unmute",
+    shop_active: "ACTIVE",
+    shop_balanceLabel: "Your NJ Money Balance",
+    shop_catApp: "App Themes",
+    shop_catBoard: "Board Themes",
+    shop_catBoarder: "Boarder Themes",
+    shop_catDice: "Dice Themes",
+    shop_catTitleBoard: "Client Board Themes",
+    shop_catTitleBoarder: "Premium Border Themes",
+    shop_catTitleCoin: "Metallic Token Themes",
+    shop_catTitleDice: "Premium Dice Themes",
+    shop_catTitleTheme: "Web Page App Themes",
+    shop_catToken: "Token Themes",
+    shop_customColorAria: "Pick a custom wallpaper colour",
+    shop_customizeDesc: "Unlock and equip premium 3D dice themes, luxury high-contrast tokens, and stunning game board layouts to make your matches uniquely yours.",
+    shop_customizeTitle: "Customize Your Battle Themes",
+    shop_directory: "SHOP DIRECTORY",
+    shop_equip: "Equip",
+    shop_hintBoard: "Customize the board visual aesthetics",
+    shop_hintBoarder: "Premium heavy timber borders and golden frames",
+    shop_hintCoin: "Equip exclusive status tokens to flex in game",
+    shop_hintDice: "Unlock high roller 3D dice rolling animations",
+    shop_hintTheme: "Equip gorgeous overlays that restyle the entire app",
+    shop_localOnly: "Local-Only View",
+    shop_localOnlyNote: "Board & Border themes are locally visual only to you.",
+    shop_resetAll: "Reset All to Default",
+    shop_shortBoard: "Board",
+    shop_shortDice: "Dice",
+    shop_shortFrame: "Frame",
+    shop_shortTheme: "Theme",
+    shop_shortToken: "Token",
+    shop_unlock: "Unlock",
+    shop_wallpaperCustom: "Custom",
+    shop_wallpaperDesc: "The panels are glass — pick the colour behind them. Applies instantly, Liquid Glass only.",
+    shop_wallpaperTitle: "Liquid Glass Wallpaper",
+    spin_cooldownAlert: "Daily spin is on cooldown. Come back tomorrow!",
+    spin_credited: "Coins have been credited to your balance.",
+    spin_freeReward: "FREE DAILY REWARD",
+    spin_freeSpin: "Free Spin",
+    spin_nextIn: "Next Free Spin In:",
+    spin_sectorCoins: "NJ Coins",
+    spin_sectorJackpot: "JACKPOT!",
+    spin_sectorMystery: "Mystery Box",
+    spin_spinFree: "SPIN FOR FREE!",
+    spin_spinning: "Spinning Wheel...",
+    spin_subtitle: "Spin once every 24 hours to win free NJ Coins & Jackpots!",
+    spin_title: "LUCKY SPIN WHEEL",
+    spin_wonCoins: "{coins} NJ Coins",
+    spin_youWon: "YOU WON!",
+    streak_bonusExp: "+{percent}% Bonus EXP",
+    streak_daily: "Daily Victory Streak: {days} Days",
+    streak_day: "Day {day}",
+    streak_day7vip: "Day 7 VIP",
+    streak_hint: "Play daily matches to maintain your multiplier and unlock VIP milestones!",
+    theme_desc_cyber: "Dark gaming interface illuminated with electric cyan lighting. Changes the entire application overlay.",
+    theme_desc_default: "The new frosted-glass look: soft mint backdrop, translucent white panels and a teal accent.",
+    theme_desc_ebony: "Mystical charcoal-black polished ebony wood theme with dark boundaries and custom serif fonts. Changes the entire application overlay.",
+    theme_desc_glass: "Saturated frosted teal — the reference look turned up. Changes the entire application overlay.",
+    theme_desc_light: "Bright minimal interface with excellent readability. Changes the entire application overlay.",
+    theme_desc_liquidGlass: "Apple's iOS 26 Liquid Glass: ultra-translucent panels floating over a vivid wallpaper, with specular highlights and a rippling glow. Changes the entire application overlay.",
+    theme_desc_mahogany: "Regal reddish-brown mahogany wood theme with gold boundaries and custom serif fonts. Changes the entire application overlay.",
+    theme_desc_oak: "Warm honey-gold oak timber theme with golden brass borders and custom serif fonts. Changes the entire application overlay.",
+    theme_desc_pine: "Cozy honey-amber forest pine timber theme with soft wooden boundaries and custom serif fonts. Changes the entire application overlay.",
+    theme_desc_royal: "Luxury black interface decorated with gold accents. Changes the entire application overlay.",
+    theme_desc_walnut: "Rich deep chocolate walnut timber theme with premium copper borders and custom serif fonts. Changes the entire application overlay.",
+    toast_adminUserUpdated: "Updated {name} successfully!",
+    toast_alreadyFriends: "You are already friends with {name}!",
+    toast_challengeSent: "Challenge sent to {name}!",
+    toast_forceLogoutAllSent: "Sent force logout signal to all users.",
+    toast_forceLogoutSent: "Sent force logout signal to {name}.",
+    toast_friendConnected: "Successfully connected as friends with {name}!",
+    toast_friendRemoved: "{name} removed from friends successfully.",
+    toast_friendRequestCancelled: "Friend connection request to {name} has been cancelled.",
+    toast_friendRequestSent: "Friend connection request sent to {name}!",
+    toast_friendsUpdated: "Friends list updated!",
+    toast_passwordChanged: "Password changed. Profile details cannot be saved in v1 yet.",
+    toast_profileUpdated: "Profile successfully updated!",
+    toast_roomsDeleted: "Deleted all rooms.",
+    toast_userDeleted: "Deleted user {name} successfully.",
   },
   ar: {
     play: "اللعب",
@@ -248,6 +3121,68 @@ export const translations: Record<Language, Translations> = {
     localVs: "লোকাল বনাম"
   },
   ja: {
+    error_adminPasswordRequired: "管理者登録には管理者パスワードが必要です",
+    error_adminRequired: "管理者権限が必要です",
+    error_alreadyClaimed: "すでに受け取り済みです",
+    error_alreadyFriends: "すでにフレンドです",
+    error_alreadyOwned: "すでに所持しています",
+    error_avatarFormat: "アイコンはWebP・PNG・JPEG画像にしてください",
+    error_avatarTooBig: "アイコンは200KB以下にしてください",
+    error_cannotAddSelf: "自分自身は追加できません",
+    error_cannotGiftSelf: "自分自身には贈れません",
+    error_cannotPassReversi: "打てる手があるときはパスできません",
+    error_cannotRejoin: "一度抜けたゲームには再参加できません",
+    error_checkersNoPiece: "移動元に駒がありません",
+    error_checkersNotYours: "その駒はあなたのものではありません",
+    error_chessFenInvalid: "チェスの局面データが無効です",
+    error_claimFailed: "受け取りに失敗しました。もう一度お試しください",
+    error_connect4Full: "その列はいっぱいです",
+    error_currentPasswordWrong: "現在のパスワードが違います",
+    error_diceAlreadyRolled: "このターンはすでにサイコロを振っています",
+    error_gameFinished: "ゲームはすでに終了しています",
+    error_gameFinished2: "ゲームはすでに終了しています",
+    error_giftFailed: "ギフトに失敗しました",
+    error_goOccupied: "その交点にはすでに石があります",
+    error_gomokuOccupied: "そのマスにはすでに石があります",
+    error_illegalCheckers: "そのチェッカーの手は打てません",
+    error_illegalGoSuicide: "自殺手は打てません",
+    error_illegalReversi: "その手では石をひっくり返せません",
+    error_insufficientCoins: "コインが足りません",
+    error_internal: "内部エラーが発生しました",
+    error_invalidAdminPassword: "管理者パスワードが違います",
+    error_invalidChessSquare: "無効なマスです",
+    error_invalidCredentials: "ユーザー名またはパスワードが違います",
+    error_loginRequired: "ログインが必要です",
+    error_newPasswordShort: "新しいパスワードは8文字以上にしてください",
+    error_newPasswordShortClient: "新しいパスワードは8文字以上にしてください",
+    error_notFound: "見つかりませんでした",
+    error_notInProgress: "ゲームは進行中ではありません",
+    error_notParticipant: "このルームの参加者ではありません",
+    error_notParticipant2: "このルームの参加者ではありません",
+    error_notYourTurn: "あなたのターンではありません",
+    error_onlyHostReset: "ホストのみルームをリセットできます",
+    error_onlyHostStart: "ホストのみゲームを開始できます",
+    error_passwordShort: "パスワードは8文字以上にしてください",
+    error_passwordShortClient: "パスワードは8文字以上にしてください",
+    error_pleaseRetry: "もう一度お試しください",
+    error_profileSaveFailed: "保存に失敗しました。もう一度お試しください",
+    error_requestAlreadySent: "すでに申請済みです",
+    error_requestFailed: "リクエストに失敗しました",
+    error_reversiOccupied: "そのマスにはすでに石があります",
+    error_roomNotFound: "ルームが見つかりません",
+    error_serverPurchaseFailed: "購入に失敗しました。もう一度お試しください",
+    error_serverRoomFull: "ルームが満員です（最大4人）",
+    error_serverUsernameTaken: "そのユーザー名はすでに使われています",
+    error_sosFilled: "そのマスはすでに埋まっています",
+    error_spinCooldown: "スピンはクールダウン中です",
+    error_unauthorized: "ログインが必要です",
+    error_unknownSkin: "不明なスキンです",
+    error_userNotFound: "ユーザーが見つかりません",
+    error_usernameRules: "ユーザー名は2〜15文字の小文字英字・数字・_のみです",
+    error_usernameRulesClient: "ユーザー名は2〜15文字の小文字英字・数字・_のみです",
+    error_versionConflict: "競合しました。もう一度お試しください",
+    error_versionMismatch: "バージョンが一致しません。もう一度お試しください",
+    error_xoxTaken: "そのマスはすでに埋まっています",
     play: "プレイ",
     stats: "ステータス",
     shop: "ショップ",
@@ -294,7 +3229,1375 @@ export const translations: Record<Language, Translations> = {
     createRoom: "ルーム作成",
     joinRoomCode: "ルームに参加",
     playOffline: "オフラインでプレイ",
-    localVs: "ローカル対戦"
+    localVs: "ローカル対戦",
+    admin_active: "有効",
+    admin_activeTablesLabel: "アクティブなテーブル：",
+    admin_all: "全員",
+    admin_anonymous: "匿名",
+    admin_applyChanges: "変更を適用",
+    admin_broadcast: "グローバルお知らせ",
+    admin_broadcastPlaceholder: "全プレイヤーに表示するメッセージ…",
+    admin_closed: "閉じている",
+    admin_confirmDeleteRoom: "このゲームルームを削除して閉じますか？",
+    admin_confirmForceLogout: "「{name}」を強制ログアウトしますか？",
+    admin_confirmForceLogoutAll: "全プレイヤーを強制ログアウトしますか？アクティブなセッションはすべて終了します。",
+    admin_confirmPurgeRooms: "削除を確定しますか？",
+    admin_confirmPurgeTables: "ルーム削除を確定しますか？",
+    admin_consoleTitle: "NJプレイヤー管理コンソール",
+    admin_controlsTitle: "管理者コントロール",
+    admin_dbEngine: "データベースエンジン：",
+    admin_defaultPlayer: "プレイヤー",
+    admin_defaultPrice: "デフォルト {price}",
+    admin_delete: "削除",
+    admin_deleteUserConfirmPost: "」を完全に削除してもよろしいですか？",
+    admin_deleteUserConfirmPre: "「",
+    admin_deleteUserTitle: "ユーザーを削除しますか？",
+    admin_diceControllerInit: "サイコロ強制コントローラーを初期化しました。",
+    admin_editing: "編集中：{name}",
+    admin_errDeleteRoom: "ルームの削除中にエラーが発生しました。",
+    admin_errDeleteRooms: "ルームの削除に失敗しました。",
+    admin_errDeleteUser: "ユーザーの削除に失敗しました。",
+    admin_errForceLogout: "ユーザーの強制ログアウトに失敗しました。",
+    admin_errForceLogoutAll: "全プレイヤーの強制ログアウトに失敗しました。",
+    admin_errLoadRooms: "アクティブなルームの読み込みに失敗しました。",
+    admin_errLoadSettings: "設定の読み込みに失敗しました。",
+    admin_errLoadUsers: "プレイヤーデータベースの読み込みに失敗しました。",
+    admin_errSaveSettings: "設定の更新に失敗しました。",
+    admin_errUpdateUser: "プロフィールの変更を適用できませんでした。",
+    admin_findNumberHelper: "数字さがしボードヘルパー",
+    admin_forceDicePanel: "サイコロ強制操作パネル",
+    admin_forcePauseAll: "強制停止（全プレイヤー）",
+    admin_gameHelpers: "管理者ゲームヘルパー",
+    admin_globalActions: "グローバルアクション",
+    admin_globalActionsDesc: "すべてのライブ対戦テーブルとプレイヤーに影響する高度なメンテナンスコマンドを実行します。",
+    admin_globalGameState: "全体のゲーム状態",
+    admin_inactive: "無効",
+    admin_labelCoins: "コイン残高",
+    admin_labelExp: "総EXP（Lv {level}）",
+    admin_labelLosses: "総敗北数",
+    admin_labelUsername: "ユーザー名",
+    admin_labelWins: "総勝利数",
+    admin_levelShort: "Lv {level}",
+    admin_liveConsole: "ライブコンソール",
+    admin_loadingPlayers: "プレイヤープロフィールを読み込み中…",
+    admin_logoutAllDispatched: "登録済みの全プレイヤーに強制ログアウト信号を送りました。",
+    admin_logoutDispatched: "「{name}」にログアウト信号を送りました。",
+    admin_lossesShort: "敗: {count}",
+    admin_memoryPeekInit: "メモリーマッチののぞき見コントローラーを初期化しました。",
+    admin_memoryWatch: "メモリーマッチ管理者ウォッチ",
+    admin_networkEngine: "ネットワークとエンジン",
+    admin_noHelpersForGame: "{game}用のカスタムヘルパーはありません。",
+    admin_noPlayersMatch: "検索条件に合うプレイヤーはいません。",
+    admin_noRooms: "現在開いているアクティブなルームはありません。",
+    admin_off: "オフ",
+    admin_on: "オン",
+    admin_online: "100% オンライン",
+    admin_opened: "開いている",
+    admin_pause: "停止",
+    admin_pausePlayer: "プレイヤーを指定して停止",
+    admin_privileges: "管理者権限",
+    admin_privilegesSelf: "（自分の権限は外せません）",
+    admin_purgeRooms: "すべてのルームを削除",
+    admin_purgeTables: "すべてのアクティブテーブルを削除",
+    admin_realtimeSync: "リアルタイム同期：",
+    admin_refresh: "更新",
+    admin_refreshTitle: "すべてのメトリクスを更新",
+    admin_resumeAll: "全員再開（強制停止を解除）",
+    admin_resynced: "データベースを再同期しました。",
+    admin_roomClosed: "ルームを閉じました。",
+    admin_roomCode: "コード: {code}",
+    admin_roomsPurged: "アクティブな対戦ルームを{count}件削除しました。",
+    admin_saveSettings: "アーケード設定を保存",
+    admin_saving: "保存中…",
+    admin_scanningTables: "テーブルネットワークをスキャン中…",
+    admin_searchPlaceholder: "名前、メール、UIDで検索…",
+    admin_serverHealth: "サーバーの状態",
+    admin_settingsHeading: "経済とルールの設定",
+    admin_settingsSaved: "グローバルアーケード設定を保存しました。",
+    admin_showingPost: "人中{total}人を表示",
+    admin_showingPre: "",
+    admin_skinBoard: "ボードスキン",
+    admin_skinBorder: "ボーダースキン",
+    admin_skinCoin: "コインスキン",
+    admin_skinDice: "サイコロスキン",
+    admin_skinPrices: "スキン価格",
+    admin_skinPricesDesc: "スキンの価格をコインで上書きします。空欄の場合はデフォルト価格を使います。",
+    admin_skinThemes: "テーマ",
+    admin_startingCoins: "新規プレイヤーの初期コイン",
+    admin_statCoins: "流通中の総コイン",
+    admin_statPlayers: "登録プレイヤー",
+    admin_statRooms: "アクティブな対戦ルーム",
+    admin_statWins: "総勝利数",
+    admin_tabOverview: "ダッシュボードと分析",
+    admin_tabRooms: "ライブテーブル（{count}）",
+    admin_tabSettings: "アーケード設定",
+    admin_tabUsers: "プレイヤーデータベース（{count}）",
+    admin_terminateSessions: "すべてのユーザーセッションを終了",
+    admin_thActions: "クイックアクション",
+    admin_thCloseTable: "テーブルを閉じる",
+    admin_thGameMode: "ゲームモード",
+    admin_thPerformance: "成績（勝 / 敗 / レベル）",
+    admin_thPlayer: "プレイヤー名",
+    admin_thPlayers: "プレイヤー",
+    admin_thRole: "役割",
+    admin_thRoomCode: "ルームと招待コード",
+    admin_thStatusBet: "ステータスと賭け金",
+    admin_thisGame: "このゲーム",
+    admin_title: "管理者コマンドセンター",
+    admin_titleDeletePlayer: "プレイヤーを削除",
+    admin_titleEditPlayer: "プレイヤー情報を編集",
+    admin_titleForceLogout: "プレイヤーを強制ログアウト",
+    admin_titleForceTerminateRoom: "ルームを強制終了",
+    admin_topCoins: "コインチャンピオン上位",
+    admin_unpause: "再開",
+    admin_userDeleted: "ユーザー「{name}」を完全に削除しました。",
+    admin_userUpdated: "プレイヤー情報を更新しました。",
+    admin_versionTag: "v2.0 ローカルアーケード",
+    admin_winsShort: "勝: {count}",
+    arcade_activePlayer: "手番のプレイヤー",
+    arcade_aiBot: "AIボット",
+    arcade_aiBotName: "AIボット{n}",
+    arcade_back: "アーケードに戻る",
+    arcade_botLevel: "ボットの知能レベル",
+    arcade_botOpponents: "コンピューター対戦相手（AIボット）",
+    arcade_botThinking: "ボットが考え中…",
+    arcade_clearStats: "スコアをリセット",
+    arcade_computerBot: "コンピューターボット",
+    arcade_currentTurn: "現在のターン",
+    arcade_diffEasy: "イージー",
+    arcade_diffHard: "ハード",
+    arcade_diffMedium: "ミディアム",
+    arcade_drawResult: "このラウンドは引き分け！",
+    arcade_draws: "引き分け",
+    arcade_eventLogs: "イベントログ",
+    arcade_exitArena: "アリーナを出る",
+    arcade_goalTile: "ゴール",
+    arcade_human: "人間",
+    arcade_ladderStart: "はしごの始点",
+    arcade_launch: "ゲームスタート",
+    arcade_launchArena: "サイバーアリーナへ",
+    arcade_legendLadders: "はしご（のぼる）",
+    arcade_legendSnakes: "ヘビ（すべり落ちる）",
+    arcade_logExact: "{name}は{roll}を出しましたが、100に到達するにはぴったりの目が必要です。",
+    arcade_logLadder: "ジャックポット！はしごをのぼってタイル{tile}へ！",
+    arcade_logMoved: "{name}は{roll}を出してタイル{tile}に進みました。",
+    arcade_logSnake: "うわっ！ヘビにかまれた！タイル{tile}まで滑り落ちた。",
+    arcade_logStarted: "ゲームスタート！がんばって！",
+    arcade_logWelcome: "ようこそ！サイコロを振ってレースを始めよう。",
+    arcade_nBots: "ボット{n}体",
+    arcade_newRace: "新しいレースを設定",
+    arcade_noBots: "ボットなし",
+    arcade_numPlayers: "プレイ人数（2〜4人）",
+    arcade_oWins: "Oの勝利",
+    arcade_oneBot: "ボット1体",
+    arcade_passPlay: "パス＆プレイ",
+    arcade_playAgain: "もう一度プレイ",
+    arcade_playerName: "プレイヤー{n}",
+    arcade_playerO: "プレイヤーO",
+    arcade_playerOf: "{cur}人目（全{total}人）",
+    arcade_playerXYou: "プレイヤーX（あなた）",
+    arcade_playersBtn: "{n}人",
+    arcade_resetBoard: "ボードをリセット",
+    arcade_rollDice: "サイコロを振る",
+    arcade_rolling: "振っています…",
+    arcade_roundConcluded: "ラウンド終了",
+    arcade_selectMode: "ゲームモードを選ぶ",
+    arcade_sessionScores: "このセッションのスコア",
+    arcade_snakeStart: "ヘビの始点",
+    arcade_snakesDesc: "サイコロを振って、はしごをのぼって、ヘビをよけよう！友だちとローカルで遊ぶか、コンピューターAIと対戦。",
+    arcade_snakesPlayers: "2〜4人",
+    arcade_snakesSetup: "すごろくのセットアップ",
+    arcade_snakesSetupDesc: "プレイ人数の設定を選んでスタート。AIボットと完全オフラインで遊ぶことも、友だちとパス＆プレイで遊ぶこともできます。",
+    arcade_startRace: "レーススタート",
+    arcade_startTile: "スタート",
+    arcade_subtitleMenu: "ミニゲームを選ぼう",
+    arcade_tilePosition: "タイル位置：",
+    arcade_title: "ゲームアーケード",
+    arcade_vsAi: "コンピューターAIと対戦",
+    arcade_winResult: "プレイヤー{symbol}がラウンドを制した！",
+    arcade_winnerText: "{name}が1位でゴール！",
+    arcade_winnerTitle: "勝者が決まった！",
+    arcade_xWins: "Xの勝利",
+    arcade_xoxDesc: "友だちとローカルでパス＆プレイ対戦するか、イージー・ミディアム・ハードから選べる高性能ミニマックスAIに挑もう。",
+    arcade_xoxPlayers: "Botまたはプレイヤーと対戦",
+    arcade_xoxSetup: "三目並べのセットアップ",
+    arcade_xoxSetupDesc: "近未来的な三目並べ。ローカルPvP（パス＆プレイ）で遊ぶか、賢いコンピューターアルゴリズムと対戦しよう。",
+    auth_adminPassword: "管理者パスワード（ADMIN_PASSWORD シークレット）",
+    auth_confirmPassword: "パスワードを確認",
+    auth_createAccount: "アカウント作成",
+    auth_loginDesc: "進行状況を保存して、フレンドとつながり、限定バトルアイテムを手に入れよう。",
+    auth_logoutDesc: "アカウントからログアウトしますか？フレンドリストにアクセスするには、再度ログインが必要です。",
+    auth_logoutTitle: "ログアウトしますか？",
+    auth_password: "パスワード",
+    auth_signInRegister: "ログイン / 新規登録",
+    auth_signUp: "新規登録",
+    auth_usernameHint: "2〜15文字：小文字・数字・_のみ。メールアドレスは不要です。",
+    auth_usernameId: "ユーザー名（ID）",
+    badge_champion: "チャンピオン",
+    badge_cosmicEmperor: "コズミック・エンペラー",
+    badge_elite: "エリート",
+    badge_equipped: "装備中",
+    badge_expert: "エキスパート",
+    badge_gamesRequired: "{count}ゲーム",
+    badge_grandmaster: "グランドマスター",
+    badge_joinedRookie: "参加ルーキー",
+    badge_knight: "ナイト",
+    badge_legendary: "レジェンダリー",
+    badge_master: "マスター",
+    badge_pro: "プロ",
+    badge_progressGames: "{played} / {required} ゲーム",
+    badge_requiresMatches: "{count}対戦が必要",
+    badge_rookie: "ルーキー",
+    badge_skilled: "スキルド",
+    badge_supremeGod: "スプリーム・ゴッド",
+    badge_unlockDesc: "合計{count}ゲームをプレイしてこのランクをアンロックしよう。",
+    badge_veteran: "ベテラン",
+    badge_warrior: "ウォリアー",
+    badge_welcome: "ウェルカムバッジ",
+    badge_welcomeDesc: "ゲームを始めたら自動でアンロック！",
+    board_bingoJoinToGetCard: "ゲームに参加してビンゴカードを手に入れよう。",
+    board_bingoSpectating: "観戦中：ビンゴ",
+    chat_cat_endgame: "終盤",
+    chat_cat_friendly: "フレンドリー",
+    chat_cat_hype: "盛り上げ",
+    chat_cat_tactics: "戦術",
+    chat_closeChat: "チャットを閉じる",
+    chat_empty: "まだメッセージがありません。ルームのみんなにあいさつしよう！",
+    chat_msg_closeMatch: "接戦だった！",
+    chat_msg_gg: "GG！いい試合だった！",
+    chat_msg_goodLuck: "がんばって！",
+    chat_msg_haveFun: "楽しもう！",
+    chat_msg_hello: "みんな、こんにちは！",
+    chat_msg_hurryUp: "早くして！",
+    chat_msg_letsGo: "行くぞ！",
+    chat_msg_myBad: "おっと、ごめん！",
+    chat_msg_niceMove: "ナイスムーブ！",
+    chat_msg_proGamer: "プロ級！",
+    chat_msg_rematch: "もう一回やる？",
+    chat_msg_thanks: "ありがとう！",
+    chat_msg_thinking: "考え中…",
+    chat_msg_unbelievable: "信じられない！",
+    chat_msg_victoryMine: "勝利は私のもの！",
+    chat_msg_wellPlayed: "いいプレイ！",
+    chat_placeholder: "ルームにメッセージを送る…",
+    chat_quickTitle: "クイックチャット",
+    chat_roomTitle: "ルームチャット",
+    chat_send: "送信",
+    chat_you: "あなた",
+    colorBlue: "青",
+    colorGreen: "緑",
+    colorRed: "赤",
+    colorYellow: "黄",
+    color_blue: "青",
+    color_green: "緑",
+    color_red: "赤",
+    color_yellow: "黄",
+    common_adminPanel: "管理パネル",
+    common_anonymous: "匿名",
+    common_anotherPlayer: "他のプレイヤー",
+    common_backToGames: "ゲーム一覧に戻る",
+    common_close: "閉じる",
+    common_closeModal: "モーダルを閉じる",
+    common_copyUid: "UIDをコピー",
+    common_country: "国",
+    common_current: "現在",
+    common_delete: "削除",
+    common_done: "完了",
+    common_equipped: "装備中",
+    common_friend: "フレンド",
+    common_goBack: "戻る",
+    common_leaderboard: "リーダーボード",
+    common_level: "レベル{level}",
+    common_levelShort: "Lv.{level}",
+    common_loadingInfo: "情報を読み込み中…",
+    common_loadingNjPlay: "NJ Playを読み込み中…",
+    common_loadingRealm: "レルムを読み込み中…",
+    common_loadingStore: "ストアを読み込み中…",
+    common_locked: "ロック中",
+    common_losses: "敗北数",
+    common_matches: "対戦数",
+    common_njPlayLogo: "NJ Play ロゴ",
+    common_notifications: "通知",
+    common_played: "対戦数",
+    common_player: "プレイヤー",
+    common_profile: "プロフィール",
+    common_progress: "進捗",
+    common_refresh: "更新",
+    common_removing: "削除中…",
+    common_rollNow: "今すぐ振る",
+    common_saving: "保存中…",
+    common_unlocked: "アンロック済み",
+    common_userLabel: "ユーザー：{name}",
+    common_wins: "勝利数",
+    common_winsCount: "{count}勝",
+    common_you: "あなた",
+    common_youSuffix: "{name}（あなた）",
+    confirm_deleteUser: "本当に{name}を削除しますか？ゲーム成績、フレンド関係、アクセスがすべて消去されます。",
+    confirm_forceLogout: "本当に{name}を強制ログアウトさせますか？",
+    confirm_forceLogoutAll: "本当に全ユーザーを強制ログアウトさせますか？",
+    confirm_removeFriend: "本当に{name}をフレンドから削除しますか？",
+    error_acceptFriend: "フレンド申請の承認に失敗しました。",
+    error_adminUpdateFailed: "ユーザープロフィール情報の更新に失敗しました。",
+    error_cancelFriendFailed: "フレンド申請のキャンセルに失敗しました。",
+    error_challengeFailed: "挑戦の送信に失敗しました。",
+    error_createRoomFailed: "ゲームルームの作成に失敗しました。",
+    error_currentPasswordRequired: "変更するには現在のパスワードを入力してください。",
+    error_deleteRoomsPrefix: "ゲームルームの削除に失敗しました：",
+    error_deleteUserFailed: "ユーザープロフィールの削除に失敗しました。",
+    error_fetchPlayers: "プレイヤーデータベースの取得に失敗しました。権限を確認してください。",
+    error_forceLogoutAllFailed: "全ユーザーの強制ログアウトに失敗しました。",
+    error_forceLogoutFailed: "ユーザーの強制ログアウトに失敗しました。",
+    error_friendSelf: "自分自身にフレンド申請は送れません。",
+    error_gameStarted: "ゲームはすでに開始されています。",
+    error_insufficientMoney: "NJマネーが不足しています！このテーマ/スキンを買うには{amount} NJマネーが必要です。対戦してNJマネーを稼ごう！",
+    error_loginToChallenge: "フレンドに挑戦するにはログインしてください。",
+    error_loginToSendFriend: "フレンド申請を送るにはログインしてください。",
+    error_passwordLength: "新しいパスワードは8文字以上にしてください。",
+    error_passwordMismatch: "パスワードが一致しません。",
+    error_purchaseFailed: "購入に失敗しました。もう一度お試しください。",
+    error_refreshFriendsFailed: "フレンドリストの更新に失敗しました。",
+    error_removeFriendFailed: "フレンドの削除に失敗しました。",
+    error_roomFull: "このルームは満員です（最大{max}人）。",
+    error_roomFull4: "このルームは満員です（最大4人）。",
+    error_roomNotExist: "ルームが存在しません。",
+    error_searchFailed: "検索中にエラーが発生しました。",
+    error_sendFriendFailed: "フレンド申請の送信に失敗しました。",
+    error_signInToAddFriends: "フレンドを追加するにはログインまたは登録してください。",
+    error_updateProfile: "プロフィールの更新中にエラーが発生しました。",
+    error_userNotExist: "このユーザー名のユーザーは存在しません。",
+    error_usernameChars: "ユーザー名は小文字・数字・アンダースコアのみです（スペースや記号は不可）。例：naufal_01",
+    error_usernameExists: "警告：このユーザー名はすでに存在します。",
+    error_usernameLength: "ユーザー名は2〜15文字にしてください。",
+    error_usernameRequired: "登録にはユーザー名が必要です。",
+    error_usernameTaken: "警告：このユーザー名はすでに使われています。",
+    error_verifyInvite: "招待からルーム情報の確認に失敗しました。",
+    error_verifyRoomFailed: "ルーム情報の確認に失敗しました。もう一度お試しください。",
+    friend_add: "追加",
+    friend_cancelRequest: "申請をキャンセル",
+    friend_challenge: "挑戦",
+    friend_clickViewProfile: "クリックしてプロフィールカードを見る",
+    friend_commandCenter: "フレンドコマンドセンター",
+    friend_commandCenterDesc: "プレイヤーを検索して、オンライン対戦状況をチェックし、16のゲームすべてに即座に対戦招待を送ろう。",
+    friend_connected: "つながっているフレンド",
+    friend_connectedFriends: "つながっているフレンド（{count}）",
+    friend_deletePrefix: "本当に ",
+    friend_deleteSuffix: " をフレンドから削除しますか？この操作は取り消せません。",
+    friend_deleteTitle: "フレンドを削除しますか？",
+    friend_emptyHint: "上の検索バーでユーザー名からフレンドを見つけて、バトルクルーを作ろう！",
+    friend_inBattle: "対戦中",
+    friend_listEmpty: "フレンドリストは空です",
+    friend_manageList: "リストを管理",
+    friend_markFavorite: "お気に入りに追加",
+    friend_offline: "オフライン",
+    friend_online: "オンライン",
+    friend_onlineCount: "{count}人がオンライン",
+    friend_removeFavorite: "お気に入りから外す",
+    friend_removeFriend: "フレンドを削除",
+    friend_requestPending: "フレンド申請送信済み（保留中）",
+    friend_resendInvite: "招待を再送",
+    friend_searchPlaceholder: "プレイヤーのユーザー名を検索…",
+    friend_sendRequest: "フレンド申請を送る",
+    friend_socialArena: "ソーシャルアリーナネットワーク",
+    friend_viewProfile: "プレイヤーのプロフィールを見る",
+    game_aGame: "ゲーム",
+    game_acceptDraw: "引き分けを受け入れる",
+    game_acceptPlay: "承認してプレイ",
+    game_acceptSwap: "承認して交換",
+    game_activeLabel: "対戦中",
+    game_addBot: "＋ ボット追加",
+    game_addBotHint: "待ちたくない？賢いAIボットを追加して空席を埋め、すぐにプレイを始めよう！",
+    game_adminDice: "管理者ダイス",
+    game_arenaRoster: "アリーナ参加者（{count}/4人）",
+    game_arenaSuffix: "アリーナ",
+    game_autoFillBot: "AIボット自動補充",
+    game_botBadge: "ボット",
+    game_busyMode: "ビジーモード",
+    game_busyModeTitle: "ビジーモード：AIアシスタントが代わりにサイコロを振ってプレイします。",
+    game_busyOn: "ビジー：ON",
+    game_champion: "チャンピオン",
+    game_chatShort: "チャット",
+    game_checkmateTitle: "チェックメイト",
+    game_chessBishop: "ビショップ",
+    game_chessBlackVictorious: "黒の勝利",
+    game_chessCheck: "チェック！",
+    game_chessCheckmate: "チェックメイト！",
+    game_chessDraw: "引き分け",
+    game_chessKnight: "ナイト",
+    game_chessPiece: "チェスの駒",
+    game_chessPromotePawn: "ポーンを昇格",
+    game_chessQueen: "クイーン",
+    game_chessRook: "ルーク",
+    game_chessStalemate: "ステイルメイト",
+    game_chessWhiteVictorious: "白の勝利",
+    game_claimCoins: "コインを受け取る！",
+    game_close: "閉じる",
+    game_codeCopied: "コードをコピーしました！",
+    game_colorBlue: "青",
+    game_colorGreen: "緑",
+    game_colorRed: "赤",
+    game_colorSwapTitle: "色交換リクエスト",
+    game_colorYellow: "黄",
+    game_connectionAlert: "接続アラート",
+    game_connectionLost: "接続が切れました",
+    game_connectionLostBody: "再接続中です。インターネット接続を確認してください",
+    game_copyCode: "コードをコピー",
+    game_copyCodeTitle: "4桁コードをコピー",
+    game_copyInviteCodeTitle: "招待コードをコピー",
+    game_copyLink: "リンクをコピー",
+    game_copyLinkTitle: "招待リンクをコピー",
+    game_countryTitle: "国",
+    game_dataLabel: "データ",
+    game_decline: "辞退する",
+    game_descBingo: "ビンゴグリッドで勝負！先に5ライン揃えたら勝ち。",
+    game_descBingoAlt: "10×10ビンゴ。先に5ライン揃えたら勝ち。",
+    game_descCheckers: "スタンダードなチェッカー。相手のコマをすべて取ろう。",
+    game_descCheckersAlt: "スタンダードなチェッカー。相手のコマをすべて取るか、動きをブロックしよう。",
+    game_descChess: "スタンダードなチェス。戦略と戦術で支配しよう。",
+    game_descConnect4: "チップを落として4つ並べよう。",
+    game_descDots: "ドットをつないでボックスを作り、ポイントを稼ごう。",
+    game_descFind: "グリッドの中からターゲットの数字をいち早く見つけよう。",
+    game_descFindAlt: "10×10グリッドの中からターゲットの数字をいち早く見つけよう。",
+    game_descGo: "この古代の戦略ゲームで、領地と石を奪い合おう。",
+    game_descGoAlt: "この古代の戦略ゲームで、領地と石を奪い合おう。",
+    game_descGomoku: "石を置いて5つ並べよう。",
+    game_descGomokuAlt: "石を置いてちょうど5つ並べたら勝ち。",
+    game_descLudo: "サイコロを振って、トークンを無事にホームまで進めよう。",
+    game_descMemory: "隠れたカードをめくって位置を覚え、ペアを集めよう。",
+    game_descMemoryAlt: "隠れたカードのペアをめくって、すべての組み合わせを見つけよう。",
+    game_descQuoridor: "壁でライバルをブロックしながら、自分のポーンをホームへ導こう。",
+    game_descReversi: "相手のコマを挟んで自分の色にひっくり返そう。",
+    game_descReversiAlt: "相手のコマを挟んで自分の色にひっくり返そう。",
+    game_descSnakes: "すべりやすいヘビを避けて、はしごを登ろう。",
+    game_descSos: "SかOを置いてSOSラインを作ろう。",
+    game_descSosAlt: "10×10ボードにSかOを置いてSOSラインを作ろう。",
+    game_descWord: "文字グリッドに隠れた単語をすべて見つけよう。",
+    game_descXox: "クラシックな三目並べ。3つ並べたら勝ち。",
+    game_descXoxAlt: "クラシックな三目並べ。3つ並べたら勝ち。",
+    game_dismissTitle: "閉じる",
+    game_drawAccepted: "引き分けリクエストが承認されました。",
+    game_drawAgreed: "引き分けが成立しました。",
+    game_drawButton: "引き分け",
+    game_drawDeclinedAction: "{color}が引き分けリクエストを拒否しました。",
+    game_drawNoWinner: "誰も勝利をつかめませんでした。互角の接戦でした！",
+    game_drawOffered: "相手から引き分けの申し出がありました。",
+    game_drawOfferedAction: "{color}が引き分けを申し出ました。",
+    game_drawReasonDraw: "引き分け",
+    game_drawReasonFiftyMove: "50手ルール",
+    game_drawReasonInsufficient: "駒不足",
+    game_drawReasonMutual: "相互合意",
+    game_drawReasonStalemate: "ステイルメイト",
+    game_drawReasonThreefold: "同一局面3回",
+    game_drawRequest: "引き分けリクエスト",
+    game_drawTitle: "引き分け",
+    game_drawWait: "待機中",
+    game_drawWaiting: "相手を待っています…",
+    game_emergencyHide: "緊急非表示",
+    game_entryLabel: "参加費：",
+    game_errorChangeGame: "ロビーのゲーム種別を変更できませんでした。",
+    game_errorConnection: "接続に失敗しました。",
+    game_errorConnectionRetry: "接続に失敗しました。もう一度お試しください。",
+    game_errorCreateRoom: "ゲームルームの作成に失敗しました。",
+    game_errorKicked: "ルームからキックされました。",
+    game_errorRoomInactive: "ルームはもうアクティブではありません。",
+    game_errorStartGame: "ゲームを開始できませんでした。",
+    game_filterAll: "すべてのゲーム（16）",
+    game_filterClassic: "クラシックボード（3）",
+    game_filterSpeed: "スピード＆ファン（5）",
+    game_filterStrategy: "戦略＆デュオ（8）",
+    game_findNewTargetNumber: "新しいターゲットナンバー",
+    game_findNumber: "この数字を探して",
+    game_friendlyMatch: "フレンドリーマッチ（ローカルプレイ）",
+    game_hostBadge: "ホスト",
+    game_howToPlay: "{game}の遊び方",
+    game_inviteFriends: "フレンドを招待",
+    game_joinRematch: "再戦ロビーに参加",
+    game_kickPlayerMsg: "{name}さんをルームから退出させますか？",
+    game_kickPlayerTitle: "プレイヤーをキック",
+    game_kickTitle: "{name}さんをキック",
+    game_killsTitle: "キル",
+    game_launchBattle: "バトルアリーナを開始（{count}/4人）",
+    game_leaveLobby: "ロビーを退出",
+    game_leaveMatch: "対戦を退出",
+    game_leaveRoomBody: "本当に退出しますか？対戦中の場合、他のプレイヤーのゲームに影響します。",
+    game_leaveRoomTitle: "ルームを退出しますか？",
+    game_leaveShort: "退出",
+    game_linkCopied: "リンクをコピーしました！",
+    game_loadingBoard: "ゲームボードを読み込み中…",
+    game_loadingGame: "ゲームを読み込み中…",
+    game_loadingLobbies: "NJ Play ロビーを読み込み中…",
+    game_loadingSos: "SOSゲームを読み込み中…",
+    game_lobbySession: "ロビーセッション",
+    game_localMatchStarted: "ローカル対戦（{game}）の試合が始まりました！",
+    game_ludoManagedDesc: "Ludoはメインのボード画面で動的に管理されます。ダブルトークンブロック、セーフセル、ホームへのロール、4人用スプリットバトルゾーンをお楽しみください！",
+    game_ludoMultiplayer: "Ludo マルチプレイヤー",
+    game_mainLobby: "メインロビー",
+    game_makeHostTitle: "{name}さんをホストにする",
+    game_matchEntryFee: "参加費",
+    game_matchReset: "試合をリセットしました！ローカル対戦の再戦が始まりました。",
+    game_memoryCardsWillHide: "時間が終わるとカードが隠れます",
+    game_memoryMemorizeAll: "すべてのアイテムを覚えよう！",
+    game_movePawnTitle: "ポーンを動かす",
+    game_needTwoPlayers: "※ バトルボードを開始するには最低2人の参加が必要です。",
+    game_newTargetWord: "新しいターゲットワード",
+    game_noFriends: "フレンドがまだいません。メインロビー画面でフレンドを追加して、つながって招待しましょう！",
+    game_noLegalMoves: "合法手がありません",
+    game_offlineBadge: "オフライン",
+    game_offlineMode: "オフラインモード",
+    game_openPod: "空きポッド",
+    game_pass: "パス",
+    game_pauseTitle: "一時停止：タイマーを止めて、手番を失わずに離席できます。",
+    game_pauseTurn: "手番を一時停止",
+    game_pausedByAdmin: "管理者によってゲームが一時停止されました",
+    game_pausedByAdminYou: "管理者によって一時停止されています",
+    game_pausedFrozen: "管理者が再開するまで、すべての手番とタイマーが停止します。",
+    game_pausedOn: "一時停止：ON",
+    game_pingTitle: "Ping: {ms}ms",
+    game_placeLetter: "文字を置く",
+    game_playAgain: "もう一度プレイ",
+    game_playerFallback: "プレイヤー",
+    game_playerName: "プレイヤー{n}",
+    game_progressTitle: "進行状況",
+    game_quickChatTitle: "クイックチャット",
+    game_quoridorNoTrapping: "トラップ禁止！壁で誰のゴールへの道も完全にふさいではいけません。",
+    game_reactionCluck: "コケッコー",
+    game_reactionCool: "クール",
+    game_reactionFart: "おなら",
+    game_reactionHonk: "ホーン",
+    game_reactionLol: "笑",
+    game_reactionMad: "怒",
+    game_reactionOmg: "えっ",
+    game_reactionSad: "悲",
+    game_readyToLaunch: "開始可能",
+    game_reasonLabel: "理由",
+    game_reconnectPaused: "対戦は一時停止中です。相手は不戦敗になるまで60秒以内に復帰する必要があります。",
+    game_reconnecting: "再接続を試みています…",
+    game_removeBotTitle: "ボットを削除",
+    game_requestSwapTitle: "{name}さんに色交換をリクエスト",
+    game_resignationTitle: "投了",
+    game_rolledA: "{color}が{val}を出した！",
+    game_rolledNoMoves: "{color}は{val}を出しました（動かせるコマがありません）。{next}の番になりました。",
+    game_rolledThreeSixes: "{color}は6を3回連続で出した！{next}の番になりました。",
+    game_roomChatTitle: "ルームチャット",
+    game_roomCodeLabel: "ルームコード：",
+    game_roomLabel: "ルーム：",
+    game_rulesInfoTitle: "ゲームルールと情報",
+    game_rulesShort: "ルール (i)",
+    game_runnerUp: "2位",
+    game_searchPlaceholder: "ゲームを検索…",
+    game_selectBoard: "ゲームボードを選ぶ",
+    game_selectBoardDesc: "ゲームカテゴリーを選んで、ルームに設置するボードを選択してください。",
+    game_selectGameSwitch: "切り替えるゲームを選択",
+    game_sendInvite: "招待を送る",
+    game_sendInviteHint: "• 「招待を送る」を押すと、フレンドの画面にゲーム通知がすぐに届きます！",
+    game_sendReactionTitle: "リアクションを送る",
+    game_sended: "送信済み",
+    game_showResults: "結果を見る",
+    game_slotAvailable: "{color}の空きスロット",
+    game_snakesDesc: "Snakes & LaddersはカスタムSVGオーバーレイとダイナミックなトークンマッピングで描画されます。危険なコブラに気をつけて、はしごを登ろう！",
+    game_snakesFinish: "ゴール",
+    game_snakesStart: "スタート",
+    game_someone: "誰か",
+    game_spectateBoard: "ボードを観戦",
+    game_stakedAmount: "賭け金",
+    game_stakedTitle: "{name}さんは{fee} NJを賭けています",
+    game_swapButton: "交換",
+    game_swapRequestBody: "さん（{fromColor}でプレイ中）があなた（{toColor}でプレイ中）と色の交換を希望しています。承認しますか？",
+    game_swapWaiting: "{name}さんが色交換リクエストを承認するのを待っています…",
+    game_switchGame: "ゲーム切替",
+    game_tagBrain: "ブレイン",
+    game_tagClassic: "クラシック",
+    game_tagDrop: "ドロップ",
+    game_tagFive: "ファイブ",
+    game_tagLogic: "ロジック",
+    game_tagMaster: "マスター",
+    game_tagMaze: "迷路",
+    game_tagParty: "パーティー",
+    game_tagPattern: "パターン",
+    game_tagQuick: "クイック",
+    game_tagSpeed: "スピード",
+    game_tagStrategy: "戦略",
+    game_tagTactics: "戦術",
+    game_tagWord: "ワード",
+    game_thirdPlace: "3位",
+    game_toastCoinsGift: "コインプレゼント",
+    game_toastFriendOnline: "フレンドがオンライン",
+    game_toastFriendReqSuffix: "さんからフレンドリクエストが届きました！",
+    game_toastFriendRequest: "フレンドリクエスト",
+    game_toastGiftMid: "さんからギフトが届きました：",
+    game_toastGiftSuffix: " NJマネー！",
+    game_toastInviteMid: "さんがオンラインで、あなたを",
+    game_toastInvitePost: "に招待しています！",
+    game_toastInvitePre: "フレンドの",
+    game_totalPoolReward: "賞金プール合計",
+    game_totalPot: "賞金総額：",
+    game_transferHostMsg: "{name}さんにホスト権限を譲渡しますか？",
+    game_transferHostTitle: "ホストを譲渡",
+    game_turnExpired: "{color}の手番が時間切れになりました。{next}の番になりました。",
+    game_victoryPodium: "優勝表彰台",
+    game_viewProfile: "プロフィールを見る",
+    game_waitingHostLaunch: "ホストが対戦アリーナを開始するのを待っています…",
+    game_waitingHostRematch: "ホストが再戦を開始するのを待っています…",
+    game_waitingReconnect: "相手の再接続を待っています（残り{sec}秒）",
+    game_waitingSecondPlayer: "2人目のプレイヤーを待っています",
+    game_wallHTitle: "横の壁（残り{count}）",
+    game_wallVTitle: "縦の壁（残り{count}）",
+    game_winReasonForfeit: "相手の不戦敗",
+    game_winner1st: "1位の勝者",
+    game_winner2nd: "2位の勝者",
+    game_winner3rd: "3位の勝者",
+    game_wordSpelling: "スペリング：",
+    game_yesConfirm: "はい、確認する",
+    game_yesLeave: "はい、退出する",
+    game_youBadge: "あなた",
+    game_youSuffix: "（あなた）",
+    game_yourControls: "あなたの操作（{color}）",
+    gameinfo_bingo_how1: "各プレイヤーはランダムな数字のグリッドカードをもらいます。",
+    gameinfo_bingo_how2: "数字が1つずつランダムに引かれていきます。",
+    gameinfo_bingo_how3: "引かれた数字を自分のカードでマークします。",
+    gameinfo_bingo_overview: "数字とラインの定番ゲーム。自分のカードで縦・横・斜めのラインをそろえてビンゴを叫ぼう！",
+    gameinfo_bingo_rule1: "ライン完成：縦・横・斜めのラインを作ります。",
+    gameinfo_bingo_rule2: "勝利：ラインやフルカードを一番先にそろえたプレイヤーが勝ちです。",
+    gameinfo_bingo_tip1: "呼ばれた数字はすぐにマークできるように、気を抜かないでいよう。",
+    gameinfo_checkers_how1: "8×8の盤で遊びます。白か黒の駒を暗いマスに置きます。",
+    gameinfo_checkers_how2: "駒は空いている暗いマスに斜めにしか動けません。",
+    gameinfo_checkers_how3: "通常の駒は斜め前にしか動けません。盤の反対側の端に到達するとキングになります！",
+    gameinfo_checkers_overview: "斜めに跳んで取る定番ゲーム。相手の駒を跳んで取り、キングに昇格させて、盤を制覇しよう。",
+    gameinfo_checkers_rule1: "勝利：相手の駒をすべて取るか、相手が自分のターンに動ける駒がなくなるようにブロックしたら勝ちです。",
+    gameinfo_checkers_rule2: "ジャンプ／キャプチャ：隣の相手の駒を斜めに跳び越えて、そのすぐ後ろの空きマスに着地すると、その駒を取って取り除けます。",
+    gameinfo_checkers_rule3: "キング昇格：キングは斜め前後どちらにも動けるので、盤上の動きが大きく広がります。",
+    gameinfo_checkers_tip1: "相手の昇格を防ぐため、自分の後ろの列はできるだけ長く保とう。",
+    gameinfo_checkers_tip2: "中央の制圧は大事ですが、端で孤立した駒は囲まれやすいので注意しよう。",
+    gameinfo_checkers_tip3: "2回連続ジャンプや相手の重要なラインをブロックするために、駒を犠牲にすることも考えよう。",
+    gameinfo_chess_how1: "8×8の盤で遊びます。白か黒のどちらかを選びます。",
+    gameinfo_chess_how2: "白が必ず先手で、そのあと黒が動きます。",
+    gameinfo_chess_how3: "駒ごとに動きが違います：ポーンは前に進み、ナイトはL字に跳び、ビショップは斜めに、ルークはまっすぐに、クイーンは全方向に動き、キングは1マスだけ動けます。",
+    gameinfo_chess_overview: "王様の戦略ゲーム。軍を指揮し、自分の駒を連携させて、自分の王を守りながら相手の王を追い詰めよう。",
+    gameinfo_chess_rule1: "勝利：相手のキングをチェックメイトするか、相手のキングを取ると即勝利です。",
+    gameinfo_chess_rule2: "キャプチャ：自分の駒を相手の駒があるマスに動かすと、その駒を取って盤から取り除けます。",
+    gameinfo_chess_tip1: "序盤は中央の4マスを制して、盤の流れをつかもう。",
+    gameinfo_chess_tip2: "クイーンで大きな攻撃をする前に、ナイトとビショップを早めに展開しよう。",
+    gameinfo_chess_tip3: "ポーンでキングの前を守り、早めにキャスリングしてキングを守ろう。",
+    gameinfo_connect4_how1: "7列×6行の縦型グリッドで遊びます。",
+    gameinfo_connect4_how2: "順番に列を選んで、自分の色のディスクを落とします。",
+    gameinfo_connect4_how3: "ディスクはその列の一番下の空きマスまで落ちます。",
+    gameinfo_connect4_overview: "人気の縦型つなげゲーム。重力で落ちるディスクを落として、相手のブロックをかいくぐろう。",
+    gameinfo_connect4_rule1: "勝利：自分の色のディスクを縦・横・斜めのいずれかで4つ一直線に並べたら勝ちです。",
+    gameinfo_connect4_rule2: "引き分け：ボードがすべて埋まっても4つ並んだプレイヤーがいなければ、引き分けです。",
+    gameinfo_connect4_tip1: "中央の列に注目しよう。つながるラインが一番多く作れます。",
+    gameinfo_connect4_tip2: "相手が3つ並べたら、4つ目を置かれる前に必ずブロックしよう。",
+    gameinfo_connect4_tip3: "ダブルスレットを狙おう：2つの勝利ラインを同時に作れば、相手は片方しかブロックできません。",
+    gameinfo_dots_how1: "ボードは点のグリッドでできています。",
+    gameinfo_dots_how2: "自分のターンに、隣り合う2つの点の間に横か縦の線を1本引きます。",
+    gameinfo_dots_overview: "点をつないで四角を作ろう。できるだけたくさんの四角を取ってグリッドを制覇しよう！",
+    gameinfo_dots_rule1: "四角の完成：線を引いて1×1の四角が完成したら、その四角を取って1ポイントを獲得し、すぐに続けてターンを行います。",
+    gameinfo_dots_rule2: "勝利：もう線が引けなくなったらゲーム終了。一番多くの四角を取ったプレイヤーが勝ちです。",
+    gameinfo_dots_tip1: "序盤は四角の3辺目を完成させないようにしよう。相手にすぐ取られてしまいます。",
+    gameinfo_dots_tip2: "相手が開けざるを得ない四角の「連鎖」を作って、一度にたくさん取れるように狙おう。",
+    gameinfo_fallbackHow: "ボードのルールにそって交互に手を進めよう。",
+    gameinfo_fallbackOverview: "定番のターン制ストラテジーゲーム。",
+    gameinfo_fallbackRule: "相手を出し抜く戦略でプレイしよう！",
+    gameinfo_fallbackTip: "相手の駒をよく見て、先を読んで手を考えよう。",
+    gameinfo_find_how1: "マップを進んでターゲットを見つけたり、道を探したりします。",
+    gameinfo_find_how2: "障害物を避けて、最短ルートをすばやく見つけよう。",
+    gameinfo_find_overview: "正しい道や隠れた宝物を見つける、スピード勝負のパズルレースです。",
+    gameinfo_find_rule1: "一番先に目的地に着いたプレイヤーが勝ちです。",
+    gameinfo_find_tip1: "急いで動く前に、マップの構造をよく見ておこう。",
+    gameinfo_go_how1: "9×9のグリッドの盤で遊びます。",
+    gameinfo_go_how2: "黒が先手で、次に白。空いている交点に石を1つずつ交互に置きます。",
+    gameinfo_go_how3: "手がない場合や終わらせたい場合は、パスボタンを押せます。",
+    gameinfo_go_overview: "囲碁は古代の9×9の盤の戦略ゲームです。交互に石を置いて、相手より多くの空き地を囲むことを目指します。",
+    gameinfo_go_rule1: "石は交点（マスの中ではなく）に置きます。",
+    gameinfo_go_rule2: "石や石のグループは「呼吸点」（隣の空き交点）がないと盤に残れません。呼吸点が0になった石やグループは取られて盤から取り除かれます。",
+    gameinfo_go_rule3: "自殺手ルール：呼吸点が0になる交点には石を置けません。ただし、その手で相手の石を取って呼吸点を作れる場合は置けます。",
+    gameinfo_go_tip1: "まず角と辺の確保を優先しよう。少ない石で陣地にできます。",
+    gameinfo_go_tip2: "石同士をつなげておくと呼吸点を共有でき、取られにくくなります。",
+    gameinfo_go_tip3: "1つの石を助けることにこだわらず、盤全体の影響力やグループのつながりを考えよう。",
+    gameinfo_gomoku_how1: "グリッド上で遊びます。交互に自分の色の石やマーカーを置きます。",
+    gameinfo_gomoku_how2: "各プレイヤーは、空いている交点に自分のマーカーを並べることを目指します。",
+    gameinfo_gomoku_overview: "交互に石を置いて5つ並べる、シンプルで奥深い戦略ゲームです。",
+    gameinfo_gomoku_rule1: "勝利：自分の石を縦・横・斜めのいずれかで5つ一直線に並べたプレイヤーが勝ちです。",
+    gameinfo_gomoku_tip1: "両端が空いている3つや4つのラインを狙って、相手にブロックを強いよう。",
+    gameinfo_gomoku_tip2: "3つのラインを2つ作るダブルスレットを狙えば、相手は両方をブロックできません。",
+    gameinfo_gotIt: "わかった！プレイしよう！",
+    gameinfo_howTo: "遊び方とルール",
+    gameinfo_instructions: "遊び方",
+    gameinfo_ludo_how1: "各プレイヤーは赤・緑・黄・青の4つのコマを持ちます。",
+    gameinfo_ludo_how2: "時計回りに順番にプレイします。サイコロを振って進むマスを決めます。",
+    gameinfo_ludo_how3: "6（ルール設定によっては1）が出たときだけ、コマを場に出せます。",
+    gameinfo_ludo_how4: "6が出るともう一度振れます！ただし3回連続で6が出るとそのターンは無効になります。",
+    gameinfo_ludo_how5: "4つのコマすべてをボードの周りを回って、自分の色のホームルートを通って中央のゴールまで進めたら勝ちです。",
+    gameinfo_ludo_overview: "2〜4人で遊ぶストラテジーボードゲーム。サイコロの目にそって4つのコマをスタートからゴールまで進めるレースゲームです。",
+    gameinfo_ludo_rule1: "キャプチャ：相手のコマのマスに止まると、そのコマを相手のスタート地点まで戻せます。キャプチャすると追加でもう一度振れます！",
+    gameinfo_ludo_rule2: "セーフゾーン：星マークのマスと色付きのスタート列はセーフゾーンです。セーフゾーンのコマはキャプチャされません。",
+    gameinfo_ludo_rule3: "ダブルブロック：設定がオンの場合、自分のコマ2つが同じマスにあるとブロックができ、相手はそのマスに止まることも通り抜けることもできません。",
+    gameinfo_ludo_tip1: "相手がすぐ後ろにいるときは、コマをセーフゾーンに置いておこう。",
+    gameinfo_ludo_tip2: "コマを広げて置くと、ブロックのチャンスが増えます。",
+    gameinfo_ludo_tip3: "相手のコマをキャプチャして進行を遅らせ、無料の追加ロールを狙おう。",
+    gameinfo_memory_how1: "すべてのカードは裏向きに並べられています。",
+    gameinfo_memory_how2: "自分のターンにカードを2枚めくります。",
+    gameinfo_memory_how3: "カードがそろえば、そのペアを取ってポイントを獲得し、もう一度めくれます。",
+    gameinfo_memory_overview: "集中力と記憶力を試そう！カードをめくって、タイルの下に隠れたペアを見つけよう。",
+    gameinfo_memory_rule1: "そろわなかった場合：2枚のカードがそろわなければ、少し待ってから裏向きに戻され、ターンが終わります。",
+    gameinfo_memory_rule2: "勝利：すべてのカードのペアがそろった時点で、ペアを一番多く取ったプレイヤーが勝ちです。",
+    gameinfo_memory_tip1: "相手のターンのときも、めくられたカードの位置を覚えておこう。",
+    gameinfo_memory_tip2: "カードの位置を頭の中で地図にして、ペアの片割れをめくったときにすぐそろえられるようにしよう。",
+    gameinfo_overview: "概要",
+    gameinfo_quoridor_how1: "各プレイヤーのコマは自分の側の端からスタートします。",
+    gameinfo_quoridor_how2: "自分のターンでは、コマを1マス直交方向に動かすか、壁を置くかのどちらかができます。",
+    gameinfo_quoridor_how3: "壁の設置：タイルの間をドラッグやクリックして、横か縦のブロックを置きます。",
+    gameinfo_quoridor_overview: "緊迫感のある迷路作りボードゲーム。自分のコマを盤の反対側まで進めながら、木の壁を置いて相手の道をふさごう。",
+    gameinfo_quoridor_rule1: "コマは1マス直交方向に動けます。隣のコマは跳び越えられます。",
+    gameinfo_quoridor_rule2: "壁は移動をふさぎます。壁を通り抜けることはできません。",
+    gameinfo_quoridor_rule3: "完全封鎖禁止ルール：コマがゴールにたどり着けなくなる壁を置くことはできません。必ず最低1つの道が開いていなければなりません。",
+    gameinfo_quoridor_rule4: "各プレイヤーは1試合で最大5枚まで壁を使えます。大事に使おう！",
+    gameinfo_quoridor_tip1: "相手を遅らせるために壁を使いつつ、終盤の守り用に壁を残しておこう。",
+    gameinfo_quoridor_tip2: "相手を長く曲がりくねった迂回ルートに追い込んで、ターンの差をつけよう。",
+    gameinfo_quoridor_tip3: "自分の道が開いているかよく確認して、閉じ込められないようにしよう。",
+    gameinfo_reversi_how1: "8×8の盤で遊びます。白か黒のディスクを担当します。",
+    gameinfo_reversi_how2: "順番に自分の色のディスクを盤に置きます。",
+    gameinfo_reversi_how3: "有効な手にするには、新しく置いたディスクと自分の色の別のディスクの間に、相手のディスクを縦・横・斜めのいずれかで挟まなければなりません。",
+    gameinfo_reversi_overview: "相手のディスクを挟んでひっくり返す戦略ゲーム。相手のディスクを自分のディスクで挟んで、盤を自分の色で染めよう。",
+    gameinfo_reversi_rule1: "ひっくり返し：挟まれた相手のディスクはすべて自分の色になります。",
+    gameinfo_reversi_rule2: "手がない場合：有効な手がないプレイヤーはターンをスキップします。",
+    gameinfo_reversi_rule3: "勝利：盤がすべて埋まるか、どちらも手がなくなったらゲーム終了。自分の色のディスクが多いプレイヤーが勝ちです。",
+    gameinfo_reversi_tip1: "角はとても強力です！角を取れば、もうひっくり返されることはありません。",
+    gameinfo_reversi_tip2: "序盤は角の隣のマスを取らないようにしよう。相手に角を取られやすくなります。",
+    gameinfo_reversi_tip3: "序盤は手をコンパクトにまとめて、相手の選択肢をしぼろう。",
+    gameinfo_rules: "主なルール",
+    gameinfo_snakes_how1: "すべてのプレイヤーのコインは、自分のプロフィールの近くのボードの外からスタートします。",
+    gameinfo_snakes_how2: "順番にサイコロを1つ振ります。6が出ないとコインをボードの1マス目に入れられません。",
+    gameinfo_snakes_how3: "ボードに入ったら、出た目の数だけグリッドにそってコインを進めます。",
+    gameinfo_snakes_how4: "100マス目にぴったり止まったプレイヤーが勝ちです。",
+    gameinfo_snakes_overview: "古代インド発祥の定番ボードゲーム。100マス目を目指すスピードレースです。はしごをのぼって一気に進み、ヘビにすべり落ちないように気をつけよう。",
+    gameinfo_snakes_rule1: "はしご：はしごの下のマスに止まると、自動的にはしごの上のマスまで一気にのぼれます。",
+    gameinfo_snakes_rule2: "ヘビ：ヘビの頭のマスに止まると、飲み込まれてしっぽの先まで滑り落ちます。",
+    gameinfo_snakes_rule3: "6連続ロールなし（オプション）：「6が出たらもう一度振る」設定がオフの場合、6が出ても6マス進むだけで、もう一度振ることはできません。すぐにターンが回ります！",
+    gameinfo_snakes_tip1: "序盤は大きな目を狙って、早めに安全を確保しよう。",
+    gameinfo_snakes_tip2: "99・95・88マスには要注意。遠くまで引き戻される危険なヘビがいます。",
+    gameinfo_snakes_tip3: "焦らず待つのがコツ——100にぴったり止まるには、ぴったりの目が必要です。",
+    gameinfo_sos_how1: "タイマーの近くのアクションボタンで、SかOのどちらかの文字を選びます。",
+    gameinfo_sos_how2: "10×10ボードの空きマスをクリックして、選んだ文字を置きます。",
+    gameinfo_sos_how3: "完成したSOSラインは自動的に自分のプレイヤーカラーでハイライトされます。",
+    gameinfo_sos_overview: "SOSは定番のタクティカルなつなげゲームです。10×10のボードで「S」や「O」の文字を置いて、連続したSOSの並びを作ります。",
+    gameinfo_sos_rule1: "目的：縦・横・斜めで「SOS」のラインを一番多く作ったプレイヤーが勝ちです！",
+    gameinfo_sos_rule2: "ボーナスターン：「SOS」のラインを作ると1ポイントを獲得し、すぐに続けてターンを行えます。",
+    gameinfo_sos_rule3: "ゲーム終了：ボードが文字でいっぱいになったらゲーム終了。一番ポイントが高いプレイヤーが勝ちです。",
+    gameinfo_sos_tip1: "自分の文字を置いたせいで、相手が次のターンですぐSOSを完成させられないように気をつけよう。",
+    gameinfo_sos_tip2: "1つの文字を置いて複数のSOSラインを同時に完成させる「二重完成」を狙おう。",
+    gameinfo_sos_tip3: "空きマスを先読みして、相手を不利な置き方に追い込もう。",
+    gameinfo_tips: "勝利のコツ",
+    gameinfo_word_how1: "10×10の文字グリッドと、隠された単語リストが作られます。",
+    gameinfo_word_how2: "クリックやタッチでドラッグして、リストにある単語になる文字をハイライトします。",
+    gameinfo_word_how3: "解けた単語は自動的に自分のプレイヤーカラーでハイライトされます！",
+    gameinfo_word_overview: "10×10の文字マトリックスから隠れた単語を見つけてポイントを稼ぐ、対戦型ワードサーチゲームです。",
+    gameinfo_word_rule1: "有効な単語リストにある単語だけが取れます。",
+    gameinfo_word_rule2: "見つけた文字1つにつき10ポイント。長い単語ほどたくさんポイントがもらえます。",
+    gameinfo_word_rule3: "リストの単語がすべて見つかったらゲーム終了。一番ポイントが高いプレイヤーが勝者です。",
+    gameinfo_word_tip1: "Z・X・Q・Wのような珍しい文字から探すと、単語の位置をすばやく特定できます。",
+    gameinfo_word_tip2: "急ごう——他のプレイヤーも同じボードをリアルタイムで見ています！",
+    gameinfo_xox_how1: "2人で遊ぶ3×3グリッドのゲームです。",
+    gameinfo_xox_how2: "プレイヤー1は「X」で、必ず先手です。",
+    gameinfo_xox_how3: "プレイヤー2は「O」で、必ず後手です。",
+    gameinfo_xox_how4: "空いているマスに交互に自分のマークを置きます。",
+    gameinfo_xox_overview: "究極の3×3マスそろえゲーム。テンポが速く、駆け引きが大事。相手を出し抜く戦略が必要です。",
+    gameinfo_xox_rule1: "勝利：自分のマークを縦・横・斜めのいずれかで3つ並べたら勝ちです。",
+    gameinfo_xox_rule2: "引き分け：9マスすべてが埋まっても3つ並んだプレイヤーがいなければ、引き分けです。",
+    gameinfo_xox_rule3: "リマッチ：「もう一度プレイ」を押すと、先手・後手を入れ替えてすぐに新しいラウンドが始まります。",
+    gameinfo_xox_tip1: "中央のマスから始めると有利です。並べられるラインが一番多くなります。",
+    gameinfo_xox_tip2: "相手が2つ並べたら、すぐにブロックして勝利を防ごう。",
+    gameinfo_xox_tip3: "「フォーク」を狙おう——2つのラインで同時に3つ並ぶ形を作れば、相手は両方を防げません。",
+    info_cfNote: "すべてのアカウント、コイン、スキン、そして16のマルチプレイヤーアーケードゲームは、Cloudflare Workers + D1で動いています。",
+    info_cfStep1: "# 1. Node.jsの依存関係をインストール",
+    info_cfStep2: "# 2. ローカル開発サーバーを起動",
+    info_cfStep3: "# 3. 任意のブラウザでアクセス",
+    info_cfStep4: "# 4. スタンドアロン本番用にビルド",
+    info_cloudflareHeading: "Cloudflareホスティング",
+    info_cloudflareIntro: "NJ PlayはCloudflare WorkersとD1データベースで動いています：",
+    info_customHeading: "スキンストアカタログ",
+    info_customIntroPost: "をクリックして、3つのカテゴリーをチェック：",
+    info_customIntroPre: "ショップで素敵なテーマを手に入れて、試合を自分らしく彩ろう！ヘッダーの",
+    info_eco1Body: "ゴールドコインはプレミアム通貨で、スキンショップでボードスキン、サイコロの柄、カスタムトークンを買うのに使います。",
+    info_eco1Title: "アイテムのカスタマイズ：",
+    info_eco2Body: "参加費のある公開テーブルに参加しよう。勝者は、少額のロビー手数料を引いたコインのポット総額を持ち帰れます！",
+    info_eco2Title: "ロビーで稼ぐ：",
+    info_eco3Post: "を相手のウォレットにすぐ送れます。",
+    info_eco3Pre: "ロビー画面から登録済みのフレンドのプロフィールを開いて、ギフトを送ろう！プリセットを使えば、",
+    info_eco3Title: "NJマネーギフトシステム：",
+    info_economyHeading: "ゴールドコインと報酬",
+    info_eq1Body: "購入したアイテムは、すぐに装備するかどうか選べます。",
+    info_eq1Title: "購入時に自動装備：",
+    info_eq2Body: "右上のアバターをクリックして自分のプロフィール統計ページを開き、下にスクロールしてインベントリパネルでアンロック済みのコレクションを確認しよう！",
+    info_eq2Title: "プロフィールのインベントリ：",
+    info_eq3Post: "の表示が有効になります。",
+    info_eq3Pre: "インベントリでアンロック済みのスキンカードをクリックするだけ。緑のチェックマーク",
+    info_eq3Title: "アイテムの装備：",
+    info_eq4Mid: "の試合でも、",
+    info_eq4Post: "のゲームでも表示されます！",
+    info_eq4Pre: "装備したスキンはどこでも適用されます。カスタムボードテーマ、サイコロのアニメーション、トークンアイコンは、",
+    info_eq4Title: "どこでも適用：",
+    info_equipHeading: "コスメティックの装備方法",
+    info_equipped: "装備中",
+    info_faq1A: "A: はい！ローカルサーバーがルームの状態をリアルタイムで保持しています。ページを更新して、同じアカウントでログインしていることを確認すれば、「Active Game Detected」と表示されるか、同じルームコードを入力するだけでプレイを再開できます！",
+    info_faq1Q: "Q: 試合中に接続が切れた！再接続できる？",
+    info_faq2A: "A: もちろんです。公開ルームでもプライベートルームでも、ボードスキン、カスタムカラーのタイル、特別なサイコロのデザイン、ユニークなトークンアイコンが、すべての観戦者と対戦相手にリアルタイムで表示されます。",
+    info_faq2Q: "Q: 他のプレイヤーにも装備中のスキンは見える？",
+    info_faq3A: "A: 上部ヘッダーのプロフィールアイコンをクリックしてください。ニックネームの変更、数十種類のレトロ／サイバーアバターからの選択、ゴールドコインでの上位タイトルの購入など、自分だけのアイデンティティを作れます！",
+    info_faq3Q: "Q: プロフィールのアバターはどうやって変えるの？",
+    info_faq4A: "A: はい。サイコロは、JavaScriptのローカル数学ライブラリによる標準的な暗号学的に安全な疑似乱数生成（PRNG）と、サーバーのシード計算を組み合わせており、100%公平な出目の確率を保証しています。",
+    info_faq4Q: "Q: サイコロの目は本当に公平？",
+    info_faqHeading: "よくある質問",
+    info_friendsTab: "フレンドタブ",
+    info_levelsHeading: "レベルとランク",
+    info_lobbiesHeading: "ロビーとゲームモード",
+    info_lobby1Body: "プレイヤー数（2人、3人、4人）をカスタマイズしてルームをホストし、賭け金を切り替えれば、グローバルロビーリストの誰でもテーブルに参加できます。",
+    info_lobby1Title: "公開ライブルーム",
+    info_lobby2Body: "プライベートマッチのオプションをオンにしてルームをロックしよう。自動生成された固有のルームコードをメッセージアプリでフレンドに共有すれば、正しいコードを入力したプレイヤーだけが参加できます！",
+    info_lobby2Title: "プライベートコードマッチング",
+    info_lobby3Body: "ネットがなくても大丈夫。オフラインのパスアンドプレイモードを選べば、1つの画面でプレイできます。ユーザー名と色をそれぞれ設定して、デバイスを回して遊ぼう！",
+    info_lobby3Title: "オフライン・ローカルパーティーモード",
+    info_lvl1Body: "試合をプレイするたびに経験値（XP）がたまります。",
+    info_lvl1Title: "XPの蓄積：",
+    info_lvl2Post: "もらえます（1勝あたり）。",
+    info_lvl2Pre: "ライバルを倒すと、なんと",
+    info_lvl2Title: "勝利ボーナス：",
+    info_lvl3Post: "もらえます。",
+    info_lvl3Pre: "激戦に負けてしまっても、試合を最後までプレイすれば",
+    info_lvl3Title: "参加報酬：",
+    info_lvl4Post: "が必要です。レベルアップするたびに自慢できる権利と、レベル限定のスキンストアアイテムを獲得できます。",
+    info_lvl4Pre: "1レベル上がるには",
+    info_lvl4Title: "レベルアップの条件：",
+    info_lvl5Body: "ランクはこれまでの累計経験を表します：",
+    info_lvl5Title: "試合数によるランク：",
+    info_offlinePassPlay: "オフライン・パスアンドプレイ",
+    info_onlineArena: "オンラインアリーナ",
+    info_pwaDesktop: "アドレスバーのインストールアイコンをクリック",
+    info_pwaHeading: "モバイルWebアプリ / PWA",
+    info_pwaIntro: "NJ Playは完全レスポンシブで、iOS、Android、デスクトップにプログレッシブWebアプリ（PWA）としてインストールできます：",
+    info_pwaNote: "タッチジェスチャー、レスポンシブなボード表示、瞬時のリアルタイム同期で、フルスクリーンの超低遅延マルチプレイヤーゲームを楽しめます。",
+    info_rankChampion: "チャンピオン",
+    info_rankCosmicEmperor: "コズミック・エンペラー",
+    info_rankElite: "エリート",
+    info_rankExpert: "エキスパート",
+    info_rankGames: "{count}試合",
+    info_rankGamesPlayed: "0試合",
+    info_rankGrandmaster: "グランドマスター",
+    info_rankKnight: "ナイト",
+    info_rankLegendary: "レジェンダリー",
+    info_rankMaster: "マスター",
+    info_rankPro: "プロ",
+    info_rankRookie: "ルーキー",
+    info_rankSkilled: "スキルド",
+    info_rankSupremeGod: "スプリーム・ゴッド",
+    info_rankVeteran: "ベテラン",
+    info_rankWarrior: "ウォリアー",
+    info_rules1Post: "を出すと、スタートヤードからボード上のアクティブなパスにコマを出せます。",
+    info_rules1Pre: "サイコロで",
+    info_rules1Title: "コマの出し方：",
+    info_rules2Mid: "が出ると、もう1回無料で振れます。注意：3回連続で",
+    info_rules2Post: "を出すとペナルティとなり、そのターンは丸ごと無駄になってしまいます！",
+    info_rules2Pre: "",
+    info_rules2SixPlural: "6",
+    info_rules2Title: "連続ロール：",
+    info_rules3Body: "相手のコマの上にぴったり止まるとキャプチャでき、相手のコマはスタートヤードに即送り返されます。キャプチャすると、すぐにボーナスでもう1回振れます！",
+    info_rules3Title: "戦闘とキャプチャ：",
+    info_rules4Body: "星マークのマス（各プレイヤーのスタートマスを含む）は安全な聖域です。星マスのコマはキャプチャされません。",
+    info_rules4Title: "セーフゾーン：",
+    info_rules5Body: "自分のコマを2つ同じマスに置くと、固いバリアができます。相手のコマはこのブロックを飛び越えたり止まったりできません（ぴったりの出目で進む場合や、相手もブロックを持っている場合を除く）。",
+    info_rules5Title: "ブロック戦術：",
+    info_rules6Body: "4つのコマすべてをカラートラック一周させ、ホームへの道を進んで中央のホームゾーンに入れれば、王冠を手にできます。",
+    info_rules6Title: "勝利への道：",
+    info_rulesHeading: "基本ルールとゲームプレイ",
+    info_skinBoard: "ボードスキン",
+    info_skinDice: "サイコロスキン",
+    info_skinTokens: "トークンの形",
+    info_skinsShop: "スキンショップ",
+    info_soc1Body: "フレンド検索ボックスで、ユーザー名やメールアドレスからユーザーをすぐ見つけられます。ワンクリックでリクエストを送れます。",
+    info_soc1Title: "検索と招待：",
+    info_soc2Mid1: "か、",
+    info_soc2Mid2: "か、",
+    info_soc2Post: "かが一目でわかります。",
+    info_soc2Pre: "フレンドが",
+    info_soc2Title: "フレンドのステータス表示：",
+    info_soc3Body: "フレンドの名前をクリックすると、ゲームのステータスカード全体（勝敗比、総コイン、アクティブなバッジ、現在のレベル）が見られます。",
+    info_soc3Title: "プロフィールを直接見る：",
+    info_soc4Body: "余ったゴールドコインを毎日無料で送って、フレンドのカスタムストアでの買い物を応援しよう。",
+    info_soc4Title: "インタラクティブなギフト：",
+    info_socialHeading: "フレンドシステム",
+    info_socialIntroPost: "から、交流できるコミュニティを作れます：",
+    info_socialIntroPre: "世界中のプレイヤーとつながろう。ログイン済みのプレイヤーは",
+    info_statusInMatch: "対戦中",
+    info_statusOffline: "オフライン",
+    info_statusOnline: "オンライン（待機中）",
+    info_strategiesHeading: "プロの戦略",
+    info_strategy1Body: "相手の進路の入口近くの安全な星ゾーンにコマを置いたままにしておこう。避けられない障害物となり、相手は守りのプレイを強いられます。",
+    info_strategy1Title: "セーフゾーンのアンカー",
+    info_strategy2Body: "1つのコマを一気にホームへ進めるのではなく、複数のコマを出してボード上の存在感を保とう。チャンスをつかんだり、ブロックを作ったりしやすくなります。",
+    info_strategy2Title: "バランスの取れた配置",
+    info_strategy3Body: "ホームへの道の入口の直前にブロックを作れば、速く進む相手のコマがすり抜けたり忍び込んだりするのを防げます。",
+    info_strategy3Title: "ブロックでせき止める",
+    info_subtitle: "奥深いルールや仕組み、成長システム、ネイティブクライアントの書き出し方法を学ぼう。",
+    info_tabCustom: "スキンとカスタマイズ",
+    info_tabEconomy: "経済とレベル",
+    info_tabPlatforms: "デスクトップ＆APKガイド",
+    info_tabRules: "ゲームルールと戦略",
+    info_tabSocial: "フレンドとソーシャルロビー",
+    info_title: "究極のルードキングガイド",
+    info_version: "バージョン2.4（安定版）",
+    install_addBtn: "追加",
+    install_addHome: "ホーム画面に追加",
+    install_fullscreen: "フルスクリーンモード",
+    install_installNow: "今すぐNJ Playをインストール",
+    install_installedDesc: "ホーム画面から直接NJ Playを開けます。",
+    install_installedTitle: "アプリをインストール済み！",
+    install_instantLaunch: "すぐ起動",
+    install_iosStep1a: "Safariのメニューで",
+    install_iosStep1b: "ボタンをタップします。",
+    install_iosStep2a: "下にスクロールして",
+    install_iosStep2b: "を選択します。",
+    install_iosStep3a: "右上の",
+    install_iosStep3b: "をタップします。",
+    install_iosTitle: "iPhone / iPad（Safari）でのインストール方法：",
+    install_noBorders: "ブラウザの枠なしで",
+    install_prompt: "下のボタンをタップして、NJ Playをデバイスのホーム画面やアプリランチャーに追加しよう：",
+    install_shareBtn: "共有",
+    install_title: "NJ Playアプリをインストール",
+    install_zeroLatency: "遅延ゼロでプレイ",
+    invite_descAfter: " に招待されました。どうやって参加しますか？",
+    invite_descBefore: "ローカルロビー ",
+    invite_goToGame: "ゲームへ進む",
+    invite_selectColor: "色を選択",
+    invite_title: "招待オプション",
+    levelup_autoClose: "自動で閉じます",
+    levelup_bonusLabel: "ボーナスNJマネー",
+    levelup_claimClose: "受け取って閉じる",
+    levelup_congrats: "おめでとう！到達したよ",
+    levelup_level: "レベル{n}",
+    levelup_newLevel: "新しいレベル",
+    levelup_previous: "前",
+    levelup_rewardsTitle: "レベル到達報酬",
+    levelup_threshold: "到達！",
+    levelup_tierBronze: "ブロンズ・アドベンチャラー",
+    levelup_tierDiamond: "ダイヤモンド・ストラテジスト",
+    levelup_tierGold: "ゴールド・チャレンジャー",
+    levelup_tierLegendary: "伝説のグランドマスター",
+    levelup_tierSilver: "シルバー・コンペティター",
+    levelup_tierSupreme: "至高のチャンピオン",
+    levelup_title: "レベルアップ！",
+    loading_step1: "ゲームレルムに接続中…",
+    loading_step2: "プレイヤー情報を同期中…",
+    loading_step3: "ボードとスキンを読み込み中…",
+    loading_step4: "セッションの安全性を確認中…",
+    loading_step5: "ゲームエンジンを初期化中…",
+    loading_step6: "もうすぐ完了…",
+    loading_systemLoading: "システム読み込み中",
+    lobbyProfile_bioLabel: "自己紹介（Bio）",
+    lobbyProfile_bioPlaceholder: "自己紹介を書いてみよう…",
+    lobbyProfile_changePassword: "アカウントパスワードを変更 / 設定",
+    lobbyProfile_currentPassword: "現在のパスワード",
+    lobbyProfile_usernameHint: "小文字・数字・アンダースコアのみ（例：naufal_01、12naufal_）",
+    lobby_badgesDesc: "対戦して名誉あるバッジをアンロックし、プレイヤーランクを上げよう！",
+    lobby_badgesRanks: "バッジとランク",
+    lobby_dailySpin: "デイリースピン",
+    lobby_expGrows: "レベルが上がるほど必要なEXPは増えていきます",
+    lobby_expPerLevel: "レベルごとの必要経験値",
+    lobby_first: "1位",
+    lobby_freeDailySpin: "無料デイリースピン",
+    lobby_friendsLeaderboard: "フレンドリーダーボード",
+    lobby_friendsLeaderboardDesc: "フレンドの中での自分の順位をチェックしよう。",
+    lobby_global: "グローバル",
+    lobby_globalLeaderboard: "グローバルリーダーボード",
+    lobby_globalLeaderboardDesc: "世界中のトッププレイヤーと自分の実力を比べよう。",
+    lobby_heroBadge: "16のマルチプレイヤーアーケードゲーム • 100% ゼロレイテンシ",
+    lobby_heroDesc: "カスタムテーブルをホストして、高額ベットでフレンドとオンライン対戦したり、ローカル対戦をすぐに始めたりしよう。",
+    lobby_heroTitle: "バトルアリーナハブ",
+    lobby_hostMatch: "ホストする",
+    lobby_install: "インストール",
+    lobby_installApp: "アプリをインストール",
+    lobby_installWebApp: "Webアプリをインストール",
+    lobby_joinCode: "コードで参加",
+    lobby_levelHeader: "レベル",
+    lobby_levels: "レベル",
+    lobby_loadingLeaderboard: "リーダーボードを読み込み中…",
+    lobby_loadingRealm: "ロビーを読み込み中…",
+    lobby_noPlayersFound: "このリストにプレイヤーがいません。",
+    lobby_notRanked: "ランク外",
+    lobby_openProfile: "プロフィールを開く",
+    lobby_pickRandomGame: "ランダムなゲームを選ぶ",
+    lobby_quickRandom: "ランダム",
+    lobby_rank: "順位",
+    lobby_ranks: "ランク",
+    lobby_second: "2位",
+    lobby_signInUnlock: "ログインして全機能をアンロック",
+    lobby_signInUnlockDesc: "コインを貯めて、レベルアップして、3Dスキンを装備して、ミッションをクリアして、16のゲームすべてでフレンドに挑戦しよう。",
+    lobby_third: "3位",
+    lobby_totalExpNeeded: "必要な合計EXP",
+    lobby_unlockedRanks: "アンロック済みランク",
+    lobby_viewProfile: "プロフィールを見る",
+    lobby_winRate: "勝率",
+    lobby_xpRating: "XP",
+    notif_acceptConnection: "つながりを承認",
+    notif_acceptPlay: "承認してプレイ",
+    notif_accepted: "承認済み",
+    notif_clearAll: "すべてクリア",
+    notif_clearAllTitle: "すべての通知をクリア",
+    notif_delete: "通知を削除",
+    notif_empty: "通知や招待はまだありません。",
+    notif_friendRequest: "からフレンド申請が届きました。",
+    notif_giftReceived: "ギフトを受け取りました",
+    notif_giftSent: "がギフトを送りました： ",
+    notif_giftThanks: "ありがとう！",
+    notif_invitedBoard: "がNJ Playのボードに招待しました：",
+    notif_newCount: "{count}件の新着",
+    notif_received: "受け取り済み",
+    notif_rejected: "拒否済み",
+    notif_statusHistory: "ステータス履歴",
+    perm_allow: "許可",
+    perm_blocked: "ブロック中",
+    perm_blockedIntro: "ブラウザの権限の一部がブロックされているようです。権限を許可すると、こんなふうに楽しめます：",
+    perm_copyDirectUrl: "直接URLをコピー",
+    perm_directTabUrl: "直接タブURL",
+    perm_dismissGuide: "ガイドを閉じる",
+    perm_enable: "有効化",
+    perm_geoDesc: "近くの低遅延な地域ロビーやマルチプレイヤーサーバーとマッチングして、快適にプレイできます。",
+    perm_geolocationTitle: "位置情報",
+    perm_iframeBlock: "iframe内でのプッシュ通知の設定をブロック",
+    perm_iframeIntro1: "現在、NJ Playを",
+    perm_iframeIntro2: "内でプレビューしています。ブラウザは",
+    perm_iframeIntro3: "します（プライバシーとセキュリティのため）。",
+    perm_iframeStep1Post: "でChrome/Firefoxから開いてください。",
+    perm_iframeStep1Pre: "このゲームを",
+    perm_iframeStep2: "Chrome（デスクトップ）とFirefox（モバイル）で別々のアカウントにログインしてください。",
+    perm_iframeStep3Post: "を両方のデバイスでクリックして、プッシュ通知の権限を許可してください。",
+    perm_iframeStep3Pre: "上部ヘッダーの設定パネルで、",
+    perm_iframeStep4: "アクティブなルームからお互いを招待すると、リアルタイムのプッシュメッセージが届きます！",
+    perm_iframeTestTitle: "モバイルのプッシュ通知をテストするには：",
+    perm_iframeWrapper: "iframeラッパー",
+    perm_locationWord: "位置情報",
+    perm_lockIcon: "鍵アイコン",
+    perm_notificationsWord: "通知",
+    perm_openNewTab: "新しいタブでゲームを開く",
+    perm_pushDesc: "タブを閉じているときや他のサイトを見ているときでも、ゲームの招待やホストからの通知を受け取れます。",
+    perm_restoreGuide: "かんたん設定復旧ガイド",
+    perm_settingsSlider: "設定スライダー",
+    perm_step1Mid: "または",
+    perm_step1Post: "をブラウザのアドレスバーの左側でクリックしてください。",
+    perm_step1Pre: "",
+    perm_step2Mid1: "と",
+    perm_step2Mid2: "の権限を",
+    perm_step2Post: "に切り替えてください。",
+    perm_step2Pre: "",
+    perm_step3: "ページを更新してブラウザの権限を適用すれば、すべての機能を楽しめます！",
+    perm_subtitleBlocked: "より良いプレイのために機能を有効にしよう",
+    perm_subtitleIframe: "プッシュ通知の制限について",
+    perm_titleBlocked: "権限がブロックされています",
+    perm_titleIframe: "iframeテストのお知らせ",
+    perm_understandClose: "理解したので閉じる",
+    profile_aboutPlayer: "プレイヤーについて",
+    profile_addFriend: "フレンド追加",
+    profile_addFriendFail: "フレンドを追加できませんでした",
+    profile_anonymous: "名無しのプレイヤー",
+    profile_avatarAlt: "アバター",
+    profile_avatarHint: "どんな画像でもOK——JPGでもPNGでも。選んで切り取ってアイコンにしよう。",
+    profile_avatarLabel: "アバター",
+    profile_avatarTip: "ヒント：任意のWeb画像URLを貼り付けるか、下のグリッドからイラストアバターを選んでください：",
+    profile_badgesTitle: "アンロック済みバッジ（{count}）",
+    profile_badgesUnlocked: "{unlocked} / {total} アンロック済み",
+    profile_battles: "対戦数",
+    profile_bio: "自己紹介",
+    profile_bioLabel: "自己紹介 / ステータス",
+    profile_bioPlaceholder: "他のプレイヤーに自分のプレイスタイルを伝えよう…",
+    profile_canvasUnsupported: "このブラウザーはCanvasに対応していません。",
+    profile_changeAvatar: "アバターを変更",
+    profile_changePassword: "パスワードを変更",
+    profile_chooseImage: "画像ファイルを選んでください。",
+    profile_confirmPassword: "新しいパスワード（確認）",
+    profile_controlDesc: "自分の情報を管理して、経験値ステータスを見たり、アンロック済みバッジを装備したりしよう",
+    profile_controlTitle: "プレイヤープロフィール管理",
+    profile_convertFail: "その画像を変換できませんでした。",
+    profile_copyUserId: "ユーザーIDをクリップボードにコピー",
+    profile_copyUsername: "ユーザー名をコピー",
+    profile_country: "国",
+    profile_cropAlt: "切り取りプレビュー",
+    profile_cropHint: "ドラッグで移動・スライダーでズーム。どんな画像でもOK（JPG、PNGなど）。",
+    profile_cropReadError: "その画像を読み込めませんでした。JPGかPNGで試してください。",
+    profile_cropTitle: "アイコンを選ぼう",
+    profile_currentPassword: "現在のパスワード",
+    profile_currentPasswordHint: "パスワード変更に必要です",
+    profile_defaultBadge: "アーケードチャンピオン",
+    profile_displayName: "表示名",
+    profile_editHandleId: "ハンドルIDを編集",
+    profile_errorOccurred: "エラーが発生しました",
+    profile_female: "女性",
+    profile_friendAdded: "フレンド追加済み",
+    profile_gamesToUnlock: "アンロックまであと{n}試合",
+    profile_identityTitle: "プロフィール情報",
+    profile_inGame: "ゲーム中",
+    profile_joined: "参加日：",
+    profile_levelProgress: "レベル進行状況",
+    profile_losses: "総敗北数",
+    profile_lvl: "Lv.{n}",
+    profile_male: "男性",
+    profile_newPassword: "新しいパスワード（8文字以上）",
+    profile_newPasswordHint: "空欄のままにすると現在のパスワードを維持します",
+    profile_newPasswordHint2: "新しいパスワードをここに入力して更新します。",
+    profile_noBadgesDesc: "NJ Playで対戦して、限定プロフィールバッジを手に入れよう！",
+    profile_noBadgesTitle: "まだバッジをアンロックしていません",
+    profile_noBio: "自己紹介はまだ書かれていません。",
+    profile_noLocation: "場所が未選択",
+    profile_other: "その他",
+    profile_pasteImageLink: "カスタム画像リンクを貼り付け（https://…）",
+    profile_performance: "プレイヤーパフォーマンス",
+    profile_photoAvatar: "プロフィール写真 / アバター",
+    profile_playerName: "プレイヤー",
+    profile_preview: "プレビュー",
+    profile_pwdEnterCurrent: "現在のパスワードを入力してください。",
+    profile_pwdFail: "パスワードの更新に失敗しました。",
+    profile_pwdMinLength: "パスワードは8文字以上で入力してください。",
+    profile_pwdMismatch: "パスワードが一致しません。",
+    profile_pwdSuccess: "パスワードを更新しました！",
+    profile_recentlyJoined: "最近参加",
+    profile_remove: "削除",
+    profile_removeFail: "アバターの削除に失敗しました。",
+    profile_saveChanges: "プロフィールを保存",
+    profile_saveFail: "設定の保存に失敗しました。",
+    profile_saveSuccess: "プロフィール設定を保存しました！",
+    profile_saving: "保存中…",
+    profile_selectAvatar: "プリセットアバターを選択",
+    profile_selectBadge: "公開バッジを選択",
+    profile_selectCountry: "国を選択",
+    profile_selectGender: "性別を選択",
+    profile_selectLocation: "場所（国）を選択",
+    profile_sending: "送信中…",
+    profile_setPassword: "新しいパスワードを設定",
+    profile_specialBadges: "スペシャルバッジ",
+    profile_tabBadges: "バッジ",
+    profile_tabEdit: "プロフィールを編集",
+    profile_tabOverview: "概要",
+    profile_tapToEquip: "タップして装備",
+    profile_testLevelUp: "レベルアップをテスト",
+    profile_trophiesEarned: "トロフィー {earned} / {total} 個獲得",
+    profile_unlockedFromStart: "最初からアンロック済み",
+    profile_updateProfile: "プロフィールを更新",
+    profile_updating: "更新中…",
+    profile_uploadFail: "アバターのアップロードに失敗しました。",
+    profile_uploading: "アップロード中…",
+    profile_useIcon: "このアイコンを使う",
+    profile_usernameHint: "アカウントのユーザー名です——2〜15文字の小文字英字・数字・_のみ。",
+    profile_usernameInvalid: "ユーザー名は2〜15文字の小文字英字・数字・_で入力してください。",
+    profile_winRate: "勝率",
+    profile_wins: "総勝利数",
+    profile_zoomAria: "ズーム",
+    quest_allCompleted: "すべて完了（{count}件のタスク）",
+    quest_beginnerJourney: "ビギナージャーニー",
+    quest_beginnerJourneyDesc: "10対戦する。",
+    quest_collectionMaster: "コレクションマスター",
+    quest_collectionMasterDesc: "スキンやカスタムアイテムを20個持つ。",
+    quest_dailyChampion: "デイリーチャンピオン",
+    quest_dailyChampionDesc: "今日5勝する。",
+    quest_dailyPlayer: "デイリープレイヤー",
+    quest_dailyPlayerDesc: "今日いずれかのゲームで3対戦する。",
+    quest_firstMatch: "ファーストマッチ",
+    quest_firstMatchDesc: "今日いずれかのゲームで1対戦する。",
+    quest_gameExplorer: "ゲーム探検家",
+    quest_gameExplorerDailyDesc: "今日2種類のゲームで遊ぶ。",
+    quest_gameExplorerLifetimeDesc: "5種類のゲームで遊ぶ。",
+    quest_gameMaster: "ゲームマスター",
+    quest_gameMasterDesc: "合計500勝する。",
+    quest_masterPlayer: "マスタープレイヤー",
+    quest_masterPlayerDesc: "100勝する。",
+    quest_multiGameChampion: "マルチゲームチャンピオン",
+    quest_multiGameChampionDesc: "5種類のゲームでそれぞれ10勝する。",
+    quest_perfectStreak: "パーフェクトストリーク",
+    quest_perfectStreakDesc: "10連勝する。",
+    quest_quickStart: "クイックスタート",
+    quest_quickStartDesc: "今日ログインする。",
+    quest_skillMaster: "スキルマスター",
+    quest_skillMasterDesc: "今日スペシャルアクションやゲームをクリアする。",
+    quest_socialLegend: "ソーシャルレジェンド",
+    quest_socialLegendDesc: "フレンドと500対戦する。",
+    quest_socialPlayer: "ソーシャルプレイヤー",
+    quest_socialPlayerDesc: "今日フレンドと1対戦する。",
+    quest_ultimateLegend: "アルティメットレジェンド",
+    quest_ultimateLegendDesc: "5,000対戦する。",
+    quest_veteranPlayer: "ベテランプレイヤー",
+    quest_veteranPlayerDesc: "1,000対戦する。",
+    quest_winnersPath: "勝者の道",
+    quest_winnersPathDesc: "今日2勝する。",
+    quota_alertPercent: "{percent}%（警告）",
+    quota_clearFlag: "クォータフラグをクリア",
+    quota_confirmReset: "ローカルの1日あたりのクォータ計測データをリセットしますか？",
+    quota_d1Deletes: "D1 削除",
+    quota_d1Reads: "D1 読み取り",
+    quota_d1Writes: "D1 書き込み",
+    quota_flagCleared: "クォータのステータスフラグをクリアしました。",
+    quota_healthCritical: "80%以上・上限アラート",
+    quota_healthExhausted: "クォータを使い切りました",
+    quota_healthNormal: "正常",
+    quota_healthWarning: "使用量は中程度",
+    quota_limitPerDay: "上限: {limit} / 日",
+    quota_opsPerMin: "{count}回/分",
+    quota_resetCounters: "カウンターをリセット",
+    quota_resetCountersTitle: "1日あたりのカウンターをリセット",
+    quota_resetSuccess: "1日あたりの計測データをリセットしました。",
+    quota_roomPurges: "ルームの削除とリセット",
+    quota_subtitle: "D1データベース操作のローカル計測です。",
+    quota_title: "リアルタイム・クォータモニター",
+    quota_warning80: "80%以上・警告",
+    reward_awesome: "ありがとう！",
+    reward_desc: "新しいバッジがプロフィールシェルフに追加され、ゴールドコインが財布に入りました！すべてのバッジをアンロックするために遊び続けよう！",
+    reward_njMoneyReward: "NJマネー報酬",
+    reward_uniqueBadge: "ユニークバッジ",
+    reward_unlocked: "報酬アンロック！",
+    room_arenaSetup: "{game} アリーナ設定",
+    room_betPlaceholder: "ベット額を入力（最小500）",
+    room_booting: "マッチルームを起動中…",
+    room_casinoChips: "カジノチップ プリセット",
+    room_claimFaction: "好きな勢力を選ぼう。埋まっているスロットはロックされています。",
+    room_claimJoin: "色を選んでテーブルに参加",
+    room_codeExample: "例：LUDO99",
+    room_codeLabel: "6桁のルームコード",
+    room_confirmPlay: "確定してプレイ",
+    room_createTable: "バトルテーブルを作成して色を選ぶ",
+    room_customBet: "カスタムベット額",
+    room_doubleToken: "ダブルトークンブロック",
+    room_doubleTokenDesc: "同じトークン2つでキャプチャを防ぐ",
+    room_enterCode: "ルームコードを入力",
+    room_enterCodeDesc: "フレンドの6桁のルームコードを入力して、マルチプレイヤーマッチにすぐ参加しよう。",
+    room_hostDifferent: "別のコイン額でテーブルをホストしたい場合は、これをキャンセルして自分で作成できます。",
+    room_hostPlayer: "ホストプレイヤー",
+    room_likeToJoin: "参加しますか？",
+    room_ludoRules: "ルド マッチカスタムルール",
+    room_max: "最大",
+    room_min: "最小",
+    room_minMax: "最小：{min}・最大：{max} NJ",
+    room_oneCoinDesc: "最初から1つのトークンがボード上にある",
+    room_pickColor: "バトルカラーを選んでロビーを作成しよう。",
+    room_playersRange: "2～4人",
+    room_playingAs: "プレイ中：",
+    room_prizePool: "優勝賞金プール（推定）",
+    room_requireKillDesc: "ホームに入るには相手のトークンを1つ以上キルする必要がある",
+    room_requireSix: "出るには6が必要",
+    room_requireSixDesc: "6でのみトークンを出せる（オフなら1か6）",
+    room_rollSixDesc: "ボード上で6が出たら追加ターンを許可",
+    room_select: "選択",
+    room_selectColor: "ゲームカラーを選択",
+    room_selectStake: "マッチのベット（参加費）を選択",
+    room_selectedStake: "選択中：{amount} NJ",
+    room_setupTitle: "ロビー設定とベット",
+    room_snakesRules: "ヘビとはしごのルール",
+    room_stakesAtStake: "ベット中",
+    room_stakesMid: " がこのルームを ",
+    room_stakesPrefix: "プレイヤー ",
+    room_stakesSuffix: " NJマネーで作成しました。",
+    room_step1: "ステップ 1/2",
+    room_step2: "ステップ 2/2",
+    room_tableName: "{name}のテーブル",
+    room_taken: "使用中",
+    room_tierHighRoller: "ハイローラー",
+    room_tierProStake: "プロベット",
+    room_tierStandard: "スタンダード",
+    room_turnTimer: "20秒ターン",
+    room_verifying: "ルームを確認中…",
+    settings_cacheDesc: "一時的なタブのキャッシュを消去",
+    settings_cacheTitle: "セッションキャッシュ",
+    settings_chooseLang: "表示言語を選ぶ",
+    settings_cleared: "消去しました！",
+    settings_closeTitle: "設定を閉じる",
+    settings_flushCache: "キャッシュを消去",
+    settings_fpsBadge: "高精度60FPSが有効",
+    settings_gameDesc: "サイコロ・移動・キャプチャ",
+    settings_musicDesc: "BGM",
+    settings_muteTitle: "ミュート",
+    settings_muted: "ミュート中",
+    settings_perfDesc: "NJ PlayはハードウェアアクセラレーションによるCSSトランスフォームと60FPSアニメーションで最適化されています。",
+    settings_perfTitle: "パフォーマンスとアニメーション速度",
+    settings_preferences: "設定",
+    settings_reactionsDesc: "ボイス＆スタンプ",
+    settings_tabAccount: "アカウントとデバイス",
+    settings_tabGameplay: "ゲームプレイ",
+    settings_tabSound: "効果音と音楽",
+    settings_testSound: "効果音をテスト",
+    settings_uiDesc: "ボタンやタブのタップ音",
+    settings_uidLabel: "アカウントUID",
+    settings_unmuteTitle: "ミュート解除",
+    shop_active: "装備中",
+    shop_balanceLabel: "NJマネー残高",
+    shop_catApp: "アプリテーマ",
+    shop_catBoard: "ボードテーマ",
+    shop_catBoarder: "フレームテーマ",
+    shop_catDice: "サイコロテーマ",
+    shop_catTitleBoard: "クライアントボードテーマ",
+    shop_catTitleBoarder: "プレミアムボーダーテーマ",
+    shop_catTitleCoin: "メタリックトークンテーマ",
+    shop_catTitleDice: "プレミアムサイコロテーマ",
+    shop_catTitleTheme: "ウェブアプリテーマ",
+    shop_catToken: "トークンテーマ",
+    shop_customColorAria: "カスタムの壁紙の色を選ぶ",
+    shop_customizeDesc: "プレミアムな3Dサイコロテーマや高級トークン、素敵なボードレイアウトをアンロックして、対戦を自分らしく彩ろう。",
+    shop_customizeTitle: "バトルテーマをカスタマイズ",
+    shop_directory: "ショップ案内",
+    shop_equip: "装備する",
+    shop_hintBoard: "ボードの見た目をカスタマイズ",
+    shop_hintBoarder: "プレミアムな木製ボーダーと金のフレーム",
+    shop_hintCoin: "限定ステータストークンを装備してアピールしよう",
+    shop_hintDice: "ハイローラーな3Dサイコロのアニメーションをアンロック",
+    shop_hintTheme: "アプリ全体をおしゃれに変えるオーバーレイを装備",
+    shop_localOnly: "ローカルのみ表示",
+    shop_localOnlyNote: "ボード＆ボーダーテーマはあなただけに表示されます。",
+    shop_resetAll: "すべてデフォルトに戻す",
+    shop_shortBoard: "ボード",
+    shop_shortDice: "サイコロ",
+    shop_shortFrame: "フレーム",
+    shop_shortTheme: "テーマ",
+    shop_shortToken: "トークン",
+    shop_unlock: "アンロック",
+    shop_wallpaperCustom: "カスタム",
+    shop_wallpaperDesc: "パネルはガラス製——後ろの色を選ぼう。すぐに反映されます。Liquid Glass専用です。",
+    shop_wallpaperTitle: "Liquid Glassの壁紙",
+    spin_cooldownAlert: "デイリースピンはクールダウン中です。また明日！",
+    spin_credited: "コインは残高に追加されました。",
+    spin_freeReward: "無料デイリーリワード",
+    spin_freeSpin: "無料スピン",
+    spin_nextIn: "次の無料スピンまで：",
+    spin_sectorCoins: "NJコイン",
+    spin_sectorJackpot: "ジャックポット！",
+    spin_sectorMystery: "ミステリーボックス",
+    spin_spinFree: "無料で回す！",
+    spin_spinning: "回転中…",
+    spin_subtitle: "24時間に1回回して、無料のNJコインやジャックポットをゲット！",
+    spin_title: "ラッキースピン",
+    spin_wonCoins: "{coins} NJコイン",
+    spin_youWon: "当たった！",
+    streak_bonusExp: "+{percent}% ボーナスEXP",
+    streak_daily: "デイリー連勝ストリーク：{days}日",
+    streak_day: "{day}日目",
+    streak_day7vip: "7日目 VIP",
+    streak_hint: "毎日対戦して倍率を維持し、VIPマイルストーンをアンロックしよう！",
+    theme_desc_cyber: "エレクトリックシアンの光が映えるダークなゲーミングインターフェース。アプリ全体の見た目が変わります。",
+    theme_desc_default: "新しいフロストガラス風デザイン：やわらかなミントの背景、半透明の白パネル、ティールのアクセント。",
+    theme_desc_ebony: "神秘的な炭黒の磨き上げたエボニー材テーマ。暗い境界線とセリフフォント付き。アプリ全体の見た目が変わります。",
+    theme_desc_glass: "濃いめのフロストティール——定番の見た目をさらに鮮やかに。アプリ全体の見た目が変わります。",
+    theme_desc_light: "明るくシンプルなインターフェースで読みやすい。アプリ全体の見た目が変わります。",
+    theme_desc_liquidGlass: "AppleのiOS 26 Liquid Glass：鮮やかな壁紙の上に浮かぶ超半透明パネル。光の反射と波打つような輝き。アプリ全体の見た目が変わります。",
+    theme_desc_mahogany: "気品のある赤茶色のマホガニー材テーマ。金の境界線とセリフフォント付き。アプリ全体の見た目が変わります。",
+    theme_desc_oak: "温かみのあるハニーゴールドのオーク材テーマ。真鍮のボーダーとセリフフォント付き。アプリ全体の見た目が変わります。",
+    theme_desc_pine: "居心地のいいハニーアンバーのパイン材テーマ。やわらかな木の境界線とセリフフォント付き。アプリ全体の見た目が変わります。",
+    theme_desc_royal: "金のアクセントが映える高級感のある黒いインターフェース。アプリ全体の見た目が変わります。",
+    theme_desc_walnut: "深みのあるチョコレート色のウォルナット材テーマ。銅のボーダーとセリフフォント付き。アプリ全体の見た目が変わります。",
+    toast_adminUserUpdated: "{name}を更新しました！",
+    toast_alreadyFriends: "{name}とはすでにフレンドです！",
+    toast_challengeSent: "{name}に挑戦を送りました！",
+    toast_forceLogoutAllSent: "全ユーザーに強制ログアウト信号を送信しました。",
+    toast_forceLogoutSent: "{name}に強制ログアウト信号を送信しました。",
+    toast_friendConnected: "{name}とフレンドになりました！",
+    toast_friendRemoved: "{name}をフレンドから削除しました。",
+    toast_friendRequestCancelled: "{name}へのフレンド申請をキャンセルしました。",
+    toast_friendRequestSent: "{name}にフレンド申請を送りました！",
+    toast_friendsUpdated: "フレンドリストを更新しました！",
+    toast_passwordChanged: "パスワードを変更しました。プロフィール詳細はv1ではまだ保存できません。",
+    toast_profileUpdated: "プロフィールを更新しました！",
+    toast_roomsDeleted: "すべてのルームを削除しました。",
+    toast_userDeleted: "ユーザー{name}を削除しました。",
   }
 };
 
@@ -319,4 +4622,29 @@ export function setLanguage(lang: Language): void {
     localStorage.setItem('nj_play_lang', lang);
     window.dispatchEvent(new Event('languagechange'));
   }
+}
+
+// v1.2.22: merged translations for a language — English fills every key
+// the language does not have yet, so t.<key> is always a string.
+export function getT(lang: Language): Translations {
+  return { ...translations.en, ...translations[lang] };
+}
+
+// v1.2.22: hook for function components. Re-renders the component when
+// the language changes (Settings dispatches 'languagechange').
+// Usage: const { t } = useLanguage(); then t.play, t.shop, ...
+export function useLanguage(): { lang: Language; t: Translations } {
+  const [lang, setLang] = useState<Language>(() => getLanguage());
+  useEffect(() => {
+    const handleLangChange = () => setLang(getLanguage());
+    window.addEventListener('languagechange', handleLangChange);
+    return () => window.removeEventListener('languagechange', handleLangChange);
+  }, []);
+  return { lang, t: getT(lang) };
+}
+
+// v1.2.22: replace {name} placeholders, e.g.
+// formatStr(t.toast_wonCoins, { coins: 500 }) for "You won {coins} coins!"
+export function formatStr(template: string, vars: Record<string, string | number>): string {
+  return template.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
 }

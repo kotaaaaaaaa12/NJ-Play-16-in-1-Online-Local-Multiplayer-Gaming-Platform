@@ -20,8 +20,10 @@ import {
   resetQuotaExhaustedFlag,
   QuotaMetrics
 } from '../../../services/quotaTracker';
+import { useLanguage, formatStr } from '../../../lib/i18n';
 
 export function QuotaDashboard() {
+  const { t } = useLanguage();
   const [metrics, setMetrics] = useState<QuotaMetrics>(getQuotaMetrics());
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
@@ -33,16 +35,16 @@ export function QuotaDashboard() {
   }, []);
 
   const handleResetMetrics = () => {
-    if (window.confirm('Reset local daily quota tracking statistics?')) {
+    if (window.confirm(t.quota_confirmReset)) {
       resetQuotaMetrics();
-      setActionSuccess('Daily tracking metrics reset successfully.');
+      setActionSuccess(t.quota_resetSuccess);
       setTimeout(() => setActionSuccess(null), 3000);
     }
   };
 
   const handleClearExhaustedFlag = () => {
     resetQuotaExhaustedFlag();
-    setActionSuccess('Quota status flag cleared.');
+    setActionSuccess(t.quota_flagCleared);
     setTimeout(() => setActionSuccess(null), 3000);
   };
 
@@ -80,7 +82,7 @@ export function QuotaDashboard() {
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-xl font-black uppercase tracking-wider text-white">Real-Time Quota Monitor</h2>
+              <h2 className="text-xl font-black uppercase tracking-wider text-white">{t.quota_title}</h2>
               <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-widest border inline-flex items-center gap-1 ${
                 healthState === 'exhausted'
                   ? 'bg-red-500/20 text-red-300 border-red-500/40 animate-pulse'
@@ -90,14 +92,14 @@ export function QuotaDashboard() {
                   ? 'bg-yellow-500/20 text-yellow-300 border-yellow-500/40'
                   : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
               }`}>
-                {healthState === 'exhausted' && (<><TriangleAlert className="w-3 h-3" /> QUOTA EXHAUSTED</>)}
-                {healthState === 'critical' && (<><TriangleAlert className="w-3 h-3" /> 80%+ LIMIT ALERT</>)}
-                {healthState === 'warning' && (<><Circle className="w-3 h-3 text-yellow-400" fill="currentColor" /> MODERATE CONSUMPTION</>)}
-                {healthState === 'optimal' && (<><Circle className="w-3 h-3 text-emerald-400" fill="currentColor" /> NORMAL</>)}
+                {healthState === 'exhausted' && (<><TriangleAlert className="w-3 h-3" /> {t.quota_healthExhausted}</>)}
+                {healthState === 'critical' && (<><TriangleAlert className="w-3 h-3" /> {t.quota_healthCritical}</>)}
+                {healthState === 'warning' && (<><Circle className="w-3 h-3 text-yellow-400" fill="currentColor" /> {t.quota_healthWarning}</>)}
+                {healthState === 'optimal' && (<><Circle className="w-3 h-3 text-emerald-400" fill="currentColor" /> {t.quota_healthNormal}</>)}
               </span>
             </div>
             <p className="text-xs text-slate-400 mt-1">
-              Local operation tracking for D1 database operations.
+              {t.quota_subtitle}
             </p>
           </div>
         </div>
@@ -106,16 +108,16 @@ export function QuotaDashboard() {
           <button
             onClick={handleResetMetrics}
             className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
-            title="Reset daily counter"
+            title={t.quota_resetCountersTitle}
           >
-            <Trash2 className="w-3.5 h-3.5" /> Reset Counters
+            <Trash2 className="w-3.5 h-3.5" /> {t.quota_resetCounters}
           </button>
           {metrics.isQuotaExhausted && (
             <button
               onClick={handleClearExhaustedFlag}
               className="px-3.5 py-2 bg-red-600/20 hover:bg-red-600/30 text-red-300 border border-red-500/40 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
             >
-              <RefreshCw className="w-3.5 h-3.5" /> Clear Quota Flag
+              <RefreshCw className="w-3.5 h-3.5" /> {t.quota_clearFlag}
             </button>
           )}
         </div>
@@ -139,12 +141,12 @@ export function QuotaDashboard() {
         }`}>
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-black uppercase text-indigo-400 tracking-wider flex items-center gap-1.5">
-              <Database className="w-4 h-4 text-indigo-400" /> D1 Writes
+              <Database className="w-4 h-4 text-indigo-400" /> {t.quota_d1Writes}
             </span>
             <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border ${
               writePercent >= 80 ? 'bg-amber-500/20 text-amber-300 border-amber-500/50 animate-pulse' : 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30'
             }`}>
-              {writePercent >= 80 ? (<span className="inline-flex items-center gap-1"><TriangleAlert className="w-3 h-3" />{writePercent}% (ALERT)</span>) : `${writePercent}%`}
+              {writePercent >= 80 ? (<span className="inline-flex items-center gap-1"><TriangleAlert className="w-3 h-3" />{formatStr(t.quota_alertPercent, { percent: writePercent })}</span>) : `${writePercent}%`}
             </span>
           </div>
 
@@ -156,7 +158,7 @@ export function QuotaDashboard() {
               </div>
               {writePercent >= 80 && (
                 <span className="text-[10px] font-bold text-amber-400 flex items-center gap-1 bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/30">
-                  <AlertTriangle className="w-3 h-3" /> 80%+ Warning
+                  <AlertTriangle className="w-3 h-3" /> {t.quota_warning80}
                 </span>
               )}
             </div>
@@ -174,9 +176,9 @@ export function QuotaDashboard() {
 
           <div className="mt-3 pt-3 border-t border-slate-800/80 flex items-center justify-between text-[10px] text-slate-400 font-bold">
             <span className="flex items-center gap-1">
-              <Activity className="w-3 h-3 text-emerald-400" /> {metrics.writesLastMinute} ops / min
+              <Activity className="w-3 h-3 text-emerald-400" /> {formatStr(t.quota_opsPerMin, { count: metrics.writesLastMinute })}
             </span>
-            <span>Limit: 20,000 / day</span>
+            <span>{formatStr(t.quota_limitPerDay, { limit: '20,000' })}</span>
           </div>
         </div>
 
@@ -188,12 +190,12 @@ export function QuotaDashboard() {
         }`}>
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-black uppercase text-cyan-400 tracking-wider flex items-center gap-1.5">
-              <Server className="w-4 h-4 text-cyan-400" /> D1 Reads
+              <Server className="w-4 h-4 text-cyan-400" /> {t.quota_d1Reads}
             </span>
             <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border ${
               readPercent >= 80 ? 'bg-amber-500/20 text-amber-300 border-amber-500/50 animate-pulse' : 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30'
             }`}>
-              {readPercent >= 80 ? (<span className="inline-flex items-center gap-1"><TriangleAlert className="w-3 h-3" />{readPercent}% (ALERT)</span>) : `${readPercent}%`}
+              {readPercent >= 80 ? (<span className="inline-flex items-center gap-1"><TriangleAlert className="w-3 h-3" />{formatStr(t.quota_alertPercent, { percent: readPercent })}</span>) : `${readPercent}%`}
             </span>
           </div>
 
@@ -205,7 +207,7 @@ export function QuotaDashboard() {
               </div>
               {readPercent >= 80 && (
                 <span className="text-[10px] font-bold text-amber-400 flex items-center gap-1 bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/30">
-                  <AlertTriangle className="w-3 h-3" /> 80%+ Warning
+                  <AlertTriangle className="w-3 h-3" /> {t.quota_warning80}
                 </span>
               )}
             </div>
@@ -223,9 +225,9 @@ export function QuotaDashboard() {
 
           <div className="mt-3 pt-3 border-t border-slate-800/80 flex items-center justify-between text-[10px] text-slate-400 font-bold">
             <span className="flex items-center gap-1">
-              <Activity className="w-3 h-3 text-cyan-400" /> {metrics.readsLastMinute} ops / min
+              <Activity className="w-3 h-3 text-cyan-400" /> {formatStr(t.quota_opsPerMin, { count: metrics.readsLastMinute })}
             </span>
-            <span>Limit: 50,000 / day</span>
+            <span>{formatStr(t.quota_limitPerDay, { limit: '50,000' })}</span>
           </div>
         </div>
 
@@ -237,12 +239,12 @@ export function QuotaDashboard() {
         }`}>
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-black uppercase text-rose-400 tracking-wider flex items-center gap-1.5">
-              <Trash2 className="w-4 h-4 text-rose-400" /> D1 Deletes
+              <Trash2 className="w-4 h-4 text-rose-400" /> {t.quota_d1Deletes}
             </span>
             <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border ${
               deletePercent >= 80 ? 'bg-amber-500/20 text-amber-300 border-amber-500/50 animate-pulse' : 'bg-rose-500/20 text-rose-300 border-rose-500/30'
             }`}>
-              {deletePercent >= 80 ? (<span className="inline-flex items-center gap-1"><TriangleAlert className="w-3 h-3" />{deletePercent}% (ALERT)</span>) : `${deletePercent}%`}
+              {deletePercent >= 80 ? (<span className="inline-flex items-center gap-1"><TriangleAlert className="w-3 h-3" />{formatStr(t.quota_alertPercent, { percent: deletePercent })}</span>) : `${deletePercent}%`}
             </span>
           </div>
 
@@ -254,7 +256,7 @@ export function QuotaDashboard() {
               </div>
               {deletePercent >= 80 && (
                 <span className="text-[10px] font-bold text-amber-400 flex items-center gap-1 bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/30">
-                  <AlertTriangle className="w-3 h-3" /> 80%+ Warning
+                  <AlertTriangle className="w-3 h-3" /> {t.quota_warning80}
                 </span>
               )}
             </div>
@@ -271,8 +273,8 @@ export function QuotaDashboard() {
           </div>
 
           <div className="mt-3 pt-3 border-t border-slate-800/80 flex items-center justify-between text-[10px] text-slate-400 font-bold">
-            <span>Room purges & resets</span>
-            <span>Limit: 20,000 / day</span>
+            <span>{t.quota_roomPurges}</span>
+            <span>{formatStr(t.quota_limitPerDay, { limit: '20,000' })}</span>
           </div>
         </div>
 

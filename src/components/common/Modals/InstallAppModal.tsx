@@ -2,6 +2,7 @@
 import { motion } from 'motion/react';
 import { X, Download, Share, PlusSquare, Smartphone, Monitor, CheckCircle, Zap } from 'lucide-react';
 import { playMenuClickSound } from '../../../services/audio';
+import { useLanguage } from '../../../lib/i18n';
 
 interface InstallAppModalProps {
   isOpen: boolean;
@@ -14,6 +15,7 @@ export const InstallAppModal: React.FC<InstallAppModalProps> = ({
   onClose,
   deferredPrompt,
 }) => {
+  const { t } = useLanguage();
   const [isIOS, setIsIOS] = useState(false);
   const [isStandalone, setIsStandalone] = useState(false);
   const [installedSuccessfully, setInstalledSuccessfully] = useState(false);
@@ -71,7 +73,7 @@ export const InstallAppModal: React.FC<InstallAppModalProps> = ({
               PWA WEB APP
             </span>
             <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">
-              Install NJ Play App
+              {t.install_title}
             </h2>
           </div>
         </div>
@@ -79,12 +81,12 @@ export const InstallAppModal: React.FC<InstallAppModalProps> = ({
         {/* App benefits */}
         <div className="grid grid-cols-2 gap-2 my-2">
           <div className="bg-slate-800/50 border border-slate-700/60 rounded-xl p-2.5 text-center">
-            <span className="text-[11px] font-bold text-slate-200 flex items-center justify-center gap-1"><Zap className="w-3.5 h-3.5 text-amber-400" /> Instant Launch</span>
-            <span className="text-[10px] text-slate-400">Play with 0 latency</span>
+            <span className="text-[11px] font-bold text-slate-200 flex items-center justify-center gap-1"><Zap className="w-3.5 h-3.5 text-amber-400" /> {t.install_instantLaunch}</span>
+            <span className="text-[10px] text-slate-400">{t.install_zeroLatency}</span>
           </div>
           <div className="bg-slate-800/50 border border-slate-700/60 rounded-xl p-2.5 text-center">
-            <span className="text-[11px] font-bold text-slate-200 flex items-center justify-center gap-1"><Smartphone className="w-3.5 h-3.5 text-indigo-400" /> Fullscreen Mode</span>
-            <span className="text-[10px] text-slate-400">No browser borders</span>
+            <span className="text-[11px] font-bold text-slate-200 flex items-center justify-center gap-1"><Smartphone className="w-3.5 h-3.5 text-indigo-400" /> {t.install_fullscreen}</span>
+            <span className="text-[10px] text-slate-400">{t.install_noBorders}</span>
           </div>
         </div>
 
@@ -93,38 +95,38 @@ export const InstallAppModal: React.FC<InstallAppModalProps> = ({
           {installedSuccessfully || isStandalone ? (
             <div className="p-4 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 text-center flex flex-col items-center">
               <CheckCircle className="w-8 h-8 text-emerald-400 mb-1" />
-              <span className="text-sm font-black text-white">App is Installed!</span>
-              <span className="text-xs text-emerald-300">You can now open NJ Play directly from your home screen.</span>
+              <span className="text-sm font-black text-white">{t.install_installedTitle}</span>
+              <span className="text-xs text-emerald-300">{t.install_installedDesc}</span>
             </div>
           ) : isIOS ? (
             <div className="bg-slate-800/60 border border-slate-700/80 rounded-2xl p-4 space-y-2.5 text-xs text-slate-300">
               <div className="font-bold text-white flex items-center gap-2">
                 <Smartphone className="w-4 h-4 text-indigo-400" />
-                <span>How to Install on iPhone / iPad (Safari):</span>
+                <span>{t.install_iosTitle}</span>
               </div>
               <ol className="space-y-2 list-decimal list-inside pl-1 text-[11px]">
                 <li className="leading-relaxed">
-                  Tap the <strong className="text-indigo-300 inline-flex items-center gap-1 mx-1"><Share className="w-3.5 h-3.5" /> Share</strong> button in Safari's menu.
+                  {t.install_iosStep1a} <strong className="text-indigo-300 inline-flex items-center gap-1 mx-1"><Share className="w-3.5 h-3.5" /> {t.install_shareBtn}</strong> {t.install_iosStep1b}
                 </li>
                 <li className="leading-relaxed">
-                  Scroll down and select <strong className="text-amber-300 inline-flex items-center gap-1 mx-1"><PlusSquare className="w-3.5 h-3.5" /> Add to Home Screen</strong>.
+                  {t.install_iosStep2a} <strong className="text-amber-300 inline-flex items-center gap-1 mx-1"><PlusSquare className="w-3.5 h-3.5" /> {t.install_addHome}</strong>{t.install_iosStep2b}
                 </li>
                 <li className="leading-relaxed">
-                  Tap <strong className="text-emerald-400 mx-1">Add</strong> in the top right corner.
+                  {t.install_iosStep3a} <strong className="text-emerald-400 mx-1">{t.install_addBtn}</strong> {t.install_iosStep3b}
                 </li>
               </ol>
             </div>
           ) : (
             <div className="space-y-3">
               <p className="text-xs text-slate-300 text-center">
-                Click below to add NJ Play directly to your device desktop or mobile app launcher:
+                {t.install_prompt}
               </p>
               <button
                 onClick={handleInstallClick}
                 className="w-full py-3.5 rounded-2xl font-black text-sm uppercase tracking-wider text-white bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 hover:from-indigo-500 hover:to-pink-500 shadow-lg shadow-indigo-600/30 active:scale-95 transition-all cursor-pointer flex items-center justify-center gap-2"
               >
                 <Download className="w-4 h-4" />
-                Install NJ Play Now
+                {t.install_installNow}
               </button>
             </div>
           )}

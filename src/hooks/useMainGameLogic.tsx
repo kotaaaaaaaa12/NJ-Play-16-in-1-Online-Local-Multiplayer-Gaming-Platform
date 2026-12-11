@@ -1,6 +1,7 @@
 
 import { useGameMoves } from '../hooks/useGameMoves';
 import { useState, useEffect, useRef } from "react";
+import { useLanguage, formatStr } from "../lib/i18n";
 import { motion, AnimatePresence } from "motion/react";
 import { generateRandomAnimalWords } from '../games/WordFinder/WordFinderLogic';
 import * as confettiModule from "canvas-confetti";
@@ -264,6 +265,17 @@ const BADGE_CENTERS = {
 
 
 export function useMainGameLogic() {
+  const { t } = useLanguage();
+  // Localized color names for lastAction feed strings.
+  const colorName = (c: Color | string): string => {
+    switch (c) {
+      case 'red': return t.game_colorRed;
+      case 'green': return t.game_colorGreen;
+      case 'yellow': return t.game_colorYellow;
+      case 'blue': return t.game_colorBlue;
+      default: return String(c);
+    }
+  };
   const lastAttemptedUpdatedAtRef = useRef<number>(0);
   const lastAttemptTimeRef = useRef<number>(0);
   // Admin console (v1.1): is_admin comes from the session user (/me).
@@ -367,13 +379,13 @@ export function useMainGameLogic() {
   }, []);
 
   useEffect(() => {
-    let t = activeThemeTemplate;
-    if (t === "light") t = "light-clean";
-    else if (t === "cyber") t = "cyber-neon";
-    else if (t === "glass") t = "glass-ui";
-    else if (t === "royal") t = "royal-gold";
-    else if (t === "wooden") t = "wooden-walnut";
-    document.documentElement.setAttribute("data-theme", t || "default");
+    let theme = activeThemeTemplate;
+    if (theme === "light") theme = "light-clean";
+    else if (theme === "cyber") theme = "cyber-neon";
+    else if (theme === "glass") theme = "glass-ui";
+    else if (theme === "royal") theme = "royal-gold";
+    else if (theme === "wooden") theme = "wooden-walnut";
+    document.documentElement.setAttribute("data-theme", theme || "default");
   }, [activeThemeTemplate]);
 
   // Track last dice value rolled for each color to prevent resetting/spinning when turn switches
@@ -485,7 +497,7 @@ export function useMainGameLogic() {
       if (!userId) return;
 
       if (notif.type === 'friend_request') {
-        const myUsername = (await getSessionUser().catch(() => null))?.username || "Player";
+        const myUsername = (await getSessionUser().catch(() => null))?.username || t.game_playerFallback;
         try {
           await acceptFriendRequest(
             userId,
@@ -515,7 +527,7 @@ export function useMainGameLogic() {
         }
       }
 
-      const myUsername = (await getSessionUser().catch(() => null))?.username || "Player";
+      const myUsername = (await getSessionUser().catch(() => null))?.username || t.game_playerFallback;
       await handleJoinRoom(myUsername, targetRoomId);
       await updateNotificationStatus(userId, notif.id, 'accepted');
     } catch (err) {
@@ -929,7 +941,7 @@ export function useMainGameLogic() {
                 setShowResultsScreen(false);
                 safeStorage.removeItem("ludo_active_room_id");
                 safeStorage.removeItem("ludo_active_color");
-                setError("You were kicked from the room.");
+                setError(t.game_errorKicked);
                 return;
               }
             }
@@ -946,7 +958,7 @@ export function useMainGameLogic() {
             setActiveRoomId(null);
             setMyColor(null);
             setShowResultsScreen(false);
-            setError("Room is no longer active.");
+            setError(t.game_errorRoomInactive);
             return null;
           });
         }
@@ -1035,7 +1047,7 @@ export function useMainGameLogic() {
     playersInput.forEach((p, idx) => {
       initialPlayers[p.color] = {
         id: `offline-${p.color}`,
-        name: p.name || `Player ${idx + 1}`,
+        name: p.name || formatStr(t.game_playerName, { n: idx + 1 }),
         color: p.color,
         isHost: idx === 0,
         diceSkin: localDiceSkin,
@@ -1112,7 +1124,7 @@ export function useMainGameLogic() {
       winner: null,
       winners: [],
       consecutiveSixes: 0,
-      lastAction: `Local pass-and-play ${gameType === 'snakes' ? 'Snakes & Ladders' : gameType === 'xox' ? 'Tic-Tac-Toe' : gameType === 'checkers' ? 'Checkers' : gameType === 'reversi' ? 'Reversi' : gameType === 'gomoku' ? 'Gomoku' : gameType === 'memory' ? 'Memory' : gameType === 'connect4' ? 'Connect4' : gameType === 'chess' ? 'Chess' : gameType === 'find' ? 'Find Number' : gameType === 'sos' ? 'SOS' : 'Ludo'} match started!`, 
+      lastAction: formatStr(t.game_localMatchStarted, { game: gameType === 'snakes' ? 'Snakes & Ladders' : gameType === 'xox' ? 'Tic-Tac-Toe' : gameType === 'checkers' ? 'Checkers' : gameType === 'reversi' ? 'Reversi' : gameType === 'gomoku' ? 'Gomoku' : gameType === 'memory' ? 'Memory' : gameType === 'connect4' ? 'Connect4' : gameType === 'chess' ? 'Chess' : gameType === 'find' ? 'Find Number' : gameType === 'sos' ? 'SOS' : 'Ludo' }), 
       updatedAt: Date.now(),
       isOffline: true,
       requireSixToOpen,
@@ -1216,7 +1228,7 @@ export function useMainGameLogic() {
         diceValue: val,
         hasRolled: true,
         consecutiveSixes: nextConsecSixes,
-        lastAction: `${color.toUpperCase()} rolled a ${val}!`,
+        lastAction: formatStr(t.game_rolledA, { color: colorName(color).toUpperCase(), val }),
         updatedAt: Date.now(),
       };
     });
@@ -1236,9 +1248,9 @@ export function useMainGameLogic() {
 
     let actionLabel = "";
     if (mustPassThreeSixes) {
-      actionLabel = `${color.toUpperCase()} rolled three 6s in a row! Turn passed to ${nextT.toUpperCase()}.`;
+      actionLabel = formatStr(t.game_rolledThreeSixes, { color: colorName(color).toUpperCase(), next: colorName(nextT).toUpperCase() });
     } else {
-      actionLabel = `${color.toUpperCase()} rolled a ${gameState.diceValue} (no possible moves). Turn passed to ${nextT.toUpperCase()}.`;
+      actionLabel = formatStr(t.game_rolledNoMoves, { color: colorName(color).toUpperCase(), val: gameState.diceValue, next: colorName(nextT).toUpperCase() });
     }
 
     // Pass turn -> change virtual current player
@@ -1305,7 +1317,7 @@ export function useMainGameLogic() {
         winner: null,
         winners: [],
         consecutiveSixes: 0,
-        lastAction: "Match reset! Pass and Play rematch has officially begun.",
+        lastAction: t.game_matchReset,
         updatedAt: Date.now(),
         wordGrid: isWord && shuffledWordList ? generateWordGrid(shuffledWordList) : prev.wordGrid,
         wordList: isWord ? shuffledWordList : prev.wordList,
@@ -1366,14 +1378,14 @@ export function useMainGameLogic() {
         setActiveRoomId(id);
         return id;
       } else {
-        setError("Failed to create game room.");
+        setError(t.game_errorCreateRoom);
         return null;
       }
     } catch (err: any) {
       if (err instanceof Error && err.message.includes("Insufficient")) {
-        setError(err.message);
+        setError(getFriendlyErrorMessage(err));
       } else {
-        setError("Connection failed. Please retry.");
+        setError(t.game_errorConnectionRetry);
       }
       return null;
     } finally {
@@ -1394,13 +1406,13 @@ export function useMainGameLogic() {
       setUserId(activeUid);
       const res = await joinRoom(code, name, colorPref);
       if (res.error) {
-        setError(res.error);
+        setError(getFriendlyErrorMessage(res.error));
       } else if (res.color) {
         setMyColor(res.color);
         setActiveRoomId(res.roomId || code);
       }
     } catch (err) {
-      setError("Connection failure.");
+      setError(t.game_errorConnection);
     } finally {
       setIsLoading(false);
     }
@@ -1412,7 +1424,7 @@ export function useMainGameLogic() {
     try {
       await startGame(gameState.roomId);
     } catch (e) {
-      setError("Could not start game.");
+      setError(t.game_errorStartGame);
     }
   };
 
@@ -1422,7 +1434,7 @@ export function useMainGameLogic() {
     try {
       await changeRoomGameType(gameState.roomId, newGameType);
     } catch (e) {
-      setError("Could not change lobby game type.");
+      setError(t.game_errorChangeGame);
     }
   };
 
@@ -1589,8 +1601,8 @@ export function useMainGameLogic() {
         status: 'finished',
         winner: null,
         winners: [],
-        drawReason: 'Mutual Agreement',
-        lastAction: `Draw agreed.`,
+        drawReason: t.game_drawReasonMutual,
+        lastAction: t.game_drawAgreed,
         updatedAt: Date.now()
       });
       return;
@@ -1600,7 +1612,7 @@ export function useMainGameLogic() {
       const newGameState = {
         ...gameState,
         drawOffer: myColor,
-        lastAction: `${myColor.toUpperCase()} offered a draw.`,
+        lastAction: formatStr(t.game_drawOfferedAction, { color: colorName(myColor).toUpperCase() }),
         updatedAt: Date.now()
       };
       await patchRoom(gameState.roomId, newGameState as any);
@@ -1619,9 +1631,9 @@ export function useMainGameLogic() {
         status: 'finished',
         winner: null,
         winners: [],
-        drawReason: 'Mutual Agreement',
+        drawReason: t.game_drawReasonMutual,
         drawOffer: null,
-        lastAction: `Draw request accepted.`,
+        lastAction: t.game_drawAccepted,
         updatedAt: Date.now()
       };
       await patchRoom(gameState.roomId, newGameState as any);
@@ -1638,7 +1650,7 @@ export function useMainGameLogic() {
       const newGameState = {
         ...gameState,
         drawOffer: null,
-        lastAction: `${myColor.toUpperCase()} declined the draw request.`,
+        lastAction: formatStr(t.game_drawDeclinedAction, { color: colorName(myColor).toUpperCase() }),
         updatedAt: Date.now()
       };
       await patchRoom(gameState.roomId, newGameState as any);
@@ -1685,7 +1697,7 @@ export function useMainGameLogic() {
 
   const handleRequestSwap = async (targetColor: Color, targetName: string) => {
     if (!gameState || !myColor) return;
-    const myName = gameState.players[myColor]?.name || "Someone";
+    const myName = gameState.players[myColor]?.name || t.game_someone;
     try {
       await requestColorSwap(
         gameState.roomId,
@@ -2175,7 +2187,7 @@ export function useMainGameLogic() {
         return {
           ...prev,
           turn: nextT,
-          lastAction: `${turnColor.toUpperCase()}'s turn expired. Passed to ${nextT.toUpperCase()}.`,
+          lastAction: formatStr(t.game_turnExpired, { color: colorName(turnColor).toUpperCase(), next: colorName(nextT).toUpperCase() }),
           updatedAt: Date.now()
         };
       });
@@ -2499,7 +2511,7 @@ export function useMainGameLogic() {
       const { addBotToRoom } = await import("../services/network");
       const res = await addBotToRoom(activeRoomId, targetColor);
       if (res.error) {
-        setError(res.error);
+        setError(getFriendlyErrorMessage(res.error));
       }
     } catch (e: any) {
       setError(getFriendlyErrorMessage(e));

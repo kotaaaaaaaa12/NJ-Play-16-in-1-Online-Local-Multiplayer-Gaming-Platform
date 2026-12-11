@@ -41,6 +41,8 @@ import {
   sendGameInvite,
   GameInviteNotification,
   getActivePlayerBadge,
+  badgeDisplayLabel,
+  getFriendlyErrorMessage,
   getPlayerLevel,
   updateUserActiveStatus,
 } from "../services/d1Client";
@@ -72,6 +74,8 @@ import { PermissionChecker } from "../components/common/System/PermissionChecker
 
 import { Color, GameState, Player } from "../types";
 import { getLevelStyle } from '../utils/gameUtils';
+import { useLanguage, formatStr } from "../lib/i18n";
+import type { Translations } from "../lib/i18n";
 import {
   playDiceRollSound,
   playMoveSound,
@@ -178,15 +182,17 @@ const STICKER_IMGS: Record<string, string> = {
   honk: honkSticker,
 };
 
-const EMOJI_LIST = [
-  { stickerId: "laugh", emoji: "🤣", label: "LOL" },
-  { stickerId: "angry", emoji: "🤬", label: "MAD" },
-  { stickerId: "cry", emoji: "😭", label: "SAD" },
-  { stickerId: "shock", emoji: "😲", label: "OMG" },
-  { stickerId: "cool", emoji: "😎", label: "COOL" },
-  { stickerId: "honk", emoji: "🤡", label: "HONK" },
-  { stickerId: "splat", emoji: "💥", label: "FART" },
-  { stickerId: "chicken", emoji: "🐔", label: "CLUCK" },
+// Reaction sticker labels are translated, so the list is built from t
+// inside the component (a module-level constant would stay English).
+const getEmojiList = (t: Translations) => [
+  { stickerId: "laugh", emoji: "🤣", label: t.game_reactionLol },
+  { stickerId: "angry", emoji: "🤬", label: t.game_reactionMad },
+  { stickerId: "cry", emoji: "😭", label: t.game_reactionSad },
+  { stickerId: "shock", emoji: "😲", label: t.game_reactionOmg },
+  { stickerId: "cool", emoji: "😎", label: t.game_reactionCool },
+  { stickerId: "honk", emoji: "🤡", label: t.game_reactionHonk },
+  { stickerId: "splat", emoji: "💥", label: t.game_reactionFart },
+  { stickerId: "chicken", emoji: "🐔", label: t.game_reactionCluck },
 ];
 
 const WifiSignalIcon = ({ strength }: { strength: 1 | 2 | 3 | 4 }) => {
@@ -220,6 +226,31 @@ import { BadgeSvg } from '../components/common/Core/BadgeSvg';
 import { getSeatingMap, getBadgeCenters } from '../utils/perspective';
 
 export default function MainGame() {
+  const { t } = useLanguage();
+  const EMOJI_LIST = getEmojiList(t);
+  // Localized color names for UI text (slot labels, swap requests, controls).
+  const colorName = (c: Color | string): string => {
+    switch (c) {
+      case 'red': return t.game_colorRed;
+      case 'green': return t.game_colorGreen;
+      case 'yellow': return t.game_colorYellow;
+      case 'blue': return t.game_colorBlue;
+      default: return String(c);
+    }
+  };
+  // Draw reasons are stored as English tokens in shared game state;
+  // map the known ones for display, pass anything else through as-is.
+  const localizeDrawReason = (r: string): string => {
+    switch (r) {
+      case 'Mutual Agreement': return t.game_drawReasonMutual;
+      case 'Stalemate': return t.game_drawReasonStalemate;
+      case 'Threefold Repetition': return t.game_drawReasonThreefold;
+      case 'Insufficient Material': return t.game_drawReasonInsufficient;
+      case '50-Move Rule': return t.game_drawReasonFiftyMove;
+      case 'Draw': return t.game_drawReasonDraw;
+      default: return r;
+    }
+  };
   const logic = useMainGameLogic();
   const [showChangeGamePanel, setShowChangeGamePanel] = useState(false);
   const [pingMs, setPingMs] = useState<number>(0);
@@ -438,7 +469,7 @@ export default function MainGame() {
             {(p.isBot || p.id?.startsWith('bot_')) && (
               <div className="absolute top-1 right-1 z-30 flex items-center gap-1">
                 <span className="bg-purple-600/90 text-white font-black text-[8px] px-1.5 py-0.5 rounded shadow border border-purple-400 uppercase tracking-widest">
-                  BOT
+                  {t.game_botBadge}
                 </span>
                 {gameState.status === 'waiting' && isHost && (
                   <button
@@ -447,7 +478,7 @@ export default function MainGame() {
                       handleRemoveBot(color);
                     }}
                     className="w-4 h-4 rounded-full bg-rose-600 hover:bg-rose-500 text-white font-black text-[9px] flex items-center justify-center cursor-pointer shadow hover:scale-110 active:scale-95 transition"
-                    title="Remove Bot"
+                    title={t.game_removeBotTitle}
                   >
                     <X className="w-2.5 h-2.5" />
                   </button>
@@ -497,7 +528,7 @@ export default function MainGame() {
               {isOfflinePlayer && (
                 <div className="absolute inset-0 z-[12] bg-black/60 flex flex-col items-center justify-center backdrop-blur-[2px] animate-fade-in">
                   <div className="bg-red-600/90 text-white text-[9px] font-black px-2 py-0.5 rounded shadow-lg animate-pulse uppercase tracking-widest border border-red-400/50">
-                    OFFLINE
+                    {t.game_offlineBadge}
                   </div>
                   <span className="text-white font-mono text-[8px] font-bold mt-1 shadow-black">
                     {reconnectSec}s
@@ -511,8 +542,8 @@ export default function MainGame() {
               const activeBadge = getActivePlayerBadge(p.gamesPlayed ?? 0, (p as any).selectedBadgeKey);
               if (!activeBadge) return null;
               return (
-                <div className="absolute bottom-1 right-1 z-30 drop-shadow-[0_0_8px_rgba(234,179,8,0.6)]" title={activeBadge.label}>
-                   <img src={activeBadge.icon} alt={activeBadge.label} className="w-5 h-5 xs:w-6 xs:h-6 object-contain drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]" />
+                <div className="absolute bottom-1 right-1 z-30 drop-shadow-[0_0_8px_rgba(234,179,8,0.6)]" title={badgeDisplayLabel(activeBadge.label, t)}>
+                   <img src={activeBadge.icon} alt={badgeDisplayLabel(activeBadge.label, t)} className="w-5 h-5 xs:w-6 xs:h-6 object-contain drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]" />
                 </div>
               );
             })()}
@@ -521,7 +552,7 @@ export default function MainGame() {
             <div className="absolute -bottom-3 z-30 w-[110%] flex justify-center">
                <div className={`px-2 py-0.5 rounded-sm border-t-2 border-b-2 shadow-[0_4px_10px_rgba(0,0,0,0.8)] w-full text-center truncate ${color === 'red' ? 'bg-gradient-to-r from-red-900 via-red-600 to-red-900 border-red-400' : color === 'blue' ? 'bg-gradient-to-r from-blue-900 via-blue-600 to-blue-900 border-blue-400' : color === 'green' ? 'bg-gradient-to-r from-green-900 via-green-600 to-green-900 border-green-400' : 'bg-gradient-to-r from-yellow-900 via-yellow-600 to-yellow-900 border-yellow-400'}`}>
                  <span className="text-[9px] xs:text-[10px] sm:text-[11px] font-black text-white uppercase tracking-wider drop-shadow-md truncate block w-full">
-                   {p.countryFlag && <FlagIcon code={p.countryFlag} className="w-3.5 h-2.5 object-cover rounded-[1px] inline-block mr-1 align-middle" />}{p.name?.substring(0, 6)} {isMySelf && "(You)"}
+                   {p.countryFlag && <FlagIcon code={p.countryFlag} className="w-3.5 h-2.5 object-cover rounded-[1px] inline-block mr-1 align-middle" />}{p.name?.substring(0, 6)} {isMySelf && t.game_youSuffix}
                  </span>
                </div>
             </div>
@@ -531,7 +562,7 @@ export default function MainGame() {
           <div className="flex flex-col gap-1 items-center z-20">
             {/* Ping */}
             {isMySelf && (
-              <div className="flex flex-col items-center gap-[2px] bg-black/60 border border-slate-700/80 px-1 py-1 rounded shadow backdrop-blur-sm" title={`Ping: ${pingMs || '--'}ms`}>
+              <div className="flex flex-col items-center gap-[2px] bg-black/60 border border-slate-700/80 px-1 py-1 rounded shadow backdrop-blur-sm" title={formatStr(t.game_pingTitle, { ms: pingMs || '--' })}>
                 <div className="flex items-end gap-[1px] h-2.5">
                   <div className={`w-[2px] h-1.5 ${pingMs < 150 ? 'bg-green-500' : (pingMs < 300 ? 'bg-yellow-500' : 'bg-red-500')}`}></div>
                   <div className={`w-[2px] h-2 ${pingMs < 150 ? 'bg-green-500' : (pingMs < 300 ? 'bg-yellow-500' : 'bg-slate-700')}`}></div>
@@ -548,14 +579,14 @@ export default function MainGame() {
               if (!prog && !showKills) return null;
               return (
                  <div className="bg-black/60 border border-cyan-500/50 rounded shadow-[0_0_8px_rgba(6,182,212,0.4)] px-1 py-1 flex flex-col items-center backdrop-blur-sm">
-                   <span className="text-[5px] text-cyan-400 uppercase font-black leading-none mb-[2px]">Data</span>
+                   <span className="text-[5px] text-cyan-400 uppercase font-black leading-none mb-[2px]">{t.game_dataLabel}</span>
                    {prog && (
-                     <span className="text-[7px] font-mono font-bold text-white tracking-widest drop-shadow-[0_0_2px_rgba(255,255,255,0.8)] leading-none" title="Progress">
+                     <span className="text-[7px] font-mono font-bold text-white tracking-widest drop-shadow-[0_0_2px_rgba(255,255,255,0.8)] leading-none" title={t.game_progressTitle}>
                        {prog}
                      </span>
                    )}
                    {showKills && (
-                     <span className="text-[7px] font-mono font-bold text-rose-400 leading-none mt-[2px] flex items-center justify-center gap-0.5" title="Kills">
+                     <span className="text-[7px] font-mono font-bold text-rose-400 leading-none mt-[2px] flex items-center justify-center gap-0.5" title={t.game_killsTitle}>
                        <Swords className="w-2.5 h-2.5" />{p.hasKilled ? "1" : "0"}
                      </span>
                    )}
@@ -571,7 +602,7 @@ export default function MainGame() {
                 setShowQuickChatModal(true);
               }}
               className="w-6 h-6 rounded-full bg-slate-800 hover:bg-slate-700 border border-purple-400 flex items-center justify-center cursor-pointer shadow-[0_0_10px_rgba(168,85,247,0.4)] hover:scale-110 active:scale-95 transition-all"
-              title="Quick Chat"
+              title={t.game_quickChatTitle}
             >
               <MessageSquare className="w-3.5 h-3.5 text-purple-300 drop-shadow-[0_0_5px_rgba(192,132,252,0.8)]" />
             </button>
@@ -585,7 +616,7 @@ export default function MainGame() {
                       setActiveReactTargetColor(activeReactTargetColor === color ? null : color);
                     }}
                     className="w-6 h-6 rounded-full bg-slate-800 hover:bg-slate-700 border border-indigo-400 flex items-center justify-center cursor-pointer shadow-[0_0_10px_rgba(99,102,241,0.4)] hover:scale-110 active:scale-95 transition-all"
-                    title="Send reaction"
+                    title={t.game_sendReactionTitle}
                   >
                     <Smile className="w-3.5 h-3.5 text-indigo-300 drop-shadow-[0_0_5px_rgba(165,180,252,0.8)]" />
                   </button>
@@ -859,7 +890,7 @@ export default function MainGame() {
 
   if (!gameState) {
     return (
-      <Suspense fallback={<LoadingScreen message="Loading NJ Play Lobbies..." minDurationMs={300} />}>
+      <Suspense fallback={<LoadingScreen message={t.game_loadingLobbies} minDurationMs={300} />}>
         <div className="lobby-scope w-full h-full flex flex-col bg-transparent font-sans text-slate-100 relative overflow-hidden select-none">
           
           {/* GLOBAL SETTINGS MODAL */}
@@ -904,7 +935,7 @@ export default function MainGame() {
   }
 
   return (
-    <Suspense fallback={<LoadingScreen message="Loading Game Board..." minDurationMs={800} />}>
+    <Suspense fallback={<LoadingScreen message={t.game_loadingBoard} minDurationMs={800} />}>
       <div className="min-h-screen bg-transparent text-slate-100 flex flex-col justify-start pt-2 sm:pt-4 items-center gap-4 sm:gap-6 p-2 sm:p-6 lg:p-8 select-none font-sans relative overflow-x-hidden">
       <AnimatedBackground theme="game" pageTheme={activeThemeTemplate} />
 
@@ -922,10 +953,10 @@ export default function MainGame() {
                 <AlertTriangle className="w-6 h-6 animate-pulse" />
               </div>
               <h2 className="text-xl font-black text-rose-500 uppercase tracking-wide">
-                Leave Room?
+                {t.game_leaveRoomTitle}
               </h2>
               <p className="text-xs text-slate-300 mt-2 font-medium">
-                Are you sure you want to leave? If a match is in progress, leaving will disrupt the game for other players.
+                {t.game_leaveRoomBody}
               </p>
 
               <div className="mt-6 flex gap-3">
@@ -936,13 +967,13 @@ export default function MainGame() {
                   }}
                   className="flex-grow py-3 bg-red-600 hover:bg-red-500 text-white font-bold rounded-2xl cursor-pointer active:scale-95 transition-all outline-none"
                 >
-                  Yes, Leave
+                  {t.game_yesLeave}
                 </button>
                 <button
                   onClick={() => setShowLeaveWarning(false)}
                   className="flex-grow py-3 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded-2xl border border-slate-700 cursor-pointer active:scale-95 transition-all"
                 >
-                  Cancel
+                  {t.cancel}
                 </button>
               </div>
             </div>
@@ -958,7 +989,7 @@ export default function MainGame() {
             {!gameState.isOffline && (
               <div className="flex items-center gap-1 sm:gap-1.5 bg-slate-900/85 px-1.5 py-1 sm:px-2.5 sm:py-1.5 rounded-xl border border-slate-800 shrink-0">
                 <span className="text-[8px] xs:text-[9px] sm:text-[11px] uppercase font-black tracking-widest text-slate-400">
-                  Room:
+                  {t.game_roomLabel}
                 </span>
                 <span className="text-[10px] xs:text-xs font-mono font-black text-amber-500 uppercase tracking-widest">
                   {gameState.inviteCode || gameState.roomId}
@@ -966,7 +997,7 @@ export default function MainGame() {
                 <button
                   onClick={handleCopyCodeOnly}
                   className={`p-0.5 sm:p-1 rounded-lg transition-all hover:scale-105 active:scale-95 cursor-pointer flex items-center justify-center ${copiedCode ? "text-green-400 bg-green-500/10" : "text-slate-400 hover:text-indigo-400"}`}
-                  title="Copy Invite Code"
+                  title={t.game_copyInviteCodeTitle}
                 >
                   {copiedCode ? (
                     <Check className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5" />
@@ -988,10 +1019,10 @@ export default function MainGame() {
                 <LogOut className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5" />
                 <span className="hidden xs:inline">
                   {gameState.status === "waiting"
-                    ? "Leave Lobby"
-                    : "Leave Match"}
+                    ? t.game_leaveLobby
+                    : t.game_leaveMatch}
                 </span>
-                <span className="xs:hidden">Leave</span>
+                <span className="xs:hidden">{t.game_leaveShort}</span>
               </button>
 
               {isAdmin && gameState && (
@@ -1003,7 +1034,7 @@ export default function MainGame() {
                   className="text-[9px] xs:text-[10px] sm:text-xs font-black px-1.5 py-1 sm:px-3 sm:py-1.5 xl:px-4 xl:py-2 rounded-xl border border-rose-500/50 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 transition-all cursor-pointer shadow-sm flex items-center gap-1 uppercase tracking-wider shrink-0"
                 >
                   <ShieldAlert className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5" />
-                  <span>Admin</span>
+                  <span>{t.admin}</span>
                 </button>
               )}
 
@@ -1022,7 +1053,7 @@ export default function MainGame() {
                   className={`w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 ${showSettings ? "animate-spin" : ""}`}
                   style={{ animationDuration: "4s" }}
                 />
-                <span className="hidden xs:inline">Settings</span>
+                <span className="hidden xs:inline">{t.settings}</span>
               </button>
 
               {/* Room Chat (online rooms only, v1.2.6) */}
@@ -1037,10 +1068,10 @@ export default function MainGame() {
                       ? "text-indigo-300 border-indigo-500/50 bg-indigo-950/60"
                       : "text-slate-350 border-slate-700 bg-slate-800 hover:border-slate-600 hover:bg-slate-755"
                   }`}
-                  title="Room Chat"
+                  title={t.game_roomChatTitle}
                 >
                   <MessageSquare className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 text-indigo-300" />
-                  <span className="hidden xs:inline">Chat</span>
+                  <span className="hidden xs:inline">{t.game_chatShort}</span>
                   {chatUnread > 0 && !showRoomChat && (
                     <span className="absolute -top-1.5 -right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center">
                       {chatUnread > 9 ? '9+' : chatUnread}
@@ -1061,7 +1092,7 @@ export default function MainGame() {
                 }`}
               >
                 <Info className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 text-teal-400" />
-                <span className="hidden xs:inline">Rules (i)</span>
+                <span className="hidden xs:inline">{t.game_rulesShort}</span>
                 <span className="xs:hidden">i</span>
               </button>
             </div>
@@ -1089,18 +1120,18 @@ export default function MainGame() {
                 <WifiOff className="w-8 h-8" />
               </div>
               <h2 className="text-lg font-black uppercase tracking-wider text-red-400">
-                Connection Lost
+                {t.game_connectionLost}
               </h2>
               <p className="text-sm text-slate-350 font-bold leading-normal">
-                reconnect please check internet connection
+                {t.game_connectionLostBody}
               </p>
               <p className="text-[10px] text-slate-500 uppercase tracking-widest font-mono font-black mt-1">
-                Attempting to reconnect...
+                {t.game_reconnecting}
               </p>
               <div className="flex items-center gap-2 mt-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping" />
                 <span className="text-[9px] font-bold uppercase tracking-widest text-red-300 font-mono">
-                  Offline Mode
+                  {t.game_offlineMode}
                 </span>
               </div>
             </motion.div>
@@ -1124,7 +1155,7 @@ export default function MainGame() {
                 </div>
                 <div className="flex flex-col gap-1 min-w-0">
                   <span className="text-xs font-black uppercase tracking-wider text-rose-400 text-left">
-                    Connection Alert
+                    {t.game_connectionAlert}
                   </span>
                   <p className="text-xs text-slate-300 font-medium leading-relaxed text-left break-words">
                     {error}
@@ -1134,7 +1165,7 @@ export default function MainGame() {
               <button
                 onClick={() => setError(null)}
                 className="p-1 text-slate-500 hover:text-slate-300 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer shrink-0 ml-2"
-                title="Dismiss"
+                title={t.game_dismissTitle}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1161,25 +1192,17 @@ export default function MainGame() {
                     </div>
                     <div>
                       <h4 className="text-sm font-black uppercase tracking-widest text-indigo-400">
-                        Color Swap Request
+                        {t.game_colorSwapTitle}
                       </h4>
                       <p className="text-xs text-slate-400">
-                        Lobby Interactive Session
+                        {t.game_lobbySession}
                       </p>
                     </div>
                   </div>
 
                   <p className="text-sm text-slate-200 leading-relaxed mb-6 font-medium">
-                    <strong className="text-white">{req.fromName}</strong>{" "}
-                    (playing as{" "}
-                    <span className="capitalize font-bold text-indigo-300">
-                      {req.fromColor}
-                    </span>
-                    ) requests to swap colors with you (you are playing as{" "}
-                    <span className="capitalize font-bold text-indigo-300">
-                      {req.toColor}
-                    </span>
-                    ). Do you accept?
+                    <strong className="text-white">{req.fromName}</strong>
+                    {formatStr(t.game_swapRequestBody, { fromColor: colorName(req.fromColor), toColor: colorName(req.toColor) })}
                   </p>
 
                   <div className="grid grid-cols-2 gap-3">
@@ -1187,13 +1210,13 @@ export default function MainGame() {
                       onClick={handleRejectSwap}
                       className="py-3 bg-slate-800 hover:bg-slate-755 border border-slate-700 text-slate-300 rounded-xl font-bold text-xs uppercase cursor-pointer transition-all active:scale-95"
                     >
-                      Decline
+                      {t.game_decline}
                     </button>
                     <button
                       onClick={handleAcceptSwap}
                       className="py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl font-bold text-xs uppercase cursor-pointer transition-all shadow-lg active:scale-95"
                     >
-                      Accept & Swap
+                      {t.game_acceptSwap}
                     </button>
                   </div>
                 </div>
@@ -1208,16 +1231,14 @@ export default function MainGame() {
                   <div className="flex items-center gap-3">
                     <div className="w-2.5 h-2.5 rounded-full bg-indigo-500 animate-ping" />
                     <p className="text-xs text-slate-300 font-medium">
-                      Waiting for{" "}
-                      <strong className="text-white">{req.toName}</strong> to
-                      accept your color swap request...
+                      {formatStr(t.game_swapWaiting, { name: req.toName })}
                     </p>
                   </div>
                   <button
                     onClick={handleRejectSwap}
                     className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-400 hover:text-white font-bold uppercase rounded-lg cursor-pointer transition-all border border-slate-700 shrink-0"
                   >
-                    Cancel
+                    {t.cancel}
                   </button>
                 </div>
               </div>
@@ -1239,7 +1260,7 @@ export default function MainGame() {
 
               <div className="flex items-center justify-between relative z-10">
                 <span className="text-xs text-indigo-300 font-black uppercase tracking-wider flex items-center gap-1.5 bg-indigo-950/60 border border-indigo-500/30 px-3 py-1 rounded-xl shadow-sm">
-                  <Hash className="w-3.5 h-3.5 text-indigo-400" /> {gameState.gameType ? gameState.gameType.toUpperCase() : "LUDO"} ARENA
+                  <Hash className="w-3.5 h-3.5 text-indigo-400" /> {gameState.gameType ? gameState.gameType.toUpperCase() : "LUDO"} {t.game_arenaSuffix}
                 </span>
                 {isHost && (
                   <button
@@ -1247,7 +1268,7 @@ export default function MainGame() {
                     className="text-[10px] bg-indigo-600 hover:bg-indigo-500 hover:scale-105 border border-indigo-400/50 text-white font-black px-3 py-1.5 rounded-xl transition-all duration-200 flex items-center gap-1.5 cursor-pointer shadow-md shadow-indigo-600/30"
                   >
                     <SettingsIcon className="w-3.5 h-3.5" />
-                    <span>Switch Game</span>
+                    <span>{t.game_switchGame}</span>
                   </button>
                 )}
               </div>
@@ -1257,13 +1278,13 @@ export default function MainGame() {
                 <div className="bg-slate-900/95 border border-indigo-500/40 p-4 rounded-2xl space-y-3 animate-fade-in relative z-20 shadow-2xl">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-black uppercase text-indigo-300 tracking-wider">
-                      Select Game to Switch
+                      {t.game_selectGameSwitch}
                     </span>
                     <button
                       onClick={() => setShowChangeGamePanel(false)}
                       className="text-[10px] text-slate-400 hover:text-white transition cursor-pointer inline-flex items-center gap-1"
                     >
-                      Close <X className="w-3 h-3" />
+                      {t.game_close} <X className="w-3 h-3" />
                     </button>
                   </div>
                   <div className="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1">
@@ -1326,20 +1347,20 @@ export default function MainGame() {
                     className={`flex-1 py-3 px-4 rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer border font-black text-xs uppercase tracking-wider active:scale-95 shadow-md
                       ${copiedCode ? "bg-emerald-600 border-emerald-500 text-white shadow-emerald-600/30" : "bg-slate-900 hover:bg-slate-850 border-slate-800 text-slate-200"}
                     `}
-                    title="Copy 4-digit code"
+                    title={t.game_copyCodeTitle}
                   >
                     {copiedCode ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4 text-amber-400" />}
-                    {copiedCode ? "Code Copied!" : "Copy Code"}
+                    {copiedCode ? t.game_codeCopied : t.game_copyCode}
                   </button>
                   <button
                     onClick={handleCopyLink}
                     className={`flex-1 py-3 px-4 rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer border font-black text-xs uppercase tracking-wider active:scale-95 shadow-md
                       ${copiedLink ? "bg-emerald-600 border-emerald-500 text-white shadow-emerald-600/30" : "bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 border-indigo-400/40 text-white shadow-indigo-600/30"}
                     `}
-                    title="Copy Invite Link"
+                    title={t.game_copyLinkTitle}
                   >
                     {copiedLink ? <Check className="w-4 h-4" /> : <Link className="w-4 h-4" />}
-                    {copiedLink ? "Link Copied!" : "Copy Link"}
+                    {copiedLink ? t.game_linkCopied : t.game_copyLink}
                   </button>
                 </div>
               </div>
@@ -1349,7 +1370,7 @@ export default function MainGame() {
                 <div className="bg-slate-900/90 border border-amber-500/30 rounded-2xl p-4 flex flex-col gap-2.5 shadow-inner select-none relative z-10">
                   <div className="flex items-center justify-between text-xs font-bold text-slate-400">
                     <span className="flex items-center gap-1.5">
-                      <Ticket className="w-3.5 h-3.5 text-amber-400" /> Match Entry Fee
+                      <Ticket className="w-3.5 h-3.5 text-amber-400" /> {t.game_matchEntryFee}
                     </span>
                     <span className="text-amber-400 font-mono font-black text-xs sm:text-sm flex items-center gap-1">
                       <NjMoneyIcon className="w-4 h-4 shrink-0" />
@@ -1359,7 +1380,7 @@ export default function MainGame() {
                   <div className="border-t border-slate-800"></div>
                   <div className="flex items-center justify-between text-xs font-bold text-slate-300">
                     <span className="flex items-center gap-1.5 text-emerald-400 font-black">
-                      <Trophy className="w-3.5 h-3.5" /> Total Pool Reward
+                      <Trophy className="w-3.5 h-3.5" /> {t.game_totalPoolReward}
                     </span>
                     <span className="text-emerald-400 font-mono font-black text-sm sm:text-base flex items-center gap-1">
                       <NjMoneyIcon className="w-4 h-4 shrink-0" />
@@ -1380,13 +1401,13 @@ export default function MainGame() {
               <div className="flex items-center justify-between mb-1">
                 <h3 className="text-xs font-black uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
                   <Users className="w-4 h-4 text-indigo-400" />
-                  <span>Arena Roster ({activePlayers.length}/4)</span>
+                  <span>{formatStr(t.game_arenaRoster, { count: activePlayers.length })}</span>
                 </h3>
                 <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-indigo-950/80 border border-indigo-500/30 text-indigo-300 inline-flex items-center gap-1">
                   {activePlayers.length >= 2 ? (
-                    <><Zap className="w-3 h-3 text-yellow-400" /> Ready to Launch</>
+                    <><Zap className="w-3 h-3 text-yellow-400" /> {t.game_readyToLaunch}</>
                   ) : (
-                    <><Hourglass className="w-3 h-3" /> Waiting for 2nd Player</>
+                    <><Hourglass className="w-3 h-3" /> {t.game_waitingSecondPlayer}</>
                   )}
                 </span>
               </div>
@@ -1429,10 +1450,10 @@ export default function MainGame() {
                       >
                         <span className="text-xs capitalize font-bold flex items-center gap-2.5 text-slate-400">
                           <span className={`w-3.5 h-3.5 rounded-full ${colStyles.badge} opacity-40`} />
-                          <span>{col} Slot Available</span>
+                          <span>{formatStr(t.game_slotAvailable, { color: colorName(col) })}</span>
                         </span>
                         <span className="text-[10px] uppercase font-black tracking-widest text-slate-500 bg-slate-950 px-2 py-0.5 rounded-lg border border-slate-800">
-                          Open Pod
+                          {t.game_openPod}
                         </span>
                       </div>
                     );
@@ -1453,21 +1474,21 @@ export default function MainGame() {
                             return (
                               <img
                                 src={badge.icon}
-                                alt={badge.label}
-                                title={badge.label}
+                                alt={badgeDisplayLabel(badge.label, t)}
+                                title={badgeDisplayLabel(badge.label, t)}
                                 className="w-4 h-4 shrink-0 animate-bounce object-contain"
                               />
                             );
                           })()}
                           <span>{p.name}</span>
                           {p.countryFlag && (
-                            <span className="ml-0.5 select-none inline-flex" title={p.countryName || 'Country'}>
+                            <span className="ml-0.5 select-none inline-flex" title={p.countryName || t.game_countryTitle}>
                               <FlagIcon code={p.countryFlag} className="w-4 h-3 object-cover rounded-[1px]" />
                             </span>
                           )}
                           {isMySelf && (
                             <span className="text-[9px] font-black uppercase text-indigo-300 bg-indigo-950/80 border border-indigo-500/30 px-1.5 py-0.5 rounded-md">
-                              YOU
+                              {t.game_youBadge}
                             </span>
                           )}
                         </span>
@@ -1477,7 +1498,7 @@ export default function MainGame() {
                         {gameState.entryFee !== undefined && gameState.entryFee > 0 && (
                           <span
                             className="bg-amber-500/15 border border-amber-500/30 text-amber-300 font-mono font-black text-[10px] px-2 py-0.5 rounded-lg flex items-center gap-1 mr-1 shadow-sm"
-                            title={`${p.name} staked ${gameState.entryFee} NJ`}
+                            title={formatStr(t.game_stakedTitle, { name: p.name, fee: gameState.entryFee })}
                           >
                             <NjMoneyIcon className="w-3 h-3 shrink-0" />
                             <span>{gameState.entryFee}</span>
@@ -1489,9 +1510,9 @@ export default function MainGame() {
                             onClick={() => handleRequestSwap(col, p.name)}
                             disabled={!!gameState.colorSwapRequest}
                             className="px-2 py-1 text-[10px] rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-30 disabled:cursor-not-allowed border border-indigo-400/40 text-white font-black flex items-center gap-1 cursor-pointer transition-all active:scale-95 shadow-sm shrink-0"
-                            title={`Request color exchange with ${p.name}`}
+                            title={formatStr(t.game_requestSwapTitle, { name: p.name })}
                           >
-                            <ArrowLeftRight className="w-2.5 h-2.5" /> Swap
+                            <ArrowLeftRight className="w-2.5 h-2.5" /> {t.game_swapButton}
                           </button>
                         )}
 
@@ -1501,13 +1522,13 @@ export default function MainGame() {
                               onClick={() => {
                                 setConfirmDialog({
                                   isOpen: true,
-                                  title: "Transfer Host",
-                                  message: `Are you sure you want to transfer host privileges to ${p.name}?`,
+                                  title: t.game_transferHostTitle,
+                                  message: formatStr(t.game_transferHostMsg, { name: p.name }),
                                   onConfirm: () => transferHost(gameState.roomId, col),
                                 });
                               }}
                               className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-400 border border-slate-700 shadow-sm transition-all cursor-pointer"
-                              title={`Make ${p.name} the Host`}
+                              title={formatStr(t.game_makeHostTitle, { name: p.name })}
                             >
                               <Crown className="w-3.5 h-3.5" />
                             </button>
@@ -1515,13 +1536,13 @@ export default function MainGame() {
                               onClick={() => {
                                 setConfirmDialog({
                                   isOpen: true,
-                                  title: "Kick Player",
-                                  message: `Are you sure you want to remove ${p.name} from the room?`,
+                                  title: t.game_kickPlayerTitle,
+                                  message: formatStr(t.game_kickPlayerMsg, { name: p.name }),
                                   onConfirm: () => kickPlayer(gameState.roomId, col),
                                 });
                               }}
                               className="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-600 text-rose-400 hover:text-white border border-slate-700 shadow-sm transition-all cursor-pointer"
-                              title={`Kick ${p.name}`}
+                              title={formatStr(t.game_kickTitle, { name: p.name })}
                             >
                               <LogOut className="w-3.5 h-3.5" />
                             </button>
@@ -1531,9 +1552,9 @@ export default function MainGame() {
                         {isHostPlayer && (
                           <span
                             className="p-1.5 rounded-lg bg-amber-500/20 text-amber-400 border border-amber-500/40 shadow-sm flex items-center gap-1 text-[10px] font-black uppercase"
-                            title="Host"
+                            title={t.game_hostBadge}
                           >
-                            <Crown className="w-3.5 h-3.5" /> Host
+                            <Crown className="w-3.5 h-3.5" /> {t.game_hostBadge}
                           </span>
                         )}
                       </div>
@@ -1553,16 +1574,16 @@ export default function MainGame() {
                   >
                     <Play className="w-5 h-5 fill-current" />
                     <Rocket className="w-4 h-4" />
-                    <span>Launch Battle Arena ({activePlayers.length}/4 Players)</span>
+                    <span>{formatStr(t.game_launchBattle, { count: activePlayers.length })}</span>
                   </button>
                 ) : (
                   <div className="p-3.5 bg-slate-900 border border-slate-800 text-center rounded-2xl text-xs font-bold text-slate-400 animate-pulse">
-                    <Hourglass className="w-3.5 h-3.5 inline mr-1.5 align-[-2px]" /> Waiting for host to launch the match arena...
+                    <Hourglass className="w-3.5 h-3.5 inline mr-1.5 align-[-2px]" /> {t.game_waitingHostLaunch}
                   </div>
                 )}
                 {activePlayers.length < 2 && isHost && (
                   <p className="text-[10px] text-amber-400 font-bold text-center mt-2">
-                    * Need at least 2 players joined to launch the battle board.
+                    {t.game_needTwoPlayers}
                   </p>
                 )}
               </div>
@@ -1592,14 +1613,14 @@ export default function MainGame() {
                     <div className="w-16 h-16 rounded-full bg-indigo-500/10 text-indigo-400 flex items-center justify-center mb-4 border border-indigo-500/20">
                       <Handshake className="w-8 h-8" />
                     </div>
-                    <h3 className="text-xl font-black text-indigo-300 uppercase tracking-widest mb-2">Draw Request</h3>
-                    <p className="text-sm text-slate-300 mb-6 font-medium">Your opponent has offered a draw.</p>
+                    <h3 className="text-xl font-black text-indigo-300 uppercase tracking-widest mb-2">{t.game_drawRequest}</h3>
+                    <p className="text-sm text-slate-300 mb-6 font-medium">{t.game_drawOffered}</p>
                     <div className="flex flex-row items-center gap-4 w-full">
                       <button onClick={handleDeclineDraw} className="flex-1 py-3 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded-xl border border-slate-600 transition-all uppercase text-xs tracking-wider">
-                        Decline
+                        {t.game_decline}
                       </button>
                       <button onClick={handleAcceptDraw} className="flex-1 py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl border border-indigo-500 transition-all uppercase text-xs tracking-wider">
-                        Accept Draw
+                        {t.game_acceptDraw}
                       </button>
                     </div>
                   </div>
@@ -1624,10 +1645,10 @@ export default function MainGame() {
                     className="bg-rose-600 text-white font-black px-6 py-3 rounded-full shadow-2xl border-4 border-rose-900/50 flex items-center gap-3 uppercase tracking-widest text-sm sm:text-base"
                   >
                     <ShieldAlert className="w-6 h-6 animate-pulse" />
-                    {gameState?.adminPaused ? "Game Paused by Admin" : "You Are Paused by Admin"}
+                    {gameState?.adminPaused ? t.game_pausedByAdmin : t.game_pausedByAdminYou}
                   </motion.div>
                   <p className="text-xs font-bold text-slate-400 max-w-xs uppercase tracking-wider">
-                    All moves and timers are frozen until resumed by the admin.
+                    {t.game_pausedFrozen}
                   </p>
                 </div>
               )}
@@ -1649,10 +1670,10 @@ export default function MainGame() {
                           className="bg-amber-600/90 text-white font-black px-6 py-3 rounded-full shadow-2xl border-2 border-amber-300 flex items-center gap-3 uppercase tracking-widest text-xs sm:text-sm"
                         >
                           <WifiOff className="w-5 h-5 animate-pulse text-amber-200" />
-                          Waiting for opponent to reconnect ({remainingSec}s)
+                          {formatStr(t.game_waitingReconnect, { sec: remainingSec })}
                         </motion.div>
                         <p className="text-xs font-bold text-slate-300 max-w-xs uppercase tracking-wider">
-                          Match is paused. Opponent has 60 seconds to rejoin before forfeiting.
+                          {t.game_reconnectPaused}
                         </p>
                         <div className="w-56 h-2 bg-slate-800 rounded-full overflow-hidden border border-slate-700 shadow-inner">
                           <div 
@@ -1834,11 +1855,11 @@ export default function MainGame() {
                     className="flex-1 py-3 bg-slate-900/80 hover:bg-slate-800 text-indigo-300 font-bold rounded-xl border border-indigo-500/30 transition-all uppercase text-xs tracking-wider disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {gameState.drawOffer === myColor ? (
-                      <span className="inline-flex items-center justify-center gap-1.5"><Hourglass className="w-3.5 h-3.5" /> Waiting for Opponent...</span>
+                      <span className="inline-flex items-center justify-center gap-1.5"><Hourglass className="w-3.5 h-3.5" /> {t.game_drawWaiting}</span>
                     ) : isDrawCooldown ? (
-                      <span className="inline-flex items-center justify-center gap-1.5"><Hourglass className="w-3.5 h-3.5" /> Wait</span>
+                      <span className="inline-flex items-center justify-center gap-1.5"><Hourglass className="w-3.5 h-3.5" /> {t.game_drawWait}</span>
                     ) : (
-                      <span className="inline-flex items-center justify-center gap-1.5"><Handshake className="w-4 h-4" /> Draw</span>
+                      <span className="inline-flex items-center justify-center gap-1.5"><Handshake className="w-4 h-4" /> {t.game_drawButton}</span>
                     )}
                   </button>
                 </div>
@@ -1901,7 +1922,7 @@ export default function MainGame() {
                                     : gameState.turn === 'yellow' ? 'bg-yellow-400'
                                     : 'bg-blue-500'
                                 } animate-pulse`} />
-                                {gameState.gameType?.toUpperCase()} ACTIVE
+                                {gameState.gameType?.toUpperCase()} {t.game_activeLabel}
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -1909,7 +1930,7 @@ export default function MainGame() {
                                     setActiveReactTargetColor(null);
                                   }}
                                   className="w-5 h-5 rounded-full bg-indigo-500/25 hover:bg-indigo-500/55 text-indigo-200 hover:text-white flex items-center justify-center border border-indigo-500/35 text-[11px] font-black font-serif cursor-pointer transition-all ml-1"
-                                  title="Game Rules & Info"
+                                  title={t.game_rulesInfoTitle}
                                 >
                                   i
                                 </button>
@@ -1918,7 +1939,7 @@ export default function MainGame() {
 
                             {gameState.gameType === 'sos' && gameState.status === 'playing' && (isMyTurn || gameState.isOffline) && (
                               <div className="flex flex-col gap-1.5 bg-indigo-950/20 border border-indigo-500/15 p-2 rounded-2xl shadow-md animate-fade-in">
-                                <span className="text-[10px] uppercase font-bold text-slate-400 text-center tracking-wider block">Place Letter</span>
+                                <span className="text-[10px] uppercase font-bold text-slate-400 text-center tracking-wider block">{t.game_placeLetter}</span>
                                 <div className="flex gap-1.5">
                                   {(['S', 'O'] as const).map(letter => (
                                     <button
@@ -1940,13 +1961,13 @@ export default function MainGame() {
 
                             {gameState.gameType === 'reversi' && gameState.status === 'playing' && myColor && (isMyTurn || gameState.isOffline) && getReversiLegalMoves(gameState.reversiBoard || Array(64).fill(null), myColor).length === 0 && (
                               <div className="flex flex-col gap-1.5 bg-indigo-950/20 border border-indigo-500/15 p-2 rounded-2xl shadow-md animate-fade-in">
-                                <span className="text-[10px] uppercase font-bold text-slate-400 text-center tracking-wider block">No legal moves</span>
+                                <span className="text-[10px] uppercase font-bold text-slate-400 text-center tracking-wider block">{t.game_noLegalMoves}</span>
                                 <button
                                   type="button"
                                   onClick={() => handleReversiPass()}
                                   className="px-4 h-10 rounded-xl text-sm font-black transition-all flex items-center justify-center cursor-pointer border bg-indigo-600 border-indigo-400 text-white shadow-md hover:bg-indigo-500"
                                 >
-                                  Pass
+                                  {t.game_pass}
                                 </button>
                               </div>
                             )}
@@ -1961,7 +1982,7 @@ export default function MainGame() {
                                       ? 'bg-indigo-600 border-indigo-400 text-white shadow-md scale-105'
                                       : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800'
                                   }`}
-                                  title="Move Pawn"
+                                  title={t.game_movePawnTitle}
                                 >
                                   <Crown className="w-5 h-5" />
                                 </button>
@@ -1982,7 +2003,7 @@ export default function MainGame() {
                                       ? 'bg-slate-950/20 border-slate-900 text-slate-600 cursor-not-allowed opacity-50'
                                       : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800'
                                   }`}
-                                  title={`Horizontal Wall (${gameState.quoridorWallsLeft?.[gameState.turn] ?? 10} left)`}
+                                  title={formatStr(t.game_wallHTitle, { count: gameState.quoridorWallsLeft?.[gameState.turn] ?? 10 })}
                                 >
                                   <Minus className="w-4 h-4" />
                                   <span className="text-[8px] mt-0.5 font-bold">{(gameState.quoridorWallsLeft?.[gameState.turn] ?? 10)}</span>
@@ -2004,7 +2025,7 @@ export default function MainGame() {
                                       ? 'bg-slate-950/20 border-slate-900 text-slate-600 cursor-not-allowed opacity-50'
                                       : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800'
                                   }`}
-                                  title={`Vertical Wall (${gameState.quoridorWallsLeft?.[gameState.turn] ?? 10} left)`}
+                                  title={formatStr(t.game_wallVTitle, { count: gameState.quoridorWallsLeft?.[gameState.turn] ?? 10 })}
                                 >
                                   <Minus className="w-4 h-4 rotate-90" />
                                   <span className="text-[8px] mt-0.5 font-bold">{(gameState.quoridorWallsLeft?.[gameState.turn] ?? 10)}</span>
@@ -2020,12 +2041,12 @@ export default function MainGame() {
                             type="button"
                             onClick={() => setShowForceDicePanel(false)}
                             className="absolute top-1 right-2 text-slate-500 hover:text-rose-400 text-xs font-bold font-mono transition-all duration-150 cursor-pointer p-0.5"
-                            title="Emergency Hide"
+                            title={t.game_emergencyHide}
                           >
                             <X className="w-3 h-3" />
                           </button>
                           <span className="text-[10px] text-amber-400 font-extrabold uppercase tracking-wider pr-4">
-                            Admin Dice
+                            {t.game_adminDice}
                           </span>
                           <div className="flex items-center gap-1">
                             {[1, 2, 3, 4, 5, 6].map((num) => {
@@ -2070,7 +2091,7 @@ export default function MainGame() {
                         gameState.entryFee > 0 && (
                           <div className="mt-4 w-full flex flex-col gap-1.5 items-center bg-slate-950/60 px-4 py-2.5 border border-yellow-500/15 rounded-2xl animate-fade-in">
                             <span className="text-[10px] text-slate-550 uppercase font-black tracking-widest">
-                              STAKED AMOUNT
+                              {t.game_stakedAmount}
                             </span>
                             <span className="text-yellow-400 font-mono font-black text-sm flex items-center gap-1.5">
                               <NjMoneyIcon className="w-4 h-4 shrink-0" />
@@ -2083,7 +2104,7 @@ export default function MainGame() {
                       {targetControlColor && targetPlayer && (
                         <div className="mt-5 pt-4 border-t border-slate-800/60 w-full flex flex-col gap-2.5 select-none animate-fade-in">
                           <span className="text-[10px] text-slate-500 uppercase font-black tracking-widest text-center">
-                            Your Controls ({targetControlColor})
+                            {formatStr(t.game_yourControls, { color: colorName(targetControlColor) })}
                           </span>
                           <div className="flex gap-2 w-full">
                             <button
@@ -2093,7 +2114,7 @@ export default function MainGame() {
                                   ? "bg-amber-500/20 border-amber-500/40 text-amber-300 shadow-amber-500/5"
                                   : "bg-slate-950/40 border-slate-800 hover:border-slate-700 text-slate-400 hover:text-slate-200"
                               }`}
-                              title="Busy Mode: AI assistant automatically rolls and plays on your behalf."
+                              title={t.game_busyModeTitle}
                             >
                               <span className="relative flex h-2 w-2">
                                 {targetPlayer.isBusy && (
@@ -2101,7 +2122,7 @@ export default function MainGame() {
                                 )}
                                 <span className={`relative inline-flex rounded-full h-2 w-2 ${targetPlayer.isBusy ? "bg-amber-500" : "bg-slate-600"}`}></span>
                               </span>
-                              {targetPlayer.isBusy ? "Busy: ON" : "Busy Mode"}
+                              {targetPlayer.isBusy ? t.game_busyOn : t.game_busyMode}
                             </button>
 
                             <button
@@ -2111,7 +2132,7 @@ export default function MainGame() {
                                   ? "bg-rose-500/20 border-rose-500/40 text-rose-300 shadow-rose-500/5"
                                   : "bg-slate-950/40 border-slate-800 hover:border-slate-700 text-slate-400 hover:text-slate-200"
                               }`}
-                              title="Pause Turn: Freezes your timer so you can step away without losing your turn."
+                              title={t.game_pauseTitle}
                             >
                               <span className="relative flex h-2 w-2">
                                 {targetPlayer.isPaused && (
@@ -2119,7 +2140,7 @@ export default function MainGame() {
                                 )}
                                 <span className={`relative inline-flex rounded-full h-2 w-2 ${targetPlayer.isPaused ? "bg-rose-500" : "bg-slate-600"}`}></span>
                               </span>
-                              {targetPlayer.isPaused ? "Paused: ON" : "Pause Turn"}
+                              {targetPlayer.isPaused ? t.game_pausedOn : t.game_pauseTurn}
                             </button>
                           </div>
                         </div>
@@ -2138,14 +2159,12 @@ export default function MainGame() {
           <div className="w-full lg:flex-1 max-w-lg flex flex-col gap-4 animate-fade-in h-full">
             <div className="bg-slate-900/80 backdrop-blur-md border border-slate-700/60 rounded-[32px] p-6 shadow-2xl flex flex-col gap-4 h-full flex-1 relative overflow-hidden">
               <h3 className="text-xs text-slate-400 font-semibold uppercase tracking-wider flex items-center gap-1.5">
-                <UserPlus className="w-3.5 h-3.5 text-indigo-400" /> Invite
-                Friends
+                <UserPlus className="w-3.5 h-3.5 text-indigo-400" /> {t.game_inviteFriends}
               </h3>
 
               {friends.length === 0 ? (
                 <p className="text-xs text-slate-500 italic text-center py-4 bg-slate-900/20 border border-dashed border-slate-700 rounded-xl">
-                  No friends added yet. Add friends on the main lobbies screen
-                  to connect and invite them!
+                  {t.game_noFriends}
                 </p>
               ) : (
                 <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
@@ -2155,7 +2174,7 @@ export default function MainGame() {
                     const handleInviteClick = () => {
                       const myUsername =
                         gameState?.players[myColor || "red"]?.name ||
-                        "Someone";
+                        t.game_someone;
                       if (userId && gameState?.roomId) {
                         sendGameInvite(
                           userId,
@@ -2163,7 +2182,7 @@ export default function MainGame() {
                           friend.uid,
                           gameState!.roomId,
                           gameState.gameType
-                        ).catch((e) => setError(e instanceof Error ? e.message : String(e)));
+                        ).catch((e) => setError(getFriendlyErrorMessage(e)));
                       }
 
                       setSentInvites((prev) => ({
@@ -2199,11 +2218,11 @@ export default function MainGame() {
                           {isInvited ? (
                             <>
                               <Check className="w-3 h-3 animate-bounce" />{" "}
-                              Sended
+                              {t.game_sended}
                             </>
                           ) : (
                             <>
-                              <UserPlus className="w-3 h-3" /> Send Invite
+                              <UserPlus className="w-3 h-3" /> {t.game_sendInvite}
                             </>
                           )}
                         </button>
@@ -2213,8 +2232,7 @@ export default function MainGame() {
                 </div>
               )}
               <p className="text-[10px] text-indigo-400 bg-indigo-950/20 border border-indigo-900/40 p-2.5 rounded-xl leading-relaxed text-center font-sans tracking-tight">
-                • Pressing &quot;Send Invite&quot; triggers an instantaneous
-                game notification directly on your friend&apos;s UI!
+                {t.game_sendInviteHint}
               </p>
 
               {/* HOST ADD BOT CONTROLS */}
@@ -2222,18 +2240,18 @@ export default function MainGame() {
                 <div className="pt-3 border-t border-slate-700/60 flex flex-col gap-2">
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-black text-slate-200 flex items-center gap-1.5 uppercase tracking-wider">
-                      <Bot className="w-3.5 h-3.5" /> Auto-Fill AI Bot
+                      <Bot className="w-3.5 h-3.5" /> {t.game_autoFillBot}
                     </span>
                     <button
                       onClick={() => handleAddBot()}
                       className="px-3.5 py-1.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-extrabold text-[11px] uppercase tracking-wider rounded-xl shadow-lg shadow-purple-600/30 cursor-pointer active:scale-95 transition-all flex items-center gap-1.5"
                     >
                       <Bot className="w-3.5 h-3.5" />
-                      <span>+ Add Bot</span>
+                      <span>{t.game_addBot}</span>
                     </button>
                   </div>
                   <p className="text-[10px] text-slate-400 leading-snug">
-                    Don't want to wait? Add smart AI bots to fill empty seats and start playing immediately!
+                    {t.game_addBotHint}
                   </p>
                 </div>
               )}
@@ -2300,7 +2318,7 @@ export default function MainGame() {
 
                 {gameState.gameType === 'sos' && gameState.status === 'playing' && (isMyTurn || gameState.isOffline) && (
                   <div className="flex flex-col gap-1 shrink-0 bg-indigo-950/10 border border-indigo-500/10 p-1.5 rounded-xl animate-fade-in">
-                    <span className="text-[9px] uppercase font-bold text-slate-400 text-center tracking-wider block">Place Letter</span>
+                    <span className="text-[9px] uppercase font-bold text-slate-400 text-center tracking-wider block">{t.game_placeLetter}</span>
                     <div className="flex gap-1">
                       {(['S', 'O'] as const).map(letter => (
                         <button
@@ -2330,7 +2348,7 @@ export default function MainGame() {
                           ? 'bg-indigo-600 border-indigo-400 text-white shadow-md scale-105'
                           : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800'
                       }`}
-                      title="Move Pawn"
+                      title={t.game_movePawnTitle}
                     >
                       <Crown className="w-4 h-4" />
                     </button>
@@ -2351,7 +2369,7 @@ export default function MainGame() {
                           ? 'bg-slate-950/20 border-slate-900 text-slate-600 cursor-not-allowed opacity-50'
                           : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800'
                       }`}
-                      title={`Horizontal Wall (${gameState.quoridorWallsLeft?.[gameState.turn] ?? 10} left)`}
+                      title={formatStr(t.game_wallHTitle, { count: gameState.quoridorWallsLeft?.[gameState.turn] ?? 10 })}
                     >
                       <Minus className="w-3.5 h-3.5" />
                       <span className="text-[7px] mt-0.5 leading-none font-bold">{(gameState.quoridorWallsLeft?.[gameState.turn] ?? 10)}</span>
@@ -2373,7 +2391,7 @@ export default function MainGame() {
                           ? 'bg-slate-950/20 border-slate-900 text-slate-600 cursor-not-allowed opacity-50'
                           : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800'
                       }`}
-                      title={`Vertical Wall (${gameState.quoridorWallsLeft?.[gameState.turn] ?? 10} left)`}
+                      title={formatStr(t.game_wallVTitle, { count: gameState.quoridorWallsLeft?.[gameState.turn] ?? 10 })}
                     >
                       <Minus className="w-3.5 h-3.5 rotate-90" />
                       <span className="text-[7px] mt-0.5 leading-none font-bold">{(gameState.quoridorWallsLeft?.[gameState.turn] ?? 10)}</span>
@@ -2389,12 +2407,12 @@ export default function MainGame() {
                   type="button"
                   onClick={() => setShowForceDicePanel(false)}
                   className="absolute top-1 right-2 text-slate-500 hover:text-rose-400 text-xs font-bold font-mono transition-all duration-150 cursor-pointer p-0.5"
-                  title="Emergency Hide"
+                  title={t.game_emergencyHide}
                 >
                   <X className="w-3 h-3" />
                 </button>
                 <span className="text-[9px] text-amber-400 font-extrabold uppercase tracking-wider pr-4">
-                  Admin Dice
+                  {t.game_adminDice}
                 </span>
                 <div className="flex items-center gap-1">
                   {[1, 2, 3, 4, 5, 6].map((num) => {
@@ -2436,7 +2454,7 @@ export default function MainGame() {
             {targetControlColor && targetPlayer && (
               <div className="mt-4 pt-3 border-t border-slate-800/50 w-full flex flex-col gap-1.5 select-none animate-fade-in">
                 <span className="text-[9px] text-slate-500 uppercase font-black tracking-widest text-center">
-                  Your Controls ({targetControlColor})
+                  {formatStr(t.game_yourControls, { color: colorName(targetControlColor) })}
                 </span>
                 <div className="flex gap-2 w-full justify-center">
                   <button
@@ -2453,7 +2471,7 @@ export default function MainGame() {
                       )}
                       <span className={`relative inline-flex rounded-full h-1.5 w-1.5 ${targetPlayer.isBusy ? "bg-amber-500" : "bg-slate-600"}`}></span>
                     </span>
-                    {targetPlayer.isBusy ? "Busy: ON" : "Busy Mode"}
+                    {targetPlayer.isBusy ? t.game_busyOn : t.game_busyMode}
                   </button>
 
                   <button
@@ -2470,7 +2488,7 @@ export default function MainGame() {
                       )}
                       <span className={`relative inline-flex rounded-full h-1.5 w-1.5 ${targetPlayer.isPaused ? "bg-rose-500" : "bg-slate-600"}`}></span>
                     </span>
-                    {targetPlayer.isPaused ? "Paused: ON" : "Pause Turn"}
+                    {targetPlayer.isPaused ? t.game_pausedOn : t.game_pauseTurn}
                   </button>
                 </div>
               </div>
@@ -2487,7 +2505,7 @@ export default function MainGame() {
              onClick={() => setShowResultsScreen(true)}
              className="px-5 py-2.5 bg-gradient-to-r from-amber-500 to-yellow-500 text-white font-extrabold rounded-full shadow-lg border border-yellow-400/40 hover:brightness-110 active:scale-95 transition-all flex items-center gap-2 cursor-pointer text-xs uppercase tracking-wider font-sans"
            >
-             <Trophy className="w-4 h-4" /> Show Results
+             <Trophy className="w-4 h-4" /> {t.game_showResults}
            </button>
          </div>
        )}
@@ -2511,16 +2529,16 @@ export default function MainGame() {
                         <Handshake className="w-8 h-8" />
                       </div>
                       <h2 className="text-2xl font-black text-indigo-400 uppercase tracking-widest font-sans">
-                        DRAW
+                        {t.game_drawTitle}
                       </h2>
                       {gameState.drawReason ? (
                         <div className="bg-slate-900/60 border border-slate-700/50 rounded-xl p-3 mt-3 w-full">
-                          <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Reason</p>
-                          <p className="text-sm font-medium text-indigo-300">• {gameState.drawReason}</p>
+                          <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">{t.game_reasonLabel}</p>
+                          <p className="text-sm font-medium text-indigo-300">• {localizeDrawReason(gameState.drawReason)}</p>
                         </div>
                       ) : (
                         <p className="text-xs text-slate-350 mt-1.5 font-medium leading-relaxed">
-                          Nobody managed to claim victory. It was a perfectly matched tie round!
+                          {t.game_drawNoWinner}
                         </p>
                       )}
                     </div>
@@ -2536,11 +2554,11 @@ export default function MainGame() {
                         <Sparkles className="w-5 h-5 text-amber-300 absolute -top-1 -right-1 animate-spin" style={{ animationDuration: '4s' }} />
                       </div>
                       <h2 className="text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-yellow-300 via-amber-400 to-yellow-500 uppercase tracking-widest font-sans drop-shadow">
-                        {isResignation ? 'RESIGNATION' : isCheckmate ? 'CHECKMATE' : 'VICTORY PODIUM'}
+                        {isResignation ? t.game_resignationTitle : isCheckmate ? t.game_checkmateTitle : t.game_victoryPodium}
                       </h2>
                       {gameState.winReason && !isResignation && !isCheckmate && (
                          <p className="text-xs text-yellow-400/90 mt-0.5 uppercase tracking-widest font-black">
-                           {gameState.winReason}
+                           {gameState.winReason === 'opponent_forfeit' ? t.game_winReasonForfeit : gameState.winReason}
                          </p>
                       )}
                     </div>
@@ -2559,16 +2577,16 @@ export default function MainGame() {
                 return entryFee > 0 ? (
                   <div className="bg-slate-950/60 px-4 py-2 rounded-2xl border border-yellow-500/20 text-yellow-400 text-[10px] sm:text-xs font-black tracking-widest mt-2 flex justify-between items-center font-mono select-none shadow-inner">
                     <span className="flex items-center gap-1.5">
-                      <Ticket className="w-3.5 h-3.5" /> ENTRY: <span className="text-white font-bold">{entryFee}</span>
+                      <Ticket className="w-3.5 h-3.5" /> {t.game_entryLabel} <span className="text-white font-bold">{entryFee}</span>
                     </span>
                     <span className="flex items-center gap-1.5 text-amber-300">
-                      <Coins className="w-3.5 h-3.5" /> TOTAL POT:{" "}
+                      <Coins className="w-3.5 h-3.5" /> {t.game_totalPot}{" "}
                       <span className="text-white font-black">{totalPool}</span>
                     </span>
                   </div>
                 ) : (
                   <div className="bg-emerald-950/40 px-4 py-1.5 rounded-2xl border border-emerald-500/20 text-emerald-400 text-[10px] font-black tracking-widest mt-2 font-sans uppercase shadow-inner flex items-center justify-center gap-1.5">
-                    <Gamepad2 className="w-3.5 h-3.5" /> Friendly Match (Local Play)
+                    <Gamepad2 className="w-3.5 h-3.5" /> {t.game_friendlyMatch}
                   </div>
                 );
               })()}
@@ -2641,7 +2659,7 @@ export default function MainGame() {
                           <div 
                             onClick={() => handleWinnerProfileClick(matchWinners[1])}
                             className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-slate-800 border-2 border-slate-300 ring-2 ring-slate-400/40 p-0.5 shadow-lg cursor-pointer hover:scale-105 transition-transform flex items-center justify-center overflow-hidden"
-                            title="View profile"
+                            title={t.game_viewProfile}
                           >
                             {p2.photoURL ? (
                               <img src={p2.photoURL} alt={p2.name} className="w-full h-full object-cover rounded-xl" referrerPolicy="no-referrer" />
@@ -2666,7 +2684,7 @@ export default function MainGame() {
                           <div className="w-full h-20 sm:h-24 bg-gradient-to-b from-slate-400 via-slate-600 to-slate-800 rounded-t-2xl border-t-2 border-slate-200 shadow-[0_10px_20px_rgba(0,0,0,0.6)] flex flex-col items-center justify-center mt-2 relative overflow-hidden">
                             <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/10 to-transparent pointer-events-none" />
                             <span className="text-2xl sm:text-3xl font-black text-white/90 drop-shadow-md font-display">2</span>
-                            <span className="text-[8px] font-black uppercase tracking-widest text-slate-200">Runner-Up</span>
+                            <span className="text-[8px] font-black uppercase tracking-widest text-slate-200">{t.game_runnerUp}</span>
                           </div>
                         </div>
                       )}
@@ -2681,7 +2699,7 @@ export default function MainGame() {
                           <div 
                             onClick={() => handleWinnerProfileClick(matchWinners[0])}
                             className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-tr from-amber-500 to-yellow-300 border-3 border-yellow-300 ring-4 ring-yellow-400/50 p-0.5 shadow-[0_0_25px_rgba(250,204,21,0.7)] cursor-pointer hover:scale-105 transition-transform flex items-center justify-center overflow-hidden"
-                            title="View profile"
+                            title={t.game_viewProfile}
                           >
                             {p1.photoURL ? (
                               <img src={p1.photoURL} alt={p1.name} className="w-full h-full object-cover rounded-xl" referrerPolicy="no-referrer" />
@@ -2706,7 +2724,7 @@ export default function MainGame() {
                           <div className="w-full h-28 sm:h-32 bg-gradient-to-b from-amber-400 via-yellow-500 to-amber-700 rounded-t-2xl border-t-3 border-yellow-200 shadow-[0_15px_30px_rgba(234,179,8,0.4)] flex flex-col items-center justify-center mt-2 relative overflow-hidden">
                             <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/20 to-transparent pointer-events-none" />
                             <span className="text-3xl sm:text-4xl font-black text-yellow-950 drop-shadow-md font-display">1</span>
-                            <span className="text-[9px] font-black uppercase tracking-widest text-amber-950">Champion</span>
+                            <span className="text-[9px] font-black uppercase tracking-widest text-amber-950">{t.game_champion}</span>
                           </div>
                         </div>
                       )}
@@ -2721,7 +2739,7 @@ export default function MainGame() {
                           <div 
                             onClick={() => handleWinnerProfileClick(matchWinners[2])}
                             className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-slate-800 border-2 border-amber-600 ring-2 ring-amber-700/40 p-0.5 shadow-lg cursor-pointer hover:scale-105 transition-transform flex items-center justify-center overflow-hidden"
-                            title="View profile"
+                            title={t.game_viewProfile}
                           >
                             {p3.photoURL ? (
                               <img src={p3.photoURL} alt={p3.name} className="w-full h-full object-cover rounded-xl" referrerPolicy="no-referrer" />
@@ -2746,7 +2764,7 @@ export default function MainGame() {
                           <div className="w-full h-16 sm:h-20 bg-gradient-to-b from-amber-600 via-amber-700 to-amber-900 rounded-t-2xl border-t-2 border-amber-400 shadow-[0_10px_20px_rgba(0,0,0,0.6)] flex flex-col items-center justify-center mt-2 relative overflow-hidden">
                             <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/10 to-transparent pointer-events-none" />
                             <span className="text-2xl sm:text-3xl font-black text-amber-200 drop-shadow-md font-display">3</span>
-                            <span className="text-[8px] font-black uppercase tracking-widest text-amber-300/80">3rd Place</span>
+                            <span className="text-[8px] font-black uppercase tracking-widest text-amber-300/80">{t.game_thirdPlace}</span>
                           </div>
                         </div>
                       ) : (
@@ -2778,18 +2796,18 @@ export default function MainGame() {
                     onClick={handleRestart}
                     className="w-full py-3.5 bg-gradient-to-r from-amber-500 via-rose-500 to-indigo-600 hover:from-amber-400 hover:to-indigo-500 text-white font-black text-sm uppercase tracking-wider rounded-2xl shadow-xl shadow-indigo-950/50 cursor-pointer active:scale-95 transition-all flex items-center justify-center gap-2"
                   >
-                    <RotateCcw className="w-4 h-4" /> Play Again
+                    <RotateCcw className="w-4 h-4" /> {t.game_playAgain}
                   </button>
                 ) : gameState.status === "waiting" ? (
                   <button
                     onClick={() => setShowResultsScreen(false)}
                     className="w-full py-3.5 bg-indigo-600 hover:bg-indigo-500 text-white font-black text-sm uppercase tracking-wider rounded-2xl shadow-xl cursor-pointer active:scale-95 transition-all flex items-center justify-center gap-2"
                   >
-                    Join Rematch Lobby
+                    {t.game_joinRematch}
                   </button>
                 ) : (
                   <div className="p-3 bg-slate-900 text-slate-400 rounded-xl text-xs font-semibold text-center border border-slate-800">
-                    Waiting for host to initiate rematch...
+                    {t.game_waitingHostRematch}
                   </div>
                 )}
                 <div className="flex items-center gap-2">
@@ -2797,13 +2815,13 @@ export default function MainGame() {
                     onClick={() => setShowResultsScreen(false)}
                     className="flex-1 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs rounded-xl border border-slate-700 cursor-pointer active:scale-95 transition-all flex items-center justify-center gap-1.5"
                   >
-                    <Eye className="w-3.5 h-3.5" /> Spectate Board
+                    <Eye className="w-3.5 h-3.5" /> {t.game_spectateBoard}
                   </button>
                   <button
                     onClick={handleLeaveClick}
                     className="flex-1 py-2.5 bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 font-bold text-xs rounded-xl border border-rose-800/40 cursor-pointer active:scale-95 transition-all flex items-center justify-center gap-1.5"
                   >
-                    <Home className="w-3.5 h-3.5" /> Main Lobby
+                    <Home className="w-3.5 h-3.5" /> {t.game_mainLobby}
                   </button>
                 </div>
               </div>
@@ -2840,7 +2858,7 @@ export default function MainGame() {
                   }}
                   className="flex-grow py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-2xl cursor-pointer active:scale-95 transition-all outline-none"
                 >
-                  Yes, Confirm
+                  {t.game_yesConfirm}
                 </button>
                 <button
                   onClick={() =>
@@ -2848,7 +2866,7 @@ export default function MainGame() {
                   }
                   className="flex-grow py-3 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded-2xl border border-slate-700 cursor-pointer active:scale-95 transition-all"
                 >
-                  Cancel
+                  {t.cancel}
                 </button>
               </div>
             </div>
@@ -2895,17 +2913,17 @@ export default function MainGame() {
                 {toast.type === 'invite' && (
                   <div className="flex items-center gap-1.5 bg-emerald-950/70 border border-emerald-500/30 px-2.5 py-0.5 rounded-full">
                     <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping inline-block" />
-                    <span className="text-[9px] font-bold text-emerald-300 tracking-wide uppercase">Friend Online</span>
+                    <span className="text-[9px] font-bold text-emerald-300 tracking-wide uppercase">{t.game_toastFriendOnline}</span>
                   </div>
                 )}
                 {toast.type === 'gift' && (
                   <div className="flex items-center gap-1.5 bg-pink-950/70 border border-pink-500/30 px-2.5 py-0.5 rounded-full">
-                    <span className="text-[9px] font-bold text-pink-300 tracking-wide uppercase inline-flex items-center gap-1">Coins Gift <Gift className="w-3 h-3" /></span>
+                    <span className="text-[9px] font-bold text-pink-300 tracking-wide uppercase inline-flex items-center gap-1">{t.game_toastCoinsGift} <Gift className="w-3 h-3" /></span>
                   </div>
                 )}
                 {toast.type === 'friend_request' && (
                   <div className="flex items-center gap-1.5 bg-indigo-950/70 border border-indigo-500/30 px-2.5 py-0.5 rounded-full">
-                    <span className="text-[9px] font-bold text-indigo-300 tracking-wide uppercase inline-flex items-center gap-1">Friend Request <Users className="w-3 h-3" /></span>
+                    <span className="text-[9px] font-bold text-indigo-300 tracking-wide uppercase inline-flex items-center gap-1">{t.game_toastFriendRequest} <Users className="w-3 h-3" /></span>
                   </div>
                 )}
               </div>
@@ -2928,22 +2946,22 @@ export default function MainGame() {
                   <span className="text-xs font-medium text-slate-200 leading-snug">
                     {toast.type === 'invite' ? (
                       <>
-                        Your friend <span className="text-emerald-400 font-extrabold">{toast.fromUsername}</span> is online and inviting you to play <span className="text-amber-300 font-black underline decoration-amber-500/50 decoration-2">{toast.fullNotif?.gameName || 'a game'}</span>!
+                        {t.game_toastInvitePre}<span className="text-emerald-400 font-extrabold">{toast.fromUsername}</span>{t.game_toastInviteMid}<span className="text-amber-300 font-black underline decoration-amber-500/50 decoration-2">{toast.fullNotif?.gameName || t.game_aGame}</span>{t.game_toastInvitePost}
                       </>
                     ) : toast.type === 'gift' ? (
                       <>
-                        <span className="text-pink-400 font-extrabold">{toast.fromUsername}</span> sent you a gift of <span className="text-yellow-400 font-black font-mono inline-flex items-center gap-1"><NjMoneyIcon className="w-3.5 h-3.5 shrink-0" />{(toast.fullNotif?.amount || 0).toLocaleString()} NJ Money!</span>
+                        <span className="text-pink-400 font-extrabold">{toast.fromUsername}</span>{t.game_toastGiftMid}<span className="text-yellow-400 font-black font-mono inline-flex items-center gap-1"><NjMoneyIcon className="w-3.5 h-3.5 shrink-0" />{(toast.fullNotif?.amount || 0).toLocaleString()}{t.game_toastGiftSuffix}</span>
                       </>
                     ) : (
                       <>
-                        <span className="text-amber-300 font-extrabold">{toast.fromUsername}</span> sent you a friend request!
+                        <span className="text-amber-300 font-extrabold">{toast.fromUsername}</span>{t.game_toastFriendReqSuffix}
                       </>
                     )}
                   </span>
 
                   {toast.type !== 'gift' && toast.roomId && (
                     <div className="mt-1.5 inline-flex items-center gap-1.5 bg-slate-900/90 border border-slate-800 px-2.5 py-1 rounded-lg w-fit">
-                      <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Room Code:</span>
+                      <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">{t.game_roomCodeLabel}</span>
                       <span className="text-xs font-mono font-black text-amber-400 tracking-wider">{toast.roomId}</span>
                     </div>
                   )}
@@ -2974,7 +2992,7 @@ export default function MainGame() {
                     }}
                     className="w-full py-2 bg-gradient-to-r from-pink-600 to-fuchsia-600 hover:from-pink-500 hover:to-fuchsia-500 text-white text-xs font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer shadow-lg shadow-pink-950/40 active:scale-98 flex items-center justify-center gap-1.5"
                   >
-                    <span>Claim Coins!</span>
+                    <span>{t.game_claimCoins}</span>
                   </button>
                 ) : (
                   <>
@@ -2985,7 +3003,7 @@ export default function MainGame() {
                       }}
                       className="px-4 py-2 bg-slate-900 hover:bg-slate-800 active:scale-95 text-slate-400 hover:text-slate-200 text-xs font-bold uppercase tracking-wider rounded-xl transition-all cursor-pointer border border-slate-800"
                     >
-                      Decline
+                      {t.game_decline}
                     </button>
                     <button
                       onClick={() => {
@@ -2995,7 +3013,7 @@ export default function MainGame() {
                       className="px-5 py-2 bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-500 hover:from-emerald-500 hover:to-teal-400 active:scale-95 text-white text-xs font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer shadow-lg shadow-emerald-950/50 flex items-center gap-1.5"
                     >
                       <Play className="w-3.5 h-3.5 fill-current" />
-                      <span>Accept & Play</span>
+                      <span>{t.game_acceptPlay}</span>
                     </button>
                   </>
                 )}
@@ -3067,7 +3085,7 @@ export default function MainGame() {
       {gameState && !gameState.isOffline && gameState.roomId && (
         <RoomChatPanel
           roomId={gameState.roomId}
-          myName={gameState.players?.[myColor as Color]?.name || 'Player'}
+          myName={gameState.players?.[myColor as Color]?.name || t.game_playerFallback}
           myColor={myColor}
           players={Object.entries(gameState.players ?? {})
             .filter(([, p]) => p)

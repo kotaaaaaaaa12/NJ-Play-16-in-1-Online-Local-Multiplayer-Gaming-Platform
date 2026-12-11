@@ -6,6 +6,7 @@ const confetti = (confettiModule as any).default || confettiModule;
 import { playMenuClickSound, playWheelTickSound, playLuckyWinFanfareSound } from '../../../services/audio';
 import { safeStorage } from '../../../services/storage';
 import { dailySpin } from '../../../services/d1Client';
+import { useLanguage, formatStr, type Translations } from '../../../lib/i18n';
 
 interface DailySpinModalProps {
   isOpen: boolean;
@@ -23,15 +24,15 @@ interface Sector {
   isJackpot?: boolean;
 }
 
-const SECTORS: Sector[] = [
-  { label: '100', subtext: 'NJ Coins', coins: 100, color: '#3b82f6', textColor: '#ffffff' },
-  { label: '250', subtext: 'NJ Coins', coins: 250, color: '#8b5cf6', textColor: '#ffffff' },
-  { label: '50', subtext: 'NJ Coins', coins: 50, color: '#06b6d4', textColor: '#ffffff' },
-  { label: '500', subtext: 'NJ Coins', coins: 500, color: '#ec4899', textColor: '#ffffff' },
-  { label: '200', subtext: 'NJ Coins', coins: 200, color: '#10b981', textColor: '#ffffff' },
-  { label: '1,000', subtext: 'JACKPOT!', coins: 1000, color: '#f59e0b', textColor: '#0f172a', isJackpot: true },
-  { label: '300', subtext: 'Mystery Box', coins: 300, color: '#a855f7', textColor: '#ffffff' },
-  { label: '150', subtext: 'NJ Coins', coins: 150, color: '#f97316', textColor: '#ffffff' },
+const getSectors = (t: Translations): Sector[] => [
+  { label: '100', subtext: t.spin_sectorCoins, coins: 100, color: '#3b82f6', textColor: '#ffffff' },
+  { label: '250', subtext: t.spin_sectorCoins, coins: 250, color: '#8b5cf6', textColor: '#ffffff' },
+  { label: '50', subtext: t.spin_sectorCoins, coins: 50, color: '#06b6d4', textColor: '#ffffff' },
+  { label: '500', subtext: t.spin_sectorCoins, coins: 500, color: '#ec4899', textColor: '#ffffff' },
+  { label: '200', subtext: t.spin_sectorCoins, coins: 200, color: '#10b981', textColor: '#ffffff' },
+  { label: '1,000', subtext: t.spin_sectorJackpot, coins: 1000, color: '#f59e0b', textColor: '#0f172a', isJackpot: true },
+  { label: '300', subtext: t.spin_sectorMystery, coins: 300, color: '#a855f7', textColor: '#ffffff' },
+  { label: '150', subtext: t.spin_sectorCoins, coins: 150, color: '#f97316', textColor: '#ffffff' },
 ];
 
 const SPIN_COOLDOWN_MS = 24 * 60 * 60 * 1000; // 24 Hours
@@ -42,6 +43,8 @@ export const DailySpinModal: React.FC<DailySpinModalProps> = ({
   userId,
   onCoinsAwarded,
 }) => {
+  const { t } = useLanguage();
+  const SECTORS = getSectors(t);
   const [isSpinning, setIsSpinning] = useState(false);
   const [rotation, setRotation] = useState(0);
   const [wonPrize, setWonPrize] = useState<Sector | null>(null);
@@ -98,7 +101,7 @@ export const DailySpinModal: React.FC<DailySpinModalProps> = ({
         setIsSpinning(false);
         if (e?.status === 429) {
           setCanSpin(false);
-          alert("Daily spin is on cooldown. Come back tomorrow!");
+          alert(t.spin_cooldownAlert);
         }
         return;
       }
@@ -181,13 +184,13 @@ export const DailySpinModal: React.FC<DailySpinModalProps> = ({
         <div className="text-center mb-3 relative z-10">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-[10px] font-black tracking-widest uppercase mb-1.5 shadow-inner">
             <Sparkles className="w-3.5 h-3.5 animate-spin" />
-            FREE DAILY REWARD
+            {t.spin_freeReward}
           </div>
           <h2 className="text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-700 via-amber-600 to-yellow-600 tracking-tight drop-shadow">
-            LUCKY SPIN WHEEL
+            {t.spin_title}
           </h2>
           <p className="text-xs text-slate-400 font-medium mt-0.5">
-            Spin once every 24 hours to win free NJ Coins & Jackpots!
+            {t.spin_subtitle}
           </p>
         </div>
 
@@ -292,16 +295,16 @@ export const DailySpinModal: React.FC<DailySpinModalProps> = ({
             >
               <span className="text-[11px] font-black text-amber-300 uppercase tracking-widest flex items-center justify-center gap-1.5">
                 <PartyPopper className="w-4 h-4" />
-                YOU WON!
+                {t.spin_youWon}
                 <PartyPopper className="w-4 h-4" />
               </span>
               <div className="flex items-center justify-center gap-1.5 mt-1">
                 <Coins className="w-5 h-5 text-amber-400" />
                 <span className="text-xl font-black text-white font-mono">
-                  {wonPrize.coins} NJ Coins
+                  {formatStr(t.spin_wonCoins, { coins: wonPrize.coins })}
                 </span>
               </div>
-              <p className="text-[10px] font-bold text-slate-400 mt-1">Coins have been credited to your balance.</p>
+              <p className="text-[10px] font-bold text-slate-400 mt-1">{t.spin_credited}</p>
             </motion.div>
           )}
         </AnimatePresence>
@@ -315,13 +318,13 @@ export const DailySpinModal: React.FC<DailySpinModalProps> = ({
               className="w-full py-3.5 rounded-2xl font-black text-sm uppercase tracking-wider text-black bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 hover:from-amber-300 hover:to-amber-400 shadow-[0_0_25px_rgba(245,158,11,0.5)] active:scale-95 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
               <Sparkles className={`w-4 h-4 ${isSpinning ? 'animate-spin' : ''}`} />
-              {isSpinning ? 'Spinning Wheel...' : 'SPIN FOR FREE!'}
+              {isSpinning ? t.spin_spinning : t.spin_spinFree}
             </button>
           ) : (
             <div className="w-full py-3 rounded-2xl bg-slate-800/60 border border-slate-700 text-center flex flex-col items-center justify-center">
               <div className="flex items-center gap-1.5 text-xs text-slate-400 font-bold">
                 <Clock className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
-                <span>Next Free Spin In:</span>
+                <span>{t.spin_nextIn}</span>
               </div>
               <span className="font-mono text-base font-black text-amber-400 mt-0.5 tracking-wider">
                 {timeLeftStr || '24:00:00'}

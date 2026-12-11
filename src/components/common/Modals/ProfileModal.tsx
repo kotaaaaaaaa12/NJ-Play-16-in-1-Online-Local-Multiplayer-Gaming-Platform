@@ -36,6 +36,7 @@ import {
   getPlayerLevel, 
   addFriend, 
   getActivePlayerBadge, 
+  badgeDisplayLabel,
   updateUserSettings, 
   getUserProfile, 
   ALL_BADGES_LIST, 
@@ -49,6 +50,7 @@ import { playNotificationSound, playMenuClickSound } from "../../../services/aud
 import { COUNTRIES_LIST } from "../../../utils/countries";
 import { BadgeSvg } from "../Core/BadgeSvg";
 import { NjMoneyIcon } from "../Core/NjMoneyIcon";
+import { useLanguage, formatStr } from '../../../lib/i18n';
 
 interface ProfileModalProps {
   showProfileModal: boolean;
@@ -111,6 +113,7 @@ export function ProfileModal({
   onFriendAdded,
   initialTab = 'profile',
 }: ProfileModalProps) {
+  const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<'profile' | 'settings' | 'badges'>(
     initialTab === 'profile' || initialTab === 'settings' || initialTab === 'badges' ? initialTab : 'profile',
   );
@@ -185,7 +188,7 @@ export function ProfileModal({
               ...prev,
               ...full,
               uid: targetUid,
-              username: full.username || prev?.username || prev?.name || 'Player',
+              username: full.username || prev?.username || prev?.name || t.profile_playerName,
             }));
             setEditUsername(full.username || clickedProfile.username || '');
             setEditAvatarUrl(full.photoURL || clickedProfile.photoURL || '');
@@ -214,7 +217,7 @@ export function ProfileModal({
   const lvlInfo = getPlayerLevel(xp);
   const activeBadge = getActivePlayerBadge(gp, activeProfile.selectedBadgeKey || editBadgeKey);
 
-  const profileUsername = activeProfile.username || activeProfile.name || 'Anonymous Player';
+  const profileUsername = activeProfile.username || activeProfile.name || t.profile_anonymous;
   const isMe = currentUsername && profileUsername.toLowerCase() === currentUsername.toLowerCase();
   const isAlreadyFriend = friends.some(
     (f) => f.username?.toLowerCase() === profileUsername.toLowerCase() || f.uid === activeProfile.uid
@@ -285,7 +288,7 @@ export function ProfileModal({
 
   const openCropEditor = (file: File) => {
     if (!file.type.startsWith('image/')) {
-      setSaveErrorMsg('Please choose an image file.');
+      setSaveErrorMsg(t.profile_chooseImage);
       return;
     }
     closeCropEditor();
@@ -344,14 +347,14 @@ export function ProfileModal({
       canvas.width = 256;
       canvas.height = 256;
       const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('Canvas is not supported in this browser.');
+      if (!ctx) throw new Error(t.profile_canvasUnsupported);
       ctx.drawImage(img, rect.sx, rect.sy, rect.s, rect.s, 0, 0, 256, 256);
       // WebP where the browser can encode it, JPEG otherwise (Safari
       // cannot encode WebP — toBlob('image/webp') silently gives PNG).
       const mime = supportsWebpEncode() ? 'image/webp' : 'image/jpeg';
       const blob = await new Promise<Blob>((resolve, reject) => {
         canvas.toBlob(
-          (b) => (b ? resolve(b) : reject(new Error('Could not convert that image.'))),
+          (b) => (b ? resolve(b) : reject(new Error(t.profile_convertFail))),
           mime,
           0.85,
         );
@@ -363,7 +366,7 @@ export function ProfileModal({
       playNotificationSound();
       closeCropEditor();
     } catch (err: any) {
-      setCropError(err?.message || 'Failed to upload avatar.');
+      setCropError(err?.message || t.profile_uploadFail);
     } finally {
       setCropApplying(false);
     }
@@ -387,7 +390,7 @@ export function ProfileModal({
       setLoadedProfile((prev: any) => ({ ...prev, photoURL: '' }));
       window.dispatchEvent(new CustomEvent('nj-profile-updated', { detail: { photoURL: '' } }));
     } catch (err: any) {
-      setSaveErrorMsg(err?.message || 'Failed to remove avatar.');
+      setSaveErrorMsg(err?.message || t.profile_removeFail);
     } finally {
       setAvatarUploading(false);
     }
@@ -397,28 +400,28 @@ export function ProfileModal({
     // D1 v1: password change goes through POST /api/auth/password with the
     // current password — no email verification codes.
     if (!currentPassword) {
-      setPwdErrorMsg("Please enter your current password.");
+      setPwdErrorMsg(t.profile_pwdEnterCurrent);
       return;
     }
     if (!newPassword || newPassword.length < 8) {
-      setPwdErrorMsg("Password must be at least 8 characters.");
+      setPwdErrorMsg(t.profile_pwdMinLength);
       return;
     }
     if (newPassword !== confirmPassword) {
-      setPwdErrorMsg("Passwords do not match.");
+      setPwdErrorMsg(t.profile_pwdMismatch);
       return;
     }
 
     setSavingSettings(true);
     try {
       await updateUserPassword(currentPassword, newPassword);
-      setPwdSuccessMsg("Password successfully updated!");
+      setPwdSuccessMsg(t.profile_pwdSuccess);
       setPwdErrorMsg('');
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
     } catch (err: any) {
-      setPwdErrorMsg(err?.message || "Failed to update password.");
+      setPwdErrorMsg(err?.message || t.profile_pwdFail);
     } finally {
       setSavingSettings(false);
     }
@@ -440,7 +443,7 @@ export function ProfileModal({
       // whole save with a clear message instead of a half-applied one.
       if (newUsername && newUsername !== profileUsername) {
         if (!/^[a-z0-9_]{2,15}$/.test(newUsername)) {
-          setSaveErrorMsg('Username must be 2-15 chars of lowercase letters, digits, or _.');
+          setSaveErrorMsg(t.profile_usernameInvalid);
           return;
         }
         await updateUsername(targetUid, newUsername);
@@ -465,7 +468,7 @@ export function ProfileModal({
       }));
 
       playNotificationSound();
-      setSaveSuccessMsg("Profile settings saved successfully!");
+      setSaveSuccessMsg(t.profile_saveSuccess);
       // v1.2.10: send the fresh profile with the event so the lobby header
       // updates without another /me round trip (a save is one request now,
       // not three). The friends list doesn't change on a profile edit, so
@@ -487,7 +490,7 @@ export function ProfileModal({
     } catch (err: any) {
       // Inline error instead of alert() — the old alert showed only a
       // bare status ("Request failed (501)") with no context.
-      setSaveErrorMsg(err?.message || "Failed to save settings.");
+      setSaveErrorMsg(err?.message || t.profile_saveFail);
     } finally {
       setSavingSettings(false);
     }
@@ -505,11 +508,11 @@ export function ProfileModal({
         if (onFriendAdded) onFriendAdded();
       } else {
         setAddState('error');
-        setErrorMessage(res.error || 'Could not add friend');
+        setErrorMessage(res.error || t.profile_addFriendFail);
       }
     } catch (err: any) {
       setAddState('error');
-      setErrorMessage(err?.message || 'Error occurred');
+      setErrorMessage(err?.message || t.profile_errorOccurred);
     }
   };
 
@@ -543,7 +546,7 @@ export function ProfileModal({
               setShowProfileModal(false);
             }}
             className="p-2 rounded-2xl bg-slate-950/60 border border-slate-700/80 hover:border-slate-500 text-slate-300 hover:text-white transition-all cursor-pointer z-20 active:scale-90"
-            title="Close"
+            title={t.common_close}
           >
             <X className="w-5 h-5" />
           </button>
@@ -573,9 +576,9 @@ export function ProfileModal({
               {/* LEVEL CREST BADGE */}
               <div 
                 className="absolute -bottom-2 -right-2 min-w-[28px] h-7 px-2 bg-gradient-to-r from-amber-500 to-yellow-400 border-2 border-slate-950 rounded-full flex items-center justify-center text-xs font-black text-black shadow-lg font-mono z-10"
-                title={`Level ${lvlInfo.level}`}
+                title={formatStr(t.levelup_level, { n: lvlInfo.level })}
               >
-                Lvl {lvlInfo.level}
+                {formatStr(t.profile_lvl, { n: lvlInfo.level })}
               </div>
             </div>
 
@@ -590,7 +593,7 @@ export function ProfileModal({
                 )}
                 {isAdmin && (
                   <span className="bg-rose-500/20 text-rose-300 border border-rose-500/40 text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full flex items-center gap-1">
-                    <Shield className="w-3 h-3 text-rose-400" /> Admin
+                    <Shield className="w-3 h-3 text-rose-400" /> {t.admin}
                   </span>
                 )}
               </div>
@@ -599,7 +602,7 @@ export function ProfileModal({
               <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-400">
                 <span className="text-indigo-300 bg-indigo-950/60 border border-indigo-800 px-2.5 py-0.5 rounded-lg flex items-center gap-1.5">
                   <Award className="w-3.5 h-3.5 text-amber-400" />
-                  {activeBadge ? activeBadge.label : 'Arcade Champion'}
+                  {activeBadge ? badgeDisplayLabel(activeBadge.label, t) : t.profile_defaultBadge}
                 </span>
                 
                 {activeProfile.uid && (
@@ -610,7 +613,7 @@ export function ProfileModal({
                       setTimeout(() => setCopiedUid(false), 1500);
                     }}
                     className="hover:text-white transition flex items-center gap-1 font-mono text-[10px] bg-slate-950/80 px-2 py-0.5 rounded-lg border border-slate-850 cursor-pointer"
-                    title="Copy UID"
+                    title={t.common_copyUid}
                   >
                     <span>UID: {activeProfile.uid.slice(0, 10)}...</span>
                     {copiedUid ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
@@ -629,7 +632,7 @@ export function ProfileModal({
                 className="px-5 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-600 hover:brightness-110 text-white font-extrabold text-xs uppercase tracking-wider rounded-xl shadow-lg transition active:scale-95 cursor-pointer flex items-center gap-2 disabled:opacity-50"
               >
                 <UserPlus className="w-4 h-4" />
-                {addState === 'loading' ? 'Sending...' : addState === 'success' ? 'Friend Added' : 'Add Friend'}
+                {addState === 'loading' ? t.profile_sending : addState === 'success' ? t.profile_friendAdded : t.profile_addFriend}
               </button>
             )}
 
@@ -641,7 +644,7 @@ export function ProfileModal({
                     activeTab === 'profile' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-white'
                   }`}
                 >
-                  Overview
+                  {t.profile_tabOverview}
                 </button>
                 <button
                   onClick={() => setActiveTab('badges')}
@@ -649,7 +652,7 @@ export function ProfileModal({
                     activeTab === 'badges' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-white'
                   }`}
                 >
-                  Badges
+                  {t.profile_tabBadges}
                 </button>
                 <button
                   onClick={() => setActiveTab('settings')}
@@ -657,7 +660,7 @@ export function ProfileModal({
                     activeTab === 'settings' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-white'
                   }`}
                 >
-                  Edit Profile
+                  {t.profile_tabEdit}
                 </button>
               </div>
             )}
@@ -687,7 +690,7 @@ export function ProfileModal({
                     {winRate}%
                   </div>
                   <span className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400 mt-1">
-                    Win Rate
+                    {t.profile_winRate}
                   </span>
                 </div>
 
@@ -697,7 +700,7 @@ export function ProfileModal({
                     {gp}
                   </div>
                   <span className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400 mt-1">
-                    Battles Played
+                    {t.profile_battles}
                   </span>
                 </div>
 
@@ -707,7 +710,7 @@ export function ProfileModal({
                     {wins}
                   </div>
                   <span className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400 mt-1">
-                    Total Wins
+                    {t.profile_wins}
                   </span>
                 </div>
 
@@ -717,7 +720,7 @@ export function ProfileModal({
                     {losses}
                   </div>
                   <span className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400 mt-1">
-                    Total Losses
+                    {t.profile_losses}
                   </span>
                 </div>
               </div>
@@ -726,7 +729,7 @@ export function ProfileModal({
               <div className="bg-slate-950/70 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-black uppercase tracking-wider text-slate-300 flex items-center gap-2">
-                    <Zap className="w-4 h-4 text-yellow-400" /> Level Progression
+                    <Zap className="w-4 h-4 text-yellow-400" /> {t.profile_levelProgress}
                   </span>
                   <span className="text-xs font-mono font-bold text-yellow-400">
                     {xp} / {lvlInfo.nextLevelExp || (lvlInfo.level * 1000)} EXP
@@ -750,18 +753,18 @@ export function ProfileModal({
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-black uppercase tracking-wider text-amber-400 flex items-center gap-2">
-                    <Trophy className="w-4 h-4" /> Unlocked Badges ({unlockedBadges.length})
+                    <Trophy className="w-4 h-4" /> {formatStr(t.profile_badgesTitle, { count: unlockedBadges.length })}
                   </h3>
                   <span className="text-[10px] font-mono text-slate-400">
-                    {unlockedBadges.length} / {ALL_BADGES_LIST.length} Trophies Earned
+                    {formatStr(t.profile_trophiesEarned, { earned: unlockedBadges.length, total: ALL_BADGES_LIST.length })}
                   </span>
                 </div>
 
                 {unlockedBadges.length === 0 ? (
                   <div className="p-8 bg-slate-950/60 border border-dashed border-slate-800 rounded-3xl text-center space-y-2">
                     <Trophy className="w-10 h-10 text-slate-600 mx-auto" />
-                    <h4 className="text-sm font-black text-slate-400 uppercase">No Badges Unlocked Yet</h4>
-                    <p className="text-xs text-slate-500">Play matches across NJ Play to earn and showcase exclusive profile badges!</p>
+                    <h4 className="text-sm font-black text-slate-400 uppercase">{t.profile_noBadgesTitle}</h4>
+                    <p className="text-xs text-slate-500">{t.profile_noBadgesDesc}</p>
                   </div>
                 ) : (
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -785,11 +788,11 @@ export function ProfileModal({
                           <div className="w-12 h-12 flex items-center justify-center">
                             <BadgeSvg badgeKey={badge.key} className="w-10 h-10" />
                           </div>
-                          <span className="text-xs font-black text-white">{badge.label}</span>
-                          <span className="text-[10px] text-slate-400 font-medium">{badge.gamesRequired > 0 ? `${badge.gamesRequired} games to unlock` : 'Unlocked from the start'}</span>
+                          <span className="text-xs font-black text-white">{badgeDisplayLabel(badge.label, t)}</span>
+                          <span className="text-[10px] text-slate-400 font-medium">{badge.gamesRequired > 0 ? formatStr(t.profile_gamesToUnlock, { n: badge.gamesRequired }) : t.profile_unlockedFromStart}</span>
                           {isEquipped && (
                             <span className="text-[9px] font-black uppercase text-amber-400 bg-amber-500/20 px-2 py-0.5 rounded-full mt-1">
-                              Equipped
+                              {t.common_equipped}
                             </span>
                           )}
                         </div>
@@ -818,21 +821,21 @@ export function ProfileModal({
 
               {/* USERNAME & BIO */}
               <div className="bg-slate-950/70 border border-slate-800 rounded-3xl p-6 space-y-4">
-                <h4 className="text-xs font-black uppercase tracking-wider text-indigo-300">Identity Details</h4>
+                <h4 className="text-xs font-black uppercase tracking-wider text-indigo-300">{t.profile_identityTitle}</h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Display Name</label>
+                    <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">{t.profile_displayName}</label>
                     <input 
                       type="text" 
                       value={editUsername} 
                       onChange={(e) => setEditUsername(e.target.value)} 
                       className="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-800 rounded-xl text-xs font-bold text-white focus:outline-none focus:border-indigo-500" 
                     />
-                    <p className="text-[10px] text-slate-500 mt-1">This is your account username — 2-15 chars, lowercase letters, digits or _.</p>
+                    <p className="text-[10px] text-slate-500 mt-1">{t.profile_usernameHint}</p>
                   </div>
 
                   <div>
-                    <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Country</label>
+                    <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">{t.profile_country}</label>
                     <select
                       value={editCountryName}
                       onChange={(e) => {
@@ -842,7 +845,7 @@ export function ProfileModal({
                       }}
                       className="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-800 rounded-xl text-xs font-bold text-white focus:outline-none focus:border-indigo-500"
                     >
-                      <option value="">Select Country</option>
+                      <option value="">{t.profile_selectCountry}</option>
                       {COUNTRIES_LIST.map((c) => (
                         <option key={c.name} value={c.name}>{c.name}</option>
                       ))}
@@ -851,12 +854,12 @@ export function ProfileModal({
                 </div>
 
                 <div>
-                  <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Bio / Status</label>
+                  <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">{t.profile_bioLabel}</label>
                   <textarea 
                     rows={2} 
                     value={editBio} 
                     onChange={(e) => setEditBio(e.target.value)} 
-                    placeholder="Tell other players about your gaming style..."
+                    placeholder={t.profile_bioPlaceholder}
                     className="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-800 rounded-xl text-xs font-medium text-white focus:outline-none focus:border-indigo-500" 
                   />
                 </div>
@@ -864,17 +867,17 @@ export function ProfileModal({
                 {/* Avatar (v1.2.7, R2): picking a file uploads immediately —
                     no Save press needed. Removing deletes it from R2. */}
                 <div>
-                  <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Avatar</label>
+                  <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">{t.profile_avatarLabel}</label>
                   <div className="flex items-center gap-3">
                     {activeProfile.photoURL ? (
-                      <img src={activeProfile.photoURL} alt="Avatar" className="w-12 h-12 rounded-xl object-cover border border-slate-700" />
+                      <img src={activeProfile.photoURL} alt={t.profile_avatarAlt} className="w-12 h-12 rounded-xl object-cover border border-slate-700" />
                     ) : (
                       <span className="w-12 h-12 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center text-lg font-black text-white uppercase">
                         {profileUsername.charAt(0)}
                       </span>
                     )}
                     <label className="px-4 py-2 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-xl text-xs font-bold text-white cursor-pointer transition">
-                      {avatarUploading ? 'Uploading...' : 'Change Avatar'}
+                      {avatarUploading ? t.profile_uploading : t.profile_changeAvatar}
                       <input type="file" accept="image/*" onChange={handleAvatarFileUpload} className="hidden" disabled={avatarUploading} />
                     </label>
                     {activeProfile.photoURL && (
@@ -883,11 +886,11 @@ export function ProfileModal({
                         disabled={avatarUploading}
                         className="px-4 py-2 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 rounded-xl text-xs font-bold text-rose-300 cursor-pointer transition disabled:opacity-50"
                       >
-                        Remove
+                        {t.profile_remove}
                       </button>
                     )}
                   </div>
-                  <p className="text-[10px] text-slate-500 mt-1">Any image works — JPG, PNG, anything. Pick one to crop it and save it as your icon.</p>
+                  <p className="text-[10px] text-slate-500 mt-1">{t.profile_avatarHint}</p>
                 </div>
 
                 <button
@@ -895,14 +898,14 @@ export function ProfileModal({
                   disabled={savingSettings}
                   className="px-6 py-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-black text-xs uppercase tracking-wider rounded-xl shadow-lg transition active:scale-95 cursor-pointer disabled:opacity-50"
                 >
-                  {savingSettings ? 'Saving...' : 'Save Profile Changes'}
+                  {savingSettings ? t.profile_saving : t.profile_saveChanges}
                 </button>
               </div>
 
               {/* SECURITY & PASSWORD */}
               <div className="bg-slate-950/70 border border-slate-800 rounded-3xl p-6 space-y-4">
                 <h4 className="text-xs font-black uppercase tracking-wider text-rose-400 flex items-center gap-1.5">
-                  <Key className="w-4 h-4" /> Change Password
+                  <Key className="w-4 h-4" /> {t.profile_changePassword}
                 </h4>
                 {pwdSuccessMsg && <p className="text-xs text-emerald-400 font-bold">{pwdSuccessMsg}</p>}
                 {pwdErrorMsg && <p className="text-xs text-rose-400 font-bold">{pwdErrorMsg}</p>}
@@ -910,21 +913,21 @@ export function ProfileModal({
                 <div className="space-y-3">
                   <input
                     type="password"
-                    placeholder="Current password"
+                    placeholder={t.profile_currentPassword}
                     value={currentPassword}
                     onChange={(e) => setCurrentPassword(e.target.value)}
                     className="w-full px-3.5 py-2 bg-slate-900 border border-slate-800 rounded-xl text-xs text-white"
                   />
                   <input
                     type="password"
-                    placeholder="New password (min 8 characters)"
+                    placeholder={t.profile_newPassword}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     className="w-full px-3.5 py-2 bg-slate-900 border border-slate-800 rounded-xl text-xs text-white"
                   />
                   <input
                     type="password"
-                    placeholder="Confirm new password"
+                    placeholder={t.profile_confirmPassword}
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     className="w-full px-3.5 py-2 bg-slate-900 border border-slate-800 rounded-xl text-xs text-white"
@@ -934,7 +937,7 @@ export function ProfileModal({
                     disabled={savingSettings}
                     className="px-5 py-2.5 bg-emerald-600 text-white font-black text-xs uppercase rounded-xl shadow-lg cursor-pointer"
                   >
-                    {savingSettings ? 'Updating...' : 'Set New Password'}
+                    {savingSettings ? t.profile_updating : t.profile_setPassword}
                   </button>
                 </div>
               </div>
@@ -946,8 +949,8 @@ export function ProfileModal({
         {/* Avatar crop editor (v1.2.9) — overlays the modal while open. */}
         {cropSrc && (
           <div className="absolute inset-0 z-20 bg-slate-950/95 backdrop-blur-sm flex flex-col items-center justify-center gap-4 p-6 overflow-y-auto">
-            <h3 className="text-sm font-black uppercase tracking-wider text-white">Choose your icon</h3>
-            <p className="text-[11px] text-slate-400 -mt-2 text-center">Drag to move · slider to zoom · any image works (JPG, PNG, …).</p>
+            <h3 className="text-sm font-black uppercase tracking-wider text-white">{t.profile_cropTitle}</h3>
+            <p className="text-[11px] text-slate-400 -mt-2 text-center">{t.profile_cropHint}</p>
             <div
               className="relative shrink-0 rounded-2xl overflow-hidden bg-slate-900 border-2 border-indigo-500/60 touch-none select-none cursor-grab active:cursor-grabbing"
               style={{ width: CROP_BOX, height: CROP_BOX }}
@@ -956,13 +959,13 @@ export function ProfileModal({
               <img
                 ref={cropImgRef}
                 src={cropSrc}
-                alt="Crop preview"
+                alt={t.profile_cropAlt}
                 draggable={false}
                 onLoad={(e) => {
-                  const t = e.currentTarget;
-                  setCropImgSize({ w: t.naturalWidth, h: t.naturalHeight });
+                  const el = e.currentTarget;
+                  setCropImgSize({ w: el.naturalWidth, h: el.naturalHeight });
                 }}
-                onError={() => setCropError('Could not read that image. Try a JPG or PNG.')}
+                onError={() => setCropError(t.profile_cropReadError)}
                 className="absolute max-w-none will-change-transform"
                 style={{
                   left: '50%',
@@ -989,7 +992,7 @@ export function ProfileModal({
                 value={cropZoom}
                 onChange={(e) => setCropZoomClamped(parseFloat(e.target.value))}
                 className="flex-1 accent-indigo-500"
-                aria-label="Zoom"
+                aria-label={t.profile_zoomAria}
               />
               <button
                 onClick={() => setCropZoomClamped(cropZoom + 0.25)}
@@ -1016,7 +1019,7 @@ export function ProfileModal({
                     }}
                   />
                 </div>
-                <span>Preview</span>
+                <span>{t.profile_preview}</span>
               </div>
             )}
             {cropError && (
@@ -1030,14 +1033,14 @@ export function ProfileModal({
                 disabled={cropApplying}
                 className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 border border-slate-700 text-white font-black text-xs uppercase tracking-wider rounded-xl cursor-pointer disabled:opacity-50"
               >
-                Cancel
+                {t.cancel}
               </button>
               <button
                 onClick={handleCropConfirm}
                 disabled={cropApplying || !cropImgSize.w}
                 className="px-6 py-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-black text-xs uppercase tracking-wider rounded-xl shadow-lg transition active:scale-95 cursor-pointer disabled:opacity-50"
               >
-                {cropApplying ? 'Saving...' : 'Use this icon'}
+                {cropApplying ? t.profile_saving : t.profile_useIcon}
               </button>
             </div>
           </div>

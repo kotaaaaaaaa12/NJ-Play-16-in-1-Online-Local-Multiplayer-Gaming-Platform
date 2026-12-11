@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { Color } from '../../../types';
+import { useLanguage } from '../../../lib/i18n';
 
 interface DiceProps {
   value: number;
@@ -16,6 +17,7 @@ interface DiceProps {
 }
 
 export function Dice({ value, isRolling: propIsRolling, canRoll, onRoll, color, hasRolled, compact = false, isActiveTurn = true, diceSkin = 'classic' }: DiceProps) {
+  const { t } = useLanguage();
   const [internalRolling, setInternalRolling] = useState(false);
   const [bounce, setBounce] = useState(false);
   const skin = diceSkin;
@@ -154,6 +156,8 @@ export function Dice({ value, isRolling: propIsRolling, canRoll, onRoll, color, 
     return 'text-blue-400';
   };
 
+  const colorLabel = color === 'red' ? t.colorRed : color === 'green' ? t.colorGreen : color === 'yellow' ? t.colorYellow : t.colorBlue;
+
   return (
     <button
       id={`dice-roll-button-${color}`}
@@ -210,7 +214,7 @@ export function Dice({ value, isRolling: propIsRolling, canRoll, onRoll, color, 
           canRoll ? `${getLabelColor()} animate-pulse font-extrabold` : 'text-slate-400 font-bold'
         }`}>
           <span className="w-1.5 h-1.5 rounded-full bg-current animate-ping shrink-0" />
-          {canRoll ? 'Roll Now' : color.toUpperCase()}
+          {canRoll ? t.common_rollNow : colorLabel.toUpperCase()}
         </div>
       )}
 

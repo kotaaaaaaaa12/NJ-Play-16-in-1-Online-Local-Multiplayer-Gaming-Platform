@@ -8,6 +8,7 @@ import { COIN_SKINS_LIST } from '../../../store/coinThemes';
 import { BOARD_SKINS_LIST } from '../../../store/boardThemes';
 import { BORDER_SKINS_LIST } from '../../../store/borderThemes';
 import { LIQUID_GLASS_WALLPAPERS, customWallpaperGradient, getLiquidGlassWallpaper, setLiquidGlassWallpaper, type ResolvedWallpaper } from '../../../store/liquidGlassWallpapers';
+import { useLanguage } from '../../../lib/i18n';
 
 interface SkinsStoreProps {
   userProfile: UserProfile | null;
@@ -49,6 +50,7 @@ export function SkinsStore({
   globalSettings = {}
 }: SkinsStoreProps) {
 
+  const { t } = useLanguage();
   const [activeCategory, setActiveCategory] = useState<CategoryType>('dice');
 
   // v1.2.21: Liquid Glass wallpaper picker state. Refreshed whenever the
@@ -95,7 +97,7 @@ export function SkinsStore({
     {
       key: 'default',
       name: 'Frosted Teal Theme',
-      desc: 'The new frosted-glass look: soft mint backdrop, translucent white panels and a teal accent.',
+      desc: t.theme_desc_default,
       price: 0,
       // v1.2.14: explicit colors — slate classes would be palette-inverted
       // inside the lobby and render the swatch wrong.
@@ -104,70 +106,70 @@ export function SkinsStore({
     {
       key: 'light',
       name: 'Clean Light Theme',
-      desc: 'Bright minimal interface with excellent readability. Changes the entire application overlay.',
+      desc: t.theme_desc_light,
       price: 10000,
       previewClass: 'bg-white border-[#e2e8f0] text-[#0f172a]'
     },
     {
       key: 'glass',
       name: 'Glass UI Theme',
-      desc: 'Saturated frosted teal — the reference look turned up. Changes the entire application overlay.',
+      desc: t.theme_desc_glass,
       price: 15000,
       previewClass: 'bg-[#5eead4] border-white text-[#134e4a]'
     },
     {
       key: 'cyber',
       name: 'Cyber Neon Theme',
-      desc: 'Dark gaming interface illuminated with electric cyan lighting. Changes the entire application overlay.',
+      desc: t.theme_desc_cyber,
       price: 20000,
       previewClass: 'bg-black border-cyan-500 text-cyan-300'
     },
     {
       key: 'royal',
       name: 'Royal Gold Theme',
-      desc: 'Luxury black interface decorated with gold accents. Changes the entire application overlay.',
+      desc: t.theme_desc_royal,
       price: 25000,
       previewClass: 'bg-neutral-950 border-yellow-500 text-yellow-300'
     },
     {
       key: 'wooden-oak',
       name: 'Classic Oak Wood Theme',
-      desc: 'Warm honey-gold oak timber theme with golden brass borders and custom serif fonts. Changes the entire application overlay.',
+      desc: t.theme_desc_oak,
       price: 30000,
       previewClass: 'bg-[#4a2f1b] border-[#8b5a2b] text-[#ffebcd]'
     },
     {
       key: 'wooden-walnut',
       name: 'Dark Walnut Wood Theme',
-      desc: 'Rich deep chocolate walnut timber theme with premium copper borders and custom serif fonts. Changes the entire application overlay.',
+      desc: t.theme_desc_walnut,
       price: 35000,
       previewClass: 'bg-[#2b190f] border-[#50311e] text-[#eeddc5]'
     },
     {
       key: 'wooden-mahogany',
       name: 'Royal Mahogany Theme',
-      desc: 'Regal reddish-brown mahogany wood theme with gold boundaries and custom serif fonts. Changes the entire application overlay.',
+      desc: t.theme_desc_mahogany,
       price: 40000,
       previewClass: 'bg-[#3b1414] border-[#732222] text-[#faebd7]'
     },
     {
       key: 'wooden-pine',
       name: 'Rustic Pine Wood Theme',
-      desc: 'Cozy honey-amber forest pine timber theme with soft wooden boundaries and custom serif fonts. Changes the entire application overlay.',
+      desc: t.theme_desc_pine,
       price: 45000,
       previewClass: 'bg-[#553e25] border-[#8b7355] text-[#fffdd0]'
     },
     {
       key: 'wooden-ebony',
       name: 'Ebony Timber Theme',
-      desc: 'Mystical charcoal-black polished ebony wood theme with dark boundaries and custom serif fonts. Changes the entire application overlay.',
+      desc: t.theme_desc_ebony,
       price: 50000,
       previewClass: 'bg-[#1a1919] border-[#333232] text-[#e5e5e5]'
     },
     {
       key: 'liquid-glass',
       name: 'Liquid Glass Theme',
-      desc: "Apple's iOS 26 Liquid Glass: ultra-translucent panels floating over a vivid wallpaper, with specular highlights and a rippling glow. Changes the entire application overlay.",
+      desc: t.theme_desc_liquidGlass,
       price: 60000,
       previewClass: 'bg-gradient-to-br from-violet-500 via-fuchsia-400 to-cyan-400 border-white text-white'
     }
@@ -271,15 +273,15 @@ export function SkinsStore({
   const getCategoryInfo = () => {
     switch(activeCategory) {
       case 'dice':
-        return { title: 'Premium Dice Themes', icon: Dices as LucideIcon, color: 'indigo' };
+        return { title: t.shop_catTitleDice, icon: Dices as LucideIcon, color: 'indigo' };
       case 'coin':
-        return { title: 'Metallic Token Themes', icon: Coins as LucideIcon, color: 'rose' };
+        return { title: t.shop_catTitleCoin, icon: Coins as LucideIcon, color: 'rose' };
       case 'board':
-        return { title: 'Client Board Themes', icon: Palette as LucideIcon, color: 'emerald' };
+        return { title: t.shop_catTitleBoard, icon: Palette as LucideIcon, color: 'emerald' };
       case 'boarder':
-        return { title: 'Premium Border Themes', icon: TreePine as LucideIcon, color: 'amber' };
+        return { title: t.shop_catTitleBoarder, icon: TreePine as LucideIcon, color: 'amber' };
       case 'theme':
-        return { title: 'Web Page App Themes', icon: Sparkles as LucideIcon, color: 'fuchsia' };
+        return { title: t.shop_catTitleTheme, icon: Sparkles as LucideIcon, color: 'fuchsia' };
     }
   };
 
@@ -296,10 +298,10 @@ export function SkinsStore({
           NJLUDO PREMIUM SKIN SHOP
         </span>
         <h2 className="text-xl sm:text-2xl font-black text-white uppercase tracking-widest flex items-center justify-center gap-1.5 font-display">
-          Customize Your Battle Themes
+          {t.shop_customizeTitle}
         </h2>
         <p className="text-xs text-slate-400 mt-1 max-w-xl mx-auto leading-relaxed">
-          Unlock and equip premium 3D dice themes, luxury high-contrast tokens, and stunning game board layouts to make your matches uniquely yours.
+          {t.shop_customizeDesc}
         </p>
       </div>
 
@@ -307,7 +309,7 @@ export function SkinsStore({
       <div className="flex flex-col sm:flex-row items-center justify-center gap-4 max-w-2xl mx-auto">
         {/* Balance Indicator card */}
         <div className="flex items-center justify-between p-4 bg-slate-900/50 border border-slate-850 rounded-2xl w-full sm:w-80 shadow-md">
-          <span className="text-xs text-slate-400 font-bold uppercase tracking-wider">Your NJ Money Balance</span>
+          <span className="text-xs text-slate-400 font-bold uppercase tracking-wider">{t.shop_balanceLabel}</span>
           <div className="flex items-center gap-2 bg-amber-500/10 border border-amber-500/20 text-amber-400 px-3 py-1.5 rounded-xl">
             <NjMoneyIcon className="w-5 h-5 shrink-0" />
             <span className="text-sm font-black font-mono tracking-wider">
@@ -321,7 +323,7 @@ export function SkinsStore({
           onClick={handleResetSkins}
           className="flex items-center justify-center gap-2 px-5 py-4 bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 hover:border-rose-500/50 text-rose-300 hover:text-white rounded-2xl w-full sm:w-auto text-xs font-black uppercase tracking-widest shadow-md transition-all duration-300 active:scale-95 cursor-pointer"
         >
-          <RotateCcw className="w-4 h-4" /><span>Reset All to Default</span>
+          <RotateCcw className="w-4 h-4" /><span>{t.shop_resetAll}</span>
         </button>
       </div>
 
@@ -329,7 +331,7 @@ export function SkinsStore({
       <div className="hidden md:grid md:grid-cols-4 gap-6 items-start">
         {/* Left side category panel */}
         <div className="col-span-1 space-y-2.5 sticky top-4 bg-slate-900/25 border border-slate-900/60 p-4 rounded-2xl">
-          <span className="text-[9px] font-black uppercase text-slate-500 tracking-widest block mb-1">SHOP DIRECTORY</span>
+          <span className="text-[9px] font-black uppercase text-slate-500 tracking-widest block mb-1">{t.shop_directory}</span>
           
           <button
             onClick={() => setActiveCategory('dice')}
@@ -339,7 +341,7 @@ export function SkinsStore({
                 : 'bg-slate-900/60 border-slate-850 text-slate-400 hover:text-slate-200 hover:border-slate-700'
             }`}
           >
-            <span className="flex items-center gap-1.5"><Dices className="w-4 h-4" /> Dice Themes</span>
+            <span className="flex items-center gap-1.5"><Dices className="w-4 h-4" /> {t.shop_catDice}</span>
           </button>
           
           <button
@@ -350,7 +352,7 @@ export function SkinsStore({
                 : 'bg-slate-900/60 border-slate-850 text-slate-400 hover:text-slate-200 hover:border-slate-700'
             }`}
           >
-            <span className="flex items-center gap-1.5"><Coins className="w-4 h-4" /> Token Themes</span>
+            <span className="flex items-center gap-1.5"><Coins className="w-4 h-4" /> {t.shop_catToken}</span>
           </button>
           
           <button
@@ -361,7 +363,7 @@ export function SkinsStore({
                 : 'bg-slate-900/60 border-slate-850 text-slate-400 hover:text-slate-200 hover:border-slate-700'
             }`}
           >
-            <span className="flex items-center gap-1.5"><Palette className="w-4 h-4" /> Board Themes</span>
+            <span className="flex items-center gap-1.5"><Palette className="w-4 h-4" /> {t.shop_catBoard}</span>
           </button>
 
           <button
@@ -372,7 +374,7 @@ export function SkinsStore({
                 : 'bg-slate-900/60 border-slate-850 text-slate-400 hover:text-slate-200 hover:border-slate-700'
             }`}
           >
-            <span className="flex items-center gap-1.5"><TreePine className="w-4 h-4" /> Boarder Themes</span>
+            <span className="flex items-center gap-1.5"><TreePine className="w-4 h-4" /> {t.shop_catBoarder}</span>
           </button>
 
           <button
@@ -383,16 +385,16 @@ export function SkinsStore({
                 : 'bg-slate-900/60 border-slate-850 text-slate-400 hover:text-slate-200 hover:border-slate-700'
             }`}
           >
-            <span className="flex items-center gap-1.5"><Sparkles className="w-4 h-4" /> App Themes</span>
+            <span className="flex items-center gap-1.5"><Sparkles className="w-4 h-4" /> {t.shop_catApp}</span>
           </button>
           
           <div className="mt-4 p-3 bg-slate-950/40 border border-slate-900 rounded-xl">
             <p className="text-[9px] text-slate-500 font-bold uppercase text-center leading-relaxed">
-              {activeCategory === 'dice' && 'Unlock high roller 3D dice rolling animations'}
-              {activeCategory === 'coin' && 'Equip exclusive status tokens to flex in game'}
-              {activeCategory === 'board' && 'Customize the board visual aesthetics'}
-              {activeCategory === 'boarder' && 'Premium heavy timber borders and golden frames'}
-              {activeCategory === 'theme' && 'Equip gorgeous overlays that restyle the entire app'}
+              {activeCategory === 'dice' && t.shop_hintDice}
+              {activeCategory === 'coin' && t.shop_hintCoin}
+              {activeCategory === 'board' && t.shop_hintBoard}
+              {activeCategory === 'boarder' && t.shop_hintBoarder}
+              {activeCategory === 'theme' && t.shop_hintTheme}
             </p>
           </div>
         </div>
@@ -409,7 +411,7 @@ export function SkinsStore({
               <CategoryIcon className="w-4 h-4 inline-block align-[-2px] mr-1.5" />{categoryInfo.title}
             </h3>
             {(activeCategory === 'board' || activeCategory === 'boarder') && (
-              <p className="text-[9px] text-slate-500 font-extrabold uppercase bg-slate-950 px-2 py-1 rounded">Local-Only View</p>
+              <p className="text-[9px] text-slate-500 font-extrabold uppercase bg-slate-950 px-2 py-1 rounded">{t.shop_localOnly}</p>
             )}
           </div>
           
@@ -431,7 +433,7 @@ export function SkinsStore({
                       </h4>
                       {item.isEquipped && (
                         <span className={`shrink-0 text-[7px] ${item.equippedBg} px-2 py-0.5 rounded-md font-black uppercase tracking-wider`}>
-                          ACTIVE
+                          {t.shop_active}
                         </span>
                       )}
                     </div>
@@ -441,21 +443,21 @@ export function SkinsStore({
                 <div className="shrink-0 ml-4 flex items-center">
                   {item.isEquipped ? (
                     <button disabled className="px-3 py-2 bg-slate-950 text-slate-500 rounded-xl text-[9px] font-black uppercase tracking-widest flex items-center gap-1 border border-slate-900">
-                      <Check className="w-3.5 h-3.5" /> Equipped
+                      <Check className="w-3.5 h-3.5" /> {t.common_equipped}
                     </button>
                   ) : item.isOwned ? (
                     <button
                       onClick={() => handleEquipItem(item.key, item.type)}
                       className={`px-4 py-2 ${item.buttonBg} ${item.buttonBorder} ${item.buttonText} hover:bg-slate-950 hover:border-slate-750 hover:text-white border rounded-xl text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer select-none`}
                     >
-                      Equip
+                      {t.shop_equip}
                     </button>
                   ) : (
                     <button
                       onClick={() => handlePurchaseItem(item.key, item.price, item.type)}
                       className="px-4 py-2 bg-gradient-to-r from-amber-500 to-yellow-600 hover:from-amber-400 hover:to-yellow-500 text-black font-black rounded-xl text-[9px] uppercase tracking-widest shadow-lg cursor-pointer transition select-none flex items-center gap-1 border border-amber-400/30 active:scale-[0.98]"
                     >
-                      <span>Unlock</span>
+                      <span>{t.shop_unlock}</span>
                       <NjMoneyIcon className="w-3.5 h-3.5 shrink-0" />
                       <span>{formatCoins(item.price)}</span>
                     </button>
@@ -479,7 +481,7 @@ export function SkinsStore({
                 : 'bg-transparent border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
-            <Dices className="w-3.5 h-3.5 inline-block align-[-2px] mr-1" /> Dice
+            <Dices className="w-3.5 h-3.5 inline-block align-[-2px] mr-1" /> {t.shop_shortDice}
           </button>
           
           <button
@@ -490,7 +492,7 @@ export function SkinsStore({
                 : 'bg-transparent border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
-            <Coins className="w-3.5 h-3.5 inline-block align-[-2px] mr-1" /> Token
+            <Coins className="w-3.5 h-3.5 inline-block align-[-2px] mr-1" /> {t.shop_shortToken}
           </button>
           
           <button
@@ -501,7 +503,7 @@ export function SkinsStore({
                 : 'bg-transparent border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
-            <Palette className="w-3.5 h-3.5 inline-block align-[-2px] mr-1" /> Board
+            <Palette className="w-3.5 h-3.5 inline-block align-[-2px] mr-1" /> {t.shop_shortBoard}
           </button>
 
           <button
@@ -512,7 +514,7 @@ export function SkinsStore({
                 : 'bg-transparent border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
-            <TreePine className="w-3.5 h-3.5 inline-block align-[-2px] mr-1" /> Frame
+            <TreePine className="w-3.5 h-3.5 inline-block align-[-2px] mr-1" /> {t.shop_shortFrame}
           </button>
 
           <button
@@ -523,7 +525,7 @@ export function SkinsStore({
                 : 'bg-transparent border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
-            <Sparkles className="w-3.5 h-3.5 inline-block align-[-2px] mr-1" /> Theme
+            <Sparkles className="w-3.5 h-3.5 inline-block align-[-2px] mr-1" /> {t.shop_shortTheme}
           </button>
         </div>
 
@@ -541,7 +543,7 @@ export function SkinsStore({
           </div>
           
           {(activeCategory === 'board' || activeCategory === 'boarder') && (
-            <p className="text-[8px] text-slate-500 font-bold uppercase mt-1">Board & Border themes are locally visual only to you.</p>
+            <p className="text-[8px] text-slate-500 font-bold uppercase mt-1">{t.shop_localOnlyNote}</p>
           )}
           
           <div className="space-y-2">
@@ -563,7 +565,7 @@ export function SkinsStore({
                     </div>
                     {item.isEquipped && (
                       <span className={`inline-block mt-0.5 text-[5.5px] ${item.equippedBg} px-1.5 py-0.5 rounded font-black uppercase tracking-wider`}>
-                        ACTIVE
+                        {t.shop_active}
                       </span>
                     )}
                   </div>
@@ -572,21 +574,21 @@ export function SkinsStore({
                 <div className="shrink-0 ml-2 flex items-center">
                   {item.isEquipped ? (
                     <button disabled className="px-2 py-1.5 bg-slate-950 text-slate-550 rounded-lg text-[7px] font-black uppercase tracking-wider flex items-center gap-0.5 border border-slate-900">
-                      <Check className="w-2.5 h-2.5" /> Equipped
+                      <Check className="w-2.5 h-2.5" /> {t.common_equipped}
                     </button>
                   ) : item.isOwned ? (
                     <button
                       onClick={() => handleEquipItem(item.key, item.type)}
                       className={`px-3 py-1.5 ${item.buttonBg} ${item.buttonBorder} ${item.buttonText} hover:bg-slate-950 border rounded-lg text-[7px] font-black uppercase tracking-wider transition cursor-pointer select-none`}
                     >
-                      Equip
+                      {t.shop_equip}
                     </button>
                   ) : (
                     <button
                       onClick={() => handlePurchaseItem(item.key, item.price, item.type)}
                       className="px-3 py-1.5 bg-gradient-to-r from-amber-500 to-yellow-600 hover:from-amber-400 hover:to-yellow-500 text-black font-black rounded-lg text-[7px] uppercase tracking-wider shadow cursor-pointer transition select-none flex items-center gap-1 border border-amber-400/30"
                     >
-                      <span>Unlock</span>
+                      <span>{t.shop_unlock}</span>
                       <NjMoneyIcon className="w-3 h-3 shrink-0" />
                       <span>{formatCoins(item.price)}</span>
                     </button>
@@ -604,9 +606,9 @@ export function SkinsStore({
       {activeCategory === 'theme' && activeThemeTemplate === 'liquid-glass' && (
         <div className="mt-5 bg-slate-900/40 border border-fuchsia-500/30 rounded-2xl p-4 sm:p-5">
           <h3 className="text-xs font-black uppercase tracking-widest text-fuchsia-300 flex items-center gap-2">
-            <Sparkles className="w-4 h-4" /> Liquid Glass Wallpaper
+            <Sparkles className="w-4 h-4" /> {t.shop_wallpaperTitle}
           </h3>
-          <p className="text-[11px] text-slate-400 mt-1">The panels are glass — pick the colour behind them. Applies instantly, Liquid Glass only.</p>
+          <p className="text-[11px] text-slate-400 mt-1">{t.shop_wallpaperDesc}</p>
           <div className="grid grid-cols-3 sm:grid-cols-7 gap-2 mt-3">
             {LIQUID_GLASS_WALLPAPERS.map((w) => {
               const selected = lgWallpaper.key === w.key;
@@ -631,11 +633,11 @@ export function SkinsStore({
               />
               <span className="flex items-center gap-1 mt-1 text-[10px] font-bold text-slate-300">
                 {lgWallpaper.key === 'custom' && <Check className="w-3 h-3 text-emerald-400" />}
-                Custom
+                {t.shop_wallpaperCustom}
               </span>
               <input
                 type="color"
-                aria-label="Pick a custom wallpaper colour"
+                aria-label={t.shop_customColorAria}
                 value={lgWallpaper.customHex ?? '#8b5cf6'}
                 onChange={(e) => handleWallpaperPick('custom', e.target.value)}
                 className="sr-only"

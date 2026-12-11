@@ -5,6 +5,9 @@
 // Every fetch uses credentials: "include" and throws Error with the
 // server's {error} message on any non-OK response.
 
+import type { Translations } from '../lib/i18n';
+import { getT, getLanguage } from '../lib/i18n';
+
 export interface SessionUser {
   uid: string;
   username: string;
@@ -646,6 +649,30 @@ export function getActivePlayerBadge(gamesPlayed: number, selectedBadgeKey?: str
   return getPlayerBadge(gp);
 }
 
+// v1.2.22: badge `label` is a stable English identifier (also used above
+// to match a stored badge selection), so the display text is mapped here
+// instead of changing `label`. Japanese matches the rank names in InfoTab.
+const BADGE_LABEL_KEYS: Record<string, keyof Translations> = {
+  'Rookie': 'badge_rookie',
+  'Skilled': 'badge_skilled',
+  'Pro': 'badge_pro',
+  'Veteran': 'badge_veteran',
+  'Expert': 'badge_expert',
+  'Warrior': 'badge_warrior',
+  'Elite': 'badge_elite',
+  'Knight': 'badge_knight',
+  'Champion': 'badge_champion',
+  'Master': 'badge_master',
+  'Grandmaster': 'badge_grandmaster',
+  'Legendary': 'badge_legendary',
+  'Cosmic Emperor': 'badge_cosmicEmperor',
+  'Supreme God': 'badge_supremeGod',
+};
+export function badgeDisplayLabel(label: string, t: Translations): string {
+  const key = BADGE_LABEL_KEYS[label];
+  return key ? t[key] : label;
+}
+
 export function getPlayerLevel(exp: number): { level: number; currentExp: number; nextLevelExp: number; percent: number; levelTotalExp: number } {
   const totalExp = Math.max(0, exp || 0);
   const level = Math.floor((1 + Math.sqrt(1 + totalExp / 37.5)) / 2);
@@ -657,6 +684,78 @@ export function getPlayerLevel(exp: number): { level: number; currentExp: number
   return { level, currentExp: currentExpInLevel, nextLevelExp: expNeededForNextLevel, percent, levelTotalExp: nextLevelBaseExp };
 }
 
+// v1.2.22: known client/server error strings, mapped to translations.
+// The Worker returns English errors (see worker/src/auth.ts err() and the
+// game validators); client validation throws its own English messages.
+// A single trailing '.' is stripped before lookup (client messages end
+// with one, server messages do not). Unknown messages pass through
+// unchanged — technical errors (version conflicts, state mismatches)
+// stay in English rather than showing a wrong translation.
+const ERROR_MESSAGE_KEYS: Record<string, keyof Translations> = {
+  'invalid username or password': 'error_invalidCredentials',
+  'username already taken': 'error_serverUsernameTaken',
+  'username must be 2-15 chars of lowercase letters, digits, or _': 'error_usernameRules',
+  'Username must be 2-15 characters: lowercase letters, numbers and _ only': 'error_usernameRulesClient',
+  'password must be at least 8 characters': 'error_passwordShort',
+  'Password must be at least 8 characters': 'error_passwordShortClient',
+  'new password must be at least 8 characters': 'error_newPasswordShort',
+  'New password must be at least 8 characters': 'error_newPasswordShortClient',
+  'current password is incorrect': 'error_currentPasswordWrong',
+  'insufficient coins': 'error_insufficientCoins',
+  'room is full (4 players maximum)': 'error_serverRoomFull',
+  'room not found': 'error_roomNotFound',
+  'not your turn': 'error_notYourTurn',
+  'game has already finished': 'error_gameFinished',
+  'this game has already finished': 'error_gameFinished2',
+  'not a participant of this room': 'error_notParticipant',
+  'not a participant': 'error_notParticipant2',
+  'already friends': 'error_alreadyFriends',
+  'request already sent': 'error_requestAlreadySent',
+  'cannot add yourself': 'error_cannotAddSelf',
+  'spin is on cooldown': 'error_spinCooldown',
+  'already claimed': 'error_alreadyClaimed',
+  'already owned': 'error_alreadyOwned',
+  'unknown skin': 'error_unknownSkin',
+  'unauthorized': 'error_unauthorized',
+  'admin required': 'error_adminRequired',
+  'not found': 'error_notFound',
+  'user not found': 'error_userNotFound',
+  'internal error': 'error_internal',
+  'login required': 'error_loginRequired',
+  'version conflict, retry': 'error_versionConflict',
+  'version mismatch': 'error_versionMismatch',
+  'claim failed, please retry': 'error_claimFailed',
+  'purchase failed, please retry': 'error_serverPurchaseFailed',
+  'profile save failed, please retry': 'error_profileSaveFailed',
+  'please retry': 'error_pleaseRetry',
+  'avatar must be 200KB or less': 'error_avatarTooBig',
+  'avatar must be a WebP, PNG or JPEG image': 'error_avatarFormat',
+  'invalid admin password': 'error_invalidAdminPassword',
+  'admin registration requires the admin password': 'error_adminPasswordRequired',
+  'cannot gift yourself': 'error_cannotGiftSelf',
+  'you cannot rejoin a game you have left': 'error_cannotRejoin',
+  'only the host can start the game': 'error_onlyHostStart',
+  'only the host can reset the room': 'error_onlyHostReset',
+  'game is not in progress': 'error_notInProgress',
+  'gift failed': 'error_giftFailed',
+  'request failed': 'error_requestFailed',
+  'Illegal Reversi move: it flips no discs': 'error_illegalReversi',
+  'Illegal Go move: suicide is not allowed': 'error_illegalGoSuicide',
+  'Illegal Checkers move': 'error_illegalCheckers',
+  'Connect 4 column is full': 'error_connect4Full',
+  'XOX cell is already taken': 'error_xoxTaken',
+  'Reversi cell is already occupied': 'error_reversiOccupied',
+  'Gomoku cell is already occupied': 'error_gomokuOccupied',
+  'Go intersection is already occupied': 'error_goOccupied',
+  'SOS cell is already filled': 'error_sosFilled',
+  'Checkers: that piece is not yours': 'error_checkersNotYours',
+  'Checkers: no piece on the from-square': 'error_checkersNoPiece',
+  'Cannot pass while a legal Reversi move exists': 'error_cannotPassReversi',
+  'dice already rolled for this turn': 'error_diceAlreadyRolled',
+  'Invalid chess square': 'error_invalidChessSquare',
+  'Chess FEN is invalid': 'error_chessFenInvalid',
+};
+
 export function getFriendlyErrorMessage(error: any): string {
   if (!error) return "";
   let rawMessage = "";
@@ -667,6 +766,8 @@ export function getFriendlyErrorMessage(error: any): string {
   } else {
     rawMessage = String(error);
   }
+  const key = ERROR_MESSAGE_KEYS[rawMessage.trim().replace(/\.$/, '')];
+  if (key) return getT(getLanguage())[key];
   return rawMessage;
 }
 

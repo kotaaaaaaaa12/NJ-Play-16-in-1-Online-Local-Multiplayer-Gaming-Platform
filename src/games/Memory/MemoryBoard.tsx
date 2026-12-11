@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { playMemoryMoveSound, playMoveSound } from "../../services/audio";
 import { motion, AnimatePresence } from 'motion/react';
 import { GameState, Color } from '../../types';
+import { useLanguage } from '../../lib/i18n';
 import {
   Sparkles, Brain, Eye,
   Apple, Banana, Cherry, Citrus, Grape, Pizza, IceCreamCone, Candy,
@@ -24,6 +25,7 @@ const CARD_ICONS = [
 ];
 
 export default function MemoryGame({ gameState, myColor, onMemoryMove, timeLeft, showMemoryHints }: MemoryProps) {
+  const { t } = useLanguage();
   const cards = gameState.memoryCards || [];
   const revealed = gameState.memoryRevealed || [];
   const flipped = gameState.memoryFlipped || [];
@@ -69,10 +71,10 @@ export default function MemoryGame({ gameState, myColor, onMemoryMove, timeLeft,
               <Brain className="w-5 h-5 text-amber-300 animate-pulse" />
               <div className="flex flex-col">
                 <span className="text-xs sm:text-sm font-black uppercase tracking-wider text-amber-200">
-                  Memorize All Items!
+                  {t.game_memoryMemorizeAll}
                 </span>
                 <span className="text-[9px] sm:text-[10px] text-amber-100/80 font-bold uppercase tracking-widest">
-                  Cards will hide when time finishes
+                  {t.game_memoryCardsWillHide}
                 </span>
               </div>
             </div>

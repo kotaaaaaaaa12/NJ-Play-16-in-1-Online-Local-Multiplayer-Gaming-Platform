@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { GameState, Color } from '../../types';
 import { playGomokuMoveSound } from "../../services/audio";
 import { Compass, BrickWall } from 'lucide-react';
+import { useLanguage } from '../../lib/i18n';
 
 interface QuoridorProps {
   gameState: GameState;
@@ -13,6 +14,7 @@ interface QuoridorProps {
 }
 
 export default function QuoridorBoard({ gameState, myColor, onQuoridorMove, actionMode: propActionMode, setActionMode: propSetActionMode }: QuoridorProps) {
+  const { t } = useLanguage();
   // Pawns representation: position is 0 to 80 (9x9 grid, row = floor(pos/9), col = pos%9)
   const pawns = gameState.quoridorPawns || { red: 76, blue: 4, green: 36, yellow: 44 };
   const walls = gameState.quoridorWalls || [];
@@ -238,9 +240,9 @@ export default function QuoridorBoard({ gameState, myColor, onQuoridorMove, acti
 
     // "No Trapping" rule: a placed wall must not completely trap any player on the board
     if (wouldWallTrapAnyPlayer(x, y, dir)) {
-      setErrorMsg("No Trapping! A wall cannot completely block any player's path to their goal.");
-      const t = setTimeout(() => setErrorMsg(null), 3500);
-      return () => clearTimeout(t);
+      setErrorMsg(t.game_quoridorNoTrapping);
+      const trapTimer = setTimeout(() => setErrorMsg(null), 3500);
+      return () => clearTimeout(trapTimer);
     }
 
     playGomokuMoveSound();

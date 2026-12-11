@@ -18,6 +18,7 @@ import {
 } from "../../services/audio";
 import { motion, AnimatePresence } from 'motion/react';
 import { Award, Sparkles, Flame, Crown, Clock } from 'lucide-react';
+import { useLanguage } from '../../lib/i18n';
 
 interface ChessProps {
   gameState: GameState;
@@ -45,6 +46,7 @@ const CHESS_SYMBOLS: Record<string, string> = {
 };
 
 export function ChessBoardComponent({ gameState, playingColor, onChessMove, canMove, timeLeft }: ChessProps) {
+  const { t } = useLanguage();
   const [selectedChessIndex, setSelectedChessIndex] = useState<number | null>(null);
   const [pendingPromotion, setPendingPromotion] = useState<{ from: number; to: number } | null>(null);
 
@@ -64,6 +66,20 @@ export function ChessBoardComponent({ gameState, playingColor, onChessMove, canM
   const isGameOver = isChessGameOver(fen);
   const winner = getChessWinner(fen);
   const endReason = getChessEndReason(fen);
+
+  // v1.2.22: getChessEndReason returns English tokens (also written into
+  // shared room state as winReason/drawReason) — map them for display.
+  // Same tokens as MainGame's localizeDrawReason.
+  const localizeEndReason = (reason: string | null): string => {
+    switch (reason) {
+      case 'Threefold Repetition': return t.game_drawReasonThreefold;
+      case 'Insufficient Material': return t.game_drawReasonInsufficient;
+      case '50-Move Rule': return t.game_drawReasonFiftyMove;
+      case 'Stalemate': return t.game_chessStalemate;
+      case 'Checkmate': return t.game_chessCheckmate;
+      default: return reason || t.game_chessStalemate;
+    }
+  };
 
   const lastMove = gameState.chessLastMove;
 
@@ -152,7 +168,7 @@ export function ChessBoardComponent({ gameState, playingColor, onChessMove, canM
               className="absolute top-3 left-1/2 -translate-x-1/2 z-40 bg-gradient-to-r from-red-600 to-rose-600 text-white font-black text-xs uppercase tracking-widest px-4 py-1.5 rounded-full shadow-[0_0_20px_rgba(239,68,68,0.9)] border border-white/40 flex items-center gap-1.5 animate-pulse pointer-events-none"
             >
               <Flame className="w-4 h-4 text-amber-300" />
-              <span>CHECK!</span>
+              <span>{t.game_chessCheck}</span>
             </motion.div>
           )}
 
@@ -166,20 +182,20 @@ export function ChessBoardComponent({ gameState, playingColor, onChessMove, canM
                 <>
                   <Award className="w-14 h-14 text-cyan-400 mb-2 animate-bounce" />
                   <h3 className="text-2xl font-black text-white uppercase tracking-wider font-display">
-                    DRAW
+                    {t.game_chessDraw}
                   </h3>
                   <p className="text-xs text-slate-300 font-bold uppercase tracking-widest mt-1">
-                    {endReason || 'Stalemate'}
+                    {localizeEndReason(endReason)}
                   </p>
                 </>
               ) : (
                 <>
                   <Crown className="w-16 h-16 text-yellow-400 mb-2 animate-bounce drop-shadow-[0_0_20px_rgba(250,204,21,0.8)]" />
                   <h3 className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-yellow-300 via-amber-400 to-yellow-500 uppercase tracking-widest font-display">
-                    CHECKMATE!
+                    {t.game_chessCheckmate}
                   </h3>
                   <p className="text-sm text-slate-200 font-black uppercase tracking-wider mt-1">
-                    {winner === 'w' ? 'White Victorious' : 'Black Victorious'}
+                    {winner === 'w' ? t.game_chessWhiteVictorious : t.game_chessBlackVictorious}
                   </p>
                 </>
               )}
@@ -250,7 +266,7 @@ export function ChessBoardComponent({ gameState, playingColor, onChessMove, canM
                 {pieceSymbol && (
                   <img
                     src={pieceSymbol}
-                    alt={piece ?? 'chess piece'}
+                    alt={piece ?? t.game_chessPiece}
                     draggable={false}
                     className={`w-[85%] h-[85%] object-contain select-none relative z-10 transition-transform duration-200 ${
                       isSelected ? 'scale-115 -translate-y-1' : 'hover:scale-105'
@@ -280,14 +296,14 @@ export function ChessBoardComponent({ gameState, playingColor, onChessMove, canM
             >
               <div className="bg-slate-900 border border-amber-500/40 rounded-3xl p-5 shadow-2xl text-center space-y-4 max-w-xs w-full">
                 <h4 className="text-sm font-black uppercase tracking-wider text-amber-400 flex items-center justify-center gap-1.5">
-                  <Sparkles className="w-4 h-4" /> Promote Pawn
+                  <Sparkles className="w-4 h-4" /> {t.game_chessPromotePawn}
                 </h4>
                 <div className="grid grid-cols-4 gap-2">
                   {[
-                    { type: 'q', label: 'Queen' },
-                    { type: 'r', label: 'Rook' },
-                    { type: 'b', label: 'Bishop' },
-                    { type: 'n', label: 'Knight' },
+                    { type: 'q', label: t.game_chessQueen },
+                    { type: 'r', label: t.game_chessRook },
+                    { type: 'b', label: t.game_chessBishop },
+                    { type: 'n', label: t.game_chessKnight },
                   ].map((p) => {
                     const symKey = `${myChessColor}_${p.type}`;
                     const sym = CHESS_SYMBOLS[symKey] || '/chess/Chess_qlt45.svg';

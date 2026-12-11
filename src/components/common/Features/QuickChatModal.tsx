@@ -2,6 +2,7 @@
 import { motion, AnimatePresence } from 'motion/react';
 import { X, MessageSquare, Flame, Sparkles, Clock, Trophy } from 'lucide-react';
 import { playMenuClickSound } from '../../../services/audio';
+import { useLanguage, type Translations } from '../../../lib/i18n';
 
 interface QuickChatModalProps {
   isOpen: boolean;
@@ -9,49 +10,49 @@ interface QuickChatModalProps {
   onSelectMessage: (text: string) => void;
 }
 
-const CHAT_CATEGORIES = [
+const getChatCategories = (t: Translations) => [
   {
-    name: 'Friendly',
+    name: t.chat_cat_friendly,
     icon: Sparkles,
     color: 'text-cyan-400',
     messages: [
-      'Good luck!',
-      'Hello everyone!',
-      'Thanks!',
-      'Have fun!',
+      t.chat_msg_goodLuck,
+      t.chat_msg_hello,
+      t.chat_msg_thanks,
+      t.chat_msg_haveFun,
     ],
   },
   {
-    name: 'Hype',
+    name: t.chat_cat_hype,
     icon: Flame,
     color: 'text-amber-400',
     messages: [
-      'Nice move!',
-      'Well played!',
-      'Unbelievable!',
-      'Pro gamer!',
+      t.chat_msg_niceMove,
+      t.chat_msg_wellPlayed,
+      t.chat_msg_unbelievable,
+      t.chat_msg_proGamer,
     ],
   },
   {
-    name: 'Tactics',
+    name: t.chat_cat_tactics,
     icon: Clock,
     color: 'text-rose-400',
     messages: [
-      'Hurry up!',
-      'Thinking...',
-      'Oops, my bad!',
-      'Let\'s go!',
+      t.chat_msg_hurryUp,
+      t.chat_msg_thinking,
+      t.chat_msg_myBad,
+      t.chat_msg_letsGo,
     ],
   },
   {
-    name: 'Endgame',
+    name: t.chat_cat_endgame,
     icon: Trophy,
     color: 'text-purple-400',
     messages: [
-      'Good game (GG)!',
-      'Rematch?',
-      'Close match!',
-      'Victory is mine!',
+      t.chat_msg_gg,
+      t.chat_msg_rematch,
+      t.chat_msg_closeMatch,
+      t.chat_msg_victoryMine,
     ],
   },
 ];
@@ -61,6 +62,8 @@ export const QuickChatModal: React.FC<QuickChatModalProps> = ({
   onClose,
   onSelectMessage,
 }) => {
+  const { t } = useLanguage();
+  const CHAT_CATEGORIES = getChatCategories(t);
   if (!isOpen) return null;
 
   return (
@@ -85,7 +88,7 @@ export const QuickChatModal: React.FC<QuickChatModalProps> = ({
         {/* Title */}
         <div className="flex items-center gap-2 mb-3">
           <MessageSquare className="w-5 h-5 text-indigo-400" />
-          <h3 className="font-black text-white text-base tracking-tight">Quick Chat</h3>
+          <h3 className="font-black text-white text-base tracking-tight">{t.chat_quickTitle}</h3>
         </div>
 
         {/* Categories */}

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Color, GameState } from '../../types';
 import { TrendingUp } from 'lucide-react';
+import { useLanguage } from '../../lib/i18n';
 
 interface SnakeAndLadderProps {
   gameState: GameState;
@@ -8,6 +9,7 @@ interface SnakeAndLadderProps {
 }
 
 export function SnakeAndLadderGame({ gameState, myColor }: SnakeAndLadderProps) {
+  const { t } = useLanguage();
   return (
     <div className="p-6 rounded-3xl bg-slate-900 border border-slate-800 text-center select-none animate-fade-in">
       <div className="w-16 h-16 rounded-3xl bg-rose-500/10 border border-rose-500/20 text-rose-400 flex items-center justify-center mx-auto mb-4">
@@ -17,7 +19,7 @@ export function SnakeAndLadderGame({ gameState, myColor }: SnakeAndLadderProps) 
         Snakes & Ladders
       </h2>
       <p className="text-xs text-slate-400 mt-2 max-w-sm mx-auto leading-relaxed font-medium">
-        Snakes & Ladders is rendered using our custom SVG overlay and dynamic token mapping. Watch out for dangerous cobras and slide up majestic ladders!
+        {t.game_snakesDesc}
       </p>
     </div>
   );

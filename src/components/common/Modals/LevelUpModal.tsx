@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Sparkles, Trophy, Zap, ShieldCheck, ChevronRight, X, PartyPopper, ArrowRight } from 'lucide-react';
 import { playLuckyWinFanfareSound, triggerClaimSound } from '../../../services/audio';
 import { NjMoneyIcon } from '../Core/NjMoneyIcon';
+import { useLanguage, formatStr, type Translations } from '../../../lib/i18n';
 
 interface LevelUpModalProps {
   isOpen: boolean;
@@ -21,6 +22,7 @@ export const LevelUpModal: React.FC<LevelUpModalProps> = ({
   onClaim,
   onClose
 }) => {
+  const { t } = useLanguage();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [timeLeft, setTimeLeft] = useState<number>(10);
   const hasClaimedRef = useRef<boolean>(false);
@@ -190,16 +192,16 @@ export const LevelUpModal: React.FC<LevelUpModalProps> = ({
     };
   }, [isOpen]);
 
-  const getLevelTierTitle = (lvl: number) => {
-    if (lvl >= 50) return { title: 'Legendary Grandmaster', color: 'text-amber-300', bg: 'from-amber-500 to-yellow-600' };
-    if (lvl >= 30) return { title: 'Supreme Champion', color: 'text-purple-300', bg: 'from-purple-600 to-pink-600' };
-    if (lvl >= 20) return { title: 'Diamond Strategist', color: 'text-cyan-300', bg: 'from-cyan-500 to-blue-600' };
-    if (lvl >= 10) return { title: 'Gold Challenger', color: 'text-yellow-300', bg: 'from-amber-500 to-yellow-500' };
-    if (lvl >= 5) return { title: 'Silver Competitor', color: 'text-slate-200', bg: 'from-slate-400 to-slate-600' };
-    return { title: 'Bronze Adventurer', color: 'text-orange-300', bg: 'from-amber-700 to-orange-800' };
+  const getLevelTierTitle = (lvl: number, t: Translations) => {
+    if (lvl >= 50) return { title: t.levelup_tierLegendary, color: 'text-amber-300', bg: 'from-amber-500 to-yellow-600' };
+    if (lvl >= 30) return { title: t.levelup_tierSupreme, color: 'text-purple-300', bg: 'from-purple-600 to-pink-600' };
+    if (lvl >= 20) return { title: t.levelup_tierDiamond, color: 'text-cyan-300', bg: 'from-cyan-500 to-blue-600' };
+    if (lvl >= 10) return { title: t.levelup_tierGold, color: 'text-yellow-300', bg: 'from-amber-500 to-yellow-500' };
+    if (lvl >= 5) return { title: t.levelup_tierSilver, color: 'text-slate-200', bg: 'from-slate-400 to-slate-600' };
+    return { title: t.levelup_tierBronze, color: 'text-orange-300', bg: 'from-amber-700 to-orange-800' };
   };
 
-  const tier = getLevelTierTitle(newLevel);
+  const tier = getLevelTierTitle(newLevel, t);
 
   return (
     <AnimatePresence>
@@ -235,7 +237,7 @@ export const LevelUpModal: React.FC<LevelUpModalProps> = ({
             <button
               onClick={handleClaim}
               className="absolute top-4 right-4 p-2 rounded-full bg-slate-800/80 border border-slate-700/80 text-slate-300 hover:text-white hover:bg-slate-700 transition-all cursor-pointer z-50 shadow-md"
-              title="Close"
+              title={t.common_close}
             >
               <X className="w-5 h-5" />
             </button>
@@ -248,7 +250,7 @@ export const LevelUpModal: React.FC<LevelUpModalProps> = ({
             <div className="flex justify-between items-center mb-2 px-4 pr-10">
               <Sparkles className="w-6 h-6 text-yellow-400 animate-pulse" />
               <span className="text-[10px] uppercase font-black tracking-[0.3em] text-yellow-400/90 bg-yellow-500/10 border border-yellow-500/20 px-3 py-1 rounded-full shadow-sm">
-                Threshold Reached
+                {t.levelup_threshold}
               </span>
               <Sparkles className="w-6 h-6 text-yellow-400 animate-pulse" />
             </div>
@@ -261,14 +263,14 @@ export const LevelUpModal: React.FC<LevelUpModalProps> = ({
               className="mb-4"
             >
               <h2 className="text-3xl sm:text-4xl font-black tracking-wider bg-gradient-to-r from-amber-700 via-amber-600 to-yellow-600 bg-clip-text text-transparent uppercase drop-shadow-sm italic">
-                LEVEL UP!
+                {t.levelup_title}
               </h2>
               <div className="mt-2 text-xs sm:text-sm font-bold text-slate-100 bg-amber-500/15 border border-amber-500/30 px-3.5 py-2 rounded-2xl inline-flex items-center gap-1.5 shadow-sm">
                 <PartyPopper className="w-4 h-4 text-amber-300 shrink-0" />
-                <span>Congratulations! You reached</span>
-                <span className="text-yellow-400 font-black">Level {oldLevel}</span>
+                <span>{t.levelup_congrats}</span>
+                <span className="text-yellow-400 font-black">{formatStr(t.levelup_level, { n: oldLevel })}</span>
                 <ArrowRight className="w-4 h-4 text-amber-400 shrink-0" />
-                <span className="text-emerald-400 font-black">Level {newLevel}</span>
+                <span className="text-emerald-400 font-black">{formatStr(t.levelup_level, { n: newLevel })}</span>
               </div>
             </motion.div>
 
@@ -276,7 +278,7 @@ export const LevelUpModal: React.FC<LevelUpModalProps> = ({
             <div className="relative my-5 flex items-center justify-center gap-4">
               {/* Old Level */}
               <div className="flex flex-col items-center opacity-60 scale-90">
-                <span className="text-[10px] uppercase font-black text-slate-400 mb-1">Previous</span>
+                <span className="text-[10px] uppercase font-black text-slate-400 mb-1">{t.levelup_previous}</span>
                 <div className="w-14 h-14 rounded-2xl bg-slate-800 border border-slate-700 flex items-center justify-center font-mono text-xl font-black text-slate-300 shadow-inner">
                   {oldLevel}
                 </div>
@@ -301,7 +303,7 @@ export const LevelUpModal: React.FC<LevelUpModalProps> = ({
                 {/* Glowing ring behind new level */}
                 <div className="absolute inset-0 bg-yellow-500/40 blur-xl rounded-full animate-ping pointer-events-none" />
 
-                <span className="text-[10px] uppercase font-black text-amber-400 mb-1 tracking-wider">New Level</span>
+                <span className="text-[10px] uppercase font-black text-amber-400 mb-1 tracking-wider">{t.levelup_newLevel}</span>
                 <div className="w-20 h-20 rounded-3xl bg-gradient-to-br from-amber-400 via-yellow-500 to-amber-600 p-0.5 shadow-[0_0_30px_rgba(245,158,11,0.6)]">
                   <div className="w-full h-full rounded-[22px] bg-slate-950 flex flex-col items-center justify-center border border-amber-300/40">
                     <Trophy className="w-5 h-5 text-yellow-400 mb-0.5" />
@@ -332,7 +334,7 @@ export const LevelUpModal: React.FC<LevelUpModalProps> = ({
               className="bg-slate-950/70 border border-slate-800 rounded-2xl p-4 space-y-3 mb-5 shadow-inner text-left"
             >
               <div className="text-[10px] uppercase font-black text-slate-400 tracking-wider flex items-center gap-1.5 mb-1">
-                <Zap className="w-3.5 h-3.5 text-yellow-400" /> Threshold Level Rewards
+                <Zap className="w-3.5 h-3.5 text-yellow-400" /> {t.levelup_rewardsTitle}
               </div>
 
               <div className="flex justify-center">
@@ -340,7 +342,7 @@ export const LevelUpModal: React.FC<LevelUpModalProps> = ({
                   <div className="flex items-center gap-2.5">
                     <NjMoneyIcon className="w-6 h-6 shrink-0" />
                     <div>
-                      <div className="text-[9px] uppercase font-black text-slate-400">Bonus NJ Money</div>
+                      <div className="text-[9px] uppercase font-black text-slate-400">{t.levelup_bonusLabel}</div>
                       <div className="text-sm font-mono font-black text-yellow-400">+{bonusCoins.toLocaleString()} NJ</div>
                     </div>
                   </div>
@@ -356,13 +358,13 @@ export const LevelUpModal: React.FC<LevelUpModalProps> = ({
               className="w-full py-3.5 bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-600 hover:brightness-110 text-black font-black tracking-widest rounded-2xl shadow-xl shadow-amber-500/25 cursor-pointer text-sm uppercase transition-all flex items-center justify-center gap-2 border border-yellow-300/50"
             >
               <Sparkles className="w-4 h-4 fill-slate-950" />
-              <span>Claim & Close</span>
+              <span>{t.levelup_claimClose}</span>
             </motion.button>
 
             {/* Auto Close Timer Progress Bar */}
             <div className="mt-4 pt-3 border-t border-slate-800/80 flex flex-col items-center gap-1.5">
               <div className="flex items-center justify-between w-full text-[11px] font-bold text-slate-400 px-1">
-                <span>Auto closing in</span>
+                <span>{t.levelup_autoClose}</span>
                 <span className="font-mono text-yellow-400 font-black">{timeLeft}s</span>
               </div>
               <div className="w-full h-1.5 bg-slate-800/80 rounded-full overflow-hidden border border-slate-700/50">

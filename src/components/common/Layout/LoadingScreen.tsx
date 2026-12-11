@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Gamepad2, Sparkles, ShieldCheck } from 'lucide-react';
+import { useLanguage } from '../../../lib/i18n';
 
 interface LoadingScreenProps {
   message?: string;
@@ -8,21 +9,23 @@ interface LoadingScreenProps {
   onFinished?: () => void;
 }
 
-const LOADING_STEPS = [
-  "Connecting to Game Realm...",
-  "Syncing Player Credentials...",
-  "Loading Board Assets & Skins...",
-  "Verifying Session Security...",
-  "Initializing Game Engine...",
-  "Almost Ready..."
-];
 
 export function LoadingScreen({
-  message = "Loading Realm...",
+  message,
   subMessage,
   minDurationMs = 1800,
   onFinished
 }: LoadingScreenProps) {
+  const { t } = useLanguage();
+  const displayMessage = message ?? t.common_loadingRealm;
+  const LOADING_STEPS = [
+    t.loading_step1,
+    t.loading_step2,
+    t.loading_step3,
+    t.loading_step4,
+    t.loading_step5,
+    t.loading_step6,
+  ];
   const [progress, setProgress] = useState(0);
   const [stepIndex, setStepIndex] = useState(0);
 
@@ -79,7 +82,7 @@ export function LoadingScreen({
 
         {/* Title */}
         <h2 className="text-xl sm:text-2xl font-black tracking-wider uppercase bg-gradient-to-r from-white via-slate-200 to-indigo-300 bg-clip-text text-transparent mb-1">
-          {message}
+          {displayMessage}
         </h2>
 
         {/* Subtitle / Step description */}
@@ -102,7 +105,7 @@ export function LoadingScreen({
 
         {/* Percentage Counter & Status */}
         <div className="w-full flex items-center justify-between text-xs font-mono font-bold px-1">
-          <span className="text-slate-400 tracking-wider">SYSTEM LOADING</span>
+          <span className="text-slate-400 tracking-wider">{t.loading_systemLoading}</span>
           <span className="text-indigo-400 text-sm font-extrabold tracking-widest">{progress}%</span>
         </div>
       </div>
