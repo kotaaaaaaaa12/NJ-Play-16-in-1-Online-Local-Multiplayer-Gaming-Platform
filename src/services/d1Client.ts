@@ -109,6 +109,7 @@ export interface AdminUserRecord {
   gender?: string;
   bio?: string;
   photoURL?: string;
+  is_admin?: boolean;
 }
 
 export interface GameInviteNotification {
@@ -702,6 +703,7 @@ export async function adminGetAllUsers(): Promise<AdminUserRecord[]> {
     wins: u.wins,
     losses: u.losses,
     createdAt: u.createdAt,
+    is_admin: u.is_admin === true,
   }));
 }
 

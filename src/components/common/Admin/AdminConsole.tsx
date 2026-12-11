@@ -40,6 +40,7 @@ import {
   adminGetGlobalSettings, 
   adminUpdateGlobalSettings, 
   adminForceLogoutAllUsers, 
+  getSessionUser, 
   getPlayerLevel 
 } from "../../../services/d1Client";
 import { ProfileModal } from '../Modals/ProfileModal';
@@ -67,6 +68,8 @@ export function AdminConsole() {
   const [adminEditWins, setAdminEditWins] = useState<number>(0);
   const [adminEditLosses, setAdminEditLosses] = useState<number>(0);
   const [adminEditExp, setAdminEditExp] = useState<number>(0);
+  const [adminEditIsAdmin, setAdminEditIsAdmin] = useState(false);
+  const [currentUid, setCurrentUid] = useState<string | null>(null);
   const [adminUpdateLoading, setAdminUpdateLoading] = useState(false);
   const [deletingRooms, setDeletingRooms] = useState(false);
   const [roomsConfirmDelete, setRoomsConfirmDelete] = useState(false);
@@ -134,6 +137,7 @@ export function AdminConsole() {
     loadAdminUsers();
     loadRoomsList();
     loadSettings();
+    getSessionUser().then((me) => setCurrentUid(me?.uid ?? null)).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -156,6 +160,7 @@ export function AdminConsole() {
         wins: adminEditWins,
         losses: adminEditLosses,
         exp: adminEditExp,
+        is_admin: adminEditIsAdmin,
       });
       showMessage("Player record updated successfully.", 'success');
       setEditingUserRecord(null);
@@ -536,7 +541,7 @@ export function AdminConsole() {
                 </thead>
                 <tbody className="divide-y divide-slate-800/60">
                   {filteredAdminUsers.map((user) => {
-                    const isSuperUser = user.uid === 'admin';
+                    const isSuperUser = user.is_admin === true;
                     const userWins = user.wins ?? 0;
                     const userLosses = user.losses ?? Math.max(0, (user.gamesPlayed || 0) - userWins);
                     const userExp = user.exp ?? 0;
@@ -594,6 +599,7 @@ export function AdminConsole() {
                                 setAdminEditWins(user.wins !== undefined ? user.wins : 0);
                                 setAdminEditLosses(user.losses !== undefined ? user.losses : 0);
                                 setAdminEditExp(user.exp !== undefined ? user.exp : 0);
+                                setAdminEditIsAdmin(user.is_admin === true);
                               }}
                               className="p-2 bg-indigo-500/10 hover:bg-indigo-600 hover:text-white border border-indigo-500/30 text-indigo-400 rounded-xl transition cursor-pointer"
                               title="Edit Player Details"
@@ -785,6 +791,19 @@ export function AdminConsole() {
                     <label className="text-[10px] uppercase font-bold text-amber-400 block mb-1">Total EXP (Lvl {getPlayerLevel(adminEditExp).level})</label>
                     <input type="number" min="0" value={adminEditExp} onChange={(e) => setAdminEditExp(parseInt(e.target.value) || 0)} className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-amber-400 font-mono font-bold" />
                   </div>
+                  <label className="col-span-2 flex items-center gap-3 px-3 py-2.5 bg-rose-950/40 border border-rose-500/30 rounded-xl cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={adminEditIsAdmin}
+                      disabled={editingUserRecord.uid === currentUid}
+                      onChange={(e) => setAdminEditIsAdmin(e.target.checked)}
+                      className="w-4 h-4 accent-rose-500"
+                    />
+                    <span className="text-xs font-bold text-rose-300">
+                      Admin privileges
+                      {editingUserRecord.uid === currentUid ? ' (you cannot remove your own)' : ''}
+                    </span>
+                  </label>
                 </div>
 
                 <div className="flex gap-3 justify-end pt-3 border-t border-slate-800">
