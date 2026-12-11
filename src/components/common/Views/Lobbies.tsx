@@ -4356,7 +4356,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
                   {/* Right Actions: Host / Join Switcher */}
                   <div className="flex flex-col sm:flex-row items-center gap-3 w-full lg:w-auto shrink-0">
-                    <div className="flex bg-slate-950/90 p-1.5 border border-slate-800 rounded-2xl gap-1.5 w-full sm:w-auto shadow-inner">
+                    <div className={`${actionType === 'create' ? 'hidden' : 'flex'} bg-slate-950/90 p-1.5 border border-slate-800 rounded-2xl gap-1.5 w-full sm:w-auto shadow-inner`}>
                       <button
                         type="button"
                         onClick={() => handleLobbyModeChange('host')}
