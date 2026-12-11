@@ -1482,11 +1482,20 @@ export default function MainGame() {
                       key={`col-${col}`}
                       className={`p-3.5 border rounded-2xl flex items-center justify-between transition-all shadow-md ${colStyles.bg}`}
                     >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span
-                          className={`w-4 h-4 rounded-full ring-2 ring-white/20 ${colStyles.badge} shadow-sm shrink-0`}
-                        />
-                        <span className="font-extrabold truncate text-xs sm:text-sm flex items-center gap-1.5 capitalize text-white">
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                        {p.photoURL ? (
+                          <img
+                            src={p.photoURL}
+                            alt={p.name}
+                            className={`w-7 h-7 rounded-full object-cover ring-2 shrink-0 ${colStyles.badge}`}
+                            referrerPolicy="no-referrer"
+                          />
+                        ) : (
+                          <span
+                            className={`w-4 h-4 rounded-full ring-2 ring-white/20 ${colStyles.badge} shadow-sm shrink-0`}
+                          />
+                        )}
+                        <span className="font-extrabold truncate text-xs sm:text-sm flex items-center gap-1.5 capitalize text-white min-w-0">
                           {(() => {
                             const badge = getActivePlayerBadge(p.gamesPlayed ?? 0, (p as any).selectedBadgeKey);
                             return (
@@ -1498,7 +1507,7 @@ export default function MainGame() {
                               />
                             );
                           })()}
-                          <span>{p.name}</span>
+                          <span className="min-w-0 truncate">{p.name}</span>
                           {p.countryFlag && (
                             <span className="ml-0.5 select-none inline-flex" title={p.countryName || t.game_countryTitle}>
                               <FlagIcon code={p.countryFlag} className="w-4 h-3 object-cover rounded-[1px]" />
@@ -1530,7 +1539,7 @@ export default function MainGame() {
                             className="px-2 py-1 text-[10px] rounded-lg btn-accent disabled:opacity-30 disabled:cursor-not-allowed border border-white/20 font-black flex items-center gap-1 cursor-pointer transition-all active:scale-95 shadow-sm shrink-0"
                             title={formatStr(t.game_requestSwapTitle, { name: p.name })}
                           >
-                            <ArrowLeftRight className="w-2.5 h-2.5" /> {t.game_swapButton}
+                            <ArrowLeftRight className="w-2.5 h-2.5" />
                           </button>
                         )}
 

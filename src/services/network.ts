@@ -190,20 +190,24 @@ export async function createRoom(
     const defaultCoinSkin = safeStorage.getItem('coinSkinSelected') || 'classic';
     let pDiceSkin = defaultDiceSkin;
     let pCoinSkin = defaultCoinSkin;
-    let pPhotoURL = '';
     let hostExp = me?.exp ?? 0;
 
-    // Saved profile country first: the session user is cached from login
-    // and used to drop country fields, so rooms always fell back to
-    // detectCountry() (navigator.language — en-US on Kotaro's iPad, hence
-    // America even after he picked Japan, 2026-12-11). If the session has
-    // no country, read the fresh public profile before detecting.
+    // Saved profile country + photo first: the session user is cached
+    // from login and may lack them, so rooms fell back to detectCountry()
+    // (navigator.language — en-US on Kotaro's iPad, hence America even
+    // after he picked Japan, 2026-12-11) and to an empty photoURL, so
+    // game-screen avatars showed initials instead of the photo (v1.3.12).
+    // If the session has either missing, read the fresh public profile.
     let pCountryFlag = me?.countryFlag ?? '';
     let pCountryName = me?.countryName ?? '';
-    if (!pCountryFlag && me?.uid) {
+    let pPhotoURL = me?.photoURL ?? '';
+    if ((!pCountryFlag || !pPhotoURL) && me?.uid) {
       const full = await getUserProfile(me.uid).catch(() => null);
-      pCountryFlag = full?.countryFlag ?? '';
-      pCountryName = full?.countryName ?? '';
+      if (!pCountryFlag) {
+        pCountryFlag = full?.countryFlag ?? '';
+        pCountryName = full?.countryName ?? '';
+      }
+      if (!pPhotoURL) pPhotoURL = full?.photoURL ?? '';
     }
     if (!pCountryFlag) {
       const detected = detectCountry();
@@ -330,15 +334,18 @@ export async function joinRoom(
     const defaultCoinSkin = safeStorage.getItem('coinSkinSelected') || 'classic';
     let pDiceSkin = defaultDiceSkin;
     let pCoinSkin = defaultCoinSkin;
-    let pPhotoURL = '';
     let joinerExp = me?.exp ?? 0;
-    // Saved profile country first (same as createRoom — see there).
+    // Saved profile country + photo first (same as createRoom — see there).
     let pCountryFlag = me?.countryFlag ?? '';
     let pCountryName = me?.countryName ?? '';
-    if (!pCountryFlag && me?.uid) {
+    let pPhotoURL = me?.photoURL ?? '';
+    if ((!pCountryFlag || !pPhotoURL) && me?.uid) {
       const full = await getUserProfile(me.uid).catch(() => null);
-      pCountryFlag = full?.countryFlag ?? '';
-      pCountryName = full?.countryName ?? '';
+      if (!pCountryFlag) {
+        pCountryFlag = full?.countryFlag ?? '';
+        pCountryName = full?.countryName ?? '';
+      }
+      if (!pPhotoURL) pPhotoURL = full?.photoURL ?? '';
     }
     if (!pCountryFlag) {
       const detected = detectCountry();
