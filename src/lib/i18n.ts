@@ -142,6 +142,7 @@ export interface Translations {
   admin_skinDice: string;
   admin_skinPrices: string;
   admin_skinPricesDesc: string;
+  admin_skinShogi: string;
   admin_skinThemes: string;
   admin_startingCoins: string;
   admin_statCoins: string;
@@ -1420,10 +1421,12 @@ export interface Translations {
   shop_catBoard: string;
   shop_catBoarder: string;
   shop_catDice: string;
+  shop_catShogi: string;
   shop_catTitleBoard: string;
   shop_catTitleBoarder: string;
   shop_catTitleCoin: string;
   shop_catTitleDice: string;
+  shop_catTitleShogi: string;
   shop_catTitleTheme: string;
   shop_catToken: string;
   shop_customColorAria: string;
@@ -1435,6 +1438,7 @@ export interface Translations {
   shop_hintBoarder: string;
   shop_hintCoin: string;
   shop_hintDice: string;
+  shop_hintShogi: string;
   shop_hintTheme: string;
   shop_localOnly: string;
   shop_localOnlyNote: string;
@@ -1442,6 +1446,7 @@ export interface Translations {
   shop_shortBoard: string;
   shop_shortDice: string;
   shop_shortFrame: string;
+  shop_shortShogi: string;
   shop_shortTheme: string;
   shop_shortToken: string;
   shop_unlock: string;
@@ -1543,6 +1548,50 @@ export interface Translations {
   product_wallpaper_candy: string;
   product_wallpaper_lavender: string;
   product_wallpaper_custom: string;
+  product_shogi_default: string;
+  product_shogi_1kanji_3d: string;
+  product_shogi_2kanji_3d: string;
+  product_shogi_alfaerie: string;
+  product_shogi_better_8_bit: string;
+  product_shogi_characters: string;
+  product_shogi_dewitt_1kanji: string;
+  product_shogi_dewitt_2kanji: string;
+  product_shogi_dewitt_czech: string;
+  product_shogi_dobutsu: string;
+  product_shogi_engraved_cz: string;
+  product_shogi_engraved_cz_bnw: string;
+  product_shogi_firi: string;
+  product_shogi_glass: string;
+  product_shogi_greenwade: string;
+  product_shogi_hitomoji: string;
+  product_shogi_international: string;
+  product_shogi_intl_bnw: string;
+  product_shogi_intl_colored_2d: string;
+  product_shogi_intl_colored_3d: string;
+  product_shogi_intl_monochrome_2d: string;
+  product_shogi_intl_portella: string;
+  product_shogi_intl_shadowed: string;
+  product_shogi_intl_wooden_3d: string;
+  product_shogi_joyful: string;
+  product_shogi_kanji_brown: string;
+  product_shogi_kanji_guide_shadowed: string;
+  product_shogi_kanji_light: string;
+  product_shogi_kanji_red_wood: string;
+  product_shogi_logy_games: string;
+  product_shogi_mnemonic: string;
+  product_shogi_modernica: string;
+  product_shogi_orangain: string;
+  product_shogi_pixel: string;
+  product_shogi_portella: string;
+  product_shogi_portella_2kanji: string;
+  product_shogi_ryoko_1kanji: string;
+  product_shogi_shogi_bnw: string;
+  product_shogi_shogi_cz: string;
+  product_shogi_shogi_fcz: string;
+  product_shogi_simple_kanji: string;
+  product_shogi_vald_opt: string;
+  product_shogi_valdivia: string;
+  product_shogi_western: string;
   game_name_ludo: string;
   game_name_snakes: string;
   game_name_bingo: string;
@@ -1779,6 +1828,7 @@ export const translations: {
     admin_skinDice: "Dice Skins",
     admin_skinPrices: "Skin Prices",
     admin_skinPricesDesc: "Override a skin's price in coins. Leave blank to use the default price.",
+    admin_skinShogi: "Shogi Piece Sets",
     admin_skinThemes: "Themes",
     admin_startingCoins: "Starting Coins for New Players",
     admin_statCoins: "Total Coins in Play",
@@ -2995,10 +3045,12 @@ export const translations: {
     shop_catBoard: "Board Themes",
     shop_catBoarder: "Boarder Themes",
     shop_catDice: "Dice Themes",
+    shop_catShogi: "Shogi Piece Sets",
     shop_catTitleBoard: "Client Board Themes",
     shop_catTitleBoarder: "Premium Border Themes",
     shop_catTitleCoin: "Metallic Token Themes",
     shop_catTitleDice: "Premium Dice Themes",
+    shop_catTitleShogi: "Shogi Piece Presets",
     shop_catTitleTheme: "Web Page App Themes",
     shop_catToken: "Token Themes",
     shop_customColorAria: "Pick a custom wallpaper colour",
@@ -3010,6 +3062,7 @@ export const translations: {
     shop_hintBoarder: "Premium heavy timber borders and golden frames",
     shop_hintCoin: "Equip exclusive status tokens to flex in game",
     shop_hintDice: "Unlock high roller 3D dice rolling animations",
+    shop_hintShogi: "Collectible shogi piece art — equip a set to change every piece on your board",
     shop_hintTheme: "Equip gorgeous overlays that restyle the entire app",
     shop_localOnly: "Local-Only View",
     shop_localOnlyNote: "Board & Border themes are locally visual only to you.",
@@ -3017,6 +3070,7 @@ export const translations: {
     shop_shortBoard: "Board",
     shop_shortDice: "Dice",
     shop_shortFrame: "Frame",
+    shop_shortShogi: "Shogi",
     shop_shortTheme: "Theme",
     shop_shortToken: "Token",
     shop_unlock: "Unlock",
@@ -3118,6 +3172,50 @@ export const translations: {
     product_wallpaper_candy: "Candy",
     product_wallpaper_lavender: "Lavender",
     product_wallpaper_custom: "Custom",
+    product_shogi_default: "Classic Wood",
+    product_shogi_1kanji_3d: "Kanji 3D",
+    product_shogi_2kanji_3d: "2-Kanji 3D",
+    product_shogi_alfaerie: "Alfaerie",
+    product_shogi_better_8_bit: "8bit Pixel Alt",
+    product_shogi_characters: "Characters",
+    product_shogi_dewitt_1kanji: "DeWitt 1-kanji",
+    product_shogi_dewitt_2kanji: "DeWitt 2-kanji",
+    product_shogi_dewitt_czech: "DeWitt Czech",
+    product_shogi_dobutsu: "Dobutsu",
+    product_shogi_engraved_cz: "Engraved Shogi.cz",
+    product_shogi_engraved_cz_bnw: "Engraved Shogi.cz - black and white",
+    product_shogi_firi: "Firi",
+    product_shogi_glass: "Glass",
+    product_shogi_greenwade: "Greenwade",
+    product_shogi_hitomoji: "Hitomoji",
+    product_shogi_international: "International Variant",
+    product_shogi_intl_bnw: "International - black and white",
+    product_shogi_intl_colored_2d: "International Colored 2D",
+    product_shogi_intl_colored_3d: "International Colored 3D",
+    product_shogi_intl_monochrome_2d: "International Monochrome 2D",
+    product_shogi_intl_portella: "International Portella",
+    product_shogi_intl_shadowed: "International Shadowed",
+    product_shogi_intl_wooden_3d: "International Wooden 3D",
+    product_shogi_joyful: "Joyful",
+    product_shogi_kanji_brown: "Kanji Brown",
+    product_shogi_kanji_guide_shadowed: "Kanji Guide Shadowed",
+    product_shogi_kanji_light: "Kanji Light",
+    product_shogi_kanji_red_wood: "Kanji Red Wood",
+    product_shogi_logy_games: "Logy Games",
+    product_shogi_mnemonic: "Mnemonic",
+    product_shogi_modernica: "Modernica",
+    product_shogi_orangain: "orangain",
+    product_shogi_pixel: "Pixel 8bit",
+    product_shogi_portella: "Portella",
+    product_shogi_portella_2kanji: "Portella 2-Kanji",
+    product_shogi_ryoko_1kanji: "Ryoko 1-Kanji",
+    product_shogi_shogi_bnw: "Shogi - black and white",
+    product_shogi_shogi_cz: "Shogi.cz",
+    product_shogi_shogi_fcz: "Czech",
+    product_shogi_simple_kanji: "Simple Kanji",
+    product_shogi_vald_opt: "Valdivia 2",
+    product_shogi_valdivia: "Valdivia",
+    product_shogi_western: "Western",
     game_name_ludo: "Ludo",
     game_name_snakes: "Snakes & Ladders",
     game_name_bingo: "Bingo",
@@ -3488,6 +3586,7 @@ export const translations: {
     admin_skinDice: "サイコロスキン",
     admin_skinPrices: "スキン価格",
     admin_skinPricesDesc: "スキンの価格をコインで上書きします。空欄の場合はデフォルト価格を使います。",
+    admin_skinShogi: "将棋の駒セット",
     admin_skinThemes: "テーマ",
     admin_startingCoins: "新規プレイヤーの初期コイン",
     admin_statCoins: "流通中の総コイン",
@@ -4704,10 +4803,12 @@ export const translations: {
     shop_catBoard: "ボードテーマ",
     shop_catBoarder: "フレームテーマ",
     shop_catDice: "サイコロテーマ",
+    shop_catShogi: "将棋の駒セット",
     shop_catTitleBoard: "クライアントボードテーマ",
     shop_catTitleBoarder: "プレミアムボーダーテーマ",
     shop_catTitleCoin: "メタリックトークンテーマ",
     shop_catTitleDice: "プレミアムサイコロテーマ",
+    shop_catTitleShogi: "将棋の駒プリセット",
     shop_catTitleTheme: "ウェブアプリテーマ",
     shop_catToken: "トークンテーマ",
     shop_customColorAria: "カスタムの壁紙の色を選ぶ",
@@ -4719,6 +4820,7 @@ export const translations: {
     shop_hintBoarder: "プレミアムな木製ボーダーと金のフレーム",
     shop_hintCoin: "限定ステータストークンを装備してアピールしよう",
     shop_hintDice: "ハイローラーな3Dサイコロのアニメーションをアンロック",
+    shop_hintShogi: "集められる将棋の駒デザイン——装備すると盤上の駒がすべて変わる",
     shop_hintTheme: "アプリ全体をおしゃれに変えるオーバーレイを装備",
     shop_localOnly: "ローカルのみ表示",
     shop_localOnlyNote: "ボード＆ボーダーテーマはあなただけに表示されます。",
@@ -4726,6 +4828,7 @@ export const translations: {
     shop_shortBoard: "ボード",
     shop_shortDice: "サイコロ",
     shop_shortFrame: "フレーム",
+    shop_shortShogi: "将棋",
     shop_shortTheme: "テーマ",
     shop_shortToken: "トークン",
     shop_unlock: "アンロック",
@@ -4827,6 +4930,50 @@ export const translations: {
     product_wallpaper_candy: "キャンディ",
     product_wallpaper_lavender: "ラベンダー",
     product_wallpaper_custom: "カスタム",
+    product_shogi_default: "クラシックウッド",
+    product_shogi_1kanji_3d: "カンジ3D",
+    product_shogi_2kanji_3d: "2カンジ3D",
+    product_shogi_alfaerie: "アルファエリー",
+    product_shogi_better_8_bit: "8ビットピクセル・オルト",
+    product_shogi_characters: "キャラクターズ",
+    product_shogi_dewitt_1kanji: "デウィット1カンジ",
+    product_shogi_dewitt_2kanji: "デウィット2カンジ",
+    product_shogi_dewitt_czech: "デウィット・チェコ",
+    product_shogi_dobutsu: "どうぶつ",
+    product_shogi_engraved_cz: "エングレーブド・チェコ",
+    product_shogi_engraved_cz_bnw: "エングレーブド・チェコ白黒",
+    product_shogi_firi: "フィリ",
+    product_shogi_glass: "グラス",
+    product_shogi_greenwade: "グリーンウェイド",
+    product_shogi_hitomoji: "ヒトモジ",
+    product_shogi_international: "インターナショナル・バリアント",
+    product_shogi_intl_bnw: "インターナショナル白黒",
+    product_shogi_intl_colored_2d: "インターナショナルカラー2D",
+    product_shogi_intl_colored_3d: "インターナショナルカラー3D",
+    product_shogi_intl_monochrome_2d: "インターナショナルモノクローム2D",
+    product_shogi_intl_portella: "インターナショナル・ポルテラ",
+    product_shogi_intl_shadowed: "インターナショナルシャドウ",
+    product_shogi_intl_wooden_3d: "インターナショナルウッデン3D",
+    product_shogi_joyful: "ジョイフル",
+    product_shogi_kanji_brown: "カンジ・ブラウン",
+    product_shogi_kanji_guide_shadowed: "カンジガイドシャドウ",
+    product_shogi_kanji_light: "カンジ・ライト",
+    product_shogi_kanji_red_wood: "カンジ・レッドウッド",
+    product_shogi_logy_games: "ロジーゲームズ",
+    product_shogi_mnemonic: "ニーモニック",
+    product_shogi_modernica: "モデルニカ",
+    product_shogi_orangain: "オランゲイン",
+    product_shogi_pixel: "ピクセル8ビット",
+    product_shogi_portella: "ポルテラ",
+    product_shogi_portella_2kanji: "ポルテラ2カンジ",
+    product_shogi_ryoko_1kanji: "リョウコ1カンジ",
+    product_shogi_shogi_bnw: "将棋白黒",
+    product_shogi_shogi_cz: "ショウギ・チェコ",
+    product_shogi_shogi_fcz: "チェコ",
+    product_shogi_simple_kanji: "シンプルカンジ",
+    product_shogi_vald_opt: "バルディビア2",
+    product_shogi_valdivia: "バルディビア",
+    product_shogi_western: "ウェスタン",
     game_name_ludo: "ルドー",
     game_name_snakes: "すごろく",
     game_name_bingo: "ビンゴ",

@@ -56,6 +56,7 @@ function publicProfile(u: Record<string, unknown>): Record<string, unknown> {
     boardSkin: skins.boardSkin ?? 'classic',
     borderSkin: skins.borderSkin ?? 'classic',
     themeTemplate: skins.themeTemplate ?? 'default',
+    shogiPieceSet: skins.shogiPieceSet ?? 'default',
     selectedBadgeKey: skins.selectedBadgeKey ?? '',
     bio: skins.bio ?? '',
     gender: skins.gender ?? '',
@@ -67,6 +68,7 @@ function publicProfile(u: Record<string, unknown>): Record<string, unknown> {
     ownedBoardSkins: strArr(skins.ownedBoardSkins),
     ownedBorderSkins: strArr(skins.ownedBorderSkins),
     ownedThemeTemplates: strArr(skins.ownedThemeTemplates),
+    ownedShogiPresets: strArr(skins.ownedShogiPresets),
     unlockedAchievements: strArr(skins.unlockedAchievements),
     favoriteFriends: strArr(skins.favoriteFriends),
     lastClaimedLevel: typeof skins.lastClaimedLevel === 'number' ? skins.lastClaimedLevel : 0,
@@ -426,6 +428,7 @@ export async function handleClearGifts(env: Env, req: Request): Promise<Response
 // match results, all server-side.
 const SKIN_FIELDS = new Set([
   'diceSkin', 'coinSkin', 'boardSkin', 'borderSkin', 'themeTemplate',
+  'shogiPieceSet',
   'selectedBadgeKey', 'gender', 'bio', 'titleSelected',
   // v1.2.8: country was sent by the client but dropped here, so the
   // country select never stuck. Stored in skins_json like the rest.
@@ -702,7 +705,7 @@ export async function handleClaimAchievement(env: Env, req: Request): Promise<Re
     case 'lifetime_collection_master': {
       const total = strArr(skins.ownedDiceSkins).length + strArr(skins.ownedCoinSkins).length
         + strArr(skins.ownedBoardSkins).length + strArr(skins.ownedBorderSkins).length
-        + strArr(skins.ownedThemeTemplates).length;
+        + strArr(skins.ownedThemeTemplates).length + strArr(skins.ownedShogiPresets).length;
       ok = total >= 20;
       break;
     }
@@ -786,10 +789,28 @@ const STORE_PRICES: Record<string, number> = {
   'theme:royal': 25000, 'theme:wooden-oak': 30000, 'theme:wooden-walnut': 35000,
   'theme:wooden-mahogany': 40000, 'theme:wooden-pine': 45000, 'theme:wooden-ebony': 50000,
   'theme:liquid-glass': 60000,
+  // v1.3.5: shogi piece presets (lishogi art, public/shogi/presets/).
+  // 'default' is the free code-generated set; every lishogi set is 5000.
+  'shogi:default': 0,
+  'shogi:1kanji_3d': 5000, 'shogi:2kanji_3d': 5000, 'shogi:alfaerie': 5000,
+  'shogi:better_8_bit': 5000, 'shogi:characters': 5000, 'shogi:dewitt_1kanji': 5000,
+  'shogi:dewitt_2kanji': 5000, 'shogi:dewitt_czech': 5000, 'shogi:dobutsu': 5000,
+  'shogi:engraved_cz': 5000, 'shogi:engraved_cz_bnw': 5000, 'shogi:firi': 5000,
+  'shogi:glass': 5000, 'shogi:greenwade': 5000, 'shogi:hitomoji': 5000,
+  'shogi:international': 5000, 'shogi:intl_bnw': 5000, 'shogi:intl_colored_2d': 5000,
+  'shogi:intl_colored_3d': 5000, 'shogi:intl_monochrome_2d': 5000, 'shogi:intl_portella': 5000,
+  'shogi:intl_shadowed': 5000, 'shogi:intl_wooden_3d': 5000, 'shogi:joyful': 5000,
+  'shogi:kanji_brown': 5000, 'shogi:kanji_guide_shadowed': 5000, 'shogi:kanji_light': 5000,
+  'shogi:kanji_red_wood': 5000, 'shogi:logy_games': 5000, 'shogi:mnemonic': 5000,
+  'shogi:modernica': 5000, 'shogi:orangain': 5000, 'shogi:pixel': 5000,
+  'shogi:portella': 5000, 'shogi:portella_2kanji': 5000, 'shogi:ryoko_1kanji': 5000,
+  'shogi:shogi_bnw': 5000, 'shogi:shogi_cz': 5000, 'shogi:shogi_fcz': 5000,
+  'shogi:simple_kanji': 5000, 'shogi:vald_opt': 5000, 'shogi:valdivia': 5000,
+  'shogi:western': 5000,
 };
 const STORE_OWNED_FIELD: Record<string, string> = {
   dice: 'ownedDiceSkins', coin: 'ownedCoinSkins', board: 'ownedBoardSkins',
-  boarder: 'ownedBorderSkins', theme: 'ownedThemeTemplates',
+  boarder: 'ownedBorderSkins', theme: 'ownedThemeTemplates', shogi: 'ownedShogiPresets',
 };
 
 export async function handleStorePurchase(env: Env, req: Request): Promise<Response> {

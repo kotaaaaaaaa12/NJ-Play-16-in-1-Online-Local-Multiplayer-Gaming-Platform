@@ -400,7 +400,13 @@ export const GameInfoModal: React.FC<GameInfoModalProps> = ({ gameType, onClose 
           {/* Header */}
           <div className="flex items-center justify-between pb-3 border-b border-slate-800 shrink-0">
             <div className="flex items-center gap-2.5">
-              <span className="text-2xl sm:text-3xl flex items-center justify-center">{(() => { const DetailIcon = detail.icon as LucideIcon; return <DetailIcon className="w-8 h-8" />; })()}</span>
+              {/* v1.3.5: shogi shows its game thumbnail (public/games/shogi.svg)
+                  instead of the Crown icon — the other games keep their icon. */}
+              {gameType === 'shogi' ? (
+                <img src="/games/shogi.svg" alt="" className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl object-cover shrink-0" />
+              ) : (
+                <span className="text-2xl sm:text-3xl flex items-center justify-center">{(() => { const DetailIcon = detail.icon as LucideIcon; return <DetailIcon className="w-8 h-8" />; })()}</span>
+              )}
               <div>
                 <h3 className="text-base sm:text-lg font-black uppercase tracking-wide text-white font-display">
                   {detail.title}

@@ -47,11 +47,13 @@ export interface UserProfile {
   boardSkin?: string;
   borderSkin?: string;
   themeTemplate?: string;
+  shogiPieceSet?: string;
   ownedDiceSkins?: string[];
   ownedCoinSkins?: string[];
   ownedBoardSkins?: string[];
   ownedBorderSkins?: string[];
   ownedThemeTemplates?: string[];
+  ownedShogiPresets?: string[];
   unlockedAchievements?: string[];
   claimedAchievements?: string[];
   badges?: string[];
@@ -325,11 +327,13 @@ export async function getUserProfile(uid: string): Promise<UserProfile | null> {
     countryName: u.countryName ?? '', countryFlag: u.countryFlag ?? '',
     diceSkin: u.diceSkin, coinSkin: u.coinSkin, boardSkin: u.boardSkin,
     borderSkin: u.borderSkin, themeTemplate: u.themeTemplate,
+    shogiPieceSet: u.shogiPieceSet,
     selectedBadgeKey: u.selectedBadgeKey, bio: u.bio, gender: u.gender,
     titleSelected: u.titleSelected,
     ownedDiceSkins: u.ownedDiceSkins, ownedCoinSkins: u.ownedCoinSkins,
     ownedBoardSkins: u.ownedBoardSkins, ownedBorderSkins: u.ownedBorderSkins,
     ownedThemeTemplates: u.ownedThemeTemplates,
+    ownedShogiPresets: u.ownedShogiPresets,
     unlockedAchievements: u.unlockedAchievements,
     favoriteFriends: u.favoriteFriends,
     lastClaimedLevel: u.lastClaimedLevel,

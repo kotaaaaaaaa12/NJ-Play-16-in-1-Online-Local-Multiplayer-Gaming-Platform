@@ -76,10 +76,17 @@ import { AnimatedBackground } from '../Layout/AnimatedBackground';
 import { LoadingScreen } from '../Layout/LoadingScreen';
 import { DailySpinModal } from '../Modals/DailySpinModal';
 import { InstallAppModal } from '../Modals/InstallAppModal';
-const SkinsStore = React.lazy(() => import('../Features/SkinsStore').then(m => ({ default: m.SkinsStore })));
+import { lazyWithRetry } from '../Core/lazyWithRetry';
+import { ErrorBoundary } from '../Core/ErrorBoundary';
+// v1.3.5: lazyWithRetry — a redeploy changes hashed chunk names, and a
+// cached old index.html then 404s the chunk. Without a retry the failed
+// import unmounted the whole app (blank shop screen); the retry reloads
+// once for a fresh index.html, and the ErrorBoundary below catches a
+// still-failing load instead of blanking.
+const SkinsStore = lazyWithRetry(() => import('../Features/SkinsStore').then(m => ({ default: m.SkinsStore })), 'SkinsStore');
 import { GameInfoModal, getGameDetails } from '../Modals/GameInfoModal';
 import { AdminConsole } from '../Admin/AdminConsole';
-const InfoTab = React.lazy(() => import('../Views/InfoTab').then(m => ({ default: m.InfoTab })));
+const InfoTab = lazyWithRetry(() => import('../Views/InfoTab').then(m => ({ default: m.InfoTab })), 'InfoTab');
 import ludoLogo from '../../../assets/images/ludo.png';
 import { setSoundtrack, playMessageChime, resumeAudioContext, playMenuClickSound, playLobbyJoinSound, playLobbyLeaveSound, triggerClaimSound, playNotificationSound } from "../../../services/audio";
 import {
@@ -173,7 +180,7 @@ function timeAgo(ms) {
   return days + ' days ago';
 }
 
-const SVG_GAMES = ['go', 'word', 'quoridor', 'ludo', 'sos'];
+const SVG_GAMES = ['go', 'word', 'quoridor', 'ludo', 'sos', 'shogi'];
 
 export function getGameImgSrc(id: string): string {
   if (SVG_GAMES.includes(id)) {
@@ -478,6 +485,15 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     }
   });
 
+  const [ownedShogiPresets, setOwnedShogiPresets] = useState<string[]>(() => {
+    try {
+      const saved = safeStorage.getItem('ownedShogiPresets');
+      return saved ? JSON.parse(saved) : ['default'];
+    } catch {
+      return ['default'];
+    }
+  });
+
   const [floatingCoins, setFloatingCoins] = useState<FloatingCoinAnim[]>([]);
   const triggerCoinFlight = (startX: number, startY: number) => {
     const target = document.getElementById("header-coins-counter") || document.getElementById("mobile-coins-counter");
@@ -510,6 +526,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
   const [activeBoardSkin, setActiveBoardSkin] = useState(() => safeStorage.getItem('boardThemeSelected') || 'classic');
   const [activeBorderSkin, setActiveBorderSkin] = useState(() => safeStorage.getItem('borderThemeSelected') || 'classic');
   const [activeThemeTemplate, setActiveThemeTemplate] = useState(() => safeStorage.getItem('themeTemplateSelected') || 'default');
+  const [activeShogiPieceSet, setActiveShogiPieceSet] = useState(() => safeStorage.getItem('shogiPieceSetSelected') || 'default');
 
   const [mobileTab, setMobileTab] = useState<'play' | 'friends'>('play');
   const [achSubTab, setAchSubTab] = useState<'rank' | 'level'>('rank');
@@ -592,6 +609,10 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         setOwnedThemeTemplates(userProfile.ownedThemeTemplates);
         safeStorage.setItem('ownedThemeTemplates', JSON.stringify(userProfile.ownedThemeTemplates));
       }
+      if (userProfile.ownedShogiPresets && userProfile.ownedShogiPresets.length > 0) {
+        setOwnedShogiPresets(userProfile.ownedShogiPresets);
+        safeStorage.setItem('ownedShogiPresets', JSON.stringify(userProfile.ownedShogiPresets));
+      }
       if (userProfile.diceSkin) {
         setActiveDiceSkin(userProfile.diceSkin);
         safeStorage.setItem('diceSkinSelected', userProfile.diceSkin);
@@ -616,6 +637,11 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         setActiveThemeTemplate(userProfile.themeTemplate);
         safeStorage.setItem('themeTemplateSelected', userProfile.themeTemplate);
         window.dispatchEvent(new Event('themeTemplateChanged'));
+      }
+      if (userProfile.shogiPieceSet) {
+        setActiveShogiPieceSet(userProfile.shogiPieceSet);
+        safeStorage.setItem('shogiPieceSetSelected', userProfile.shogiPieceSet);
+        window.dispatchEvent(new Event('shogiPieceSetChanged'));
       }
     }
   }, [userProfile]);
@@ -710,7 +736,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     const ownedCoinSkins = userProfile?.ownedCoinSkins ?? [];
     const ownedBorderSkins = userProfile?.ownedBorderSkins ?? [];
     const ownedThemeTemplates = userProfile?.ownedThemeTemplates ?? [];
-    const totalSkinsCount = (ownedDiceSkins.length || 0) + (ownedBoardSkins.length || 0) + (ownedCoinSkins.length || 0) + (ownedBorderSkins.length || 0) + (ownedThemeTemplates.length || 0);
+    const totalSkinsCount = (ownedDiceSkins.length || 0) + (ownedBoardSkins.length || 0) + (ownedCoinSkins.length || 0) + (ownedBorderSkins.length || 0) + (ownedThemeTemplates.length || 0) + (ownedShogiPresets.length || 0);
 
     return [
       // DAILY QUESTS
@@ -2225,7 +2251,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     }
   };
 
-  const handlePurchaseItem = async (skinKey: string, price: number, type: 'dice' | 'coin' | 'board' | 'boarder' | 'theme') => {
+  const handlePurchaseItem = async (skinKey: string, price: number, type: 'dice' | 'coin' | 'board' | 'boarder' | 'theme' | 'shogi') => {
     const activeUid = userProfile?.uid || (userProfile?.uid || currentUser?.uid || '') || (currentUser && !currentUser.isAnonymous ? currentUser.uid : null);
     const isLoggedUser = Boolean(activeUid && !isGuest);
 
@@ -2245,6 +2271,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     let updatedBoard = ownedBoardSkins;
     let updatedBorder = ownedBorderSkins;
     let updatedTheme = ownedThemeTemplates;
+    let updatedShogi = ownedShogiPresets;
 
     if (type === 'dice') {
       updatedDice = Array.from(new Set([...ownedDiceSkins, skinKey]));
@@ -2266,6 +2293,10 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       updatedTheme = Array.from(new Set([...ownedThemeTemplates, skinKey]));
       setOwnedThemeTemplates(updatedTheme);
       safeStorage.setItem('ownedThemeTemplates', JSON.stringify(updatedTheme));
+    } else if (type === 'shogi') {
+      updatedShogi = Array.from(new Set([...ownedShogiPresets, skinKey]));
+      setOwnedShogiPresets(updatedShogi);
+      safeStorage.setItem('ownedShogiPresets', JSON.stringify(updatedShogi));
     }
 
     if (isLoggedUser && activeUid) {
@@ -2277,7 +2308,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         ownedCoinSkins: updatedCoin,
         ownedBoardSkins: updatedBoard,
         ownedBorderSkins: updatedBorder,
-        ownedThemeTemplates: updatedTheme
+        ownedThemeTemplates: updatedTheme,
+        ownedShogiPresets: updatedShogi
       }) : null);
 
       try {
@@ -2294,11 +2326,13 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         setOwnedBoardSkins(ownedBoardSkins);
         setOwnedBorderSkins(ownedBorderSkins);
         setOwnedThemeTemplates(ownedThemeTemplates);
+        setOwnedShogiPresets(ownedShogiPresets);
         safeStorage.setItem('ownedDiceSkins', JSON.stringify(ownedDiceSkins));
         safeStorage.setItem('ownedCoinSkins', JSON.stringify(ownedCoinSkins));
         safeStorage.setItem('ownedBoardSkins', JSON.stringify(ownedBoardSkins));
         safeStorage.setItem('ownedBorderSkins', JSON.stringify(ownedBorderSkins));
         safeStorage.setItem('ownedThemeTemplates', JSON.stringify(ownedThemeTemplates));
+        safeStorage.setItem('ownedShogiPresets', JSON.stringify(ownedShogiPresets));
         setUserProfile((prev: any) => prev ? { ...prev, coins: currentCoins } : null);
         alert(t.error_purchaseFailed);
       }
@@ -2309,7 +2343,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     playMessageChime();
   };
 
-  const handleEquipItem = async (skinKey: string, type: 'dice' | 'coin' | 'board' | 'boarder' | 'theme') => {
+  const handleEquipItem = async (skinKey: string, type: 'dice' | 'coin' | 'board' | 'boarder' | 'theme' | 'shogi') => {
     const activeUid = userProfile?.uid || (userProfile?.uid || currentUser?.uid || '') || (currentUser && !currentUser.isAnonymous ? currentUser.uid : null);
     const isLoggedUser = Boolean(activeUid && !isGuest);
 
@@ -2373,6 +2407,18 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
           console.error("Failed to sync theme template to D1:", err);
         }
       }
+    } else if (type === 'shogi') {
+      safeStorage.setItem('shogiPieceSetSelected', skinKey);
+      setActiveShogiPieceSet(skinKey);
+      window.dispatchEvent(new Event('shogiPieceSetChanged'));
+      if (isLoggedUser && activeUid) {
+        try {
+          await updateUserSettings(activeUid, { shogiPieceSet: skinKey });
+          setUserProfile(prev => prev ? { ...prev, shogiPieceSet: skinKey } : null);
+        } catch (err) {
+          console.error("Failed to sync shogi piece set to D1:", err);
+        }
+      }
     }
     playMessageChime();
   };
@@ -2397,6 +2443,13 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     safeStorage.setItem('themeTemplateSelected', 'default');
     setActiveThemeTemplate('default');
     window.dispatchEvent(new Event('themeTemplateChanged'));
+    safeStorage.setItem('themeTemplateSelected', 'default');
+    setActiveThemeTemplate('default');
+    window.dispatchEvent(new Event('themeTemplateChanged'));
+
+    safeStorage.setItem('shogiPieceSetSelected', 'default');
+    setActiveShogiPieceSet('default');
+    window.dispatchEvent(new Event('shogiPieceSetChanged'));
 
     if (!isGuest && currentUser && userProfile) {
       try {
@@ -2405,7 +2458,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
           coinSkin: 'classic',
           boardSkin: 'classic',
           borderSkin: 'classic',
-          themeTemplate: 'default'
+          themeTemplate: 'default',
+          shogiPieceSet: 'default'
         });
         setUserProfile(prev => prev ? {
           ...prev,
@@ -2413,7 +2467,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
           coinSkin: 'classic',
           boardSkin: 'classic',
           borderSkin: 'classic',
-          themeTemplate: 'default'
+          themeTemplate: 'default',
+          shogiPieceSet: 'default'
         } : null);
       } catch (err) {
         console.error("Failed to reset skins to D1:", err);
@@ -3070,6 +3125,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         <AnimatePresence mode="wait">
           {currentTab === 'store' && (
             <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }} className="w-full relative z-10">
+              <ErrorBoundary>
               <React.Suspense fallback={<div className="w-full py-16 flex items-center justify-center text-slate-400 font-bold animate-pulse">{t.common_loadingStore}</div>}>
                 <SkinsStore
                   userProfile={userProfile}
@@ -3079,25 +3135,30 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   ownedBoardSkins={ownedBoardSkins}
                   ownedBorderSkins={ownedBorderSkins}
                   ownedThemeTemplates={ownedThemeTemplates}
+                  ownedShogiPresets={ownedShogiPresets}
                   activeDiceSkin={activeDiceSkin}
                   activeCoinSkin={activeCoinSkin}
                   activeBoardSkin={activeBoardSkin}
                   activeBorderSkin={activeBorderSkin}
                   activeThemeTemplate={activeThemeTemplate}
+                  activeShogiPieceSet={activeShogiPieceSet}
                   handlePurchaseItem={handlePurchaseItem}
                   handleEquipItem={handleEquipItem}
                   handleResetSkins={handleResetSkins}
                   globalSettings={globalSettings}
                 />
               </React.Suspense>
+              </ErrorBoundary>
             </motion.div>
           )}
 
           {currentTab === 'info' && (
             <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }} className="w-full relative z-10">
+              <ErrorBoundary>
               <React.Suspense fallback={<div className="w-full py-16 flex items-center justify-center text-slate-400 font-bold animate-pulse">{t.common_loadingInfo}</div>}>
                 <InfoTab />
               </React.Suspense>
+              </ErrorBoundary>
             </motion.div>
           )}
 

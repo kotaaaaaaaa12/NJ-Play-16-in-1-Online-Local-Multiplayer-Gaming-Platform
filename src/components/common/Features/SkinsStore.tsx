@@ -1,4 +1,5 @@
 import { Check, Dices, Coins, Palette, TreePine, Sparkles, RotateCcw, type LucideIcon } from 'lucide-react';
+import { Crown } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { UserProfile } from "../../../services/d1Client";
 import { formatCoins } from '../../../utils/gameUtils';
@@ -8,6 +9,7 @@ import { COIN_SKINS_LIST } from '../../../store/coinThemes';
 import { BOARD_SKINS_LIST } from '../../../store/boardThemes';
 import { BORDER_SKINS_LIST } from '../../../store/borderThemes';
 import { LIQUID_GLASS_WALLPAPERS, customWallpaperGradient, getLiquidGlassWallpaper, setLiquidGlassWallpaper, type ResolvedWallpaper } from '../../../store/liquidGlassWallpapers';
+import { SHOGI_PRESETS_LIST, shogiPresetPreviewSrc } from '../../../store/shogiPresets';
 import { useLanguage } from '../../../lib/i18n';
 
 interface SkinsStoreProps {
@@ -18,18 +20,20 @@ interface SkinsStoreProps {
   ownedBoardSkins: string[];
   ownedBorderSkins?: string[];
   ownedThemeTemplates?: string[];
+  ownedShogiPresets?: string[];
   activeDiceSkin: string;
   activeCoinSkin: string;
   activeBoardSkin: string;
   activeBorderSkin?: string;
   activeThemeTemplate?: string;
-  handlePurchaseItem: (skinKey: string, price: number, type: 'dice' | 'coin' | 'board' | 'boarder' | 'theme') => void;
-  handleEquipItem: (skinKey: string, type: 'dice' | 'coin' | 'board' | 'boarder' | 'theme') => void;
+  activeShogiPieceSet?: string;
+  handlePurchaseItem: (skinKey: string, price: number, type: 'dice' | 'coin' | 'board' | 'boarder' | 'theme' | 'shogi') => void;
+  handleEquipItem: (skinKey: string, type: 'dice' | 'coin' | 'board' | 'boarder' | 'theme' | 'shogi') => void;
   handleResetSkins: () => void;
   globalSettings?: any;
 }
 
-type CategoryType = 'dice' | 'coin' | 'board' | 'boarder' | 'theme';
+type CategoryType = 'dice' | 'coin' | 'board' | 'boarder' | 'theme' | 'shogi';
 
 export function SkinsStore({
   userProfile,
@@ -39,11 +43,13 @@ export function SkinsStore({
   ownedBoardSkins,
   ownedBorderSkins = ['classic'],
   ownedThemeTemplates = ['default'],
+  ownedShogiPresets = ['default'],
   activeDiceSkin,
   activeCoinSkin,
   activeBoardSkin,
   activeBorderSkin = 'classic',
   activeThemeTemplate = 'default',
+  activeShogiPieceSet = 'default',
   handlePurchaseItem,
   handleEquipItem,
   handleResetSkins,
@@ -190,6 +196,16 @@ export function SkinsStore({
     price: getPrice('theme', skin.key, skin.price)
   }));
 
+  // v1.3.5: shogi piece presets (lishogi art). 'default' is the free
+  // code-generated set; the rest cost 5000 coins each.
+  const dynamicShogiPresets = SHOGI_PRESETS_LIST.map(skin => ({
+    ...skin,
+    uniqueKey: `shogi-${skin.key}`,
+    price: getPrice('shogi', skin.key, skin.price),
+    previewClass: 'bg-[#f0d9a0] border-amber-700/50',
+    previewImg: shogiPresetPreviewSrc(skin.key),
+  }));
+
   const currentCoins = userProfile ? (userProfile.coins !== undefined ? userProfile.coins : 500) : guestCoins;
 
   // Get the active list based on category
@@ -275,6 +291,22 @@ export function SkinsStore({
           buttonBorder: 'border-fuchsia-500/30',
           buttonText: 'text-fuchsia-300'
         }));
+      case 'shogi':
+        return dynamicShogiPresets.map(item => ({
+          ...item,
+          isOwned: ownedShogiPresets.includes(item.key) || item.key === 'default',
+          isEquipped: activeShogiPieceSet === item.key,
+          type: 'shogi' as const,
+          colorClass: 'orange',
+          borderColor: 'border-orange-500/20',
+          hoverColor: 'hover:border-orange-500/30 hover:shadow-[0_0_15px_rgba(249,115,22,0.15)]',
+          equippedBg: 'bg-orange-600 text-white',
+          equippedText: 'text-orange-200',
+          buttonBg: 'bg-orange-500/10 hover:bg-orange-500/25',
+          buttonHover: 'hover:bg-orange-600',
+          buttonBorder: 'border-orange-500/30',
+          buttonText: 'text-orange-300'
+        }));
     }
   };
 
@@ -293,6 +325,8 @@ export function SkinsStore({
         return { title: t.shop_catTitleBoarder, icon: TreePine as LucideIcon, color: 'amber' };
       case 'theme':
         return { title: t.shop_catTitleTheme, icon: Sparkles as LucideIcon, color: 'fuchsia' };
+      case 'shogi':
+        return { title: t.shop_catTitleShogi, icon: Crown as LucideIcon, color: 'orange' };
     }
   };
 
@@ -398,6 +432,17 @@ export function SkinsStore({
           >
             <span className="flex items-center gap-1.5"><Sparkles className="w-4 h-4" /> {t.shop_catApp}</span>
           </button>
+
+          <button
+            onClick={() => setActiveCategory('shogi')}
+            className={`w-full text-left px-4 py-3.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all duration-200 border cursor-pointer ${
+              activeCategory === 'shogi'
+                ? 'bg-orange-950/40 border-orange-500 text-orange-300 shadow-[0_0_12px_rgba(249,115,22,0.2)]'
+                : 'bg-slate-900/60 border-slate-850 text-slate-400 hover:text-slate-200 hover:border-slate-700'
+            }`}
+          >
+            <span className="flex items-center gap-1.5"><Crown className="w-4 h-4" /> {t.shop_catShogi}</span>
+          </button>
           
           <div className="mt-4 p-3 bg-slate-950/40 border border-slate-900 rounded-xl">
             <p className="text-[9px] text-slate-500 font-bold uppercase text-center leading-relaxed">
@@ -406,6 +451,7 @@ export function SkinsStore({
               {activeCategory === 'board' && t.shop_hintBoard}
               {activeCategory === 'boarder' && t.shop_hintBoarder}
               {activeCategory === 'theme' && t.shop_hintTheme}
+              {activeCategory === 'shogi' && t.shop_hintShogi}
             </p>
           </div>
         </div>
@@ -417,7 +463,7 @@ export function SkinsStore({
               activeCategory === 'dice' ? 'text-indigo-400 border-indigo-500' :
               activeCategory === 'coin' ? 'text-rose-400 border-rose-500' :
               activeCategory === 'board' ? 'text-emerald-400 border-emerald-500' :
-              activeCategory === 'boarder' ? 'text-amber-400 border-amber-500' : 'text-fuchsia-400 border-fuchsia-500'
+              activeCategory === 'boarder' ? 'text-amber-400 border-amber-500' : activeCategory === 'shogi' ? 'text-orange-400 border-orange-500' : 'text-fuchsia-400 border-fuchsia-500'
             }`}>
               <CategoryIcon className="w-4 h-4 inline-block align-[-2px] mr-1.5" />{categoryInfo.title}
             </h3>
@@ -436,7 +482,11 @@ export function SkinsStore({
                   <div 
                     className={`theme-preview w-9 h-9 rounded-2xl shrink-0 border border-slate-750/70 shadow-inner flex items-center justify-center font-bold text-xs ${item.previewClass}`} 
                     style={(item as any).colors ? { backgroundColor: ((item as any).colors).bg, borderColor: ((item as any).colors).border } : undefined}
-                  />
+                  >
+                    {(item as any).previewImg ? (
+                      <img src={(item as any).previewImg} alt="" draggable={false} className="w-full h-full object-contain pointer-events-none" />
+                    ) : null}
+                  </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <h4 className="text-xs font-extrabold uppercase text-slate-200 tracking-wide truncate">
@@ -483,7 +533,7 @@ export function SkinsStore({
       {/* Mobile Layout (less than md): Top category selector buttons, bottom item list */}
       <div className="md:hidden space-y-5">
         {/* Horizontal Category buttons on top */}
-        <div className="flex items-center min-w-0 gap-0.5 overflow-x-auto scrollbar-none sm:grid sm:grid-cols-5 sm:gap-1 bg-slate-900/40 p-1 border border-slate-900 rounded-2xl">
+        <div className="flex items-center min-w-0 gap-0.5 overflow-x-auto scrollbar-none sm:grid sm:grid-cols-6 sm:gap-1 bg-slate-900/40 p-1 border border-slate-900 rounded-2xl">
           <button
             onClick={() => setActiveCategory('dice')}
             className={`py-2 px-1.5 min-w-[62px] shrink-0 sm:px-0 sm:min-w-0 sm:shrink rounded-xl text-[8px] sm:text-[10px] font-black uppercase tracking-wider text-center transition-all border cursor-pointer ${
@@ -538,6 +588,17 @@ export function SkinsStore({
           >
             <Sparkles className="w-3.5 h-3.5 inline-block align-[-2px] mr-1" /> {t.shop_shortTheme}
           </button>
+
+          <button
+            onClick={() => setActiveCategory('shogi')}
+            className={`py-2 px-1.5 min-w-[62px] shrink-0 sm:px-0 sm:min-w-0 sm:shrink rounded-xl text-[8px] sm:text-[10px] font-black uppercase tracking-wider text-center transition-all border cursor-pointer ${
+              activeCategory === 'shogi'
+                ? 'bg-orange-950/45 border-orange-500/40 text-orange-300 shadow-sm'
+                : 'bg-transparent border-transparent text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Crown className="w-3.5 h-3.5 inline-block align-[-2px] mr-1" /> {t.shop_shortShogi}
+          </button>
         </div>
 
         {/* Items rendered below */}
@@ -547,7 +608,7 @@ export function SkinsStore({
               activeCategory === 'dice' ? 'text-indigo-400 border-indigo-500' :
               activeCategory === 'coin' ? 'text-rose-400 border-rose-500' :
               activeCategory === 'board' ? 'text-emerald-400 border-emerald-500' :
-              activeCategory === 'boarder' ? 'text-amber-400 border-amber-500' : 'text-fuchsia-400 border-fuchsia-500'
+              activeCategory === 'boarder' ? 'text-amber-400 border-amber-500' : activeCategory === 'shogi' ? 'text-orange-400 border-orange-500' : 'text-fuchsia-400 border-fuchsia-500'
             }`}>
               <CategoryIcon className="w-4 h-4 inline-block align-[-2px] mr-1.5" />{categoryInfo.title}
             </h3>
@@ -567,7 +628,11 @@ export function SkinsStore({
                   <div 
                     className={`theme-preview w-6 h-6 rounded-lg shrink-0 border border-slate-750/75 shadow-inner flex items-center justify-center font-bold text-[10px] ${item.previewClass}`} 
                     style={(item as any).colors ? { backgroundColor: ((item as any).colors).bg, borderColor: ((item as any).colors).border } : undefined}
-                  />
+                  >
+                    {(item as any).previewImg ? (
+                      <img src={(item as any).previewImg} alt="" draggable={false} className="w-full h-full object-contain pointer-events-none" />
+                    ) : null}
+                  </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
                       <h4 className="text-[10px] font-black uppercase text-slate-200 truncate tracking-wide">

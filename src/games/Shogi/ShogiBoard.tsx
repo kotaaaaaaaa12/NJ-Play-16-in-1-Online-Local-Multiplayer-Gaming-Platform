@@ -1,4 +1,9 @@
 import React, { useState, useEffect } from 'react';
+import { safeStorage } from '../../services/storage';
+import {
+  SHOGI_PRESET_DEFAULT,
+  shogiPresetPieceSrc,
+} from '../../store/shogiPresets';
 import { Color, GameState } from '../../types';
 import {
   SHOGI_INITIAL_SFEN,
@@ -47,9 +52,13 @@ const SHOGI_PROMOTED_KIND: Record<string, string> = {
   FU: 'TO', KY: 'NY', KE: 'NK', GI: 'NG', KA: 'UM', HI: 'RY',
 };
 
-function pieceImage(piece: string): { src: string; isGote: boolean } {
+function pieceImage(piece: string, preset: string): { src: string; isGote: boolean } {
   const [side, kind] = piece.split('_');
   const isGote = side === 'gote';
+  // v1.3.5: a lishogi preset has its own art per side (0* sente / 1* gote);
+  // the preset file wins when the preset is equipped.
+  const presetSrc = shogiPresetPieceSrc(preset, kind, isGote);
+  if (presetSrc) return { src: presetSrc, isGote };
   // Sente's king is 玉将, gote's is 王将 (traditional).
   const file = kind === 'OU' ? (isGote ? 'ou' : 'gyoku') : (SHOGI_PIECE_IMAGE[kind] || 'fu');
   return { src: `/shogi/${file}.svg`, isGote };
@@ -75,6 +84,22 @@ export function ShogiBoardComponent({ gameState, playingColor, onShogiMove, canM
   const [selectedShogiIndex, setSelectedShogiIndex] = useState<number | null>(null);
   const [selectedHandKind, setSelectedHandKind] = useState<ShogiDropKind | null>(null);
   const [pendingPromotion, setPendingPromotion] = useState<{ from: number; to: number } | null>(null);
+
+  // v1.3.5: shogi piece preset — 'default' is the code-generated set in
+  // public/shogi/; anything else is a lishogi set in public/shogi/presets/.
+  // The equipped preset lives in localStorage (set by the shop) and syncs
+  // from the server profile on lobby boot, like the other skins.
+  const [piecePreset, setPiecePreset] = useState(() => safeStorage.getItem('shogiPieceSetSelected') || SHOGI_PRESET_DEFAULT);
+  useEffect(() => {
+    const syncPreset = () => setPiecePreset(safeStorage.getItem('shogiPieceSetSelected') || SHOGI_PRESET_DEFAULT);
+    syncPreset();
+    window.addEventListener('storage', syncPreset);
+    window.addEventListener('shogiPieceSetChanged', syncPreset);
+    return () => {
+      window.removeEventListener('storage', syncPreset);
+      window.removeEventListener('shogiPieceSetChanged', syncPreset);
+    };
+  }, []);
 
   // GameState gains `shogiSfen` from the server side; fall back to the start position.
   const sfen =
@@ -254,11 +279,19 @@ export function ShogiBoardComponent({ gameState, playingColor, onShogiMove, canM
             const count = hand[HAND_KIND_TO_RAW[kind]] || 0;
             const isSelected = isMyHand && selectedHandKind === kind;
             const hasPiece = count > 0;
-            const imgSrc = `/shogi/${SHOGI_PIECE_IMAGE[HAND_KIND_TO_RAW[kind]]}.svg`;
-            // Hand pieces point toward their owner: rotate the image when exactly
-            // one of (hand side is gote) / (viewer is gote) holds, so each player
-            // sees their own hand upright and the opponent's upside-down.
-            const imgRotated = (side === 'gote') !== isGotePlayer;
+            const rawKind = HAND_KIND_TO_RAW[kind];
+            // v1.3.5: preset art per side; the default set uses the
+            // code-generated files. Hand rotation: the default file always
+            // points up, so the old rule rotates when exactly one of
+            // (hand is gote) / (viewer is gote) holds. A preset's 1* file
+            // already points down (gote-oriented), so for presets the hand
+            // only needs rotating when the viewer is gote — the hands sit
+            // outside the board grid, which the gote viewer sees rotated.
+            const presetSrc = shogiPresetPieceSrc(piecePreset, rawKind, side === 'gote');
+            const imgSrc = presetSrc || `/shogi/${SHOGI_PIECE_IMAGE[rawKind]}.svg`;
+            const imgRotated = piecePreset === SHOGI_PRESET_DEFAULT
+              ? (side === 'gote') !== isGotePlayer
+              : isGotePlayer;
             return (
               <button
                 key={`${side}-hand-${kind}`}
@@ -370,7 +403,7 @@ export function ShogiBoardComponent({ gameState, playingColor, onShogiMove, canM
             const isLastMove = lastMoveIndices.includes(idx);
             const isKingCheckSquare = checkStatus.inCheck && checkStatus.kingIndex === idx;
             const hasEnemyPiece = piece && !piece.startsWith(myShogiSide ? `${myShogiSide}_` : '___');
-            const info = piece ? pieceImage(piece) : null;
+            const info = piece ? pieceImage(piece, piecePreset) : null;
 
             return (
               <div
@@ -410,13 +443,15 @@ export function ShogiBoardComponent({ gameState, playingColor, onShogiMove, canM
                   <div className="absolute inset-1 rounded-full border-[3px] border-rose-500/80 bg-rose-500/20 z-10 pointer-events-none animate-pulse" />
                 )}
 
-                {/* SHOGI PIECE IMAGE (public/shogi/*.svg, two-kanji real-piece look).
-                    The whole image rotates 180deg for gote pieces, so the pentagon
+                {/* SHOGI PIECE IMAGE. Default set (public/shogi/*.svg): the
+                    whole image rotates 180deg for gote pieces, so the pentagon
                     points toward the owner and the opponent's kanji reads upside-down
                     from the viewer — authentic shogi behavior (Shogi Wars / 81Dojo).
                     When the gote player views the board the whole grid is rotated
-                    180deg, so each player sees their own pieces upright. This replaces
-                    the earlier kanji-always-upright rendering. */}
+                    180deg, so each player sees their own pieces upright.
+                    v1.3.5: a lishogi preset's 1* files are already gote-oriented
+                    (tip down), so preset pieces get NO extra rotation — the 1*
+                    file + the grid rotation handle both viewpoints. */}
                 {info && (
                   <img
                     src={info.src}
@@ -427,7 +462,7 @@ export function ShogiBoardComponent({ gameState, playingColor, onShogiMove, canM
                     }`}
                     style={{
                       filter: 'drop-shadow(0 2px 2px rgba(0,0,0,0.45))',
-                      transform: info.isGote ? 'rotate(180deg)' : undefined,
+                      transform: info.isGote && piecePreset === SHOGI_PRESET_DEFAULT ? 'rotate(180deg)' : undefined,
                     }}
                   />
                 )}
@@ -454,22 +489,27 @@ export function ShogiBoardComponent({ gameState, playingColor, onShogiMove, canM
                     const piece = shogiBoard[pendingPromotion.from];
                     const kind = piece ? piece.split('_')[1] : 'FU';
                     const promotedKind = SHOGI_PROMOTED_KIND[kind] || kind;
-                    const promotedSrc = `/shogi/${SHOGI_PIECE_IMAGE[promotedKind] || 'fu'}.svg`;
-                    const plainSrc = `/shogi/${SHOGI_PIECE_IMAGE[kind] || 'fu'}.svg`;
+                    const isGoteMover = myShogiSide === 'gote';
+                    // v1.3.5: preset art for the mover's side. The prompt shows
+                    // the piece upright to the viewer — a preset's 1* file points
+                    // down, so it is rotated back for the gote viewer.
+                    const promotedSrc = shogiPresetPieceSrc(piecePreset, promotedKind, isGoteMover) || `/shogi/${SHOGI_PIECE_IMAGE[promotedKind] || 'fu'}.svg`;
+                    const plainSrc = shogiPresetPieceSrc(piecePreset, kind, isGoteMover) || `/shogi/${SHOGI_PIECE_IMAGE[kind] || 'fu'}.svg`;
+                    const promptRotate = piecePreset !== SHOGI_PRESET_DEFAULT && isGoteMover ? 'rotate(180deg)' : undefined;
                     return (
                       <>
                         <button
                           onClick={() => handleSelectPromotion(true)}
                           className="p-3 bg-slate-950 hover:bg-amber-500/20 border border-slate-800 hover:border-amber-500/50 rounded-2xl transition flex flex-col items-center gap-1 cursor-pointer active:scale-95 shadow-md"
                         >
-                          <img src={promotedSrc} alt="" draggable={false} className="w-12 h-[54px] object-contain pointer-events-none" style={{ filter: 'drop-shadow(0 2px 2px rgba(0,0,0,0.45))' }} />
+                          <img src={promotedSrc} alt="" draggable={false} className="w-12 h-[54px] object-contain pointer-events-none" style={{ filter: 'drop-shadow(0 2px 2px rgba(0,0,0,0.45))', transform: promptRotate }} />
                           <span className="text-[10px] font-black uppercase text-slate-300">成る</span>
                         </button>
                         <button
                           onClick={() => handleSelectPromotion(false)}
                           className="p-3 bg-slate-950 hover:bg-amber-500/20 border border-slate-800 hover:border-amber-500/50 rounded-2xl transition flex flex-col items-center gap-1 cursor-pointer active:scale-95 shadow-md"
                         >
-                          <img src={plainSrc} alt="" draggable={false} className="w-12 h-[54px] object-contain pointer-events-none" style={{ filter: 'drop-shadow(0 2px 2px rgba(0,0,0,0.45))' }} />
+                          <img src={plainSrc} alt="" draggable={false} className="w-12 h-[54px] object-contain pointer-events-none" style={{ filter: 'drop-shadow(0 2px 2px rgba(0,0,0,0.45))', transform: promptRotate }} />
                           <span className="text-[10px] font-black uppercase text-slate-300">不成</span>
                         </button>
                       </>

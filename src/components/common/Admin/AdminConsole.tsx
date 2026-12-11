@@ -51,6 +51,7 @@ import { COIN_SKINS_LIST } from '../../../store/coinThemes';
 import { BOARD_SKINS_LIST } from '../../../store/boardThemes';
 import { BORDER_SKINS_LIST } from '../../../store/borderThemes';
 import { TEMPLATE_THEMES_LIST } from '../../../store/templateThemes';
+import { SHOGI_PRESETS_LIST } from '../../../store/shogiPresets';
 import { useLanguage, formatStr, type Translations } from '../../../lib/i18n';
 
 // v1.2.6: skin price editor. Keys are `${type}_${skinKey}` — the same format
@@ -69,6 +70,7 @@ export function AdminConsole() {
     { label: t.admin_skinBoard, type: 'board', items: BOARD_SKINS_LIST },
     { label: t.admin_skinBorder, type: 'boarder', items: BORDER_SKINS_LIST },
     { label: t.admin_skinThemes, type: 'theme', items: TEMPLATE_THEMES_LIST as { key: string; name: string; nameKey: keyof Translations; price: number }[] },
+    { label: t.admin_skinShogi, type: 'shogi', items: SHOGI_PRESETS_LIST as { key: string; name: string; nameKey: keyof Translations; price: number }[] },
   ];
   const [adminUsersList, setAdminUsersList] = useState<AdminUserRecord[]>([]);
   const [adminUsersLoading, setAdminUsersLoading] = useState(false);
