@@ -45,3 +45,6 @@ Thumbs.db
 .wrangler/
 tsconfig.tsbuildinfo
 worker/tsconfig.tsbuildinfo
+
+# Production secrets (generated locally, never commit)
+.secrets.json
