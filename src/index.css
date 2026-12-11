@@ -744,10 +744,16 @@ html[data-theme="glass-ui"] {
   --btn-accent-hover: #0d9488;
 }
 html[data-theme="light"],
-html[data-theme="light-clean"],
-html[data-theme="liquid-glass"] {
+html[data-theme="light-clean"] {
   --btn-accent: #4f46e5;
   --btn-accent-hover: #4338ca;
+}
+/* v1.3.8: Liquid Glass accent follows the wallpaper (--lg-accent is
+   set by index.html before first paint and by
+   applyLiquidGlassWallpaper()); fallback is the old indigo. */
+html[data-theme="liquid-glass"] {
+  --btn-accent: var(--lg-accent, #4f46e5);
+  --btn-accent-hover: var(--lg-accent, #4338ca);
 }
 html[data-theme="cyber"],
 html[data-theme="cyber-neon"] {
@@ -787,7 +793,8 @@ html[data-theme="liquid-glass"] .btn-accent {
   -webkit-backdrop-filter: blur(20px) saturate(1.5) !important;
 }
 html[data-theme="liquid-glass"] .btn-accent:hover {
-  background-color: color-mix(in srgb, var(--btn-accent-hover) 62%, transparent) !important;
+  /* v1.3.8: no separate hover colour — raise opacity instead (62% → 78%). */
+  background-color: color-mix(in srgb, var(--btn-accent) 78%, transparent) !important;
 }
 html[data-theme="glass"] .btn-accent,
 html[data-theme="glass-ui"] .btn-accent {
@@ -808,17 +815,17 @@ html[data-theme="glass-ui"] .btn-accent:hover {
    (Game-screen indigo buttons are converted to .btn-accent in JSX,
    so this rule is .lobby-scope only.) */
 html[data-theme="liquid-glass"] .lobby-scope [class~="bg-indigo-600"] {
-  background-color: color-mix(in srgb, var(--color-indigo-600) 62%, transparent) !important;
+  background-color: color-mix(in srgb, var(--btn-accent) 62%, transparent) !important;
   backdrop-filter: blur(20px) saturate(1.5) !important;
   -webkit-backdrop-filter: blur(20px) saturate(1.5) !important;
 }
 html[data-theme="liquid-glass"] .lobby-scope [class~="bg-indigo-500"] {
-  background-color: color-mix(in srgb, var(--color-indigo-500) 62%, transparent) !important;
+  background-color: color-mix(in srgb, var(--btn-accent) 62%, transparent) !important;
   backdrop-filter: blur(20px) saturate(1.5) !important;
   -webkit-backdrop-filter: blur(20px) saturate(1.5) !important;
 }
 html[data-theme="liquid-glass"] .lobby-scope [class~="bg-indigo-700"] {
-  background-color: color-mix(in srgb, var(--color-indigo-700) 62%, transparent) !important;
+  background-color: color-mix(in srgb, var(--btn-accent) 62%, transparent) !important;
   backdrop-filter: blur(20px) saturate(1.5) !important;
   -webkit-backdrop-filter: blur(20px) saturate(1.5) !important;
 }
@@ -848,7 +855,7 @@ html[data-theme="glass-ui"] .lobby-scope [class~="bg-indigo-700"] {
    instead of opaque, so nothing indigo stays solid on glass. */
 html[data-theme="liquid-glass"] .lobby-scope [class*="from-indigo-600"],
 html[data-theme="liquid-glass"] .lobby-scope [class*="from-indigo-500"] {
-  background-image: linear-gradient(135deg, color-mix(in srgb, var(--color-indigo-600) 62%, transparent), color-mix(in srgb, var(--color-indigo-500) 62%, transparent)) !important;
+  background-image: linear-gradient(135deg, color-mix(in srgb, var(--btn-accent) 62%, transparent), color-mix(in srgb, var(--btn-accent) 62%, transparent)) !important;
   backdrop-filter: blur(20px) saturate(1.5) !important;
   -webkit-backdrop-filter: blur(20px) saturate(1.5) !important;
 }

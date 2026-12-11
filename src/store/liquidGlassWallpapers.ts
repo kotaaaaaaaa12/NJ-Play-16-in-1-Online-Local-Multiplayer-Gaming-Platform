@@ -21,6 +21,8 @@ export interface LiquidGlassWallpaper {
   orbs: [string, string, string, string];
   /** Swatch shown in the picker. */
   previewClass: string;
+  /** Accent colour for .btn-accent under Liquid Glass (v1.3.8). */
+  accent: string;
 }
 
 export const LIQUID_GLASS_WALLPAPERS: LiquidGlassWallpaper[] = [
@@ -31,6 +33,7 @@ export const LIQUID_GLASS_WALLPAPERS: LiquidGlassWallpaper[] = [
     gradient: 'linear-gradient(135deg,#c084fc 0%,#f472b6 30%,#818cf8 60%,#22d3ee 100%)',
     orbs: ['bg-white', 'bg-fuchsia-300', 'bg-violet-300', 'bg-cyan-300'],
     previewClass: 'bg-gradient-to-br from-violet-500 via-fuchsia-400 to-cyan-400',
+    accent: '#9333ea',
   },
   {
     key: 'sunset',
@@ -39,6 +42,7 @@ export const LIQUID_GLASS_WALLPAPERS: LiquidGlassWallpaper[] = [
     gradient: 'linear-gradient(135deg,#fbbf24 0%,#f97316 35%,#ef4444 65%,#a855f7 100%)',
     orbs: ['bg-white', 'bg-amber-300', 'bg-orange-300', 'bg-rose-300'],
     previewClass: 'bg-gradient-to-br from-amber-400 via-orange-500 to-rose-500',
+    accent: '#ea580c',
   },
   {
     key: 'ocean',
@@ -47,6 +51,7 @@ export const LIQUID_GLASS_WALLPAPERS: LiquidGlassWallpaper[] = [
     gradient: 'linear-gradient(135deg,#7dd3fc 0%,#38bdf8 35%,#3b82f6 65%,#14b8a6 100%)',
     orbs: ['bg-white', 'bg-sky-300', 'bg-cyan-300', 'bg-teal-300'],
     previewClass: 'bg-gradient-to-br from-sky-400 via-cyan-400 to-teal-400',
+    accent: '#0284c7',
   },
   {
     key: 'forest',
@@ -55,6 +60,7 @@ export const LIQUID_GLASS_WALLPAPERS: LiquidGlassWallpaper[] = [
     gradient: 'linear-gradient(135deg,#bef264 0%,#4ade80 35%,#2dd4bf 65%,#22c55e 100%)',
     orbs: ['bg-white', 'bg-lime-300', 'bg-emerald-300', 'bg-teal-300'],
     previewClass: 'bg-gradient-to-br from-lime-400 via-emerald-400 to-teal-500',
+    accent: '#059669',
   },
   {
     key: 'candy',
@@ -63,6 +69,7 @@ export const LIQUID_GLASS_WALLPAPERS: LiquidGlassWallpaper[] = [
     gradient: 'linear-gradient(135deg,#f9a8d4 0%,#f472b6 35%,#c084fc 65%,#fb7185 100%)',
     orbs: ['bg-white', 'bg-pink-300', 'bg-fuchsia-300', 'bg-rose-300'],
     previewClass: 'bg-gradient-to-br from-pink-400 via-fuchsia-400 to-rose-400',
+    accent: '#db2777',
   },
   {
     key: 'lavender',
@@ -71,33 +78,13 @@ export const LIQUID_GLASS_WALLPAPERS: LiquidGlassWallpaper[] = [
     gradient: 'linear-gradient(135deg,#ddd6fe 0%,#a78bfa 35%,#818cf8 65%,#c084fc 100%)',
     orbs: ['bg-white', 'bg-violet-300', 'bg-indigo-300', 'bg-purple-300'],
     previewClass: 'bg-gradient-to-br from-violet-300 via-indigo-400 to-purple-400',
+    accent: '#7c3aed',
   },
 ];
 
 export const DEFAULT_LIQUID_GLASS_WALLPAPER = 'aurora';
 export const LG_WALLPAPER_KEY = 'liquidGlassWallpaper';
-export const LG_WALLPAPER_CUSTOM_KEY = 'liquidGlassWallpaperCustom';
 export const LG_WALLPAPER_EVENT = 'liquidGlassWallpaperChanged';
-
-/** Mix a hex colour toward white (amount > 0) or black (amount < 0). */
-export function mixHex(hex: string, amount: number): string {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
-  if (!m) return hex;
-  const n = parseInt(m[1], 16);
-  const r = (n >> 16) & 255;
-  const g = (n >> 8) & 255;
-  const b = n & 255;
-  const t = amount > 0 ? 255 : 0;
-  const p = Math.abs(amount);
-  const mix = (v: number) => Math.round(v + (t - v) * p);
-  const toHex = (v: number) => v.toString(16).padStart(2, '0');
-  return `#${toHex(mix(r))}${toHex(mix(g))}${toHex(mix(b))}`;
-}
-
-/** A gradient built from one custom colour: lighter → colour → darker. */
-export function customWallpaperGradient(hex: string): string {
-  return `linear-gradient(135deg,${mixHex(hex, 0.45)} 0%,${hex} 45%,${mixHex(hex, -0.35)} 100%)`;
-}
 
 export interface ResolvedWallpaper {
   key: string;
@@ -105,63 +92,47 @@ export interface ResolvedWallpaper {
   nameKey: keyof Translations;
   gradient: string;
   orbs: [string, string, string, string];
-  /** The custom hex when key === 'custom', else null. */
-  customHex: string | null;
+  /** Accent colour for .btn-accent under Liquid Glass (v1.3.8). */
+  accent: string;
 }
 
-function readStored(): { key: string; customHex: string | null } {
+function readStored(): string {
   try {
     const key = localStorage.getItem(LG_WALLPAPER_KEY) || DEFAULT_LIQUID_GLASS_WALLPAPER;
-    const customHex = localStorage.getItem(LG_WALLPAPER_CUSTOM_KEY);
-    if (key === 'custom' && customHex && /^#[0-9a-f]{6}$/i.test(customHex)) {
-      return { key, customHex };
-    }
     if (LIQUID_GLASS_WALLPAPERS.some((w) => w.key === key)) {
-      return { key, customHex: null };
+      return key;
     }
   } catch {
     // storage unavailable — fall through to the default
   }
-  return { key: DEFAULT_LIQUID_GLASS_WALLPAPER, customHex: null };
+  // Unknown key (incl. the removed 'custom') falls back to the default.
+  return DEFAULT_LIQUID_GLASS_WALLPAPER;
 }
 
 export function getLiquidGlassWallpaper(): ResolvedWallpaper {
-  const { key, customHex } = readStored();
-  if (key === 'custom' && customHex) {
-    return {
-      key,
-      name: 'Custom',
-      nameKey: 'product_wallpaper_custom',
-      gradient: customWallpaperGradient(customHex),
-      // Soft white orbs: always harmonious with any custom colour.
-      orbs: ['bg-white', 'bg-white', 'bg-slate-100', 'bg-slate-200'],
-      customHex,
-    };
-  }
+  const key = readStored();
   const preset = LIQUID_GLASS_WALLPAPERS.find((w) => w.key === key)
     ?? LIQUID_GLASS_WALLPAPERS[0];
-  return { ...preset, customHex: null };
+  return { ...preset };
 }
 
-/** Write --lg-wallpaper on <html> so the body gradient follows the choice. */
+/** Write --lg-wallpaper / --lg-accent on <html> so the body gradient
+    and the button accent follow the choice. */
 export function applyLiquidGlassWallpaper(): void {
   try {
-    const { gradient } = getLiquidGlassWallpaper();
+    const { gradient, accent } = getLiquidGlassWallpaper();
     document.documentElement.style.setProperty('--lg-wallpaper', gradient);
+    document.documentElement.style.setProperty('--lg-accent', accent);
   } catch {
     // ignore — the CSS fallback (aurora) applies
   }
 }
 
-/** Save a preset or custom colour, apply it immediately, and notify listeners. */
-export function setLiquidGlassWallpaper(key: string, customHex?: string): void {
+/** Save a preset, apply it immediately, and notify listeners. */
+export function setLiquidGlassWallpaper(key: string): void {
   try {
-    if (key === 'custom' && customHex && /^#[0-9a-f]{6}$/i.test(customHex)) {
-      localStorage.setItem(LG_WALLPAPER_KEY, 'custom');
-      localStorage.setItem(LG_WALLPAPER_CUSTOM_KEY, customHex);
-    } else if (LIQUID_GLASS_WALLPAPERS.some((w) => w.key === key)) {
+    if (LIQUID_GLASS_WALLPAPERS.some((w) => w.key === key)) {
       localStorage.setItem(LG_WALLPAPER_KEY, key);
-      localStorage.removeItem(LG_WALLPAPER_CUSTOM_KEY);
     } else {
       return;
     }

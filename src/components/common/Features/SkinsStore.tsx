@@ -8,7 +8,7 @@ import { DICE_SKINS_LIST } from '../../../store/diceThemes';
 import { COIN_SKINS_LIST } from '../../../store/coinThemes';
 import { BOARD_SKINS_LIST } from '../../../store/boardThemes';
 import { BORDER_SKINS_LIST } from '../../../store/borderThemes';
-import { LIQUID_GLASS_WALLPAPERS, customWallpaperGradient, getLiquidGlassWallpaper, setLiquidGlassWallpaper, type ResolvedWallpaper } from '../../../store/liquidGlassWallpapers';
+import { LIQUID_GLASS_WALLPAPERS, getLiquidGlassWallpaper, setLiquidGlassWallpaper, type ResolvedWallpaper } from '../../../store/liquidGlassWallpapers';
 import { SHOGI_PRESETS_LIST, shogiPresetPreviewSrc } from '../../../store/shogiPresets';
 import { useLanguage } from '../../../lib/i18n';
 
@@ -64,8 +64,8 @@ export function SkinsStore({
   // appears (the shop can stay mounted while themes are equipped).
   const [lgWallpaper, setLgWallpaperState] = useState<ResolvedWallpaper>(() => getLiquidGlassWallpaper());
   useEffect(() => { setLgWallpaperState(getLiquidGlassWallpaper()); }, [activeThemeTemplate]);
-  const handleWallpaperPick = (key: string, customHex?: string) => {
-    setLiquidGlassWallpaper(key, customHex);
+  const handleWallpaperPick = (key: string) => {
+    setLiquidGlassWallpaper(key);
     setLgWallpaperState(getLiquidGlassWallpaper());
   };
 
@@ -685,7 +685,7 @@ export function SkinsStore({
             <Sparkles className="w-4 h-4" /> {t.shop_wallpaperTitle}
           </h3>
           <p className="text-[11px] text-slate-400 mt-1">{t.shop_wallpaperDesc}</p>
-          <div className="grid grid-cols-3 sm:grid-cols-7 gap-2 mt-3">
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 mt-3">
             {LIQUID_GLASS_WALLPAPERS.map((w) => {
               const selected = lgWallpaper.key === w.key;
               return (
@@ -702,23 +702,6 @@ export function SkinsStore({
                 </button>
               );
             })}
-            <label className={`rounded-xl text-left cursor-pointer transition-all ${lgWallpaper.key === 'custom' ? 'ring-2 ring-fuchsia-400' : 'hover:ring-1 hover:ring-slate-500'}`}>
-              <span
-                className="block h-10 rounded-xl border border-slate-700"
-                style={{ background: lgWallpaper.customHex ? customWallpaperGradient(lgWallpaper.customHex) : 'linear-gradient(135deg,#f472b6,#a78bfa,#22d3ee)' }}
-              />
-              <span className="flex items-center gap-1 mt-1 text-[10px] font-bold text-slate-300">
-                {lgWallpaper.key === 'custom' && <Check className="w-3 h-3 text-emerald-400" />}
-                {t.shop_wallpaperCustom}
-              </span>
-              <input
-                type="color"
-                aria-label={t.shop_customColorAria}
-                value={lgWallpaper.customHex ?? '#8b5cf6'}
-                onChange={(e) => handleWallpaperPick('custom', e.target.value)}
-                className="sr-only"
-              />
-            </label>
           </div>
         </div>
       )}
