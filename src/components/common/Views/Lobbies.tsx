@@ -142,7 +142,7 @@ import { NjMoneyIcon } from "../Core/NjMoneyIcon";
 
 export { formatCoins };
 
-export const PRESET_ENTRY_FEES = [500, 1000, 5000, 10000, 100000, 1000000, 10000000, 100000000];
+export const PRESET_ENTRY_FEES = [0, 500, 1000, 5000, 10000, 100000, 1000000, 10000000, 100000000];
 
 interface FloatingCoinAnim {
   id: string;
@@ -4779,13 +4779,15 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                               {PRESET_ENTRY_FEES.map((fee, idx) => {
                                 const isSelected = selectedEntryFee === fee;
-                                const tierColor = idx === 0 
-                                  ? 'from-amber-700 to-amber-900 border-amber-600'
-                                  : idx <= 2
-                                  ? 'from-yellow-600 to-amber-700 border-yellow-500'
-                                  : idx <= 4
+                                const tierColor = idx === 0
                                   ? 'from-emerald-600 to-teal-800 border-emerald-400'
-                                  : idx <= 6
+                                  : idx === 1
+                                  ? 'from-amber-700 to-amber-900 border-amber-600'
+                                  : idx <= 3
+                                  ? 'from-yellow-600 to-amber-700 border-yellow-500'
+                                  : idx <= 5
+                                  ? 'from-emerald-600 to-teal-800 border-emerald-400'
+                                  : idx <= 7
                                   ? 'from-rose-600 to-pink-800 border-rose-400'
                                   : 'from-purple-600 to-indigo-900 border-purple-400';
 
@@ -4811,7 +4813,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                                       {formatCoins(fee)}
                                     </span>
                                     <span className="text-[8px] font-black uppercase tracking-widest text-slate-500 group-hover:text-slate-400">
-                                      {fee >= 1000000 ? t.room_tierHighRoller : fee >= 10000 ? t.room_tierProStake : t.room_tierStandard}
+                                      {fee === 0 ? t.room_tierFree : fee >= 1000000 ? t.room_tierHighRoller : fee >= 10000 ? t.room_tierProStake : t.room_tierStandard}
                                     </span>
                                   </button>
                                 );
@@ -4827,7 +4829,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                                   </div>
                                   <input
                                     type="number"
-                                    min={500}
+                                    min={0}
                                     max={maxCoins}
                                     value={customEntryFee}
                                     onChange={(e) => {
@@ -4842,8 +4844,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                                       }
                                     }}
                                     onBlur={() => {
-                                      if (customEntryFee !== '' && customEntryFee < 500) {
-                                        setCustomEntryFee(500);
+                                      if (customEntryFee !== '' && customEntryFee < 0) {
+                                        setCustomEntryFee(0);
                                       }
                                     }}
                                     placeholder={t.room_betPlaceholder}
@@ -4853,19 +4855,19 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
                                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                                   <span className="text-[10px] text-slate-500 uppercase font-bold tracking-wider">
-                                    {formatStr(t.room_minMax, { min: 500, max: formatCoins(maxCoins) })}
+                                    {formatStr(t.room_minMax, { min: 0, max: formatCoins(maxCoins) })}
                                   </span>
                                   <div className="flex items-center gap-1.5">
                                     <button
                                       type="button"
-                                      onClick={() => { playMenuClickSound(); setCustomEntryFee(500); }}
+                                      onClick={() => { playMenuClickSound(); setCustomEntryFee(0); }}
                                       className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-black text-slate-300 uppercase cursor-pointer"
                                     >
                                       {t.room_min}
                                     </button>
                                     <button
                                       type="button"
-                                      onClick={() => { playMenuClickSound(); setCustomEntryFee(Math.max(500, Math.floor(maxCoins / 2))); }}
+                                      onClick={() => { playMenuClickSound(); setCustomEntryFee(Math.max(0, Math.floor(maxCoins / 2))); }}
                                       className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-black text-slate-300 uppercase cursor-pointer"
                                     >
                                       50%

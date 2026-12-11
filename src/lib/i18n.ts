@@ -1375,6 +1375,7 @@ export interface Translations {
   room_step2: string;
   room_tableName: string;
   room_taken: string;
+  room_tierFree: string;
   room_tierHighRoller: string;
   room_tierProStake: string;
   room_tierStandard: string;
@@ -2937,6 +2938,7 @@ export const translations: {
     room_step2: "Step 2 of 2",
     room_tableName: "{name}'s Table",
     room_taken: "TAKEN",
+    room_tierFree: "FREE",
     room_tierHighRoller: "High Roller",
     room_tierProStake: "Pro Stake",
     room_tierStandard: "Standard",
@@ -4633,6 +4635,7 @@ export const translations: {
     room_step2: "ステップ 2/2",
     room_tableName: "{name}のテーブル",
     room_taken: "使用中",
+    room_tierFree: "無料",
     room_tierHighRoller: "ハイローラー",
     room_tierProStake: "プロベット",
     room_tierStandard: "スタンダード",
