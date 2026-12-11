@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   X, 
   UserPlus, 
@@ -60,6 +60,28 @@ interface ProfileModalProps {
   initialTab?: 'profile' | 'settings' | 'badges';
 }
 
+// Pure crop math for the avatar editor (v1.2.9) — kept outside the
+// component so the numbers can be checked without a browser. The preview
+// box is a CROP_BOX square; the image is drawn cover-fit (base scale)
+// times the zoom, centered, then shifted by the drag offset. The clamp
+// guarantees the box always stays fully covered, which in turn guarantees
+// the crop rect mapped back into natural pixels stays inside the image.
+export const CROP_BOX = 280;
+function coverScale(box: number, w: number, h: number): number {
+  return Math.max(box / w, box / h);
+}
+function clampCropOffset(x: number, y: number, dispW: number, dispH: number, box: number) {
+  const mx = Math.max(0, (dispW - box) / 2);
+  const my = Math.max(0, (dispH - box) / 2);
+  return { x: Math.min(mx, Math.max(-mx, x)), y: Math.min(my, Math.max(-my, y)) };
+}
+function cropRectNatural(imgW: number, imgH: number, dispW: number, dispH: number, ox: number, oy: number, box: number) {
+  const scale = imgW / dispW; // == imgH / dispH
+  const imgLeft = (box - dispW) / 2 + ox;
+  const imgTop = (box - dispH) / 2 + oy;
+  return { sx: (0 - imgLeft) * scale, sy: (0 - imgTop) * scale, s: box * scale };
+}
+
 export function ProfileModal({
   showProfileModal,
   setShowProfileModal,
@@ -101,13 +123,23 @@ export function ProfileModal({
   const [saveSuccessMsg, setSaveSuccessMsg] = useState('');
   const [saveErrorMsg, setSaveErrorMsg] = useState('');
 
+  // v1.2.9: only (re)pick the tab when the modal opens or a different
+  // profile is shown. Saving the profile refreshes the profile object,
+  // which used to re-run this effect and yank the user back to Overview
+  // after every save. (v1.2.8: a bad tab can never blank the modal again —
+  // the desktop header once passed the click event as the tab, so no tab
+  // matched and the modal opened with nothing selected. Clamp to a valid
+  // tab, and always open Overview when the viewed profile is not yours,
+  // whose Settings tab doesn't exist.)
+  const lastProfileUidRef = useRef<string | null>(null);
   useEffect(() => {
-    // v1.2.8: a bad tab can never blank the modal again. The desktop header
-    // once passed the click event as the tab (onClick={openEditProfile}),
-    // so activeTab became the event object and no tab matched — the modal
-    // opened with nothing selected. Clamp to a valid tab, and always open
-    // Overview when the viewed profile is not yours (its Settings tab
-    // doesn't exist).
+    if (!showProfileModal) {
+      lastProfileUidRef.current = null;
+      return;
+    }
+    const uid = clickedProfile?.uid || clickedProfile?.id || '';
+    if (uid === lastProfileUidRef.current) return;
+    lastProfileUidRef.current = uid;
     const valid = (t: string): t is 'profile' | 'settings' | 'badges' =>
       t === 'profile' || t === 'settings' || t === 'badges';
     const name = clickedProfile?.username || clickedProfile?.name || '';
@@ -173,62 +205,115 @@ export function ProfileModal({
 
   const [avatarUploading, setAvatarUploading] = useState(false);
 
-  // Cover-crop any image to a 256x256 WebP blob for the R2 avatar upload.
-  const resizeImageToWebp = (file: File): Promise<Blob> => new Promise((resolve, reject) => {
-    const img = new Image();
-    const url = URL.createObjectURL(file);
-    img.onload = () => {
-      URL.revokeObjectURL(url);
-      const size = 256;
-      const canvas = document.createElement('canvas');
-      canvas.width = size;
-      canvas.height = size;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) {
-        reject(new Error('Canvas is not supported in this browser.'));
-        return;
-      }
-      const s = Math.min(img.width, img.height);
-      ctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, size, size);
-      canvas.toBlob(
-        (blob) => (blob ? resolve(blob) : reject(new Error('Could not convert that image.'))),
-        'image/webp',
-        0.85,
-      );
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error('Could not read that image.'));
-    };
-    img.src = url;
-  });
+  // --- Avatar crop editor (v1.2.9) ---
+  // Pick any image (JPG/PNG/HEIC/...) → drag + zoom to choose which part
+  // becomes the square icon → converted to a 256x256 WebP in the browser
+  // and uploaded to R2. The server only ever receives WebP.
+  const [cropSrc, setCropSrc] = useState<string | null>(null);
+  const [cropImgSize, setCropImgSize] = useState({ w: 0, h: 0 });
+  const [cropZoom, setCropZoom] = useState(1);
+  const [cropOffset, setCropOffset] = useState({ x: 0, y: 0 });
+  const [cropApplying, setCropApplying] = useState(false);
+  const [cropError, setCropError] = useState('');
+  const cropImgRef = useRef<HTMLImageElement | null>(null);
+  const cropSrcRef = useRef<string | null>(null);
+  const cropDragRef = useRef<{ px: number; py: number; ox: number; oy: number } | null>(null);
 
-  const handleAvatarFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    // Reset so picking the same file twice still fires onChange.
-    e.target.value = '';
-    if (!file) return;
+  // Displayed image size in the CROP_BOX square at the given zoom.
+  const cropDisplaySize = (zoom: number = cropZoom) => {
+    if (!cropImgSize.w || !cropImgSize.h) return { w: CROP_BOX, h: CROP_BOX };
+    const base = coverScale(CROP_BOX, cropImgSize.w, cropImgSize.h);
+    return { w: cropImgSize.w * base * zoom, h: cropImgSize.h * base * zoom };
+  };
+
+  const setCropZoomClamped = (z: number) => {
+    const next = Math.min(3, Math.max(1, z));
+    setCropZoom(next);
+    const disp = cropDisplaySize(next);
+    setCropOffset((prev) => clampCropOffset(prev.x, prev.y, disp.w, disp.h, CROP_BOX));
+  };
+
+  const closeCropEditor = () => {
+    if (cropSrcRef.current) URL.revokeObjectURL(cropSrcRef.current);
+    cropSrcRef.current = null;
+    setCropSrc(null);
+    setCropImgSize({ w: 0, h: 0 });
+    setCropOffset({ x: 0, y: 0 });
+    setCropZoom(1);
+    setCropError('');
+  };
+
+  const openCropEditor = (file: File) => {
     if (!file.type.startsWith('image/')) {
       setSaveErrorMsg('Please choose an image file.');
       return;
     }
-    setAvatarUploading(true);
-    setSaveErrorMsg('');
+    closeCropEditor();
+    setCropError('');
+    setCropZoom(1);
+    setCropOffset({ x: 0, y: 0 });
+    setCropImgSize({ w: 0, h: 0 });
+    const url = URL.createObjectURL(file);
+    cropSrcRef.current = url;
+    setCropSrc(url);
+  };
+
+  const onCropPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!cropSrc) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    cropDragRef.current = { px: e.clientX, py: e.clientY, ox: cropOffset.x, oy: cropOffset.y };
+  };
+  const onCropPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = cropDragRef.current;
+    if (!d) return;
+    const disp = cropDisplaySize();
+    setCropOffset(clampCropOffset(d.ox + (e.clientX - d.px), d.oy + (e.clientY - d.py), disp.w, disp.h, CROP_BOX));
+  };
+  const endCropDrag = () => {
+    cropDragRef.current = null;
+  };
+
+  const handleCropConfirm = async () => {
+    const img = cropImgRef.current;
+    if (!img || !cropImgSize.w || !cropImgSize.h) return;
+    setCropApplying(true);
+    setCropError('');
     try {
-      // v1.2.7: resize to a 256x256 WebP in the browser, then upload to R2.
-      // The old code only stored a base64 data URL locally and the save
-      // silently dropped it server-side — the avatar never persisted.
-      const webp = await resizeImageToWebp(file);
+      const disp = cropDisplaySize();
+      const rect = cropRectNatural(cropImgSize.w, cropImgSize.h, disp.w, disp.h, cropOffset.x, cropOffset.y, CROP_BOX);
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Canvas is not supported in this browser.');
+      ctx.drawImage(img, rect.sx, rect.sy, rect.s, rect.s, 0, 0, 256, 256);
+      const webp = await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob(
+          (b) => (b ? resolve(b) : reject(new Error('Could not convert that image.'))),
+          'image/webp',
+          0.85,
+        );
+      });
       const url = await uploadAvatar(webp);
       setEditAvatarUrl(url);
       setLoadedProfile((prev: any) => ({ ...prev, photoURL: url }));
       window.dispatchEvent(new Event('nj-profile-updated'));
       playNotificationSound();
+      closeCropEditor();
     } catch (err: any) {
-      setSaveErrorMsg(err?.message || 'Failed to upload avatar.');
+      setCropError(err?.message || 'Failed to upload avatar.');
     } finally {
-      setAvatarUploading(false);
+      setCropApplying(false);
     }
+  };
+
+  const handleAvatarFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    // Reset so picking the same file twice still fires onChange.
+    e.target.value = '';
+    if (!file) return;
+    setSaveErrorMsg('');
+    openCropEditor(file);
   };
 
   const handleRemoveAvatar = async () => {
@@ -725,7 +810,7 @@ export function ProfileModal({
                       </button>
                     )}
                   </div>
-                  <p className="text-[10px] text-slate-500 mt-1">Any image works — it is resized to a square WebP before upload.</p>
+                  <p className="text-[10px] text-slate-500 mt-1">Any image works — JPG, PNG, anything. Pick one to crop it and save it as a WebP icon.</p>
                 </div>
 
                 <button
@@ -780,6 +865,109 @@ export function ProfileModal({
           )}
 
         </div>
+
+        {/* Avatar crop editor (v1.2.9) — overlays the modal while open. */}
+        {cropSrc && (
+          <div className="absolute inset-0 z-20 bg-slate-950/95 backdrop-blur-sm flex flex-col items-center justify-center gap-4 p-6 overflow-y-auto">
+            <h3 className="text-sm font-black uppercase tracking-wider text-white">Choose your icon</h3>
+            <p className="text-[11px] text-slate-400 -mt-2 text-center">Drag to move · slider to zoom · any image works (JPG, PNG, …) — saved as WebP.</p>
+            <div
+              className="relative shrink-0 rounded-2xl overflow-hidden bg-slate-900 border-2 border-indigo-500/60 touch-none select-none cursor-grab active:cursor-grabbing"
+              style={{ width: CROP_BOX, height: CROP_BOX }}
+              onPointerDown={onCropPointerDown}
+              onPointerMove={onCropPointerMove}
+              onPointerUp={endCropDrag}
+              onPointerCancel={endCropDrag}
+              onPointerLeave={endCropDrag}
+            >
+              <img
+                ref={cropImgRef}
+                src={cropSrc}
+                alt="Crop preview"
+                draggable={false}
+                onLoad={(e) => {
+                  const t = e.currentTarget;
+                  setCropImgSize({ w: t.naturalWidth, h: t.naturalHeight });
+                }}
+                onError={() => setCropError('Could not read that image. Try a JPG or PNG.')}
+                className="absolute max-w-none"
+                style={{
+                  left: '50%',
+                  top: '50%',
+                  width: cropDisplaySize().w,
+                  height: cropDisplaySize().h,
+                  transform: `translate(calc(-50% + ${cropOffset.x}px), calc(-50% + ${cropOffset.y}px))`,
+                }}
+              />
+              <div className="pointer-events-none absolute inset-0 border-2 border-white/40 rounded-2xl" />
+            </div>
+            <div className="flex items-center gap-3 w-[280px]">
+              <button
+                onClick={() => setCropZoomClamped(cropZoom - 0.25)}
+                className="w-8 h-8 shrink-0 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-lg text-white font-black cursor-pointer"
+              >
+                −
+              </button>
+              <input
+                type="range"
+                min={1}
+                max={3}
+                step={0.05}
+                value={cropZoom}
+                onChange={(e) => setCropZoomClamped(parseFloat(e.target.value))}
+                className="flex-1 accent-indigo-500"
+                aria-label="Zoom"
+              />
+              <button
+                onClick={() => setCropZoomClamped(cropZoom + 0.25)}
+                className="w-8 h-8 shrink-0 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-lg text-white font-black cursor-pointer"
+              >
+                +
+              </button>
+            </div>
+            {cropImgSize.w > 0 && (
+              <div className="flex items-center gap-2 text-[11px] text-slate-400">
+                <div className="w-16 h-16 rounded-full overflow-hidden bg-slate-900 border border-slate-700 relative shrink-0">
+                  <img
+                    src={cropSrc}
+                    alt=""
+                    draggable={false}
+                    className="absolute max-w-none"
+                    style={{
+                      left: '50%',
+                      top: '50%',
+                      width: cropDisplaySize().w * (64 / CROP_BOX),
+                      height: cropDisplaySize().h * (64 / CROP_BOX),
+                      transform: `translate(calc(-50% + ${cropOffset.x * (64 / CROP_BOX)}px), calc(-50% + ${cropOffset.y * (64 / CROP_BOX)}px))`,
+                    }}
+                  />
+                </div>
+                <span>Preview</span>
+              </div>
+            )}
+            {cropError && (
+              <div className="p-3 bg-rose-950/60 border border-rose-500/50 rounded-xl text-rose-300 text-xs font-bold">
+                {cropError}
+              </div>
+            )}
+            <div className="flex items-center gap-3">
+              <button
+                onClick={closeCropEditor}
+                disabled={cropApplying}
+                className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 border border-slate-700 text-white font-black text-xs uppercase tracking-wider rounded-xl cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleCropConfirm}
+                disabled={cropApplying || !cropImgSize.w}
+                className="px-6 py-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-black text-xs uppercase tracking-wider rounded-xl shadow-lg transition active:scale-95 cursor-pointer disabled:opacity-50"
+              >
+                {cropApplying ? 'Saving...' : 'Use this icon'}
+              </button>
+            </div>
+          </div>
+        )}
       </motion.div>
     </div>
   );
