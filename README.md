@@ -132,7 +132,7 @@ npx wrangler d1 execute nj-play-d1 --local --file=migrations/0001_schema.sql
 npx wrangler dev --local
 ```
 
-### Deploy (Kotaro runs these — they need his accounts)
+### Deploy (I run these)
 
 ```bash
 wrangler d1 create nj-play-d1          # put the id in wrangler.toml

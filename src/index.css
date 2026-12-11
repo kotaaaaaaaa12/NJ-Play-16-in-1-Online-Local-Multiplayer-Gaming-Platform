@@ -502,6 +502,16 @@ html[data-theme="liquid-glass"] .lobby-scope .admin-command-card {
   box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1) !important;
 }
 
+/* Friends command-center hero: its gradient starts with from-indigo-950,
+   so no light-theme flatten rule matches it — but the gradient text-flip
+   (v1.2.16) turns its white title dark in ALL six light themes, leaving
+   dark text on a dark gradient (Kotaro, 2026-12-11). Flatten it to light
+   glass in every light theme, same recipe as the from-slate-950 rule. */
+:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"], html[data-theme="liquid-glass"]) .lobby-scope .friends-command-card {
+  background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.3)) !important;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1) !important;
+}
+
 /* ---------- Cyber Neon (dark glass, cyan accent) ---------- */
 html[data-theme="cyber"] body,
 html[data-theme="cyber-neon"] body {

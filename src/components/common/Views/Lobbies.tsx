@@ -3531,7 +3531,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
           {currentTab === 'friends' && (
             <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }} className="w-full max-w-6xl mx-auto relative z-10 select-none px-2 sm:px-4 space-y-6">
               {/* HERO BANNER */}
-              <div className="bg-gradient-to-r from-indigo-950/80 via-slate-900/90 to-purple-950/80 border border-indigo-500/30 rounded-3xl p-6 sm:p-8 backdrop-blur-2xl shadow-2xl flex flex-col md:flex-row items-center justify-between gap-6">
+              <div className="friends-command-card bg-gradient-to-r from-indigo-950/80 via-slate-900/90 to-purple-950/80 border border-indigo-500/30 rounded-3xl p-6 sm:p-8 backdrop-blur-2xl shadow-2xl flex flex-col md:flex-row items-center justify-between gap-6">
                 <div className="space-y-1.5 text-center md:text-left">
                   <div className="inline-flex items-center gap-2 bg-indigo-500/10 border border-indigo-500/30 px-3.5 py-1 rounded-full text-indigo-400 text-[10px] font-black tracking-widest uppercase">
                     <Users className="w-3.5 h-3.5" /> {t.friend_socialArena}
@@ -3701,7 +3701,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                                   {(() => {
                                     const lvl = getPlayerLevel(friendItem.exp || 0).level;
                                     return (
-                                      <span className="text-[9px] font-black px-1.5 py-0.2 rounded bg-indigo-950 border border-indigo-500/40 text-indigo-300 shrink-0">
+                                      <span className="text-[9px] font-black px-1.5 py-0.2 rounded bg-indigo-600 border border-indigo-500/40 text-white shrink-0">
                                         {formatStr(t.common_levelShort, { level: lvl })}
                                       </span>
                                     );
@@ -5782,7 +5782,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   const friendLevelInfo = getPlayerLevel(selectedFriendProfile.exp ?? 0);
                   return (
                     <div className="mt-2 flex items-center justify-center gap-2">
-                      <span className="text-[11px] font-mono font-black text-indigo-300 bg-indigo-950/40 border border-indigo-900/40 px-2 py-0.5 rounded-md">
+                      <span className="text-[11px] font-mono font-black text-white bg-indigo-600 border border-indigo-500/40 px-2 py-0.5 rounded-md">
                         {formatStr(t.common_level, { level: friendLevelInfo.level })}
                       </span>
                       <span className="text-[10px] text-slate-400 font-bold">

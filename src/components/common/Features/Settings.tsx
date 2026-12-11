@@ -174,7 +174,7 @@ export function Settings({
           
           {/* TAB 1: AUDIO & SOUND FX */}
           {activeTab === 'audio' && (
-            <div className="space-y-6 max-w-xl">
+            <div className="space-y-6 max-w-xl mx-auto">
               {/* MASTER VOLUME CONTROLLER */}
               <div className="bg-slate-950/80 border border-slate-800 p-5 rounded-3xl space-y-4 shadow-xl">
                 <div className="flex items-center justify-between">
@@ -317,7 +317,7 @@ export function Settings({
 
           {/* TAB 2: GAMEPLAY PREFERENCES */}
           {activeTab === 'gameplay' && (
-            <div className="space-y-4 max-w-xl">
+            <div className="space-y-4 max-w-xl mx-auto">
               <div className="bg-slate-950/80 border border-slate-800 p-5 rounded-3xl space-y-3">
                 <h4 className="text-xs font-black uppercase tracking-wider text-indigo-300">
                   {t.settings_perfTitle}
@@ -336,7 +336,7 @@ export function Settings({
 
           {/* TAB 3: LANGUAGE SELECTOR */}
           {activeTab === 'language' && (
-            <div className="space-y-4 max-w-xl">
+            <div className="space-y-4 max-w-xl mx-auto">
               <h4 className="text-xs font-black uppercase tracking-wider text-indigo-300">
                 {t.settings_chooseLang}
               </h4>
@@ -370,7 +370,7 @@ export function Settings({
 
           {/* TAB 4: ACCOUNT & DEVICE */}
           {activeTab === 'account' && (
-            <div className="space-y-4 max-w-xl">
+            <div className="space-y-4 max-w-xl mx-auto">
               {/* UID Capsule */}
               {userId && (
                 <div className="bg-slate-950/80 border border-slate-800 p-5 rounded-3xl space-y-2">
