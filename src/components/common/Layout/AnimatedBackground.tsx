@@ -17,7 +17,7 @@ export const AnimatedBackground: React.FC<AnimatedBackgroundProps> = ({
   pageTheme = 'default',
 }) => {
   const isLobby = theme === 'lobby';
-  const isLight = pageTheme === 'default' || pageTheme === 'light' || pageTheme === 'light-clean' || pageTheme === 'glass' || pageTheme === 'glass-ui';
+  const isLight = pageTheme === 'default' || pageTheme === 'light' || pageTheme === 'light-clean' || pageTheme === 'glass' || pageTheme === 'glass-ui' || pageTheme === 'liquid-glass';
 
   let baseBgClass = isLobby ? 'bg-[#0b0f19]' : 'bg-[#0d1222]';
   let orb1 = 'bg-rose-600';
@@ -47,6 +47,14 @@ export const AnimatedBackground: React.FC<AnimatedBackgroundProps> = ({
     orb2 = 'bg-teal-200';
     orb3 = 'bg-cyan-200';
     orb4 = 'bg-emerald-200';
+  } else if (pageTheme === 'liquid-glass') {
+    // Liquid Glass — the vivid iOS 26 wallpaper: violet/pink/cyan gradient
+    // base with bright iridescent orbs drifting over it.
+    baseBgClass = 'bg-gradient-to-br from-[#c084fc] via-[#f472b6] to-[#22d3ee]';
+    orb1 = 'bg-white';
+    orb2 = 'bg-fuchsia-300';
+    orb3 = 'bg-violet-300';
+    orb4 = 'bg-cyan-300';
   } else if (pageTheme === 'cyber' || pageTheme === 'cyber-neon' || pageTheme === 'neon') {
     baseBgClass = 'bg-[#030014]';
     orb1 = 'bg-fuchsia-600';

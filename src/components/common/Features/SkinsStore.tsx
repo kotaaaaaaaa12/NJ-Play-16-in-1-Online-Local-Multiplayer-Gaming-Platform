@@ -152,6 +152,13 @@ export function SkinsStore({
       desc: 'Mystical charcoal-black polished ebony wood theme with dark boundaries and custom serif fonts. Changes the entire application overlay.',
       price: 50000,
       previewClass: 'bg-[#1a1919] border-[#333232] text-[#e5e5e5]'
+    },
+    {
+      key: 'liquid-glass',
+      name: 'Liquid Glass Theme',
+      desc: "Apple's iOS 26 Liquid Glass: ultra-translucent panels floating over a vivid wallpaper, with specular highlights and a rippling glow. Changes the entire application overlay.",
+      price: 60000,
+      previewClass: 'bg-gradient-to-br from-violet-500 via-fuchsia-400 to-cyan-400 border-white text-white'
     }
   ].map(skin => ({
     ...skin,

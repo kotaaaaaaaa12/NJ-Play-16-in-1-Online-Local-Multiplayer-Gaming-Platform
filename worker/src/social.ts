@@ -785,6 +785,7 @@ const STORE_PRICES: Record<string, number> = {
   'theme:default': 0, 'theme:light': 10000, 'theme:glass': 15000, 'theme:cyber': 20000,
   'theme:royal': 25000, 'theme:wooden-oak': 30000, 'theme:wooden-walnut': 35000,
   'theme:wooden-mahogany': 40000, 'theme:wooden-pine': 45000, 'theme:wooden-ebony': 50000,
+  'theme:liquid-glass': 60000,
 };
 const STORE_OWNED_FIELD: Record<string, string> = {
   dice: 'ownedDiceSkins', coin: 'ownedCoinSkins', board: 'ownedBoardSkins',

@@ -180,6 +180,39 @@ html[data-theme="glass-ui"] .lobby-scope {
   --color-indigo-950: #134e4a;
 }
 
+/* ---------- Liquid Glass (iOS 26 — ultra-translucent over vivid wallpaper) ---------- */
+/* Based on the CodePen "Liquid Glass Apple" (MIT, Witters Amand):
+   --lg-bg-color rgba(255,255,255,0.25), --lg-highlight rgba(255,255,255,0.75),
+   backdrop blur + saturate(120%) brightness(1.15), inset specular highlights,
+   and a slowly drifting wallpaper. The body is the vivid wallpaper; panels
+   are far more translucent than the frosted themes so it bleeds through.
+   Dark text stays dark. Indigo is kept as violet/indigo — the liquid-glass
+   identity (default/glass remap it to teal). */
+html[data-theme="liquid-glass"] body {
+  background: linear-gradient(135deg, #c084fc 0%, #f472b6 30%, #818cf8 60%, #22d3ee 100%) !important;
+  background-size: 200% 200% !important;
+  animation: lg-bg-drift 12s ease-in-out infinite alternate !important;
+  color: #0f172a !important;
+}
+@keyframes lg-bg-drift {
+  from { background-position: 0% 0%; }
+  to { background-position: 100% 100%; }
+}
+html[data-theme="liquid-glass"] .lobby-scope {
+  /* slate scale reversed: dark surfaces -> translucent white, light text -> dark */
+  --color-slate-50: #020617;
+  --color-slate-100: #0f172a;
+  --color-slate-200: #1e293b;
+  --color-slate-300: #334155;
+  --color-slate-400: #475569;
+  --color-slate-500: #64748b;
+  --color-slate-600: #94a3b8;
+  --color-slate-700: #cbd5e1;
+  --color-slate-800: #e2e8f0;
+  --color-slate-900: #f1f5f9;
+  --color-slate-950: #f8fafc;
+}
+
 /* ---------- Frosted panels: blur (light themes) ---------- */
 html[data-theme="default"] .lobby-scope [class*="bg-slate-950"],
 html[data-theme="default"] .lobby-scope [class*="bg-slate-900"],
@@ -190,7 +223,9 @@ html[data-theme="light-clean"] .lobby-scope [class*="bg-slate-900"],
 html[data-theme="glass"] .lobby-scope [class*="bg-slate-950"],
 html[data-theme="glass"] .lobby-scope [class*="bg-slate-900"],
 html[data-theme="glass-ui"] .lobby-scope [class*="bg-slate-950"],
-html[data-theme="glass-ui"] .lobby-scope [class*="bg-slate-900"] {
+html[data-theme="liquid-glass"] .lobby-scope [class*="bg-slate-950"],
+html[data-theme="glass-ui"] .lobby-scope [class*="bg-slate-900"],
+html[data-theme="liquid-glass"] .lobby-scope [class*="bg-slate-900"] {
   backdrop-filter: blur(18px) saturate(1.4) !important;
   -webkit-backdrop-filter: blur(18px) saturate(1.4) !important;
 }
@@ -213,9 +248,13 @@ html[data-theme="glass"] .lobby-scope .bg-slate-900,
 html[data-theme="glass"] .lobby-scope .bg-slate-950\/90,
 html[data-theme="glass"] .lobby-scope .bg-slate-900\/90,
 html[data-theme="glass-ui"] .lobby-scope .bg-slate-950,
+html[data-theme="liquid-glass"] .lobby-scope .bg-slate-950,
 html[data-theme="glass-ui"] .lobby-scope .bg-slate-900,
+html[data-theme="liquid-glass"] .lobby-scope .bg-slate-900,
 html[data-theme="glass-ui"] .lobby-scope .bg-slate-950\/90,
-html[data-theme="glass-ui"] .lobby-scope .bg-slate-900\/90 {
+html[data-theme="liquid-glass"] .lobby-scope .bg-slate-950\/90,
+html[data-theme="glass-ui"] .lobby-scope .bg-slate-900\/90,
+html[data-theme="liquid-glass"] .lobby-scope .bg-slate-900\/90 {
   background-color: rgba(248, 250, 252, 0.8) !important;
 }
 
@@ -245,11 +284,17 @@ html[data-theme="glass"] .lobby-scope [class*="bg-slate-950"].text-white,
 html[data-theme="glass"] .lobby-scope [class*="bg-slate-900"].text-white,
 html[data-theme="glass"] .lobby-scope [class*="bg-slate-800"].text-white,
 html[data-theme="glass-ui"] .lobby-scope [class*="bg-slate-950"] .text-white,
+html[data-theme="liquid-glass"] .lobby-scope [class*="bg-slate-950"] .text-white,
 html[data-theme="glass-ui"] .lobby-scope [class*="bg-slate-900"] .text-white,
+html[data-theme="liquid-glass"] .lobby-scope [class*="bg-slate-900"] .text-white,
 html[data-theme="glass-ui"] .lobby-scope [class*="bg-slate-800"] .text-white,
+html[data-theme="liquid-glass"] .lobby-scope [class*="bg-slate-800"] .text-white,
 html[data-theme="glass-ui"] .lobby-scope [class*="bg-slate-950"].text-white,
+html[data-theme="liquid-glass"] .lobby-scope [class*="bg-slate-950"].text-white,
 html[data-theme="glass-ui"] .lobby-scope [class*="bg-slate-900"].text-white,
-html[data-theme="glass-ui"] .lobby-scope [class*="bg-slate-800"].text-white {
+html[data-theme="liquid-glass"] .lobby-scope [class*="bg-slate-900"].text-white,
+html[data-theme="glass-ui"] .lobby-scope [class*="bg-slate-800"].text-white,
+html[data-theme="liquid-glass"] .lobby-scope [class*="bg-slate-800"].text-white {
   color: #0f172a !important;
 }
 
@@ -257,8 +302,8 @@ html[data-theme="glass-ui"] .lobby-scope [class*="bg-slate-800"].text-white {
    (from-/via-/to-slate-900/950/800 — e.g. the hero card and the
    leaderboard rank cards). Placed BEFORE the colored-button restore
    so the restore still wins where both apply. */
-:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"]) .lobby-scope :is([class*="from-slate-950"], [class*="from-slate-900"], [class*="from-slate-800"], [class*="via-slate-950"], [class*="via-slate-900"], [class*="via-slate-800"], [class*="to-slate-950"], [class*="to-slate-900"]) .text-white,
-:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"]) .lobby-scope :is([class*="from-slate-950"], [class*="from-slate-900"], [class*="from-slate-800"], [class*="via-slate-950"], [class*="via-slate-900"], [class*="via-slate-800"], [class*="to-slate-950"], [class*="to-slate-900"]).text-white {
+:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"], html[data-theme="liquid-glass"]) .lobby-scope :is([class*="from-slate-950"], [class*="from-slate-900"], [class*="from-slate-800"], [class*="via-slate-950"], [class*="via-slate-900"], [class*="via-slate-800"], [class*="to-slate-950"], [class*="to-slate-900"]) .text-white,
+:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"], html[data-theme="liquid-glass"]) .lobby-scope :is([class*="from-slate-950"], [class*="from-slate-900"], [class*="from-slate-800"], [class*="via-slate-950"], [class*="via-slate-900"], [class*="via-slate-800"], [class*="to-slate-950"], [class*="to-slate-900"]).text-white {
   color: #0f172a !important;
 }
 
@@ -343,7 +388,8 @@ html[data-theme="default"] .lobby-scope [class*="hover:bg-slate-"][class*="hover
 html[data-theme="light"] .lobby-scope [class*="hover:bg-slate-"][class*="hover:text-white"]:hover,
 html[data-theme="light-clean"] .lobby-scope [class*="hover:bg-slate-"][class*="hover:text-white"]:hover,
 html[data-theme="glass"] .lobby-scope [class*="hover:bg-slate-"][class*="hover:text-white"]:hover,
-html[data-theme="glass-ui"] .lobby-scope [class*="hover:bg-slate-"][class*="hover:text-white"]:hover {
+html[data-theme="glass-ui"] .lobby-scope [class*="hover:bg-slate-"][class*="hover:text-white"]:hover,
+html[data-theme="liquid-glass"] .lobby-scope [class*="hover:bg-slate-"][class*="hover:text-white"]:hover {
   color: #0f172a !important;
 }
 html[data-theme="default"] .lobby-scope [class*="hover:bg-indigo-"][class*="hover:text-white"]:hover,
@@ -355,7 +401,9 @@ html[data-theme="light-clean"] .lobby-scope [class*="hover:bg-rose-"][class*="ho
 html[data-theme="glass"] .lobby-scope [class*="hover:bg-indigo-"][class*="hover:text-white"]:hover,
 html[data-theme="glass"] .lobby-scope [class*="hover:bg-rose-"][class*="hover:text-white"]:hover,
 html[data-theme="glass-ui"] .lobby-scope [class*="hover:bg-indigo-"][class*="hover:text-white"]:hover,
-html[data-theme="glass-ui"] .lobby-scope [class*="hover:bg-rose-"][class*="hover:text-white"]:hover {
+html[data-theme="liquid-glass"] .lobby-scope [class*="hover:bg-indigo-"][class*="hover:text-white"]:hover,
+html[data-theme="glass-ui"] .lobby-scope [class*="hover:bg-rose-"][class*="hover:text-white"]:hover,
+html[data-theme="liquid-glass"] .lobby-scope [class*="hover:bg-rose-"][class*="hover:text-white"]:hover {
   color: #ffffff !important;
 }
 
@@ -365,28 +413,28 @@ html[data-theme="glass-ui"] .lobby-scope [class*="hover:bg-rose-"][class*="hover
    the light themes they are darkened to their *-700 shade. Only the TEXT
    color is changed — backgrounds, borders and gradient stops are
    untouched. Dark themes are not affected (their panels stay dark). */
-:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"]) .lobby-scope :is(.text-amber-200, .text-amber-300, .text-amber-400, .text-amber-500) { color: #b45309 !important; }
-:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"]) .lobby-scope :is(.text-yellow-200, .text-yellow-300, .text-yellow-400, .text-yellow-500) { color: #a16207 !important; }
-:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"]) .lobby-scope :is(.text-emerald-200, .text-emerald-300, .text-emerald-400, .text-emerald-500) { color: #047857 !important; }
-:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"]) .lobby-scope :is(.text-green-300, .text-green-500) { color: #15803d !important; }
-:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"]) .lobby-scope :is(.text-cyan-300, .text-cyan-400, .text-cyan-500) { color: #0e7490 !important; }
-:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"]) .lobby-scope :is(.text-sky-400, .text-sky-500) { color: #0369a1 !important; }
-:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"]) .lobby-scope :is(.text-blue-400) { color: #1d4ed8 !important; }
-:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"]) .lobby-scope :is(.text-teal-300, .text-teal-400, .text-teal-500) { color: #0f766e !important; }
-:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"]) .lobby-scope :is(.text-rose-200, .text-rose-300, .text-rose-400) { color: #be123c !important; }
-:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"]) .lobby-scope :is(.text-pink-300, .text-pink-400) { color: #be185d !important; }
-:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"]) .lobby-scope :is(.text-purple-300, .text-purple-400) { color: #7e22ce !important; }
-:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"]) .lobby-scope :is(.text-violet-400) { color: #6d28d9 !important; }
-:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"]) .lobby-scope :is(.text-fuchsia-200, .text-fuchsia-300, .text-fuchsia-400) { color: #a21caf !important; }
-:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"]) .lobby-scope :is(.text-orange-300, .text-orange-400, .text-orange-500) { color: #c2410c !important; }
-:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"]) .lobby-scope :is(.text-lime-500) { color: #4d7c0f !important; }
+:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"], html[data-theme="liquid-glass"]) .lobby-scope :is(.text-amber-200, .text-amber-300, .text-amber-400, .text-amber-500) { color: #b45309 !important; }
+:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"], html[data-theme="liquid-glass"]) .lobby-scope :is(.text-yellow-200, .text-yellow-300, .text-yellow-400, .text-yellow-500) { color: #a16207 !important; }
+:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"], html[data-theme="liquid-glass"]) .lobby-scope :is(.text-emerald-200, .text-emerald-300, .text-emerald-400, .text-emerald-500) { color: #047857 !important; }
+:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"], html[data-theme="liquid-glass"]) .lobby-scope :is(.text-green-300, .text-green-500) { color: #15803d !important; }
+:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"], html[data-theme="liquid-glass"]) .lobby-scope :is(.text-cyan-300, .text-cyan-400, .text-cyan-500) { color: #0e7490 !important; }
+:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"], html[data-theme="liquid-glass"]) .lobby-scope :is(.text-sky-400, .text-sky-500) { color: #0369a1 !important; }
+:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"], html[data-theme="liquid-glass"]) .lobby-scope :is(.text-blue-400) { color: #1d4ed8 !important; }
+:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"], html[data-theme="liquid-glass"]) .lobby-scope :is(.text-teal-300, .text-teal-400, .text-teal-500) { color: #0f766e !important; }
+:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"], html[data-theme="liquid-glass"]) .lobby-scope :is(.text-rose-200, .text-rose-300, .text-rose-400) { color: #be123c !important; }
+:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"], html[data-theme="liquid-glass"]) .lobby-scope :is(.text-pink-300, .text-pink-400) { color: #be185d !important; }
+:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"], html[data-theme="liquid-glass"]) .lobby-scope :is(.text-purple-300, .text-purple-400) { color: #7e22ce !important; }
+:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"], html[data-theme="liquid-glass"]) .lobby-scope :is(.text-violet-400) { color: #6d28d9 !important; }
+:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"], html[data-theme="liquid-glass"]) .lobby-scope :is(.text-fuchsia-200, .text-fuchsia-300, .text-fuchsia-400) { color: #a21caf !important; }
+:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"], html[data-theme="liquid-glass"]) .lobby-scope :is(.text-orange-300, .text-orange-400, .text-orange-500) { color: #c2410c !important; }
+:is(html[data-theme="default"], html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="glass"], html[data-theme="glass-ui"], html[data-theme="liquid-glass"]) .lobby-scope :is(.text-lime-500) { color: #4d7c0f !important; }
 
-/* Light theme only: indigo is NOT remapped to teal here (unlike
+/* Light / Liquid Glass only: indigo is NOT remapped to teal here (unlike
    default/glass), so pale indigo text would stay pale. Darken it while
    keeping the indigo identity. */
-:is(html[data-theme="light"], html[data-theme="light-clean"]) .lobby-scope .text-indigo-200 { color: #6366f1 !important; }
-:is(html[data-theme="light"], html[data-theme="light-clean"]) .lobby-scope .text-indigo-300 { color: #4f46e5 !important; }
-:is(html[data-theme="light"], html[data-theme="light-clean"]) .lobby-scope .text-indigo-400 { color: #4338ca !important; }
+:is(html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="liquid-glass"]) .lobby-scope .text-indigo-200 { color: #6366f1 !important; }
+:is(html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="liquid-glass"]) .lobby-scope .text-indigo-300 { color: #4f46e5 !important; }
+:is(html[data-theme="light"], html[data-theme="light-clean"], html[data-theme="liquid-glass"]) .lobby-scope .text-indigo-400 { color: #4338ca !important; }
 
 /* Shop theme-preview swatches are INTENTIONALLY dark surfaces with light
    text — exempt them from the darkening above (higher specificity wins). */
@@ -398,6 +446,26 @@ html[data-theme] .lobby-scope .theme-preview.text-orange-200 { color: #fed7aa !i
 html[data-theme] .lobby-scope .theme-preview.text-purple-200 { color: #ddd6fe !important; }
 html[data-theme] .lobby-scope .theme-preview.text-orange-400 { color: #fb923c !important; }
 html[data-theme] .lobby-scope .theme-preview.text-emerald-200 { color: #a7f3d0 !important; }
+
+/* ---------- Liquid Glass material: more translucent + specular ----------
+   The shared light-theme rules above set frosted panels to 0.8 white with
+   blur(18px). Liquid Glass goes further, per the CodePen material:
+   panels at ~0.35 white so the vivid wallpaper bleeds through, stronger
+   blur + saturation/brightness, and the specular inset highlights
+   (--lg-highlight rgba(255,255,255,0.75)). Placed after the shared rules
+   so it wins at equal specificity. */
+html[data-theme="liquid-glass"] .lobby-scope [class*="bg-slate-950"],
+html[data-theme="liquid-glass"] .lobby-scope [class*="bg-slate-900"] {
+  backdrop-filter: blur(24px) saturate(1.6) brightness(1.12) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(1.6) brightness(1.12) !important;
+}
+html[data-theme="liquid-glass"] .lobby-scope .bg-slate-950,
+html[data-theme="liquid-glass"] .lobby-scope .bg-slate-900,
+html[data-theme="liquid-glass"] .lobby-scope .bg-slate-950\/90,
+html[data-theme="liquid-glass"] .lobby-scope .bg-slate-900\/90 {
+  background-color: rgba(255, 255, 255, 0.35) !important;
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.75), inset 0 0 12px rgba(255, 255, 255, 0.35), 0 6px 24px rgba(0, 0, 0, 0.12) !important;
+}
 
 /* ---------- Cyber Neon (dark glass, cyan accent) ---------- */
 html[data-theme="cyber"] body,

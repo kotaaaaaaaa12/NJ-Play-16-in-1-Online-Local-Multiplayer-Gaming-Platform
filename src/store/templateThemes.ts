@@ -71,4 +71,11 @@ export const TEMPLATE_THEMES_LIST = [
     price: 50000,
     previewClass: 'bg-[#1a1919] border-[#333232] text-[#e5e5e5]'
   },
+  {
+    key: 'liquid-glass',
+    name: 'Liquid Glass',
+    desc: "Apple's iOS 26 Liquid Glass: ultra-translucent panels floating over a vivid wallpaper, with specular highlights and a rippling glow.",
+    price: 60000,
+    previewClass: 'bg-gradient-to-br from-violet-500 via-fuchsia-400 to-cyan-400 border-white text-white'
+  },
 ];
