@@ -700,14 +700,21 @@ export async function handleLevelUpReward(env: Env, req: Request): Promise<Respo
   const row = await loadUser(env, me.uid);
   if (!row) return err('unauthorized', 401);
   const skins = parseSkins(row as { skins_json?: string });
-  const claimedLevel = typeof skins.lastClaimedLevel === 'number' ? skins.lastClaimedLevel : 0;
+  // v1.2.10: level 1 is the starting level, so lastClaimedLevel is 0 when
+  // nothing was ever claimed — baseline it at 1. Without this, a level-1
+  // user gets the modal on every reload and the claim for level 1 is
+  // rejected (no coins, popup repeats forever).
+  const claimedLevel = Math.max(1, typeof skins.lastClaimedLevel === 'number' ? skins.lastClaimedLevel : 0);
   const actualLevel = getPlayerLevel(me.exp).level;
   if (actualLevel < level) return err('level not reached', 400);
   if (claimedLevel >= level) return err('already claimed', 409);
+  // Pay per level gained, so a multi-level jump pays what the modal shows
+  // (before: a flat 1000 no matter how many levels were gained).
+  const gained = (level - claimedLevel) * 1000;
   skins.lastClaimedLevel = level;
-  await env.DB.prepare('UPDATE users SET coins = coins + 1000, skins_json = ? WHERE uid = ?')
-    .bind(JSON.stringify(skins), me.uid).run();
-  return json({ ok: true, coins: 1000, level });
+  await env.DB.prepare('UPDATE users SET coins = coins + ?, skins_json = ? WHERE uid = ?')
+    .bind(gained, JSON.stringify(skins), me.uid).run();
+  return json({ ok: true, coins: gained, level });
 }
 
 // --- cosmetics store ---

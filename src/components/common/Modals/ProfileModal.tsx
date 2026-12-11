@@ -297,7 +297,7 @@ export function ProfileModal({
       const url = await uploadAvatar(webp);
       setEditAvatarUrl(url);
       setLoadedProfile((prev: any) => ({ ...prev, photoURL: url }));
-      window.dispatchEvent(new Event('nj-profile-updated'));
+      window.dispatchEvent(new CustomEvent('nj-profile-updated', { detail: { photoURL: url } }));
       playNotificationSound();
       closeCropEditor();
     } catch (err: any) {
@@ -323,7 +323,7 @@ export function ProfileModal({
       await deleteAvatar();
       setEditAvatarUrl('');
       setLoadedProfile((prev: any) => ({ ...prev, photoURL: '' }));
-      window.dispatchEvent(new Event('nj-profile-updated'));
+      window.dispatchEvent(new CustomEvent('nj-profile-updated', { detail: { photoURL: '' } }));
     } catch (err: any) {
       setSaveErrorMsg(err?.message || 'Failed to remove avatar.');
     } finally {
@@ -383,7 +383,7 @@ export function ProfileModal({
         }
         await updateUsername(targetUid, newUsername);
       }
-      await updateUserSettings(targetUid, {
+      const updated = await updateUserSettings(targetUid, {
         selectedBadgeKey: editBadgeKey,
         gender: editGender,
         countryName: editCountryName,
@@ -404,8 +404,23 @@ export function ProfileModal({
 
       playNotificationSound();
       setSaveSuccessMsg("Profile settings saved successfully!");
-      window.dispatchEvent(new Event('nj-profile-updated'));
-      if (onFriendAdded) onFriendAdded();
+      // v1.2.10: send the fresh profile with the event so the lobby header
+      // updates without another /me round trip (a save is one request now,
+      // not three). The friends list doesn't change on a profile edit, so
+      // it is not reloaded here anymore.
+      const detail: Record<string, unknown> = {
+        username: newUsername || profileUsername,
+        photoURL: editAvatarUrl,
+        countryName: editCountryName,
+        countryFlag: editCountryFlag,
+        bio: editBio.trim(),
+      };
+      if (updated) {
+        if (typeof updated.coins === 'number') detail.coins = updated.coins;
+        if (typeof updated.exp === 'number') detail.exp = updated.exp;
+        if (typeof updated.level === 'number') detail.level = updated.level;
+      }
+      window.dispatchEvent(new CustomEvent('nj-profile-updated', { detail }));
       setTimeout(() => setSaveSuccessMsg(''), 3000);
     } catch (err: any) {
       // Inline error instead of alert() — the old alert showed only a

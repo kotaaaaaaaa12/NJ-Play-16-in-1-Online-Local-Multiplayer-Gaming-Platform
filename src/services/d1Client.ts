@@ -681,14 +681,17 @@ export async function getFriendsList(_uid: string): Promise<FriendItem[]> {
   return (data?.friends ?? []) as FriendItem[];
 }
 
-export async function updateUserSettings(_uid: string, fields: Partial<UserProfile>): Promise<void> {
+export async function updateUserSettings(_uid: string, fields: Partial<UserProfile>): Promise<any> {
   // Server ignores coins/exp/level/unlockedAchievements/lastClaimedLevel
   // (they change only via the validated endpoints below). Cosmetic and
   // profile fields are stored in skins_json.
   // v1.2.8: POST, not PATCH — the live static-asset layer answers PATCH
   // with a non-JSON 501, while POST reaches the Worker fine.
-  await api("/users/me/profile", { method: "POST", body: JSON.stringify(fields ?? {}) });
+  // v1.2.10: returns the updated profile so the caller can refresh its
+  // state (and the lobby header) without another round trip.
+  const data = await api("/users/me/profile", { method: "POST", body: JSON.stringify(fields ?? {}) });
   invalidateSessionUser();
+  return data?.user ?? null;
 }
 
 export async function clearForceLogoutToken(_uid: string): Promise<void> {
@@ -880,13 +883,21 @@ export async function sendGameInvite(_fromUid: string, _fromUsername: string, to
 export function subscribeNotifications(_uid: string, callback: (notifications: GameInviteNotification[]) => void): () => void {
   let stopped = false;
   let timer: ReturnType<typeof setInterval> | null = null;
+  let lastKey = '';
   const poll = async () => {
     try {
       const data = await api("/notifications", { method: "GET" });
       if (stopped) return;
       // All notifications (pending + handled) — the lobby dropdown shows
       // handled ones with their status, and the badge counts unread.
-      callback((data?.notifications ?? []) as GameInviteNotification[]);
+      // v1.2.10: only call back when the list actually changed — the old
+      // code fired a new array every 5s and re-rendered the whole lobby
+      // even when nothing happened.
+      const list = (data?.notifications ?? []) as GameInviteNotification[];
+      const key = JSON.stringify(list);
+      if (key === lastKey) return;
+      lastKey = key;
+      callback(list);
     } catch {
       // Transient network/D1 hiccup — keep polling.
     }

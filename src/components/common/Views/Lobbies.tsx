@@ -911,7 +911,12 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
           lastClaimedLevel: claimedTargetLevel,
           level: claimedTargetLevel
         } : null);
-      } catch (e) {
+      } catch (e: any) {
+        // Already claimed on the server (e.g. claimed from another
+        // device/tab) — sync the local state so the modal stops reappearing.
+        if (e?.status === 409) {
+          setUserProfile((prev: any) => prev ? { ...prev, lastClaimedLevel: claimedTargetLevel } : null);
+        }
         console.error("Failed to claim level up reward:", e);
       }
     } else {
@@ -932,14 +937,22 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       const currentExp = userProfile.exp;
       const currentLevel = getPlayerLevel(currentExp).level;
       
-      let lastClaimedLevel = userProfile.lastClaimedLevel;
-      if (lastClaimedLevel === undefined || lastClaimedLevel === null) {
-        if (isGuest) {
-          lastClaimedLevel = 1;
-        } else {
-          lastClaimedLevel = (userProfile.level && userProfile.level < 1000) ? userProfile.level : currentLevel;
-        }
-      }
+      // v1.2.10: level 1 is the starting level, and lastClaimedLevel is 0
+      // when nothing was ever claimed — baseline it at 1. Without this, a
+      // level-1 user sees the modal on every reload (level 1 > 0) and the
+      // claim for level 1 is rejected server-side, so no coins ever arrive
+      // and the popup repeats forever. (The v1.2.8 full-profile boot
+      // exposed the 0: before, the missing field fell back to the DB level,
+      // which is 1 — and the DB level is never updated on exp gain.)
+      const rawClaimed = userProfile.lastClaimedLevel;
+      const lastClaimedLevel = Math.max(
+        1,
+        typeof rawClaimed === 'number'
+          ? rawClaimed
+          : isGuest
+            ? 1
+            : (userProfile.level && userProfile.level < 1000) ? userProfile.level : currentLevel,
+      );
 
       if (currentLevel > lastClaimedLevel) {
         const oldLevel = lastClaimedLevel;
@@ -1514,10 +1527,17 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
   }, []);
 
   // v1.2.6/1.2.7: refresh the header profile when the profile modal changes
-  // the username or avatar (the modal invalidates the session cache first,
-  // so this re-fetches /me and picks up the new name/photoURL).
+  // the username or avatar. v1.2.10: the modal sends the fresh profile with
+  // the event, so the header updates without another /me round trip. Events
+  // without a payload still fall back to the /me refetch.
   useEffect(() => {
-    const onProfileUpdated = () => {
+    const onProfileUpdated = (e: Event) => {
+      const detail = (e as CustomEvent).detail as Record<string, unknown> | undefined;
+      if (detail && typeof detail === 'object') {
+        setUserProfile((prev: any) => (prev ? { ...prev, ...detail } : null));
+        if (typeof detail.username === 'string') setUserName(detail.username as string);
+        return;
+      }
       getSessionUser()
         .then((me) => {
           if (!me) return;
