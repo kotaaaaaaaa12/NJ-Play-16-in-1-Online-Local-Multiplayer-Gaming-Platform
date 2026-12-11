@@ -82,6 +82,8 @@ export interface GameState {
   shogiSfen?: string | null;
   /** Shogi position history (SFEN fields 1-3) for sennichite. */
   shogiHistory?: string[] | null;
+  /** Parallel to shogiHistory: whether the move into each position gave check. */
+  shogiCheckHistory?: boolean[] | null;
   connect4Board?: (string | null)[] | null;
   checkersBoard?: (string | null)[] | null;
   reversiBoard?: (Color | null)[] | null;

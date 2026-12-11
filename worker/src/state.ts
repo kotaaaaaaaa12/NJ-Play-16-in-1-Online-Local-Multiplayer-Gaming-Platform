@@ -308,6 +308,7 @@ export function buildInitialState(
     // here as well so a freshly created room already carries it.
     state.shogiSfen = STARTING_SHOGI_SFEN;
     state.shogiHistory = [STARTING_SHOGI_POSITION_KEY];
+    state.shogiCheckHistory = [false];
   }
   return state;
 }
@@ -353,6 +354,7 @@ export function buildStartState(prev: GameState, startingTurn: Color): GameState
   } else if (gameType === 'shogi') {
     state.shogiSfen = STARTING_SHOGI_SFEN;
     state.shogiHistory = [STARTING_SHOGI_POSITION_KEY];
+    state.shogiCheckHistory = [false];
   } else if (gameType === 'connect4') {
     state.connect4Board = Array(42).fill(null);
   } else if (gameType === 'checkers') {

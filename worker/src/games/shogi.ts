@@ -45,11 +45,22 @@
 //     here when a pawn drop leaves the opponent checkmated.
 //   * repetition (千日手): no API and no history in the library —
 //     tracked here via state.shogiHistory; the 4th occurrence of the
-//     same position (board + turn + hands) is a draw.
-// - Deliberately NOT covered: perpetual check (連続王手の千日手) is a
-//   loss for the checking side under real rules, but distinguishing it
-//   requires tracking which side gave check on each occurrence; the
-//   4-fold repetition here is always a draw. See report.
+//     same position (board + turn + hands) ends the game. Which side
+//     gave check on each move is tracked in parallel via
+//     state.shogiCheckHistory (entry i = the move into position i
+//     gave check; the initial position's entry is false), so a cycle
+//     in which exactly one side checked on every one of its moves is
+//     a loss for that side (連続王手の千日手, 'Perpetual Check');
+//     otherwise it is the usual sennichite draw.
+//   * entering king (持将棋): after mate and repetition are ruled out,
+//     if both kings have entered the enemy camp (sente king on ranks
+//     a-c, gote king on ranks g-i) the game ends at once on the
+//     24-point rule — both sides 24+ points is a draw
+//     ('Jishogi (Impassse)'), otherwise the side under 24 points
+//     loses ('Entering King'). Points are computed from the SFEN
+//     directly (king = 0, rook/bishop/promoted = 5, others = 1).
+//     No declaration button and no 500-move rule: the game ends the
+//     moment both kings are in, so the 500-move rule never applies.
 //
 // USI -> shogi.js coordinates: shogi.js board[x-1][y-1] with x = file
 // (1-9) and y = rank number ('a' = 1, 'i' = 9). Rank 'a' is gote's
@@ -82,6 +93,87 @@ export const SHOGI_START_SFEN =
 /** Position key for repetition: SFEN fields 1-3 (board, turn, hands). */
 export function shogiPositionKey(sfen: string): string {
   return sfen.split(' ').slice(0, 3).join(' ');
+}
+
+/**
+ * Parse the SFEN board field (field 1) into rows from rank a (y=1,
+ * gote's back rank) to rank i (y=9, sente's back rank). Each cell is a
+ * 1-2 character token — '+R', '+B' etc. for promoted pieces — or null
+ * for an empty square. Uppercase = sente (Black), lowercase = gote.
+ */
+function parseSfenBoard(sfen: string): (string | null)[][] {
+  const boardField = sfen.split(' ')[0] ?? '';
+  const rows: (string | null)[][] = [];
+  for (const rank of boardField.split('/')) {
+    const row: (string | null)[] = [];
+    for (let i = 0; i < rank.length; i++) {
+      const ch = rank[i];
+      if (ch >= '1' && ch <= '9') {
+        for (let k = 0; k < Number(ch); k++) row.push(null);
+      } else if (ch === '+') {
+        // Promoted piece: the '+' and the following letter are one token.
+        row.push('+' + rank[++i]);
+      } else {
+        row.push(ch);
+      }
+    }
+    rows.push(row);
+  }
+  return rows;
+}
+
+/** Side of a board/hands token: uppercase = sente, lowercase = gote. */
+function tokenSide(token: string): ShogiColor {
+  const letter = token[token.length - 1];
+  return letter === letter.toUpperCase() ? ShogiColor.Black : ShogiColor.White;
+}
+
+/**
+ * Has `side`'s king entered the enemy camp (入玉)? Sente's king on
+ * ranks a-c (y <= 3, rows 0-2 of the SFEN board field), gote's on
+ * ranks g-i (y >= 7, rows 6-8).
+ */
+export function kingEntered(sfen: string, side: ShogiColor): boolean {
+  const king = side === ShogiColor.Black ? 'K' : 'k';
+  const rows = parseSfenBoard(sfen);
+  for (let r = 0; r < rows.length; r++) {
+    if (!rows[r].includes(king)) continue;
+    return side === ShogiColor.Black ? r <= 2 : r >= 6;
+  }
+  return false;
+}
+
+/**
+ * `side`'s jishogi points (24-point rule): board pieces except the king
+ * plus pieces in hand. Rook/bishop (including promoted) = 5 points,
+ * everything else = 1, king = 0. The hands field (SFEN field 3) lists
+ * a count digit before a piece letter when the count is above 1
+ * (e.g. '2P'), in shogi.js's serialisation order R B G S N L P.
+ */
+export function shogiPoints(sfen: string, side: ShogiColor): number {
+  let points = 0;
+  for (const row of parseSfenBoard(sfen)) {
+    for (const token of row) {
+      if (!token || tokenSide(token) !== side) continue;
+      const letter = token[token.length - 1].toUpperCase();
+      if (letter === 'K') continue;
+      points += token.startsWith('+') || letter === 'R' || letter === 'B' ? 5 : 1;
+    }
+  }
+  const hands = sfen.split(' ')[2] ?? '-';
+  let count = 0;
+  for (const ch of hands) {
+    if (ch >= '1' && ch <= '9') {
+      count = count * 10 + Number(ch);
+    } else if (/[A-Za-z]/.test(ch)) {
+      if (tokenSide(ch) === side) {
+        const letter = ch.toUpperCase();
+        points += (letter === 'R' || letter === 'B' ? 5 : 1) * (count || 1);
+      }
+      count = 0;
+    }
+  }
+  return points;
 }
 
 const SQUARE_RE = /^[1-9][a-i]$/;
@@ -333,24 +425,38 @@ export function validateShogi(state: any, payload: any, color: Color): ValidateR
       : { error: `Illegal shogi move ${payload.from}-${payload.to}.` };
   }
 
+  // Did this move give check? Computed once here and reused below for
+  // the check history, the mate verdict and the lastAction suffix.
+  const givesCheck = shogi.isCheck(opponentSide);
+
   const next = cloneState(state);
   next.shogiSfen = shogi.toSFENString(parseMoveCount(sfen) + 1);
 
   // Repetition (sennichite): the 4th occurrence of the same position
-  // (board + turn + hands) is a draw.
+  // (board + turn + hands) ends the game. shogiCheckHistory runs in
+  // parallel with shogiHistory: entry i says whether the move into
+  // position i gave check (the initial position's entry is false).
+  // Older games without it fall back to all-false, i.e. a check can
+  // never be proven, so a repetition then falls through to a draw.
   const history: string[] = Array.isArray(state.shogiHistory)
     ? [...state.shogiHistory]
     : [shogiPositionKey(sfen)];
   const key = shogiPositionKey(next.shogiSfen);
   history.push(key);
   next.shogiHistory = history;
+  const checkHistory: boolean[] = Array.isArray(state.shogiCheckHistory)
+    ? [...state.shogiCheckHistory]
+    : [];
+  while (checkHistory.length < history.length - 1) checkHistory.push(false);
+  checkHistory.push(givesCheck);
+  next.shogiCheckHistory = checkHistory;
   const occurrences = history.filter((k) => k === key).length;
 
   // Mate takes precedence over repetition: the move just played ends the
   // game before any repetition claim. Winners rank both players
   // (quoridor/dots convention), not just the winner as in chess.
   if (!hasLegalMove(shogi, opponentSide)) {
-    const inCheck = shogi.isCheck(opponentSide);
+    const inCheck = givesCheck;
     const winReason = inCheck ? 'Checkmate' : 'No Legal Moves';
     const lastAction = inCheck
       ? `${color.toUpperCase()} checkmated the opponent and won Shogi!`
@@ -361,6 +467,47 @@ export function validateShogi(state: any, payload: any, color: Color): ValidateR
     return { state: next, winnerUid: winnerUidOf(next, color), status: 'finished' };
   }
   if (occurrences >= 4) {
+    // Perpetual check (連続王手の千日手): look at the cycle from the
+    // 1st to the 4th occurrence (entries i1+1..i4). Entry k's mover is
+    // the opposite of the side to move in that position (SFEN field 2
+    // of the position key). If exactly one side gave check on every
+    // one of its moves in the cycle, that side loses; otherwise the
+    // usual sennichite draw.
+    const occurrenceIdx: number[] = [];
+    for (let i = 0; i < history.length; i++) if (history[i] === key) occurrenceIdx.push(i);
+    const i1 = occurrenceIdx[0];
+    const i4 = occurrenceIdx[occurrenceIdx.length - 1];
+    let senteAllCheck = true;
+    let goteAllCheck = true;
+    let senteMoved = false;
+    let goteMoved = false;
+    for (let k = i1 + 1; k <= i4; k++) {
+      // Turn 'w' in the position means sente just moved, and vice versa.
+      const moverIsSente = history[k].split(' ')[1] === 'w';
+      if (moverIsSente) senteMoved = true;
+      else goteMoved = true;
+      if (checkHistory[k] === true) continue;
+      if (moverIsSente) senteAllCheck = false;
+      else goteAllCheck = false;
+    }
+    // A side with no move in the cycle cannot have "checked on every
+    // move" — that only holds vacuously, and a loss must be provable.
+    // (In real play both sides always move in a cycle; this only bites
+    // on degenerate histories, where the draw-leaning fallback applies.)
+    senteAllCheck = senteMoved && senteAllCheck;
+    goteAllCheck = goteMoved && goteAllCheck;
+    if (senteAllCheck !== goteAllCheck) {
+      const loserSide = senteAllCheck ? ShogiColor.Black : ShogiColor.White;
+      const winnerSide = loserSide === ShogiColor.Black ? ShogiColor.White : ShogiColor.Black;
+      const winnerColor = colorOfShogiSide(state, winnerSide);
+      const loserColor = colorOfShogiSide(state, loserSide);
+      finishGame(next, winnerColor, [winnerColor, loserColor], {
+        winReason: 'Perpetual Check',
+        lastAction: `${winnerColor.toUpperCase()} won Shogi by perpetual check (the opponent kept giving check in a repeated position)!`,
+      });
+      touch(next, next.lastAction);
+      return { state: next, winnerUid: winnerUidOf(next, winnerColor), status: 'finished' };
+    }
     finishGame(next, null, [], {
       drawReason: 'Sennichite (Fourfold Repetition)',
       lastAction: 'Shogi ended in a draw (sennichite — the same position occurred four times).',
@@ -369,10 +516,38 @@ export function validateShogi(state: any, payload: any, color: Color): ValidateR
     return { state: next, winnerUid: null, status: 'finished' };
   }
 
+  // Entering king (持将棋, jishogi): once both kings have entered the
+  // enemy camp, the game ends at once on the 24-point rule — both
+  // sides at 24+ points is a draw, otherwise the side under 24 points
+  // loses. Checked after mate and repetition, so those take precedence.
+  // A single entered king alone changes nothing.
+  if (kingEntered(next.shogiSfen, ShogiColor.Black) && kingEntered(next.shogiSfen, ShogiColor.White)) {
+    const sentePoints = shogiPoints(next.shogiSfen, ShogiColor.Black);
+    const gotePoints = shogiPoints(next.shogiSfen, ShogiColor.White);
+    if (sentePoints >= 24 && gotePoints >= 24) {
+      finishGame(next, null, [], {
+        drawReason: 'Jishogi (Impassse)',
+        lastAction: 'Shogi ended in a draw (jishogi — both kings entered and both sides scored 24 points or more).',
+      });
+      touch(next, next.lastAction);
+      return { state: next, winnerUid: null, status: 'finished' };
+    }
+    const loserSide = sentePoints < 24 ? ShogiColor.Black : ShogiColor.White;
+    const winnerSide = loserSide === ShogiColor.Black ? ShogiColor.White : ShogiColor.Black;
+    const winnerColor = colorOfShogiSide(state, winnerSide);
+    const loserColor = colorOfShogiSide(state, loserSide);
+    finishGame(next, winnerColor, [winnerColor, loserColor], {
+      winReason: 'Entering King',
+      lastAction: `${winnerColor.toUpperCase()} won Shogi by entering king (jishogi — the opponent scored under 24 points)!`,
+    });
+    touch(next, next.lastAction);
+    return { state: next, winnerUid: winnerUidOf(next, winnerColor), status: 'finished' };
+  }
+
   // Sanity: the SFEN's next side must be the other NJ Play color.
   const nextColor = colorOfShogiSide(next, shogi.turn);
   next.turn = nextColor === color ? nextTurn(next, color) : nextColor;
-  const suffix = shogi.isCheck(opponentSide) ? ' (CHECK!)' : '';
+  const suffix = givesCheck ? ' (CHECK!)' : '';
   touch(next, `${color.toUpperCase()} played ${moveLabel} in Shogi${suffix}.`);
   return { state: next };
 }
