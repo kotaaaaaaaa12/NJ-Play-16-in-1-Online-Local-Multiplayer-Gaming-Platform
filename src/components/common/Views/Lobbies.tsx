@@ -1526,6 +1526,25 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     };
   }, []);
 
+  // v1.2.12: silently refresh the friends list so presence (Online / In
+  // Game / Offline) updates without reopening the Friends tab. The list
+  // used to load only on login/tab open, so a friend coming online was
+  // invisible until then.
+  const lobbyUid = currentUser?.uid;
+  useEffect(() => {
+    if (!lobbyUid || isGuest) return;
+    let stopped = false;
+    const timer = setInterval(() => {
+      getFriendsList(lobbyUid)
+        .then((list) => { if (!stopped) setFriends(list); })
+        .catch(() => {});
+    }, 60000);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [lobbyUid, isGuest]);
+
   // v1.2.6/1.2.7: refresh the header profile when the profile modal changes
   // the username or avatar. v1.2.10: the modal sends the fresh profile with
   // the event, so the header updates without another /me round trip. Events
@@ -5665,14 +5684,14 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                       (selectedFriendProfile.username || 'P').charAt(0)
                     )}
                   </div>
-                  {/* Online/Offline Badge */}
+                  {/* Online/Offline Badge (v1.2.12: offline is gray, not red) */}
                   <span 
                     className={`absolute bottom-0 right-0 w-4 h-4 rounded-full ring-2 ring-slate-900 block ${
                       selectedFriendProfile.isPlaying
                         ? 'bg-amber-500 animate-pulse'
                         : (selectedFriendProfile.lastActive && Date.now() - selectedFriendProfile.lastActive < 120000)
                           ? 'bg-green-500 animate-pulse'
-                          : 'bg-red-500'
+                          : 'bg-slate-500'
                     }`}
                   />
                 </div>
@@ -5706,14 +5725,14 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                       ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
                       : (selectedFriendProfile.lastActive && Date.now() - selectedFriendProfile.lastActive < 120000)
                         ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                        : 'bg-rose-500/10 text-rose-450 border border-rose-500/20'
+                        : 'bg-slate-500/10 text-slate-400 border border-slate-500/20'
                   }`}>
                     <span className={`w-1.5 h-1.5 rounded-full ${
                       selectedFriendProfile.isPlaying 
                         ? 'bg-amber-500 animate-pulse'
                         : (selectedFriendProfile.lastActive && Date.now() - selectedFriendProfile.lastActive < 120000)
                           ? 'bg-emerald-500 animate-pulse'
-                          : 'bg-rose-500'
+                          : 'bg-slate-500'
                     }`} />
                     {selectedFriendProfile.isPlaying ? 'In Game' : (selectedFriendProfile.lastActive && Date.now() - selectedFriendProfile.lastActive < 120000) ? 'Online' : 'Offline'}
                   </span>

@@ -300,7 +300,7 @@ export function InfoTab() {
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="text-indigo-400 font-bold">•</span>
-                  <span><strong>Friend Status Indicator:</strong> See instantly if your friends are <strong>🔴 Offline</strong>, <strong>🟢 Online (Idle)</strong>, or <strong>⚔️ In-Match</strong>.</span>
+                  <span><strong>Friend Status Indicator:</strong> See instantly if your friends are <strong>⚪ Offline</strong>, <strong>🟢 Online (Idle)</strong>, or <strong>⚔️ In-Match</strong>.</span>
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="text-indigo-400 font-bold">•</span>

@@ -42,6 +42,7 @@ import {
   GameInviteNotification,
   getActivePlayerBadge,
   getPlayerLevel,
+  updateUserActiveStatus,
 } from "../services/d1Client";
 
 import React, { Suspense } from 'react';
@@ -729,6 +730,28 @@ export default function MainGame() {
     handleRemoveBot,
     handleSendQuickChat,
   } = logic;
+
+  // v1.2.12: presence heartbeat. updateUserActiveStatus (POST
+  // /users/me/presence) was never called anywhere, so last_active stayed 0
+  // and everyone always showed Offline. MainGame is always mounted (lobby
+  // and game), so the heartbeat lives here: every 60s (inside the 120s
+  // online window), In Game during an online match, just Online otherwise.
+  // Guests have no server account, so they don't heartbeat.
+  useEffect(() => {
+    if (!userId) return;
+    let stopped = false;
+    const beat = () => {
+      if (stopped) return;
+      const inGame = !!gameState && !gameState.isOffline;
+      updateUserActiveStatus(userId, inGame, inGame ? (gameState?.gameType || '') : '').catch(() => {});
+    };
+    beat();
+    const timer = setInterval(beat, 60000);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [userId, gameState?.roomId, gameState?.isOffline, gameState?.gameType]);
 
   const localPerspectiveColor = gameState?.isOffline ? null : myColor;
   const seatingMap = getSeatingMap(localPerspectiveColor);

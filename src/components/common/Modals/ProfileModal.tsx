@@ -235,7 +235,7 @@ export function ProfileModal({
   const [cropError, setCropError] = useState('');
   const cropImgRef = useRef<HTMLImageElement | null>(null);
   const cropSrcRef = useRef<string | null>(null);
-  const cropDragRef = useRef<{ px: number; py: number; ox: number; oy: number } | null>(null);
+  const cropDragRef = useRef<{ px: number; py: number; ox: number; oy: number; dw: number; dh: number } | null>(null);
   const cropPreviewImgRef = useRef<HTMLImageElement | null>(null);
   // v1.2.11: the drag offset lives in a ref during a drag. Writing it
   // straight to the DOM (no setState per pointermove) is what makes the
@@ -298,22 +298,37 @@ export function ProfileModal({
     setCropSrc(url);
   };
 
+  // v1.2.12: window-level drag listeners. The old version used the box's
+  // own onPointerMove/onPointerLeave, which iOS Safari can cut off
+  // mid-gesture (pointerleave firing spuriously ends the drag, so the
+  // image stops following the finger and jumps — the "カクカク" feel).
+  // Moves now write straight to the DOM (no setState per move); the React
+  // state is committed once, when the drag ends.
   const onCropPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!cropSrc) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    cropDragRef.current = { px: e.clientX, py: e.clientY, ox: cropOffsetRef.current.x, oy: cropOffsetRef.current.y };
-  };
-  const onCropPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const d = cropDragRef.current;
-    if (!d) return;
     const disp = cropDisplaySize();
-    const next = clampCropOffset(d.ox + (e.clientX - d.px), d.oy + (e.clientY - d.py), disp.w, disp.h, CROP_BOX);
-    cropOffsetRef.current = next;
-    applyCropTransform(next);
-  };
-  const endCropDrag = () => {
-    if (cropDragRef.current) setCropOffset(cropOffsetRef.current);
-    cropDragRef.current = null;
+    cropDragRef.current = {
+      px: e.clientX, py: e.clientY,
+      ox: cropOffsetRef.current.x, oy: cropOffsetRef.current.y,
+      dw: disp.w, dh: disp.h,
+    };
+    const onMove = (ev: PointerEvent) => {
+      const d = cropDragRef.current;
+      if (!d) return;
+      const next = clampCropOffset(d.ox + (ev.clientX - d.px), d.oy + (ev.clientY - d.py), d.dw, d.dh, CROP_BOX);
+      cropOffsetRef.current = next;
+      applyCropTransform(next);
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      if (cropDragRef.current) setCropOffset(cropOffsetRef.current);
+      cropDragRef.current = null;
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
   };
 
   const handleCropConfirm = async () => {
@@ -936,10 +951,6 @@ export function ProfileModal({
               className="relative shrink-0 rounded-2xl overflow-hidden bg-slate-900 border-2 border-indigo-500/60 touch-none select-none cursor-grab active:cursor-grabbing"
               style={{ width: CROP_BOX, height: CROP_BOX }}
               onPointerDown={onCropPointerDown}
-              onPointerMove={onCropPointerMove}
-              onPointerUp={endCropDrag}
-              onPointerCancel={endCropDrag}
-              onPointerLeave={endCropDrag}
             >
               <img
                 ref={cropImgRef}
