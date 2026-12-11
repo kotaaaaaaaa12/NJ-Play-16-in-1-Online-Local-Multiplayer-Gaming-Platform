@@ -11,6 +11,7 @@ import {
   playerPaths,
   baseYardSpots
 } from "../../../games/Ludo/LudoLogic";
+import { getLudoHasKilled } from "../../../services/network";
 import { Star, Medal } from 'lucide-react';
 import { safeStorage } from "../../../services/storage";
 import { useLanguage } from "../../../lib/i18n";
@@ -913,7 +914,7 @@ export function Board({
         // Skip tokens currently in base yard (-1) or fully finished home (56) - they don't pack-cluster
         if (step > -1 && step < 56) {
           // Evaluate looping if required rules are enabled
-          const hasKilled = gameState?.players?.[color]?.hasKilled;
+          const hasKilled = getLudoHasKilled(gameState, color);
           const isLooping = gameState?.requireKillToEnterHome && !hasKilled;
 
           const coord = getTokenCoordinate(color, id, step, isLooping);
@@ -1082,7 +1083,7 @@ export function Board({
     if (step === -1 && !canOpen) return false;
     if (step === 56) return false;
     
-    const hasKilled = gameState.players[color]?.hasKilled;
+    const hasKilled = getLudoHasKilled(gameState, color);
     const isLooping = !!(gameState.requireKillToEnterHome && !hasKilled);
     if (!isLooping && step + dice > 56) return false;
 
@@ -1928,7 +1929,7 @@ export function Board({
               const tokenBg = COIN_SKIN_MAP[skinKey]?.[color] || COIN_SKIN_MAP.classic[color];
 
               return visualSteps[color].map((step, tokenId) => {
-                const hasKilled = gameState.players[color]?.hasKilled;
+                const hasKilled = getLudoHasKilled(gameState, color);
                 const isLooping = gameState.requireKillToEnterHome && !hasKilled;
                 const coord = getTokenCoordinate(color, tokenId, step, isLooping);
                 const isTurn = gameState.turn === color && !gameState.winner;

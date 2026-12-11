@@ -67,6 +67,11 @@ export interface GameState {
   oneCoinOutside?: boolean;
   gameType?: GameType;
   snakeRollAfterSix?: boolean;
+  /** Ludo kill flags, validator-owned (see games/ludo.ts). Validators never
+      write `players`; this top-level record replaces `players[c].hasKilled`
+      for validated Ludo moves. Absent on pre-existing rooms — readers must
+      fall back to `players[c].hasKilled`. */
+  ludoHasKilled?: Record<Color, boolean>;
   bannedUsers?: string[];
   xoxBoard?: (string | null)[] | null;
   xoxScores?: { x: number; o: number; draws: number } | null;

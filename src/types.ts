@@ -122,6 +122,9 @@ export interface GameState {
   boardTheme?: string;
   bannedUsers?: string[];
   snakeRollAfterSix?: boolean;
+  /** Ludo kill flags, validator-owned (see worker/src/games/ludo.ts).
+      `ludoHasKilled[c]` wins when present; else `players[c].hasKilled`. */
+  ludoHasKilled?: Record<Color, boolean>;
   xoxXPlayer?: Color | null;
   maxPlayers?: number;
 }

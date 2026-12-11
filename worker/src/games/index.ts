@@ -25,6 +25,26 @@
 //            { pass: true }             pass
 //   sos      { idx: number, letter: 'S' | 'O' }
 //                                       write a letter on cell 0-99 (10x10)
+//   dots     { isHorizontal: boolean, idx: number }
+//                                       draw an edge, h 0-29 (6x5, r*5+c),
+//                                       v 0-29 (6x5, c*5+r); completing a
+//                                       box scores +1 and keeps the turn
+//   bingo    { num: number }            call a number from your own card (1-25)
+//   memory   { idx: number }            flip card 0-35
+//            { resolve: true }          clear a mismatched flipped pair
+//                                       and pass the turn
+//   quoridor { type: 'move', position: number }
+//                                       move pawn to tile 0-80
+//            { type: 'wall', wallDir: 'h' | 'v', wallX: number, wallY: number }
+//                                       place a wall, x/y 0-7
+//   word     { word: string, cells: number[] }
+//                                       claim a word on cells 0-99
+//   find     { num: number }            claim number 1-100
+//   ludo     { tokenId: number }        move token 0-3 (server dice only)
+//            { pass: true }             pass (only when no possible move,
+//                                       or after three consecutive sixes)
+//   snakes   { tokenId: number }        move token 0-3 (server dice only)
+//            { pass: true }             pass (same conditions as ludo)
 //
 // =============================================================================
 // STATE CONVENTIONS (NJ Play `GameState` fields, as stored in D1 JSON)
@@ -35,6 +55,10 @@
 //   `getNextTurn`). Reversi/Go skip a player who has no legal move:
 //   the turn stays with / returns to the player who can move; if
 //   neither can move the game ends.
+// - EXCEPTION: `word` and `find` are turnless race games
+//   (TURNLESS_GAMES below). Their validators neither read nor advance
+//   `state.turn`, and both turn checks (validateMove here, handleMove
+//   in rooms.ts) are skipped for them.
 // - `state.status`: 'waiting' | 'playing' | 'finished'. Validators
 //   only accept 'playing' states and set 'finished' when the game ends.
 // - `state.winner`: the winning Color, or null on a draw / while the
@@ -72,13 +96,21 @@
 //   routes those games to the generic `/sync` endpoint instead
 //   (see UNVALIDATED_GAMES below).
 
+import { validateBingo } from './bingo';
 import { validateChess } from './chess';
 import { validateCheckers } from './checkers';
 import { validateConnect4 } from './connect4';
+import { validateDots } from './dots';
 import { validateGo } from './go';
+import { validateFind } from './find';
 import { validateGomoku } from './gomoku';
+import { validateMemory } from './memory';
+import { validateQuoridor } from './quoridor';
 import { validateReversi } from './reversi';
+import { validateLudo } from './ludo';
+import { validateSnakes } from './snakes';
 import { validateSos } from './sos';
+import { validateWord } from './word';
 import { validateXox } from './xox';
 import { winnerUidOf } from './common';
 import type { Color, GameState, GameType } from '../types';
@@ -113,7 +145,23 @@ export const VALIDATED_GAMES: Set<string> = new Set([
   'checkers',
   'go',
   'sos',
+  'dots',
+  'bingo',
+  'memory',
+  'quoridor',
+  'word',
+  'find',
+  'ludo',
+  'snakes',
 ]);
+
+/**
+ * Games with no turn: race games where any participant may claim at
+ * any time. Both turn checks (validateMove below, handleMove in
+ * rooms.ts) are skipped for these games. Their validators never read
+ * or write `state.turn`.
+ */
+export const TURNLESS_GAMES: Set<string> = new Set(['word', 'find']);
 
 /** Backwards-compatible alias for the stub's `VALIDATED` export. */
 export const VALIDATED: ReadonlySet<GameType> = new Set(
@@ -125,33 +173,7 @@ export const VALIDATED: ReadonlySet<GameType> = new Set(
  * endpoint for these — Phase 2 behaviour — until a validator is
  * written). One line per game, stating why.
  */
-export const UNVALIDATED_GAMES: Record<string, string> = {
-  // Dice must be rolled server-side or the client can choose any roll;
-  // needs a Worker-side dice endpoint + full token-movement/kill/home
-  // rules before validation is meaningful.
-  ludo: 'needs Worker-side dice + token rules — dice endpoint exists, full validation deferred',
-  // Dice-driven movement on the snakes/ladders board; same server-side
-  // dice requirement as Ludo.
-  snakes: 'needs Worker-side dice + snake/ladder movement rules — dice endpoint exists, full validation deferred',
-  // Number draws must come from the server (client-chosen draws could
-  // be cherry-picked); needs a Worker-side draw + card check.
-  bingo: 'needs Worker-side number draws + card validation — draws must not be client-chosen',
-  // Pawn moves + wall placement need wall-crossing / path-existence
-  // checks (a wall must never fully block a pawn); full validation deferred.
-  quoridor: 'needs wall-placement validation incl. path-existence check — full validation deferred',
-  // Reflex-based number claiming; server validation needs timing /
-  // claim-order rules that are not settled yet.
-  find: 'needs claim-order/timing rules for speed-based claiming — full validation deferred',
-  // Word search on a server-shuffled grid with a target-word
-  // progression; needs grid validation + word-list checks.
-  word: 'needs server-side grid + target-word validation — full validation deferred',
-  // Card layout must be shuffled server-side and flips matched
-  // server-side; needs Worker-side shuffle + flip validation.
-  memory: 'needs Worker-side shuffle + flip/match validation — full validation deferred',
-  // Edge claiming + box completion + extra-turn chain; rules are
-  // simple but the validator is not written yet.
-  dots: 'validator not written yet — edge/box rules are simple, deferred to a later pass',
-};
+export const UNVALIDATED_GAMES: Record<string, string> = {};
 
 /** Backwards-compatible alias for the stub's `VALIDATORS` export. */
 export const VALIDATORS: Record<string, GameValidator> = Object.fromEntries(
@@ -191,6 +213,22 @@ function dispatch(
       return validateGo(state, payload, color);
     case 'sos':
       return validateSos(state, payload, color);
+    case 'dots':
+      return validateDots(state, payload, color);
+    case 'bingo':
+      return validateBingo(state, payload, color);
+    case 'memory':
+      return validateMemory(state, payload, color);
+    case 'quoridor':
+      return validateQuoridor(state, payload, color);
+    case 'word':
+      return validateWord(state, payload, color);
+    case 'find':
+      return validateFind(state, payload, color);
+    case 'ludo':
+      return validateLudo(state, payload, color);
+    case 'snakes':
+      return validateSnakes(state, payload, color);
     default: {
       const reason = UNVALIDATED_GAMES[gameType];
       return {
@@ -225,7 +263,10 @@ export function validateMove(
   if (state.status !== 'playing') {
     return { error: `Room is not in play (status: ${String(state.status)}).` };
   }
-  if (state.turn !== color) {
+  // Turnless race games (word/find): any participant may claim at any
+  // time; the turn check does not apply. The `status === 'playing'`
+  // check above still applies.
+  if (state.turn !== color && !TURNLESS_GAMES.has(gameType)) {
     return { error: `Not ${color}'s turn.` };
   }
 

@@ -32,6 +32,7 @@ import {
   SNAKES_LADDERS,
   autoPassTurnNonDice,
   getReversiLegalMoves,
+  getLudoHasKilled,
 } from "../services/network";
 import { getChessValidMoves, checkConnect4Win, getChessTurnColor, makeChessMoveFromIndices, isChessGameOver, getChessWinner, getRandomChessMove, getChessEndReason, getChessBoardFromFen } from "../games/Chess/ChessLogic";
 import { getCheckersValidMoves, getRandomCheckersMove } from "../games/Checkers/CheckersLogic";
@@ -587,7 +588,7 @@ export default function MainGame() {
                    )}
                    {showKills && (
                      <span className="text-[7px] font-mono font-bold text-rose-400 leading-none mt-[2px] flex items-center justify-center gap-0.5" title={t.game_killsTitle}>
-                       <Swords className="w-2.5 h-2.5" />{p.hasKilled ? "1" : "0"}
+                       <Swords className="w-2.5 h-2.5" />{getLudoHasKilled(gameState, color as Color) ? "1" : "0"}
                      </span>
                    )}
                  </div>

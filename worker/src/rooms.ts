@@ -11,7 +11,7 @@
 import { err, getSessionUser, json, parseJsonBody } from './auth';
 import { collectRewardStatements } from './rewards';
 import { buildInitialState, buildStartState, activeColors } from './state';
-import { hasValidator, validate } from './games/index';
+import { hasValidator, TURNLESS_GAMES, validate } from './games/index';
 import type { Color, Env, GameState, GameType, RoomRow, UserRow } from './types';
 import { COLORS, GAME_TYPES } from './types';
 
@@ -351,8 +351,10 @@ export async function handleMove(env: Env, req: Request, roomId: string): Promis
     return err('version mismatch', 409);
   }
   if (state.status !== 'playing') return err('game is not in progress', 409);
-  if (state.turn !== color) return err('not your turn', 403);
   const gameType = (state.gameType ?? room.game_type) as GameType;
+  // Word Finder / Find Number are turnless race games: any participant
+  // may claim at any time (TURNLESS_GAMES in games/index.ts).
+  if (state.turn !== color && !TURNLESS_GAMES.has(gameType)) return err('not your turn', 403);
   const result = await validate(gameType, state, payload, color);
   if ('error' in result) {
     // No validator yet (or the validator rejected the move): 400 with the

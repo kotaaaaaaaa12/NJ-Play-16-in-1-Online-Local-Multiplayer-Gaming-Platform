@@ -258,6 +258,7 @@ export function buildInitialState(
     oneCoinOutside,
     gameType,
     snakeRollAfterSix: opts.snakeRollAfterSix ?? false,
+    ludoHasKilled: { red: false, green: false, yellow: false, blue: false },
   };
 
   if (gameType === 'xox') {
@@ -327,6 +328,7 @@ export function buildStartState(prev: GameState, startingTurn: Color): GameState
         return [c, p ? { ...p, isLeft: false, hasKilled: false } : null];
       }),
     ) as Record<Color, Player | null>,
+    ludoHasKilled: { red: false, green: false, yellow: false, blue: false },
   };
 
   if (gameType === 'xox') {

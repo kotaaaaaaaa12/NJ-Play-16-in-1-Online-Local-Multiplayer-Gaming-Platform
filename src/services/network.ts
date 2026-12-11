@@ -17,11 +17,10 @@ import {
 import { safeStorage } from './storage';
 import { detectCountry } from '../utils/gameUtils';
 import { Color, Player, GameState, ChatMessage } from '../types';
-import { isSafeCell, playerPaths, getTokenCoordinate } from "../games/Ludo/LudoLogic";
 import { getChessValidMoves, checkConnect4Win, getChessTurnColor, makeChessMoveFromIndices, isChessGameOver, getChessWinner, getChessEndReason } from "../games/Chess/ChessLogic";
 import { getCheckersValidMoves } from "../games/Checkers/CheckersLogic";
 import { hasAnyGoLegalMove, calculateGoWinnerAndScore } from '../games/Go/GoLogic';
-import { generateWordGrid, generateRandomAnimalWords, calculateWordFinderWinner, isValidWordLine } from '../games/WordFinder/WordFinderLogic';
+import { generateWordGrid } from '../games/WordFinder/WordFinderLogic';
 
 export { generateWordGrid };
 
@@ -393,6 +392,13 @@ export async function startGame(roomId: string): Promise<void> {
   }
 }
 
+// Effective Ludo kill flag: validator-owned `ludoHasKilled[c]` wins when
+// present; pre-v1.2.25 rooms (and the legacy client field) fall back to
+// `players[c].hasKilled`.
+export function getLudoHasKilled(state: GameState, color: Color): boolean {
+  return state.ludoHasKilled?.[color] ?? state.players?.[color]?.hasKilled ?? false;
+}
+
 // Check if a color has any moves they can actually execute with the current diceValue
 export function hasPossibleMoves(tokens: number[], diceValue: number, state?: GameState, color?: Color): boolean {
   if (state?.gameType === 'snakes') {
@@ -414,7 +420,7 @@ export function hasPossibleMoves(tokens: number[], diceValue: number, state?: Ga
     }
     
     // Evaluate looping rule
-    const hasKilled = color && state?.players?.[color]?.hasKilled;
+    const hasKilled = color ? getLudoHasKilled(state!, color) : false;
     const isLooping = !!(state?.requireKillToEnterHome && !hasKilled);
 
     // 3. Token movement inside the home run path must make EXACT land on 56
@@ -451,315 +457,38 @@ export async function rollDice(roomId: string, color: Color, forcedVal?: number)
 }
 
 // Pass turn manually on no move or consecutive sixes (after visual rolling is over)
+// Pass turn manually on no move or consecutive sixes (after visual rolling is over)
 export async function passTurn(roomId: string, color: Color): Promise<void> {
   try {
     const { state, version: roomVersion } = await loadRoomState(roomId);
-    
-    if (state.turn !== color || !state.hasRolled) return;
-    if (state.players[color]?.isPaused || state.players[color]?.adminPaused || state.adminPaused) return;
-
-    const consec = state.consecutiveSixes || 0;
-    
-    // If consec is 3, reset to 0 and pass turn. Else, pass normally.
-    const mustPassThreeSixes = consec >= 3;
-    const nextT = getNextTurn(color, state.players, state.winners || []);
-    
-    let actionLabel = '';
-    if (mustPassThreeSixes) {
-      actionLabel = `${color.toUpperCase()} rolled 6 three times! Turn passed to ${nextT.toUpperCase()}.`;
-    } else {
-      actionLabel = `${color.toUpperCase()} rolled a ${state.diceValue} (no possible moves). Turn passed to ${nextT.toUpperCase()}.`;
-    }
-
-    await commitRoomUpdate(roomId, state, roomVersion, {
-      hasRolled: false,
-      turn: nextT,
-      consecutiveSixes: mustPassThreeSixes ? 0 : consec,
-      lastAction: actionLabel,
-      updatedAt: Date.now()
-    });
-  } catch (error) {
-    logRoomError(error, `rooms/${roomId}/pass-turn`);
-  }
-}
-
-// Move token
-  export async function moveToken(
-  roomId: string, 
-  color: Color, 
-  tokenId: number
-): Promise<void> {
-  try {
-    const { state, version: roomVersion } = await loadRoomState(roomId);
-
-    if (state.turn !== color || !state.hasRolled) return;
-    if (state.players[color]?.isPaused || state.players[color]?.adminPaused || state.adminPaused) return;
-
-    const tokens = { ...state.tokens };
-    const currentTokens = tokens[color];
-    const dice = state.diceValue;
-
-    if (state.gameType === 'snakes') {
-      const oldStep = currentTokens[tokenId] ?? -1;
-      let newStep = oldStep === -1 ? dice : oldStep + dice;
-      if (newStep > 100) return; // cannot move beyond 100
-
-      let extraActionMsg = '';
-      if (SNAKES_LADDERS[newStep]) {
-        const stepped = SNAKES_LADDERS[newStep];
-        if (stepped > newStep) {
-          extraActionMsg = ` and climbed a ladder to ${stepped}!`;
-        } else {
-          extraActionMsg = ` and was swallowed by a snake down to ${stepped}!`;
-        }
-        newStep = stepped;
-      }
-
-      tokens[color] = [...currentTokens];
-      tokens[color][tokenId] = newStep;
-
-      // Check if finished (reached 100)
-      const activeColorFinished = newStep === 100;
-      const updatedWinners = [...(state.winners || [])];
-      if (activeColorFinished && !updatedWinners.includes(color)) {
-        updatedWinners.push(color);
-      }
-
-      const joinedColors = (['red', 'green', 'yellow', 'blue'] as Color[]).filter(c => state.players[c] !== null);
-      const totalPlayersCount = joinedColors.length;
-
-      let gameStatus: 'waiting' | 'playing' | 'finished' = state.status;
-      let finalWinner = state.winner;
-
-      const finishThreshold = Math.max(1, totalPlayersCount - 1);
-      if (updatedWinners.length >= finishThreshold) {
-        gameStatus = 'finished';
-        finalWinner = updatedWinners[0] || color;
-      }
-
-      const isSnakeSixExtra = oldStep === -1 || !!state.snakeRollAfterSix;
-      const extraTurnAwarded = (dice === 6 ? isSnakeSixExtra : false) || activeColorFinished;
-      let nextTurnColor: Color;
-      if (activeColorFinished) {
-        nextTurnColor = getNextTurn(color, state.players, updatedWinners);
-      } else {
-        nextTurnColor = extraTurnAwarded ? color : getNextTurn(color, state.players, updatedWinners);
-      }
-
-      const extraTurnText = (extraTurnAwarded && !activeColorFinished) ? " (Gained extra turn!)" : "";
-
-      if (gameStatus === 'finished' && state.status !== 'finished') {
-        const participantColors = Object.keys(state.players) as Color[];
-        for (const pColor of participantColors) {
-          const p = state.players[pColor];
-          if (p && p.id) {
-            try {
-              const isWinner = updatedWinners[0] === pColor;
-              await updatePlatformUserStats(p.id, 'snakes', isWinner, state.players);
-            } catch (err) {
-              console.error(err);
-            }
-          }
-        }
-
-        const entryFee = state.entryFee || 0;
-        if (entryFee > 0) {
-          const totalPool = totalPlayersCount * entryFee;
-          const firstReward = Math.floor(totalPool * 0.60);
-          const secondReward = Math.floor(totalPool * 0.25);
-          const thirdReward = Math.floor(totalPool * 0.15);
-
-          if (updatedWinners[0]) {
-            const firstP = state.players[updatedWinners[0]];
-            if (firstP && firstP.id) {
-              try {
-                // D1 v1: coin rewards/refunds are applied server-side by the Worker.
-              } catch (e) {}
-            }
-          }
-        }
-      }
-
-      await commitRoomUpdate(roomId, state, roomVersion, {
-        tokens,
-        turn: nextTurnColor,
-        hasRolled: false,
-        winner: finalWinner,
-        winners: updatedWinners,
-        status: gameStatus,
-        consecutiveSixes: extraTurnAwarded && !activeColorFinished ? (state.consecutiveSixes || 0) + 1 : 0,
-        lastAction: `${color.toUpperCase()} rolled a ${dice} and moved to ${newStep}${extraActionMsg}${extraTurnText}`,
-        updatedAt: Date.now()
-      });
-      return;
-    }
-
-    const oldStep = currentTokens[tokenId];
-
-    const hasKilled = state.players[color]?.hasKilled;
-    const isLooping = !!(state.requireKillToEnterHome && !hasKilled);
-
-    // Validation
-    const canOpen = state.requireSixToOpen ? (dice === 6) : (dice === 6 || dice === 1);
-    if (oldStep === -1 && !canOpen) return; // Cannot move out without meeting opening rule
-    if (oldStep === 56) return; // Already reached the final spot
-    if (!isLooping && oldStep + dice > 56) return; // Cannot exceed final center
-
-    // Calculate new step index
-    let newStep = oldStep === -1 ? 0 : oldStep + dice;
-    tokens[color] = [...currentTokens];
-    tokens[color][tokenId] = newStep;
-
-    const getCoord = (col: Color, tId: number, st: number) => {
-      const pLooping = !!(state.requireKillToEnterHome && !state.players[col]?.hasKilled);
-      return getTokenCoordinate(col, tId, st, pLooping);
-    };
-
-    // Helper to evaluate blockade
-    const isOpponentDoubleBlock = (oppCol: Color, coord: { x: number, y: number }, tObj: any) => {
-      if (!state.doubleTokenSafeBlock) return false;
-      const oppTs = tObj[oppCol] || [];
-      let countOnSpot = 0;
-      for (let i = 0; i < 4; i++) {
-        const st = oppTs[i];
-        const oppLooping = !!(state.requireKillToEnterHome && !state.players[oppCol]?.hasKilled);
-        const isOnOuter = (st >= 0 && st <= 50) || (oppLooping && st > 50);
-        if (isOnOuter) {
-          const c = getCoord(oppCol, i, st);
-          if (c && c.x === coord.x && c.y === coord.y) {
-            countOnSpot++;
-          }
-        }
-      }
-      return countOnSpot >= 2;
-    };
-
-    // Check collisions / capturing opponent tokens
-    let captureOccurred = false;
-    let captureMsg = '';
-    
-    // Only outer circular track is candidate for captures
-    const amIOnOuter = (newStep >= 0 && newStep <= 50) || (isLooping && newStep > 50);
-
-    if (amIOnOuter) { 
-      const myCoord = getCoord(color, tokenId, newStep);
-      const checkSafe = isSafeCell(myCoord.x, myCoord.y);
-
-      if (!checkSafe) {
-        // Look for opponent tokens occupying this exact coordinate
-        const opposingColors: Color[] = ['red', 'green', 'yellow', 'blue'].filter(c => c !== color) as Color[];
-        
-        for (const oppColor of opposingColors) {
-          if (!state.players[oppColor]) continue;
-
-          // Check if this spot is blocked by 2+ tokens of the opponent
-          if (isOpponentDoubleBlock(oppColor, myCoord, tokens)) {
-            // It's barricaded! Cannot capture, skip opposing color capture checks
-            continue;
-          }
-          
-          const oppTokens = [...tokens[oppColor]];
-          let oppModified = false;
-          
-          for (let oppTokenId = 0; oppTokenId < 4; oppTokenId++) {
-            const oppStep = oppTokens[oppTokenId];
-            const oppLooping = !!(state.requireKillToEnterHome && !state.players[oppColor]?.hasKilled);
-            const oppOnOuter = (oppStep >= 0 && oppStep <= 50) || (oppLooping && oppStep > 50);
-            
-            if (oppOnOuter) {
-              const oppCoord = getCoord(oppColor, oppTokenId, oppStep);
-              if (oppCoord.x === myCoord.x && oppCoord.y === myCoord.y) {
-                // CAPTURED! Reset this token back to base yard (-1)
-                oppTokens[oppTokenId] = -1;
-                oppModified = true;
-                captureOccurred = true;
-                captureMsg = `, capturing ${oppColor.toUpperCase()}'s token!`;
-              }
-            }
-          }
-          if (oppModified) {
-            tokens[oppColor] = oppTokens;
-          }
-        }
-      }
-    }
-
-    // Check if player finished of this color (all 4 tokens are 56)
-    const activeColorFinished = tokens[color].every(step => step === 56);
-    const updatedWinners = [...(state.winners || [])];
-    if (activeColorFinished && !updatedWinners.includes(color)) {
-      updatedWinners.push(color);
-    }
-
-    const joinedColors = (['red', 'green', 'yellow', 'blue'] as Color[]).filter(c => state.players[c] !== null);
-    const totalPlayersCount = joinedColors.length;
-
-    let gameStatus: 'waiting' | 'playing' | 'finished' = state.status;
-    let finalWinner = state.winner;
-
-    const finishThreshold = Math.max(1, totalPlayersCount - 1);
-    if (updatedWinners.length >= finishThreshold) {
-      gameStatus = 'finished';
-      finalWinner = updatedWinners[0] || color;
-    }
-
-    // Determine next turn
-    // Rules:
-    // - Rolling a 6 gives an extra turn
-    // - Capturing an opponent gives an extra turn
-    // - Reaching home provides an extra turn
-    // Note: If the currently active player has finished, they cannot run again.
-    const gotHomeOnThisTurn = oldStep < 56 && newStep === 56;
-    const extraTurnAwarded = dice === 6 || captureOccurred || gotHomeOnThisTurn;
-    
-    let nextTurnColor: Color;
-
-    const players = { ...state.players };
-    if (captureOccurred && players[color]) {
-      players[color] = { ...players[color]!, hasKilled: true };
-    }
-
-    if (activeColorFinished) {
-      nextTurnColor = getNextTurn(color, state.players, updatedWinners);
-    } else {
-      nextTurnColor = extraTurnAwarded ? color : getNextTurn(color, state.players, updatedWinners);
-    }
-
-    const extraTurnText = (extraTurnAwarded && !activeColorFinished) ? " (Gained extra turn!)" : "";
-    const keepStreak = nextTurnColor === color;
-
-    // Distribute rewards if game status changes to finished
-    if (gameStatus === 'finished' && state.status !== 'finished') {
-      await processMatchRewards(roomId, {
-        ...state,
-        status: gameStatus,
-        winners: updatedWinners,
-        winner: finalWinner,
-        players
-      });
-    }
-
-    await commitRoomUpdate(roomId, state, roomVersion, {
-      tokens,
-      players,
-      turn: nextTurnColor,
-      hasRolled: false,
-      winner: finalWinner,
-      winners: updatedWinners,
-      status: gameStatus,
-      consecutiveSixes: keepStreak ? (state.consecutiveSixes || 0) : 0,
-      lastAction: `${color.toUpperCase()} moved token ${tokenId + 1} to position ${newStep}${captureMsg}${extraTurnText}.`,
-      updatedAt: Date.now()
-    });
-
-    if (gameStatus === 'finished') {
-      // Keep the room alive after finishing so players can review scores and host can initiate a rematch
-    }
+    if (state.turn !== color || state.status !== 'playing' || state.winner) return;
+    // Validated server-side (worker/src/games/tokenDice.ts): the Worker
+    // rejects the pass unless the player has no possible move or has
+    // rolled three consecutive sixes.
+    await d1SendMove(roomId, roomVersion, { pass: true });
   } catch (error) {
     logRoomError(error, `rooms/${roomId}`);
   }
 }
-
+// Move token
+  // Move token
+  export async function moveToken(
+    roomId: string,
+    color: Color,
+    tokenId: number
+  ): Promise<void> {
+  try {
+    const { state, version: roomVersion } = await loadRoomState(roomId);
+    if (state.turn !== color || state.status !== 'playing' || state.winner) return;
+    // Validated server-side (worker/src/games/ludo.ts, snakes.ts):
+    // token movement, kills, snakes/ladders, extra turns, 3-sixes
+    // forfeit and win detection all run on the Worker against the
+    // server-rolled dice. The client only names the token.
+    await d1SendMove(roomId, roomVersion, { tokenId });
+  } catch (error) {
+    logRoomError(error, `rooms/${roomId}`);
+  }
+}
 // Reset / play again action
 export async function resetGame(roomId: string): Promise<void> {
   try {
@@ -849,13 +578,8 @@ export async function autoMoveToken(roomId: string, currentColor: Color): Promis
       if (canMove) {
         await moveToken(roomId, currentColor, 0);
       } else {
-        const nextT = getNextTurn(currentColor, state.players, state.winners || []);
-        await commitRoomUpdate(roomId, state, roomVersion, {
-          turn: nextT,
-          hasRolled: false,
-          lastAction: `${currentColor.toUpperCase()} had no playable moves in Snakes & Ladders (Rolled ${dice}). Turn passed.`,
-          updatedAt: Date.now()
-        });
+        // No possible moves: pass via /move (validated server-side).
+        await passTurn(roomId, currentColor);
       }
       return;
     }
@@ -865,7 +589,7 @@ export async function autoMoveToken(roomId: string, currentColor: Color): Promis
     let tokenIdToMove: number | null = null;
 
     // 1. SCAN FOR OUTSIDE COINS FIRST (position >= 0)
-    const hasKilled = state.players[currentColor]?.hasKilled;
+    const hasKilled = getLudoHasKilled(state, currentColor);
     const isLooping = !!(state.requireKillToEnterHome && !hasKilled);
 
     for (let i = 0; i < 4; i++) {
@@ -893,14 +617,8 @@ export async function autoMoveToken(roomId: string, currentColor: Color): Promis
     if (tokenIdToMove !== null) {
       await moveToken(roomId, currentColor, tokenIdToMove);
     } else {
-      // If none can move, pass the turn
-      const nextT = getNextTurn(currentColor, state.players, state.winners || []);
-      await commitRoomUpdate(roomId, state, roomVersion, {
-        turn: nextT,
-        hasRolled: false,
-        lastAction: `${currentColor.toUpperCase()} had no playable moves. Turn auto-skipped.`,
-        updatedAt: Date.now()
-      });
+      // If none can move, pass the turn via /move (validated server-side).
+      await passTurn(roomId, currentColor);
     }
   } catch (error) {
     logRoomError(error, `rooms/${roomId}`);
@@ -961,103 +679,71 @@ export async function autoRollAndMove(roomId: string, currentColor: Color): Prom
 
     if (state.hasRolled) return;
 
-    const diceVal = state.adminForcedValue || Math.floor(Math.random() * 6) + 1;
-    const is6 = diceVal === 6;
-    const nextConsecSixes = is6 ? (state.consecutiveSixes || 0) + 1 : 0;
+    // Roll server-side: POST /api/rooms/:id/dice (Worker, crypto dice).
+    // The Worker tracks consecutiveSixes; a third consecutive 6
+    // forfeits the turn (see games/tokenDice.ts) — the client must not
+    // decide that itself.
+    await rollDice(roomId, currentColor);
 
-    if (is6 && nextConsecSixes === 3) {
-      // 3 consecutive 6s! Skip move and fast forward turn
-      const nextT = getNextTurn(currentColor, state.players, state.winners || []);
-      await commitRoomUpdate(roomId, state, roomVersion, {
-        diceValue: diceVal,
-        hasRolled: false,
-        turn: nextT,
-        consecutiveSixes: 0,
-        lastAction: `${currentColor.toUpperCase()} auto-rolled 6 three times! Turn passed.`,
-        updatedAt: Date.now(),
-        adminForcedValue: null
-      });
+    const { state: afterRoll, version: rollVersion } = await loadRoomState(roomId);
+    if (afterRoll.turn !== currentColor || afterRoll.status !== 'playing' || afterRoll.winner) return;
+
+    // Three consecutive sixes: the server-rolled dice left
+    // consecutiveSixes >= 3, so token moves are rejected and only a
+    // pass is legal (see games/tokenDice.ts). Pass via /move.
+    if ((afterRoll.consecutiveSixes || 0) >= 3) {
+      await passTurn(roomId, currentColor);
       return;
     }
 
-    const tokens = state.tokens[currentColor];
-    const canMove = hasPossibleMoves(tokens, diceVal, state, currentColor);
+    const tokens = afterRoll.tokens[currentColor];
+    const diceVal = afterRoll.diceValue;
+    const canMove = hasPossibleMoves(tokens, diceVal, afterRoll, currentColor);
 
     if (!canMove) {
-      // No possible moves, pass turn immediately using winners-aware getNextTurn
-      const nextT = getNextTurn(currentColor, state.players, state.winners || []);
-      await commitRoomUpdate(roomId, state, roomVersion, {
-        diceValue: diceVal,
-        hasRolled: false,
-        turn: nextT,
-        consecutiveSixes: nextConsecSixes,
-        lastAction: `${currentColor.toUpperCase()} auto-rolled ${diceVal} (no playable moves, turn passed).`,
-        updatedAt: Date.now(),
-        adminForcedValue: null
-      });
-    } else {
-      // Find a token to move, prioritizing outside coins (>= 0)
-      let tokenIdToMove: number | null = null;
-      const hasKilled = state.players[currentColor]?.hasKilled;
-      const isLooping = !!(state.requireKillToEnterHome && !hasKilled);
+      // No possible moves: pass via /move (validated server-side).
+      await passTurn(roomId, currentColor);
+      return;
+    }
 
+    // Find a token to move, prioritizing outside coins (>= 0)
+    let tokenIdToMove: number | null = null;
+    const hasKilled = getLudoHasKilled(afterRoll, currentColor);
+    const isLooping = !!(afterRoll.requireKillToEnterHome && !hasKilled);
+
+    for (let i = 0; i < 4; i++) {
+      const step = tokens[i];
+      if (step >= 0 && step < 56) {
+        if (isLooping || step + diceVal <= 56) {
+          tokenIdToMove = i;
+          break;
+        }
+      }
+    }
+
+    if (tokenIdToMove === null) {
+      const canOpen = afterRoll.requireSixToOpen ? (diceVal === 6) : (diceVal === 6 || diceVal === 1);
       for (let i = 0; i < 4; i++) {
         const step = tokens[i];
-        if (step >= 0 && step < 56) {
-          if (isLooping || step + diceVal <= 56) {
-            tokenIdToMove = i;
-            break;
-          }
+        if (step === -1 && canOpen) {
+          tokenIdToMove = i;
+          break;
         }
       }
+    }
 
-      if (tokenIdToMove === null) {
-        const canOpen = state.requireSixToOpen ? (diceVal === 6) : (diceVal === 6 || diceVal === 1);
-        for (let i = 0; i < 4; i++) {
-          const step = tokens[i];
-          if (step === -1 && canOpen) {
-            tokenIdToMove = i;
-            break;
-          }
-        }
-      }
-
-      if (tokenIdToMove !== null) {
-        // Roll dice first so others see the number
-        await commitRoomUpdate(roomId, state, roomVersion, {
-          diceValue: diceVal,
-          hasRolled: true,
-          consecutiveSixes: nextConsecSixes,
-          lastAction: `${currentColor.toUpperCase()} auto-rolled a ${diceVal}!`,
-          updatedAt: Date.now(),
-          adminForcedValue: null
-        });
-
-        // Small timeout to allow roll to broadcast before executing the move
-        setTimeout(async () => {
-          try {
-            await moveToken(roomId, currentColor, tokenIdToMove!);
-          } catch (e) {
-            console.error("Timeout auto move failed:", e);
-          }
-        }, 300);
-      } else {
-        // Safety turn skip
-        const nextT = getNextTurn(currentColor, state.players, state.winners || []);
-        await commitRoomUpdate(roomId, state, roomVersion, {
-          diceValue: diceVal,
-          hasRolled: false,
-          turn: nextT,
-          lastAction: `${currentColor.toUpperCase()} had no playable moves. Turn passed.`,
-          updatedAt: Date.now()
-        });
-      }
+    if (tokenIdToMove !== null) {
+      // The dice is already visible (rolled above); move via /move.
+      await moveToken(roomId, currentColor, tokenIdToMove);
+    } else {
+      // Safety turn skip: no token matched (should not happen when
+      // hasPossibleMoves returned true) — pass via /move.
+      await passTurn(roomId, currentColor);
     }
   } catch (error) {
     logRoomError(error, `rooms/${roomId}`);
   }
 }
-
 // Let a player leave/exit the room
 export async function leaveRoom(roomId: string, color: Color, isKicked: boolean = false): Promise<void> {
   // The Worker owns leave: host transfer (or room delete when empty) in the
@@ -1680,93 +1366,23 @@ export async function makeMemoryMove(roomId: string, color: Color, idx: number):
 
     if (state.turn !== color || state.status !== 'playing' || state.winner) return;
 
-    const flipped = [...(state.memoryFlipped || [])];
-    let revealed = [...(state.memoryRevealed || Array(36).fill(false))];
-    const scores = { ...(state.memoryScores || { red: 0, green: 0, yellow: 0, blue: 0 }) };
-    const cards = state.memoryCards || [];
-    
-    if (revealed[idx] || flipped.includes(idx)) return;
-    
-    let newFlipped = [...flipped];
-    let nextTurn = state.turn;
-    let hasWon = false;
-    let isMismatch = false;
-    
-    if (newFlipped.length >= 2) {
-      newFlipped = [idx];
-    } else {
-      newFlipped.push(idx);
-      if (newFlipped.length === 2) {
-        if (cards[newFlipped[0]] === cards[newFlipped[1]]) {
-          // MATCH! Score point, reveal pair, player gets another turn!
-          revealed[newFlipped[0]] = true;
-          revealed[newFlipped[1]] = true;
-          scores[color] = (scores[color] || 0) + 1;
-          newFlipped = [];
-          nextTurn = color;
-        } else {
-          // MISMATCH! Keep both cards visible temporarily, then pass turn
-          isMismatch = true;
-          const updatedWinners = [...(state.winners || [])];
-          nextTurn = getNextTurn(color, state.players, updatedWinners);
-        }
-      }
-    }
-    
-    if (revealed.every(r => r)) {
-      hasWon = true;
-    }
-    
-    let gameStatus: 'waiting' | 'playing' | 'finished' = state.status;
-    let finalWinner = state.winner;
-    const updatedWinners = [...(state.winners || [])];
-    
-    if (hasWon) {
-      gameStatus = 'finished';
-      let sortedPlayers = (Object.keys(state.players) as Color[]).filter(c => state.players[c] !== null);
-      sortedPlayers.sort((a, b) => (scores[b] || 0) - (scores[a] || 0));
-      finalWinner = sortedPlayers[0];
-      updatedWinners.splice(0, updatedWinners.length, ...sortedPlayers);
+    // Validated server-side (worker/src/games/memory.ts): /move only.
+    // A flip while a mismatched pair is pending is rejected server-side;
+    // the board UI already prevents it (MemoryBoard.tsx isClickable).
+    const { room } = await d1SendMove(roomId, roomVersion, { idx });
+    const newState = room.state as GameState | undefined;
+    const flipped = newState?.memoryFlipped || [];
 
-      // Update statistics
-      const participantColors = Object.keys(state.players) as Color[];
-      for (const pColor of participantColors) {
-        const p = state.players[pColor];
-        if (p && p.id) {
-          try {
-            const isWinner = pColor === finalWinner;
-            await updatePlatformUserStats(p.id, 'memory', isWinner, state.players);
-          } catch (e) {}
-        }
-      }
-    }
-    
-    await commitRoomUpdate(roomId, state, roomVersion, {
-      memoryFlipped: newFlipped,
-      memoryRevealed: revealed,
-      memoryScores: scores,
-      turn: isMismatch ? color : nextTurn, // Keep current turn during 1.2s reveal window
-      status: gameStatus,
-      winner: finalWinner,
-      winners: updatedWinners,
-      lastAction: `${color.toUpperCase()} flipped a card.`,
-      updatedAt: Date.now()
-    });
-
-    // If mismatch, give players 1.2 seconds to view both cards, then flip back and pass turn!
-    if (isMismatch && !hasWon) {
+    // Mismatch: the server leaves both cards flipped and keeps the turn
+    // for a 1.2s reveal window — resolve it after the window, exactly as
+    // the old delayed commit did (now via /move as { resolve: true }).
+    if (newState?.status === 'playing' && !newState.winner && flipped.length === 2) {
       setTimeout(async () => {
         try {
           const { state: freshState, version: freshVersion } = await loadRoomState(roomId);
           if (freshState.status !== 'playing' || freshState.winner) return;
-          const freshWinners = [...(freshState.winners || [])];
-          const freshNextTurn = getNextTurn(color, freshState.players, freshWinners);
-          await commitRoomUpdate(roomId, freshState, freshVersion, {
-            memoryFlipped: [],
-            turn: freshNextTurn,
-            lastAction: `${color.toUpperCase()}'s turn ended. Passed to ${freshNextTurn.toUpperCase()}.`,
-            updatedAt: Date.now()
-          });
+          if ((freshState.memoryFlipped || []).length !== 2) return;
+          await d1SendMove(roomId, freshVersion, { resolve: true });
         } catch (e) {}
       }, 1200);
     }
@@ -1774,188 +1390,27 @@ export async function makeMemoryMove(roomId: string, color: Color, idx: number):
     logRoomError(error, `rooms/${roomId}/memory-move`);
   }
 }
-
-
 export async function makeBingoMove(roomId: string, color: Color, numberPicked: number): Promise<void> {
   try {
-    const { state, version: roomVersion } = await loadRoomState(roomId);
+    const { state, version } = await loadRoomState(roomId);
     if (state.turn !== color || state.status !== 'playing' || state.winner) return;
-    if (state.players[color]?.isPaused || state.players[color]?.adminPaused || state.adminPaused) return;
-    
-    if (!state.bingoDrawn) state.bingoDrawn = [];
-    if (state.bingoDrawn.includes(numberPicked)) return; // Already picked
-    const newDrawn = [...state.bingoDrawn, numberPicked];
-    
-    let isWin = false;
-    let newWinner = null;
-    let newScores = { ...(state.bingoScores || { red: 0, green: 0, yellow: 0, blue: 0 }) };
-    
-    const checkBingoLines = (drawn: number[], card: number[]) => {
-       let lines = 0;
-       for (let r = 0; r < 5; r++) {
-         let rowComplete = true;
-         for (let c = 0; c < 5; c++) {
-           if (!drawn.includes(card[r * 5 + c])) { rowComplete = false; break; }
-         }
-         if (rowComplete) lines++;
-       }
-       for (let c = 0; c < 5; c++) {
-         let colComplete = true;
-         for (let r = 0; r < 5; r++) {
-           if (!drawn.includes(card[r * 5 + c])) { colComplete = false; break; }
-         }
-         if (colComplete) lines++;
-       }
-       
-       // diags
-       let d1 = true, d2 = true;
-       for (let i = 0; i < 5; i++) {
-         if (!drawn.includes(card[i * 5 + i])) d1 = false;
-         if (!drawn.includes(card[i * 5 + (4 - i)])) d2 = false;
-       }
-       if (d1) lines++;
-       if (d2) lines++;
-       
-       return lines;
-    };
-    
-    if (state.bingoCards) {
-       for (const c of Object.keys(state.bingoCards)) {
-          if (state.bingoCards[c]) {
-             const lines = checkBingoLines(newDrawn, state.bingoCards[c]);
-             newScores[c] = lines;
-             if (lines >= 5 && !isWin) {
-                isWin = true;
-                newWinner = c as Color;
-             }
-          }
-       }
-    }
-
-    const updatedWinners: Color[] = [];
-    if (isWin) {
-      const activeColors = Object.keys(state.players).filter(c => state.players[c as Color] !== null) as Color[];
-      const rankedWinners = [...activeColors].sort((a, b) => (newScores[b] || 0) - (newScores[a] || 0));
-      const finalWinner = newWinner || color;
-      const otherRanked = rankedWinners.filter(c => c !== finalWinner);
-      updatedWinners.push(finalWinner, ...otherRanked);
-    }
-
-    const nextT = getNextTurn(color, state.players, isWin ? updatedWinners : (state.winners || []));
-    await commitRoomUpdate(roomId, state, roomVersion, {
-      bingoDrawn: newDrawn,
-      bingoScores: newScores,
-      turn: nextT,
-      status: isWin ? 'finished' : 'playing',
-      winner: newWinner,
-      winners: isWin ? updatedWinners : (state.winners || []),
-      updatedAt: Date.now()
-    });
-
-    if (isWin) {
-      // Update statistics
-      const participantColors = Object.keys(state.players) as Color[];
-      for (const pColor of participantColors) {
-        const p = state.players[pColor];
-        if (p && p.id) {
-          try {
-            const isWinner = pColor === newWinner;
-            await updatePlatformUserStats(p.id, 'bingo', isWinner, state.players);
-          } catch (e) {}
-        }
-      }
-    }
+    // Validated server-side (worker/src/games/bingo.ts): /move only.
+    await d1SendMove(roomId, version, { num: numberPicked });
   } catch (error) {
     logRoomError(error, `rooms/${roomId}/bingo-move`);
   }
 }
-
 export async function makeDotsMove(roomId: string, color: Color, isHorizontal: boolean, idx: number): Promise<void> {
   try {
-    const { state, version: roomVersion } = await loadRoomState(roomId);
-
+    const { state, version } = await loadRoomState(roomId);
     if (state.turn !== color || state.status !== 'playing' || state.winner) return;
-
-    const h = [...(state.dotsHorizontal || Array(30).fill(null))];
-    const v = [...(state.dotsVertical || Array(30).fill(null))];
-    const boxes = [...(state.dotsBoxes || Array(25).fill(null))];
-    const scores = { ...(state.dotsScores || { red: 0, green: 0, yellow: 0, blue: 0 }) };
-    
-    if (isHorizontal) {
-      if (h[idx]) return;
-      h[idx] = color;
-    } else {
-      if (v[idx]) return;
-      v[idx] = color;
-    }
-    
-    let boxCompleted = false;
-    
-    // Check all boxes
-    for (let r = 0; r < 5; r++) {
-      for (let c = 0; c < 5; c++) {
-        const boxIdx = r * 5 + c;
-        if (!boxes[boxIdx]) {
-          const topIdx = r * 5 + c;
-          const botIdx = (r + 1) * 5 + c;
-          const leftIdx = c * 5 + r;
-          const rightIdx = (c + 1) * 5 + r;
-          
-          if (h[topIdx] && h[botIdx] && v[leftIdx] && v[rightIdx]) {
-            boxes[boxIdx] = color;
-            scores[color]++;
-            boxCompleted = true;
-          }
-        }
-      }
-    }
-    
-    let nextTurn = state.turn;
-    const updatedWinners = [...(state.winners || [])];
-    
-    if (!boxCompleted) {
-      nextTurn = getNextTurn(color, state.players, updatedWinners);
-    }
-    
-    let gameStatus: 'waiting' | 'playing' | 'finished' = state.status;
-    let finalWinner = state.winner;
-    
-    if (boxes.every(b => b !== null)) {
-      gameStatus = 'finished';
-      let sortedPlayers = (Object.keys(state.players) as Color[]).filter(c => state.players[c] !== null);
-      sortedPlayers.sort((a, b) => scores[b] - scores[a]);
-      finalWinner = sortedPlayers[0];
-      updatedWinners.splice(0, updatedWinners.length, ...sortedPlayers);
-
-      // Update statistics
-      const participantColors = Object.keys(state.players) as Color[];
-      for (const pColor of participantColors) {
-        const p = state.players[pColor];
-        if (p && p.id) {
-          try {
-            const isWinner = pColor === finalWinner;
-            await updatePlatformUserStats(p.id, 'dots', isWinner, state.players);
-          } catch (e) {}
-        }
-      }
-    }
-    
-    await commitRoomUpdate(roomId, state, roomVersion, {
-      dotsHorizontal: h,
-      dotsVertical: v,
-      dotsBoxes: boxes,
-      dotsScores: scores,
-      turn: nextTurn,
-      status: gameStatus,
-      winner: finalWinner,
-      winners: updatedWinners,
-      lastAction: `${color.toUpperCase()} drew a line.`,
-      updatedAt: Date.now()
-    });
+    // Validated server-side (worker/src/games/dots.ts): /move only.
+    await d1SendMove(roomId, version, { isHorizontal, idx });
   } catch (error) {
     logRoomError(error, `rooms/${roomId}/dots-move`);
   }
 }
+
 export async function makeCheckersMove(roomId: string, color: Color, fromIndex: number, toIndex: number): Promise<void> {
   try {
     const { state, version } = await loadRoomState(roomId);
@@ -1971,6 +1426,11 @@ export async function autoPassTurnNonDice(roomId: string, currentColor: Color): 
   try {
     const { state, version: roomVersion } = await loadRoomState(roomId);
     if (state.turn !== currentColor || state.status !== 'playing' || state.winner) return;
+
+    // Word Finder / Find Number are turnless race games: there is no
+    // turn to pass. (Validated server-side, worker/src/games/word.ts
+    // and worker/src/games/find.ts.)
+    if (state.gameType === 'word' || state.gameType === 'find') return;
 
     let nextT = getNextTurn(currentColor, state.players, state.winners || []);
     if (state.gameType === 'chess' || state.gameType === 'checkers') {
@@ -2092,101 +1552,10 @@ export async function makeGoPass(roomId: string, color: Color): Promise<void> {
 
 export async function makeWordFindMove(roomId: string, color: Color, word: string, cellIndices: number[]): Promise<void> {
   try {
-      const { state, version: roomVersion } = await loadRoomState(roomId);
-
-        if (state.status !== 'playing' || state.winner) return;
-
-      const currentTarget = state.wordCurrentWord;
-      if (!currentTarget || word.toUpperCase() !== currentTarget.toUpperCase()) return;
-
-      const grid = state.wordGrid || [];
-      if (!isValidWordLine(cellIndices, grid, currentTarget)) return;
-
-      const wordList = state.wordList || [];
-      const wordFound = { ...(state.wordFound || {}) };
-      const wordScores = { ...(state.wordScores || { red: 0, green: 0, yellow: 0, blue: 0 }) };
-
-      if (wordFound[currentTarget]) return;
-
-      wordFound[currentTarget] = color;
-      wordScores[color] = (wordScores[color] || 0) + 1;
-
-      const wordClaimedCells = { ...(state.wordClaimedCells || {}) };
-      if (cellIndices && Array.isArray(cellIndices)) {
-        cellIndices.forEach(idx => {
-          wordClaimedCells[String(idx)] = color;
-        });
-      }
-
-      const activeColors = Object.keys(state.players).filter(c => state.players[c as Color] !== null) as Color[];
-      let targetScore = 5;
-      if (activeColors.length === 2) targetScore = 15;
-      else if (activeColors.length === 3) targetScore = 10;
-      else if (activeColors.length === 4) targetScore = 5;
-      else if (activeColors.length < 2) targetScore = 15;
-
-      const hasPlayerReachedTarget = Object.values(wordScores).some(score => score >= targetScore);
-
-      const nextUnfound = wordList.find(w => !wordFound[w]);
-
-      let gameStatus: 'waiting' | 'playing' | 'finished' = state.status;
-      let finalWinner = state.winner;
-      const updatedWinners: Color[] = [];
-      let actionMessage = `${color.toUpperCase()} found the word "${currentTarget}" (+1 pt)!`;
-
-      const shouldFinish = hasPlayerReachedTarget;
-
-      let nextUnfoundWord = nextUnfound;
-      let currentGrid = state.wordGrid;
-      let currentWordList = wordList;
-      let currentWordFound = wordFound;
-      let currentWordClaimedCells = wordClaimedCells;
-
-      if (shouldFinish) {
-        gameStatus = 'finished';
-        const { winner, winners, lastAction: gameOverMsg } = calculateWordFinderWinner(wordScores as Record<Color, number>, state.players);
-        finalWinner = winner === 'draw' ? null : winner;
-        actionMessage = gameOverMsg;
-        winners.forEach(w => {
-          if (!updatedWinners.includes(w)) {
-            updatedWinners.push(w);
-          }
-        });
-
-        const participantColors = Object.keys(state.players) as Color[];
-        for (const pColor of participantColors) {
-          const p = state.players[pColor];
-          if (p && p.id) {
-            try {
-              const isWinner = pColor === finalWinner;
-              await updatePlatformUserStats(p.id, 'word', isWinner, state.players);
-            } catch (e) {}
-          }
-        }
-      } else if (!nextUnfound) {
-        // Regenerate!
-        const newWordList = generateRandomAnimalWords();
-        currentWordList = newWordList;
-        currentGrid = generateWordGrid(newWordList);
-        currentWordFound = {};
-        currentWordClaimedCells = {};
-        nextUnfoundWord = newWordList[0];
-        actionMessage = `${color.toUpperCase()} found the last word! A new word grid has been generated! Keep playing to reach ${targetScore} points!`;
-      }
-
-      await commitRoomUpdate(roomId, state, roomVersion, {
-        wordFound: currentWordFound,
-        wordScores,
-        wordGrid: currentGrid,
-        wordList: currentWordList,
-        wordCurrentWord: nextUnfoundWord || null,
-        wordClaimedCells: currentWordClaimedCells,
-        status: gameStatus,
-        winner: finalWinner,
-        winners: updatedWinners,
-        lastAction: actionMessage,
-        updatedAt: Date.now()
-      });
+    const { state, version } = await loadRoomState(roomId);
+    if (state.status !== 'playing' || state.winner) return;
+    // Validated server-side (worker/src/games/word.ts): /move only.
+    await d1SendMove(roomId, version, { word, cells: cellIndices });
   } catch (error) {
     logRoomError(error, `rooms/${roomId}/word-move`);
   }
@@ -2198,172 +1567,25 @@ export async function makeQuoridorMove(
   action: { type: 'move' | 'wall'; position: number; wallDir?: 'h' | 'v'; wallX?: number; wallY?: number }
 ): Promise<void> {
   try {
-    const { state, version: roomVersion } = await loadRoomState(roomId);
-
+    const { state, version } = await loadRoomState(roomId);
     if (state.turn !== color || state.status !== 'playing' || state.winner) return;
-
-    const pawns = { ...(state.quoridorPawns || { red: 76, blue: 4, green: 36, yellow: 44 }) };
-    const walls = [...(state.quoridorWalls || [])];
-    const wallsLeft = { ...(state.quoridorWallsLeft || { red: 10, green: 10, yellow: 10, blue: 10 }) };
-
-    let lastActionMsg = '';
-
-    if (action.type === 'move') {
-      pawns[color] = action.position;
-      lastActionMsg = `${color.toUpperCase()} moved their pawn to tile ${action.position}.`;
-    } else if (action.type === 'wall') {
-      if ((wallsLeft[color] || 0) <= 0) return;
-      walls.push({
-        x: action.wallX!,
-        y: action.wallY!,
-        dir: action.wallDir!,
-        color: color
-      });
-      wallsLeft[color] = (wallsLeft[color] || 0) - 1;
-      lastActionMsg = `${color.toUpperCase()} placed a ${action.wallDir === 'h' ? 'horizontal' : 'vertical'} wall at (${action.wallX}, ${action.wallY}).`;
-    }
-
-    const activeColors = (['red', 'green', 'yellow', 'blue'] as Color[]).filter(c => state.players[c as Color] !== null);
-    const isTwoPlayer = activeColors.length === 2;
-
-    let hasWon = false;
-    const myPawn = pawns[color];
-    const r = Math.floor(myPawn / 9);
-    const c = myPawn % 9;
-
-    if (isTwoPlayer) {
-      if (color === activeColors[0] && r === 0) hasWon = true;
-      if (color === activeColors[1] && r === 8) hasWon = true;
-    } else {
-      if (color === 'red' && r === 0) hasWon = true;
-      if (color === 'yellow' && r === 8) hasWon = true;
-      if (color === 'green' && c === 8) hasWon = true;
-      if (color === 'blue' && c === 0) hasWon = true;
-    }
-
-    let gameStatus: 'waiting' | 'playing' | 'finished' = state.status;
-    let finalWinner = state.winner;
-    const updatedWinners: Color[] = [];
-
-    const getQuoridorDistance = (pColor: Color, pIdx: number) => {
-      const pr = Math.floor(pIdx / 9);
-      const pc = pIdx % 9;
-      if (isTwoPlayer) {
-        if (pColor === activeColors[0]) return pr;
-        if (pColor === activeColors[1]) return 8 - pr;
-      } else {
-        if (pColor === 'red') return pr;
-        if (pColor === 'yellow') return 8 - pr;
-        if (pColor === 'green') return 8 - pc;
-        if (pColor === 'blue') return pc;
-      }
-      return 9;
-    };
-
-    if (hasWon) {
-      gameStatus = 'finished';
-      finalWinner = color;
-      
-      const activeColors = Object.keys(state.players).filter(c => state.players[c as Color] !== null) as Color[];
-      const otherColors = activeColors.filter(c => c !== color);
-      otherColors.sort((a, b) => getQuoridorDistance(a, pawns[a]) - getQuoridorDistance(b, pawns[b]));
-      updatedWinners.push(color, ...otherColors);
-
-      const participantColors = Object.keys(state.players) as Color[];
-      for (const pColor of participantColors) {
-        const p = state.players[pColor];
-        if (p && p.id) {
-          try {
-            await updatePlatformUserStats(p.id, 'quoridor', pColor === finalWinner, state.players);
-          } catch (e) {}
-         }
-       }
-     }
-
-     const nextT = getNextTurn(color, state.players, updatedWinners);
-
-     await commitRoomUpdate(roomId, state, roomVersion, {
-       quoridorPawns: pawns,
-       quoridorWalls: walls,
-       quoridorWallsLeft: wallsLeft,
-       turn: nextT,
-       status: gameStatus,
-       winner: finalWinner,
-       winners: updatedWinners,
-       lastAction: lastActionMsg,
-       updatedAt: Date.now()
-     });
-   } catch (error) {
-     logRoomError(error, `rooms/${roomId}/quoridor-move`);
-   }
+    // Validated server-side (worker/src/games/quoridor.ts): /move only.
+    const payload = action.type === 'wall'
+      ? { type: 'wall' as const, wallDir: action.wallDir, wallX: action.wallX, wallY: action.wallY }
+      : { type: 'move' as const, position: action.position };
+    await d1SendMove(roomId, version, payload);
+  } catch (error) {
+    logRoomError(error, `rooms/${roomId}/quoridor-move`);
+  }
 }
-
 export async function makeFindMove(roomId: string, color: Color, numberPicked: number): Promise<void> {
   try {
-      const { state, version: roomVersion } = await loadRoomState(roomId);
-        if (state.status !== 'playing' || state.winner) return;
-      
-      if (String(state.findCurrentNumber) !== String(numberPicked)) return; 
-      if (state.findClaimed && (state.findClaimed[numberPicked] || state.findClaimed[String(numberPicked)])) return; 
-
-      const newScores = { ...(state.findScores || { red: 0, green: 0, yellow: 0, blue: 0 }) };
-      newScores[color] = (newScores[color] || 0) + 1;
-
-      const newClaimed = { ...(state.findClaimed || {}) };
-      newClaimed[String(numberPicked)] = color;
-
-      const activeColors = Object.keys(state.players).filter(c => state.players[c as Color]) as Color[];
-      let targetScore = 20;
-      if (activeColors.length === 2) targetScore = 20;
-      else if (activeColors.length === 3) targetScore = 15;
-      else if (activeColors.length === 4) targetScore = 10;
-
-      let isWin = newScores[color] >= targetScore;
-      let nextCurrentNumber = null;
-
-      if (!isWin) {
-        const available = Array.from({ length: 100 }, (_, i) => i + 1).filter(n => !newClaimed[String(n)]);
-        if (available.length > 0) {
-          nextCurrentNumber = available[Math.floor(Math.random() * available.length)];
-        } else {
-          isWin = true;
-        }
-      }
-
-      const rankedWinners = [...activeColors].sort((a, b) => (newScores[b] || 0) - (newScores[a] || 0));
-
-      let finalWinner = null;
-      if (rankedWinners.length > 0) {
-        const highestScore = newScores[rankedWinners[0]] || 0;
-        const tiesForFirst = rankedWinners.filter(c => (newScores[c] || 0) === highestScore);
-        if (tiesForFirst.length === 1) {
-          finalWinner = tiesForFirst[0];
-        }
-      }
-
-      await commitRoomUpdate(roomId, state, roomVersion, {
-        findScores: newScores,
-        findClaimed: newClaimed,
-        findCurrentNumber: nextCurrentNumber,
-        status: isWin ? 'finished' : 'playing',
-        winner: isWin ? finalWinner : null,
-        winners: isWin ? rankedWinners : [],
-        updatedAt: Date.now()
-      });
-
-      if (isWin) {
-        // Update stats for all participants
-        const participantColors = Object.keys(state.players) as Color[];
-        for (const pColor of participantColors) {
-          const p = state.players[pColor];
-          if (p && p.id) {
-            try {
-              const isWinner = pColor === finalWinner;
-              await updatePlatformUserStats(p.id, 'find', isWinner, state.players);
-            } catch (e) {}
-          }
-        }
-      }
+    const { state, version } = await loadRoomState(roomId);
+    if (state.status !== 'playing' || state.winner) return;
+    // Validated server-side (worker/src/games/find.ts): /move only.
+    // The next number is drawn server-side (crypto.getRandomValues);
+    // the client must never choose it.
+    await d1SendMove(roomId, version, { num: numberPicked });
   } catch (error) {
     logRoomError(error, `rooms/${roomId}/find-move`);
   }

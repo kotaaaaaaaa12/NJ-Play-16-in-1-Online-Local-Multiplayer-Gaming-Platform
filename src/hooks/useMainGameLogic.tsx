@@ -2028,8 +2028,8 @@ export function useMainGameLogic() {
           return;
         }
       } else if (gameState.gameType === 'find') {
-        const target = gameState.findTargetNumber || 1;
-        const grid = gameState.findGrid || [];
+        const target = gameState.findCurrentNumber || 1;
+        const grid = gameState.findBoard || [];
         if (grid.includes(target)) {
           const { makeFindMove } = await import("../services/network");
           await makeFindMove(gameState.roomId, gameState.turn, target);
@@ -2163,8 +2163,8 @@ export function useMainGameLogic() {
           return;
         }
       } else if (gameState.gameType === 'find') {
-        const target = gameState.findTargetNumber || 1;
-        const grid = gameState.findGrid || [];
+        const target = gameState.findCurrentNumber || 1;
+        const grid = gameState.findBoard || [];
         if (grid.includes(target)) {
           handleFindMove(target);
           return;
