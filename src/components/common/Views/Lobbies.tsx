@@ -502,6 +502,30 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
   const [showAdminModal, setShowAdminModal] = useState(false);
   const [friends, setFriends] = useState<FriendItem[]>([]);
 
+  // v1.2.2: the friends list was only ever loaded after an accept/delete
+  // or the manual Refresh button — opening the Friends tab after the
+  // other side accepted (or after accepting elsewhere) showed an empty
+  // list. Load it on login and whenever the Friends tab opens.
+  useEffect(() => {
+    const uid = userProfile?.uid || currentUser?.uid;
+    if (!uid || isGuest) {
+      setFriends([]);
+      return;
+    }
+    getFriendsList(uid)
+      .then((list) => setFriends(list))
+      .catch(() => {});
+  }, [currentUser, userProfile?.uid]);
+  useEffect(() => {
+    if (currentTab !== 'friends') return;
+    const uid = userProfile?.uid || currentUser?.uid;
+    if (!uid || isGuest) return;
+    getFriendsList(uid)
+      .then((list) => setFriends(list))
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentTab]);
+
   useEffect(() => {
     if (userProfile) {
       if (userProfile.ownedDiceSkins && userProfile.ownedDiceSkins.length > 0) {

@@ -28,7 +28,7 @@ const SECTORS: Sector[] = [
   { label: '250', subtext: 'NJ Coins', coins: 250, color: '#8b5cf6', textColor: '#ffffff' },
   { label: '50', subtext: 'NJ Coins', coins: 50, color: '#06b6d4', textColor: '#ffffff' },
   { label: '500', subtext: 'NJ Coins', coins: 500, color: '#ec4899', textColor: '#ffffff' },
-  { label: '2x EXP', subtext: '+100 NJ', coins: 100, color: '#10b981', textColor: '#ffffff' },
+  { label: '200', subtext: 'NJ Coins', coins: 200, color: '#10b981', textColor: '#ffffff' },
   { label: '1,000', subtext: 'JACKPOT! 💎', coins: 1000, color: '#f59e0b', textColor: '#0f172a', isJackpot: true },
   { label: '300', subtext: 'Mystery Box 🎁', coins: 300, color: '#a855f7', textColor: '#ffffff' },
   { label: '150', subtext: 'NJ Coins', coins: 150, color: '#f97316', textColor: '#ffffff' },
@@ -105,12 +105,17 @@ export const DailySpinModal: React.FC<DailySpinModalProps> = ({
     }
     const selectedSector = SECTORS[randomIndex];
 
-    // Calculate rotation: 6 full spins + sector offset
+    // The pointer sits at the top of the wheel, which is 270deg in SVG
+    // coordinates (0deg = 3 o'clock, clockwise). Sector i is centred at
+    // i*45 + 22.5deg, so the wheel must stop at 270 - (i*45 + 22.5).
+    // (The old formula used 360 - ... instead of 270 - ..., landing the
+    // pointer exactly 2 sectors / 90deg off the announced prize.)
     const numSectors = SECTORS.length;
     const sectorAngle = 360 / numSectors;
-    const targetAngle = 360 - (randomIndex * sectorAngle + sectorAngle / 2);
+    const targetAngle = (270 - (randomIndex * sectorAngle + sectorAngle / 2) + 360) % 360;
     const fullSpins = 360 * 6;
-    const finalRotation = rotation + fullSpins + (targetAngle - (rotation % 360));
+    const delta = (targetAngle - (rotation % 360) + 360) % 360;
+    const finalRotation = rotation + fullSpins + delta;
 
     setRotation(finalRotation);
 

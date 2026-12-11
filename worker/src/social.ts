@@ -766,7 +766,7 @@ export async function handleStorePurchase(env: Env, req: Request): Promise<Respo
 
 // --- daily spin (server picks the prize; 24h cooldown) ---
 
-const SPIN_SECTORS = [100, 250, 50, 500, 100, 1000, 300, 150];
+const SPIN_SECTORS = [100, 250, 50, 500, 200, 1000, 300, 150];
 
 export async function handleDailySpin(env: Env, req: Request): Promise<Response> {
   const me = await requireUser(env, req);
