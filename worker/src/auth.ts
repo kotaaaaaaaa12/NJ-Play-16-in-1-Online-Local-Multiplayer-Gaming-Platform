@@ -246,20 +246,36 @@ export async function handleRegister(env: Env, req: Request): Promise<Response> 
     isAdmin = 1;
   }
 
+  // Starting coins come from the admin global settings (default 5000,
+  // the NJ Play original). A missing settings table (old DB) falls back
+  // to 5000 as well.
+  let startingCoins = 5000;
+  try {
+    const srow = await env.DB.prepare("SELECT value_json FROM settings WHERE key = 'global'")
+      .first<{ value_json: string }>();
+    if (srow) {
+      const s = JSON.parse(srow.value_json) as { startingCoins?: unknown };
+      if (typeof s.startingCoins === 'number' && Number.isFinite(s.startingCoins)) {
+        startingCoins = Math.max(0, Math.trunc(s.startingCoins));
+      }
+    }
+  } catch {
+    startingCoins = 5000;
+  }
   const salt = new Uint8Array(SALT_BYTES);
   crypto.getRandomValues(salt);
   const hash = await hashPassword(password, getPepper(env), salt);
   const uid = crypto.randomUUID();
   const now = Date.now();
   await env.DB.prepare(
-    'INSERT INTO users (uid, username, password_hash, salt, coins, exp, level, games_played, wins, losses, skins_json, is_admin, created_at) VALUES (?, ?, ?, ?, 5000, 0, 1, 0, 0, 0, ?, ?, ?)',
+    'INSERT INTO users (uid, username, password_hash, salt, coins, exp, level, games_played, wins, losses, skins_json, is_admin, created_at) VALUES (?, ?, ?, ?, ?, 0, 1, 0, 0, 0, ?, ?, ?)',
   )
-    .bind(uid, username, bytesToBase64Url(hash), bytesToBase64Url(salt), '{}', isAdmin, now)
+    .bind(uid, username, bytesToBase64Url(hash), bytesToBase64Url(salt), startingCoins, '{}', isAdmin, now)
     .run();
   const session = await issueSession(env);
   await storeSession(env, uid, session);
   const user: PublicUser = {
-    uid, username, coins: 5000, exp: 0, level: 1,
+    uid, username, coins: startingCoins, exp: 0, level: 1,
     games_played: 0, wins: 0, losses: 0, skins_json: '{}',
     is_admin: isAdmin === 1, created_at: now,
   };

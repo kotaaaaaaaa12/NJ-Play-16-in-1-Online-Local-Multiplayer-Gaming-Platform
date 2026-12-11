@@ -39,6 +39,7 @@ import {
   adminDeleteRoom, 
   adminGetGlobalSettings, 
   adminUpdateGlobalSettings, 
+  adminForceLogoutAllUsers, 
   getPlayerLevel 
 } from "../../../services/d1Client";
 import { ProfileModal } from '../Modals/ProfileModal';
@@ -198,8 +199,7 @@ export function AdminConsole() {
     if (!confirm(`FORCE LOGOUT ALL PLAYERS? Active sessions will be terminated.`)) return;
     setAdminUsersLoading(true);
     try {
-      const promises = adminUsersList.map(user => adminForceLogoutUser(user.uid));
-      await Promise.all(promises);
+      await adminForceLogoutAllUsers();
       showMessage(`Dispatched force logout signal to all registered players.`, 'success');
     } catch (err) {
       showMessage("Failed to force logout all players.", 'error');

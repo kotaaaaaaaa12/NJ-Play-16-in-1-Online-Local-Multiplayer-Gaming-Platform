@@ -6,6 +6,19 @@ import type { Env } from './types';
 import { ensureSchema } from './schema';
 import { err, handleAdminResetPassword, handleChangePassword, handleLogin, handleLogout, handleMe, handleRegister, json } from './auth';
 import {
+  handleAdminDeleteAllRooms,
+  handleAdminDeleteRoom,
+  handleAdminDeleteUser,
+  handleAdminForceLogoutAll,
+  handleAdminForceLogoutUser,
+  handleAdminGetSettings,
+  handleAdminListRooms,
+  handleAdminListUsers,
+  handleAdminUpdateSettings,
+  handleAdminUpdateUser,
+  handleGetSettings,
+} from './admin';
+import {
   handleCreateRoom,
   handleDice,
   handleGetRoom,
@@ -35,8 +48,22 @@ function routeApi(req: Request, env: Env, url: URL): Promise<Response> | Respons
   // --- admin ---
   if (parts[1] === 'admin') {
     if (parts[2] === 'reset-password' && method === 'POST') return handleAdminResetPassword(env, req);
+    // Admin console (v1.1): session admin only (is_admin = 1).
+    if (parts[2] === 'users' && parts.length === 3 && method === 'GET') return handleAdminListUsers(env, req);
+    if (parts[2] === 'users' && parts.length === 4 && method === 'PATCH') return handleAdminUpdateUser(env, req, decodeURIComponent(parts[3] ?? ''));
+    if (parts[2] === 'users' && parts.length === 4 && method === 'DELETE') return handleAdminDeleteUser(env, req, decodeURIComponent(parts[3] ?? ''));
+    if (parts[2] === 'users' && parts[4] === 'force-logout' && parts.length === 5 && method === 'POST') return handleAdminForceLogoutUser(env, req, decodeURIComponent(parts[3] ?? ''));
+    if (parts[2] === 'users' && parts[3] === 'force-logout-all' && method === 'POST') return handleAdminForceLogoutAll(env, req);
+    if (parts[2] === 'rooms' && parts.length === 3 && method === 'GET') return handleAdminListRooms(env, req);
+    if (parts[2] === 'rooms' && parts.length === 4 && method === 'DELETE') return handleAdminDeleteRoom(env, req, decodeURIComponent(parts[3] ?? ''));
+    if (parts[2] === 'rooms' && parts.length === 3 && method === 'DELETE') return handleAdminDeleteAllRooms(env, req);
+    if (parts[2] === 'settings' && parts.length === 3 && method === 'GET') return handleAdminGetSettings(env, req);
+    if (parts[2] === 'settings' && parts.length === 3 && method === 'PUT') return handleAdminUpdateSettings(env, req);
     return err('not found', 404);
   }
+
+  // --- global settings (read-only for any logged-in user) ---
+  if (parts[1] === 'settings' && parts.length === 2 && method === 'GET') return handleGetSettings(env, req);
 
   // --- rooms ---
   if (parts[1] === 'rooms') {

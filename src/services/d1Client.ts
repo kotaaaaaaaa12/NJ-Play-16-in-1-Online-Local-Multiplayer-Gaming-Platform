@@ -14,6 +14,7 @@ export interface SessionUser {
   gamesPlayed?: number;
   wins?: number;
   losses?: number;
+  is_admin?: boolean;
 }
 
 export interface UserProfile {
@@ -54,6 +55,7 @@ export interface UserProfile {
   isPlaying?: boolean;
   playingGame?: string;
   photoURL?: string;
+  is_admin?: boolean;
   gamesPlayedToday?: number;
   winsToday?: number;
   friendGamesToday?: number;
@@ -191,16 +193,19 @@ async function api(path: string, init?: RequestInit): Promise<any> {
 // Refreshed on login/register, cleared on logout. Falls back to /me.
 let cachedSessionUser: SessionUser | null | undefined = undefined;
 
+// Auth endpoints return { user: {...} }; unwrap so callers see the user.
 function toSessionUser(data: any): SessionUser {
+  const u = data?.user ?? data;
   return {
-    uid: data.uid,
-    username: data.username,
-    coins: data.coins ?? 5000,
-    exp: data.exp ?? 0,
-    level: data.level ?? 1,
-    gamesPlayed: data.gamesPlayed ?? 0,
-    wins: data.wins ?? 0,
-    losses: data.losses ?? 0,
+    uid: u.uid,
+    username: u.username,
+    coins: u.coins ?? 5000,
+    exp: u.exp ?? 0,
+    level: u.level ?? 1,
+    gamesPlayed: u.gamesPlayed ?? 0,
+    wins: u.wins ?? 0,
+    losses: u.losses ?? 0,
+    is_admin: u.is_admin === true,
   };
 }
 
@@ -231,7 +236,8 @@ export async function register(
     }),
   });
   cachedSessionUser = toSessionUser(data);
-  return { uid: data.uid, username: data.username, coins: data.coins };
+  const u = cachedSessionUser;
+  return { uid: u.uid, username: u.username, coins: u.coins };
 }
 
 export async function login(
@@ -243,12 +249,13 @@ export async function login(
     body: JSON.stringify({ username: (username || "").trim().toLowerCase(), password }),
   });
   cachedSessionUser = toSessionUser(data);
+  const u = cachedSessionUser;
   return {
-    uid: data.uid,
-    username: data.username,
-    coins: data.coins,
-    exp: data.exp ?? 0,
-    level: data.level ?? 1,
+    uid: u.uid,
+    username: u.username,
+    coins: u.coins,
+    exp: u.exp ?? 0,
+    level: u.level ?? 1,
   };
 }
 
@@ -302,6 +309,7 @@ export async function getUserProfile(_uid: string): Promise<UserProfile | null> 
     gamesPlayed: me.gamesPlayed ?? 0,
     wins: me.wins ?? 0,
     losses: me.losses ?? 0,
+    is_admin: me.is_admin === true,
   };
 }
 
@@ -679,36 +687,71 @@ export async function deleteFriend(_currentUid: string, _targetUid: string): Pro
   throw new Error(`friends are ${NOT_IN_V1}`);
 }
 
+// ---------------- Admin console (v1.1) ----------------
+// Backed by /api/admin/* — session admin (is_admin = 1) only.
+
 export async function adminGetAllUsers(): Promise<AdminUserRecord[]> {
-  throw new Error(`admin user management is ${NOT_IN_V1}`);
+  const data = await api("/admin/users", { method: "GET" });
+  const users = data?.users ?? [];
+  return users.map((u: any) => ({
+    uid: u.uid,
+    username: u.username,
+    coins: u.coins,
+    exp: u.exp,
+    gamesPlayed: u.gamesPlayed,
+    wins: u.wins,
+    losses: u.losses,
+    createdAt: u.createdAt,
+  }));
 }
 
-export async function adminUpdateUser(_uid: string, _fields: any): Promise<void> {
-  throw new Error(`admin user management is ${NOT_IN_V1}`);
+export async function adminUpdateUser(uid: string, fields: any): Promise<void> {
+  await api(`/admin/users/${encodeURIComponent(uid)}`, {
+    method: "PATCH",
+    body: JSON.stringify(fields ?? {}),
+  });
 }
 
-export async function adminForceLogoutUser(_uid: string): Promise<void> {
-  throw new Error(`admin user management is ${NOT_IN_V1}`);
+export async function adminForceLogoutUser(uid: string): Promise<void> {
+  await api(`/admin/users/${encodeURIComponent(uid)}/force-logout`, {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
 }
 
-export async function adminDeleteUser(_uid: string): Promise<void> {
-  throw new Error(`admin user management is ${NOT_IN_V1}`);
+export async function adminForceLogoutAllUsers(): Promise<void> {
+  await api("/admin/users/force-logout-all", { method: "POST", body: JSON.stringify({}) });
+}
+
+export async function adminDeleteUser(uid: string): Promise<void> {
+  await api(`/admin/users/${encodeURIComponent(uid)}`, { method: "DELETE" });
 }
 
 export async function adminGetAllRooms(): Promise<any[]> {
-  throw new Error(`admin room management is ${NOT_IN_V1}`);
+  const data = await api("/admin/rooms", { method: "GET" });
+  return data?.rooms ?? [];
 }
 
-export async function adminDeleteRoom(_roomId: string): Promise<void> {
-  throw new Error(`admin room management is ${NOT_IN_V1}`);
+export async function adminDeleteRoom(roomId: string): Promise<void> {
+  await api(`/admin/rooms/${encodeURIComponent(roomId)}`, { method: "DELETE" });
+}
+
+export async function adminDeleteAllRooms(): Promise<void> {
+  await api("/admin/rooms", { method: "DELETE" });
 }
 
 export async function adminGetGlobalSettings(): Promise<any> {
-  throw new Error(`global settings are ${NOT_IN_V1}`);
+  const data = await api("/admin/settings", { method: "GET" });
+  return data?.settings ?? {};
 }
 
-export async function adminUpdateGlobalSettings(_settings: any): Promise<void> {
-  throw new Error(`global settings are ${NOT_IN_V1}`);
+export async function adminUpdateGlobalSettings(settings: any): Promise<void> {
+  await api("/admin/settings", { method: "PUT", body: JSON.stringify(settings ?? {}) });
+}
+
+export async function getGlobalSettings(): Promise<any> {
+  const data = await api("/settings", { method: "GET" });
+  return data?.settings ?? {};
 }
 
 export async function sendGameInvite(_fromUid: string, _fromUsername: string, _toUid: string, _roomId: string, _gameType?: string): Promise<void> {

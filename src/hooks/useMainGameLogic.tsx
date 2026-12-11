@@ -46,6 +46,7 @@ import { checkNewSOSLines, isSOSBoardFull, calculateSOSWinner } from "../games/S
 import {
   ensureSignedIn,
   getSessionUser,
+  getGlobalSettings,
   getFriendsList,
   updateNotificationStatus,
   GameInviteNotification,
@@ -263,9 +264,9 @@ const BADGE_CENTERS = {
 export function useMainGameLogic() {
   const lastAttemptedUpdatedAtRef = useRef<number>(0);
   const lastAttemptTimeRef = useRef<number>(0);
-  // D1 v1: no admin-by-email. Admin is decided server-side (ADMIN_USERNAME in
-  // wrangler vars) and there is no admin UI in v1, so isAdmin is always false.
-  const isAdmin = false;
+  // Admin console (v1.1): is_admin comes from the session user (/me).
+  // In-game admin controls (force dice, Memory peek, pause) are gated on it.
+  const [isAdmin, setIsAdmin] = useState(false);
   const [userId, setUserId] = useState<string | null>(() => {
     return safeStorage.getItem("ludo_active_user_id") || null;
   });
@@ -608,15 +609,33 @@ export function useMainGameLogic() {
       .then((me) => {
         if (cancelled) return;
         setUserId(me ? me.uid : null);
+        setIsAdmin(me?.is_admin === true);
         setIsLoading(false);
       })
       .catch(() => {
         if (cancelled) return;
         setUserId(null);
+        setIsAdmin(false);
         setIsLoading(false);
       });
+    // Global settings (Find Number admin helper etc.) — anyone logged in
+    // can read them; only admins can write them via the console.
+    getGlobalSettings()
+      .then((s) => {
+        if (!cancelled && s) setGlobalSettings(s);
+      })
+      .catch(() => {});
+    const onGlobalSettingsChanged = () => {
+      getGlobalSettings()
+        .then((s) => {
+          if (s) setGlobalSettings(s);
+        })
+        .catch(() => {});
+    };
+    window.addEventListener("globalAdminSettingsChanged", onGlobalSettingsChanged);
     return () => {
       cancelled = true;
+      window.removeEventListener("globalAdminSettingsChanged", onGlobalSettingsChanged);
     };
   }, []);
 

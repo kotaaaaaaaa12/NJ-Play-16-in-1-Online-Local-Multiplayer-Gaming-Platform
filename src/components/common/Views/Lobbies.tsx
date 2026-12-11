@@ -79,6 +79,8 @@ import {
   adminUpdateUser,
   adminDeleteUser,
   adminForceLogoutUser,
+  adminForceLogoutAllUsers,
+  adminDeleteAllRooms,
   FriendItem,
   UserProfile,
   AdminUserRecord,
@@ -492,9 +494,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
   const [isAuthInitialized, setIsAuthInitialized] = useState(false);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const isGuest = !userProfile;
-  // D1 v1: no admin-by-email. Admin is decided server-side (ADMIN_USERNAME in
-  // wrangler vars) and there is no admin UI in v1.
-  const isAdmin = false;
+  // Admin console (v1.1): is_admin comes from the session user (/me).
+  const isAdmin = userProfile?.is_admin === true;
   const [showAdminModal, setShowAdminModal] = useState(false);
   const [friends, setFriends] = useState<FriendItem[]>([]);
 
@@ -1462,8 +1463,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     setAdminActionError(null);
     setAdminActionSuccess(null);
     try {
-      // D1 v1: no admin room-management endpoint.
-      setAdminActionError("Deleting all rooms is not available in v1.");
+      await adminDeleteAllRooms();
+      setAdminActionSuccess("Deleted all rooms.");
     } catch (err: any) {
       console.error(err);
       setAdminActionError("Failed to delete game rooms: " + (err.message || String(err)));
@@ -1840,8 +1841,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     setAdminActionSuccess(null);
 
     try {
-      const promises = adminUsersList.map(user => adminForceLogoutUser(user.uid));
-      await Promise.all(promises);
+      await adminForceLogoutAllUsers();
       setAdminActionSuccess(`Sent force logout signal to all users.`);
       setAdminUsersLoading(false);
     } catch (err) {

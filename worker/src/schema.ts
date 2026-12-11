@@ -87,6 +87,12 @@ const SCHEMA_STATEMENTS: string[] = [
     message TEXT NOT NULL DEFAULT '',
     created_at INTEGER NOT NULL
   )`,
+  // Admin console (v1.1): key/value store for global settings
+  // (e.g. key 'global' -> { findNumberAdminHelper: true }).
+  `CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value_json TEXT NOT NULL DEFAULT '{}'
+  )`,
 ];
 
 // Per-isolate flag: once this isolate has ensured the schema, skip the
@@ -96,10 +102,13 @@ let schemaEnsured = false;
 export async function ensureSchema(env: Env): Promise<void> {
   if (schemaEnsured) return;
   try {
+    // Run the full batch whenever ANY expected table is missing, so a
+    // database created by an older self-init (e.g. without `settings`)
+    // gains the new tables without a manual migration.
     const row = await env.DB.prepare(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'users'",
-    ).first<{ name: string }>();
-    if (row) {
+      "SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name IN ('users', 'rooms', 'moves', 'sessions', 'chats', 'friends', 'notifications', 'gifts', 'settings')",
+    ).first<{ n: number }>();
+    if (row && row.n === 9) {
       schemaEnsured = true;
       return;
     }
