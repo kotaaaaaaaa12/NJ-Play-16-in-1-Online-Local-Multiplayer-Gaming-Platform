@@ -7,6 +7,8 @@ import {
   leaveRoom as d1LeaveRoom,
   syncRoom,
   sendMove as d1SendMove,
+  sendRoomChatMessage as d1SendRoomChat,
+  getRoomChatMessages as d1GetRoomChat,
   patchRoom as d1PatchRoom,
   rollDice as d1RollDice,
   fetchRoom,
@@ -1519,23 +1521,57 @@ export async function sendReaction(roomId: string, color: Color, senderColor: Co
   }
 }
 
-// Room chat is not available in v1 (no Worker endpoint yet — planned v1 later).
+// Room chat (v1.2): POST/GET /api/rooms/:id/chat. Messages are stored in
+// the chats D1 table; only room participants may send.
 export async function sendChatMessage(
   roomId: string,
   senderName: string,
   senderColor: Color,
   text: string
 ): Promise<void> {
-  throw new Error("room chat is not available in v1");
+  if (!roomId || !text?.trim()) return;
+  try {
+    await d1SendRoomChat(roomId, text.trim());
+  } catch (error) {
+    logRoomError(error, `rooms/${roomId}/chat-send`);
+  }
 }
 
-// Room chat is not available in v1 (no Worker endpoint yet — planned v1 later).
+// Polls the room chat every 3s and calls back with the latest messages
+// (senderColor is not stored server-side; it renders as 'red').
 export function subscribeToChat(
   roomId: string,
   limitCount: number,
   callback: (messages: ChatMessage[]) => void
 ) {
-  throw new Error("room chat is not available in v1");
+  let stopped = false;
+  let since = 0;
+  const poll = async () => {
+    try {
+      const messages0 = await d1GetRoomChat(roomId, since);
+      const data = { messages: messages0 };
+      if (stopped) return;
+      const messages = (data?.messages ?? []).map((m: any) => ({
+        id: m.id,
+        senderName: m.senderName ?? "",
+        senderColor: "red" as Color,
+        text: m.text ?? "",
+        timestamp: m.createdAt ?? 0,
+      }));
+      if (messages.length > 0) {
+        since = Math.max(since, ...messages.map((m: ChatMessage) => m.timestamp));
+        callback(messages.slice(-limitCount));
+      }
+    } catch {
+      // keep polling
+    }
+  };
+  void poll();
+  const timer = setInterval(() => { void poll(); }, 3000);
+  return () => {
+    stopped = true;
+    clearInterval(timer);
+  };
 }
 
 // Play a move on the Tic-Tac-Toe board

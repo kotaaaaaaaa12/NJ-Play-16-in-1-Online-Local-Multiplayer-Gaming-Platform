@@ -105,6 +105,10 @@ import {
   updateUserPassword,
   fetchRecentMatches,
   toggleFavoriteFriend,
+  getLeaderboard,
+  claimAchievement,
+  claimLevelUpReward,
+  purchaseSkin,
   MatchHistoryRecord
 } from "../../../services/d1Client";
 import { safeStorage } from "../../../services/storage";
@@ -339,10 +343,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       const fetchLeaderboard = async () => {
         setLeaderboardLoading(true);
         try {
-          // D1 v1: the Worker exposes no users-list endpoint, so the
-          // leaderboard is always empty until one is added.
-          const data: any = { users: [] };
-          const users = (data.users || []).map((u: any) => {
+          // v1.2: GET /api/leaderboard?filter=all|weekly|daily.
+          const users = (await getLeaderboard(leaderboardTimeFilter)).map((u: any) => {
             const played = u.gamesPlayed || 0;
             const won = u.wins !== undefined ? u.wins : (u.gamesWon !== undefined ? u.gamesWon : 0);
             const winRate = played > 0 ? Math.round((won / played) * 100) : 0;
@@ -384,7 +386,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       };
       fetchLeaderboard();
     }
-  }, [currentTab]);
+  }, [currentTab, leaderboardTimeFilter]);
   
   const [ownedDiceSkins, setOwnedDiceSkins] = useState<string[]>(() => {
     try {
@@ -850,22 +852,18 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     const claimedTargetLevel = levelUpData.newLevel;
 
     if (!isGuest && currentUser?.uid) {
-      const currentCoins = userProfile?.coins ?? 5000;
-      const updatedCoins = currentCoins + bonusCoinsToAdd;
       try {
-        await updateUserSettings(currentUser.uid, { 
-          coins: updatedCoins, 
+        // v1.2: the server checks the level and awards the 1000 coins.
+        const { coins } = await claimLevelUpReward(claimedTargetLevel);
+        const currentCoins = userProfile?.coins ?? 5000;
+        setUserProfile((prev: any) => prev ? {
+          ...prev,
+          coins: currentCoins + coins,
           lastClaimedLevel: claimedTargetLevel,
-          level: claimedTargetLevel 
-        });
-        setUserProfile((prev: any) => prev ? { 
-          ...prev, 
-          coins: updatedCoins, 
-          lastClaimedLevel: claimedTargetLevel,
-          level: claimedTargetLevel 
+          level: claimedTargetLevel
         } : null);
       } catch (e) {
-        console.error("Failed to update level up reward in D1:", e);
+        console.error("Failed to claim level up reward:", e);
       }
     } else {
       const currentCoins = guestCoins;
@@ -946,20 +944,19 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       const claimed = userProfile?.unlockedAchievements ?? [];
       const updatedClaimed = claimed.includes(id) ? claimed : [...claimed, id];
       const nextCoins = currentCoins + item.coins;
-      
-      setUserProfile((prev: any) => prev ? { 
-        ...prev, 
-        coins: nextCoins, 
-        unlockedAchievements: updatedClaimed 
+
+      setUserProfile((prev: any) => prev ? {
+        ...prev,
+        coins: nextCoins,
+        unlockedAchievements: updatedClaimed
       } : null);
 
       try {
-        await updateUserSettings(targetUid, { 
-          coins: nextCoins, 
-          unlockedAchievements: updatedClaimed 
-        });
+        // v1.2: the server checks completion, applies the once-only rule
+        // and credits the coins; the local state above already shows it.
+        await claimAchievement(id);
       } catch (e) {
-        console.error("Failed to update D1 profile reward:", e);
+        console.error("Failed to claim achievement reward:", e);
       }
     } else {
       const nextGuestCoins = guestCoins + item.coins;
@@ -1003,19 +1000,19 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       });
       const nextCoins = currentCoins + totalCoins;
 
-      setUserProfile((prev: any) => prev ? { 
-        ...prev, 
-        coins: nextCoins, 
-        unlockedAchievements: updatedClaimed 
+      setUserProfile((prev: any) => prev ? {
+        ...prev,
+        coins: nextCoins,
+        unlockedAchievements: updatedClaimed
       } : null);
 
-      try {
-        await updateUserSettings(targetUid, { 
-          coins: nextCoins, 
-          unlockedAchievements: updatedClaimed 
-        });
-      } catch (e) {
-        console.error("Failed to update D1 profile reward:", e);
+      // v1.2: claim each achievement on the server (validated, once-only).
+      for (const aid of idsToClaim) {
+        try {
+          await claimAchievement(aid);
+        } catch (e) {
+          console.error("Failed to claim achievement reward:", aid, e);
+        }
       }
     } else {
       const nextGuestCoins = guestCoins + totalCoins;
@@ -2083,18 +2080,26 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       }) : null);
 
       try {
-        const payload: Partial<UserProfile> = { 
-          coins: nextCoins,
-          ownedDiceSkins: updatedDice,
-          ownedCoinSkins: updatedCoin,
-          ownedBoardSkins: updatedBoard,
-          ownedBorderSkins: updatedBorder,
-          ownedThemeTemplates: updatedTheme
-        };
-
-        await updateUserSettings(activeUid, payload);
+        // v1.2: the server validates the price, deducts the coins and
+        // records ownership; the local state above is optimistic.
+        const { coins } = await purchaseSkin(type, skinKey);
+        setUserProfile((prev: any) => prev ? { ...prev, coins } : null);
       } catch (err) {
-        console.error("Deducting coins failed in D1:", err);
+        console.error("Purchase failed:", err);
+        // Roll the optimistic UI back: restore the previous owned lists
+        // and balance.
+        setOwnedDiceSkins(ownedDiceSkins);
+        setOwnedCoinSkins(ownedCoinSkins);
+        setOwnedBoardSkins(ownedBoardSkins);
+        setOwnedBorderSkins(ownedBorderSkins);
+        setOwnedThemeTemplates(ownedThemeTemplates);
+        safeStorage.setItem('ownedDiceSkins', JSON.stringify(ownedDiceSkins));
+        safeStorage.setItem('ownedCoinSkins', JSON.stringify(ownedCoinSkins));
+        safeStorage.setItem('ownedBoardSkins', JSON.stringify(ownedBoardSkins));
+        safeStorage.setItem('ownedBorderSkins', JSON.stringify(ownedBorderSkins));
+        safeStorage.setItem('ownedThemeTemplates', JSON.stringify(ownedThemeTemplates));
+        setUserProfile((prev: any) => prev ? { ...prev, coins: currentCoins } : null);
+        alert("Purchase failed. Please try again.");
       }
     } else {
       setGuestCoins(nextCoins);

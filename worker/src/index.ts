@@ -19,6 +19,35 @@ import {
   handleGetSettings,
 } from './admin';
 import {
+  handleAcceptFriendRequest,
+  handleCancelFriendRequest,
+  handleClaimAchievement,
+  handleClearGifts,
+  handleClearNotifications,
+  handleDailySpin,
+  handleDeleteFriend,
+  handleDeleteNotification,
+  handleFavoriteFriend,
+  handleFriendRequest,
+  handleGetPublicProfile,
+  handleLeaderboard,
+  handleLevelUpReward,
+  handleListFriends,
+  handleListGifts,
+  handleListNotifications,
+  handleNotificationStatus,
+  handlePresence,
+  handleRecentMatches,
+  handleRejectFriendRequest,
+  handleRoomChatList,
+  handleRoomChatSend,
+  handleSearchUser,
+  handleSendGift,
+  handleSendInvite,
+  handleStorePurchase,
+  handleUpdateMyProfile,
+} from './social';
+import {
   handleCreateRoom,
   handleDice,
   handleGetRoom,
@@ -65,6 +94,48 @@ function routeApi(req: Request, env: Env, url: URL): Promise<Response> | Respons
   // --- global settings (read-only for any logged-in user) ---
   if (parts[1] === 'settings' && parts.length === 2 && method === 'GET') return handleGetSettings(env, req);
 
+  // --- social (v1.2): friends, notifications, gifts, profile, leaderboard ---
+  if (parts[1] === 'friends') {
+    if (parts.length === 2 && method === 'GET') return handleListFriends(env, req);
+    if (parts[2] === 'request' && method === 'POST') return handleFriendRequest(env, req);
+    if (parts[2] === 'accept' && method === 'POST') return handleAcceptFriendRequest(env, req);
+    if (parts[2] === 'reject' && method === 'POST') return handleRejectFriendRequest(env, req);
+    if (parts[2] === 'cancel' && method === 'POST') return handleCancelFriendRequest(env, req);
+    if (parts.length === 3 && method === 'DELETE') return handleDeleteFriend(env, req, decodeURIComponent(parts[2] ?? ''));
+    if (parts[3] === 'favorite' && parts.length === 4 && method === 'POST') return handleFavoriteFriend(env, req, decodeURIComponent(parts[2] ?? ''));
+    return err('not found', 404);
+  }
+  if (parts[1] === 'notifications') {
+    if (parts.length === 2 && method === 'GET') return handleListNotifications(env, req);
+    if (parts.length === 2 && method === 'DELETE') return handleClearNotifications(env, req);
+    if (parts.length === 3 && method === 'DELETE') return handleDeleteNotification(env, req, decodeURIComponent(parts[2] ?? ''));
+    if (parts[3] === 'status' && parts.length === 4 && method === 'POST') return handleNotificationStatus(env, req, decodeURIComponent(parts[2] ?? ''));
+    return err('not found', 404);
+  }
+  if (parts[1] === 'invites' && parts.length === 2 && method === 'POST') return handleSendInvite(env, req);
+  if (parts[1] === 'gifts') {
+    if (parts.length === 2 && method === 'POST') return handleSendGift(env, req);
+    if (parts.length === 2 && method === 'GET') return handleListGifts(env, req);
+    if (parts.length === 2 && method === 'DELETE') return handleClearGifts(env, req);
+    return err('not found', 404);
+  }
+  if (parts[1] === 'users') {
+    if (parts[2] === 'search' && method === 'GET') return handleSearchUser(env, req);
+    if (parts[2] === 'me' && parts[3] === 'profile' && method === 'PATCH') return handleUpdateMyProfile(env, req);
+    if (parts[2] === 'me' && parts[3] === 'presence' && method === 'POST') return handlePresence(env, req);
+    if (parts.length === 4 && parts[3] === 'profile' && method === 'GET') return handleGetPublicProfile(env, req, decodeURIComponent(parts[2] ?? ''));
+    return err('not found', 404);
+  }
+  if (parts[1] === 'leaderboard' && parts.length === 2 && method === 'GET') return handleLeaderboard(env, req);
+  if (parts[1] === 'matches' && parts[2] === 'recent' && method === 'GET') return handleRecentMatches(env, req);
+  if (parts[1] === 'rewards') {
+    if (parts[2] === 'claim' && method === 'POST') return handleClaimAchievement(env, req);
+    if (parts[2] === 'level-up' && method === 'POST') return handleLevelUpReward(env, req);
+    return err('not found', 404);
+  }
+  if (parts[1] === 'store' && parts[2] === 'purchase' && method === 'POST') return handleStorePurchase(env, req);
+  if (parts[1] === 'spin' && parts.length === 2 && method === 'POST') return handleDailySpin(env, req);
+
   // --- rooms ---
   if (parts[1] === 'rooms') {
     // /api/rooms
@@ -81,6 +152,11 @@ function routeApi(req: Request, env: Env, url: URL): Promise<Response> | Respons
       return err('method not allowed', 405);
     }
     const action = parts[3];
+    if (action === 'chat') {
+      if (method === 'POST') return handleRoomChatSend(env, req, roomId);
+      if (method === 'GET') return handleRoomChatList(env, req, roomId);
+      return err('method not allowed', 405);
+    }
     if (method !== 'POST') return err('method not allowed', 405);
     if (action === 'join') return handleJoinRoom(env, req, roomId);
     if (action === 'start') return handleStartRoom(env, req, roomId);

@@ -73,9 +73,11 @@ const SCHEMA_STATEMENTS: string[] = [
   `CREATE TABLE IF NOT EXISTS notifications (
     id TEXT PRIMARY KEY,
     to_uid TEXT NOT NULL,
+    from_uid TEXT NOT NULL DEFAULT '',
     type TEXT NOT NULL,
     room_id TEXT,
     amount INTEGER,
+    message TEXT NOT NULL DEFAULT '',
     status TEXT NOT NULL DEFAULT 'pending',
     created_at INTEGER NOT NULL
   )`,
@@ -99,6 +101,32 @@ const SCHEMA_STATEMENTS: string[] = [
 // check on later requests. A fresh isolate re-checks (cheap SELECT).
 let schemaEnsured = false;
 
+async function ensureUserColumns(env: Env): Promise<void> {
+  const cols = await env.DB.prepare('PRAGMA table_info(users)').all<{ name: string }>();
+  const have = new Set((cols.results ?? []).map((c) => c.name));
+  for (const [col, def] of [
+    ['last_active', 'INTEGER NOT NULL DEFAULT 0'],
+    ['is_playing', 'INTEGER NOT NULL DEFAULT 0'],
+    ['playing_game', "TEXT NOT NULL DEFAULT ''"],
+    ['last_spin_at', 'INTEGER NOT NULL DEFAULT 0'],
+  ] as const) {
+    if (!have.has(col)) {
+      await env.DB.prepare(`ALTER TABLE users ADD COLUMN ${col} ${def}`).run();
+    }
+  }
+  // v1.2: notifications need a sender + message (friend requests, invites, gifts).
+  const ncols = await env.DB.prepare('PRAGMA table_info(notifications)').all<{ name: string }>();
+  const nhave = new Set((ncols.results ?? []).map((c) => c.name));
+  for (const [col, def] of [
+    ['from_uid', "TEXT NOT NULL DEFAULT ''"],
+    ['message', "TEXT NOT NULL DEFAULT ''"],
+  ] as const) {
+    if (!nhave.has(col)) {
+      await env.DB.prepare(`ALTER TABLE notifications ADD COLUMN ${col} ${def}`).run();
+    }
+  }
+}
+
 export async function ensureSchema(env: Env): Promise<void> {
   if (schemaEnsured) return;
   try {
@@ -109,10 +137,12 @@ export async function ensureSchema(env: Env): Promise<void> {
       "SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name IN ('users', 'rooms', 'moves', 'sessions', 'chats', 'friends', 'notifications', 'gifts', 'settings')",
     ).first<{ n: number }>();
     if (row && row.n === 9) {
+      await ensureUserColumns(env);
       schemaEnsured = true;
       return;
     }
     await env.DB.batch(SCHEMA_STATEMENTS.map((sql) => env.DB.prepare(sql)));
+    await ensureUserColumns(env);
     schemaEnsured = true;
   } catch (e) {
     // Never turn a schema-init failure into a new error here: the real

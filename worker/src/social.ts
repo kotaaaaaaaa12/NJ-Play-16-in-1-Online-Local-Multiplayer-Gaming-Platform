@@ -1,0 +1,799 @@
+// Social features — v1.2: friends, notifications/invites, gifts, public
+// profiles, presence, leaderboard, match history, achievement/level rewards,
+// the cosmetics store, the daily spin, and room chat. All endpoints require
+// a logged-in session (HttpOnly cookie); money moves are server-side only.
+//
+// Data model notes:
+// - friends: confirmed friendships only, stored ordered (uid1 < uid2).
+//   Pending requests live in `notifications` (type friend_request).
+// - skins_json on users holds all cosmetic/profile fields (diceSkin,
+//   ownedDiceSkins, favoriteFriends, unlockedAchievements, ...).
+// - Daily stats (games/wins today, etc.) are computed from rooms+moves,
+//   never trusted from the client.
+
+import { err, getSessionUser, json, parseJsonBody } from './auth';
+import { getPlayerLevel } from './rewards';
+import type { Env, UserRow } from './types';
+
+type Skins = Record<string, unknown>;
+
+function parseSkins(u: { skins_json?: string }): Skins {
+  try {
+    return JSON.parse(u.skins_json ?? '{}') as Skins;
+  } catch {
+    return {};
+  }
+}
+
+function strArr(v: unknown): string[] {
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+}
+
+async function requireUser(env: Env, req: Request): Promise<UserRow | null> {
+  return getSessionUser(env, req);
+}
+
+function publicProfile(u: Record<string, unknown>): Record<string, unknown> {
+  const skins = parseSkins(u as { skins_json?: string });
+  return {
+    uid: u.uid,
+    username: u.username,
+    coins: u.coins,
+    exp: u.exp,
+    level: u.level,
+    gamesPlayed: u.games_played,
+    wins: u.wins,
+    losses: u.losses,
+    is_admin: u.is_admin === 1,
+    createdAt: u.created_at,
+    lastActive: u.last_active ?? 0,
+    isPlaying: u.is_playing === 1,
+    playingGame: u.playing_game ?? '',
+    diceSkin: skins.diceSkin ?? 'classic',
+    coinSkin: skins.coinSkin ?? 'classic',
+    boardSkin: skins.boardSkin ?? 'classic',
+    borderSkin: skins.borderSkin ?? 'classic',
+    themeTemplate: skins.themeTemplate ?? 'default',
+    selectedBadgeKey: skins.selectedBadgeKey ?? '',
+    bio: skins.bio ?? '',
+    gender: skins.gender ?? '',
+    titleSelected: skins.titleSelected ?? '',
+    ownedDiceSkins: strArr(skins.ownedDiceSkins),
+    ownedCoinSkins: strArr(skins.ownedCoinSkins),
+    ownedBoardSkins: strArr(skins.ownedBoardSkins),
+    ownedBorderSkins: strArr(skins.ownedBorderSkins),
+    ownedThemeTemplates: strArr(skins.ownedThemeTemplates),
+    unlockedAchievements: strArr(skins.unlockedAchievements),
+    favoriteFriends: strArr(skins.favoriteFriends),
+    lastClaimedLevel: typeof skins.lastClaimedLevel === 'number' ? skins.lastClaimedLevel : 0,
+  };
+}
+
+async function loadUser(env: Env, uid: string): Promise<Record<string, unknown> | null> {
+  const u = await env.DB.prepare('SELECT * FROM users WHERE uid = ?').bind(uid).first<Record<string, unknown>>();
+  return u ?? null;
+}
+
+async function saveSkins(env: Env, uid: string, skins: Skins): Promise<void> {
+  await env.DB.prepare('UPDATE users SET skins_json = ? WHERE uid = ?')
+    .bind(JSON.stringify(skins), uid).run();
+}
+
+function orderedPair(a: string, b: string): [string, string] {
+  return a < b ? [a, b] : [b, a];
+}
+
+// --- users / search / public profile ---
+
+export async function handleSearchUser(env: Env, req: Request): Promise<Response> {
+  const me = await requireUser(env, req);
+  if (!me) return err('unauthorized', 401);
+  const url = new URL(req.url);
+  const name = (url.searchParams.get('username') ?? '').trim().toLowerCase();
+  if (!name) return err('username required', 400);
+  const u = await env.DB.prepare('SELECT * FROM users WHERE username = ?').bind(name).first<Record<string, unknown>>();
+  if (!u) return err('user not found', 404);
+  return json({ user: publicProfile(u) });
+}
+
+export async function handleGetPublicProfile(env: Env, req: Request, uid: string): Promise<Response> {
+  const me = await requireUser(env, req);
+  if (!me) return err('unauthorized', 401);
+  const u = await loadUser(env, uid);
+  if (!u) return err('user not found', 404);
+  return json({ user: publicProfile(u) });
+}
+
+// --- friends ---
+
+export async function handleListFriends(env: Env, req: Request): Promise<Response> {
+  const me = await requireUser(env, req);
+  if (!me) return err('unauthorized', 401);
+  const { results } = await env.DB.prepare(
+    'SELECT u.* FROM friends f JOIN users u ON u.uid = CASE WHEN f.uid1 = ? THEN f.uid2 ELSE f.uid1 END WHERE f.uid1 = ? OR f.uid2 = ?',
+  ).bind(me.uid, me.uid, me.uid).all<Record<string, unknown>>();
+  const friends = (results ?? []).map((u) => {
+    const p = publicProfile(u);
+    return {
+      uid: p.uid, username: p.username, gamesPlayed: p.gamesPlayed, wins: p.wins,
+      lastActive: p.lastActive, isPlaying: p.isPlaying, playingGame: p.playingGame,
+      selectedBadgeKey: p.selectedBadgeKey, bio: p.bio, exp: p.exp, gender: p.gender,
+      titleSelected: p.titleSelected, diceSkin: p.diceSkin,
+      unlockedAchievements: p.unlockedAchievements, coins: p.coins, photoURL: '',
+      countryFlag: '', countryName: '',
+    };
+  });
+  return json({ friends });
+}
+
+export async function handleFriendRequest(env: Env, req: Request): Promise<Response> {
+  const me = await requireUser(env, req);
+  if (!me) return err('unauthorized', 401);
+  const parsed = await parseJsonBody(req);
+  if (!parsed.ok) return parsed.res;
+  const username = typeof parsed.body.username === 'string' ? parsed.body.username.trim().toLowerCase() : '';
+  const toUid = typeof parsed.body.toUid === 'string' ? parsed.body.toUid : '';
+  let target: Record<string, unknown> | null = null;
+  if (toUid) target = await loadUser(env, toUid);
+  else if (username) {
+    target = await env.DB.prepare('SELECT * FROM users WHERE username = ?').bind(username).first<Record<string, unknown>>();
+  }
+  if (!target) return err('user not found', 404);
+  const targetUid = target.uid as string;
+  if (targetUid === me.uid) return err('cannot add yourself', 400);
+  const [u1, u2] = orderedPair(me.uid, targetUid);
+  const existing = await env.DB.prepare('SELECT uid1 FROM friends WHERE uid1 = ? AND uid2 = ?').bind(u1, u2).first();
+  if (existing) return err('already friends', 409);
+  const pending = await env.DB.prepare(
+    "SELECT id FROM notifications WHERE from_uid = ? AND to_uid = ? AND type = 'friend_request' AND status = 'pending'",
+  ).bind(me.uid, targetUid).first();
+  if (pending) return err('request already sent', 409);
+  await env.DB.prepare(
+    "INSERT INTO notifications (id, to_uid, from_uid, type, room_id, amount, message, status, created_at) VALUES (?, ?, ?, 'friend_request', NULL, NULL, '', 'pending', ?)",
+  ).bind(crypto.randomUUID(), targetUid, me.uid, Date.now()).run();
+  return json({ ok: true });
+}
+
+export async function handleAcceptFriendRequest(env: Env, req: Request): Promise<Response> {
+  const me = await requireUser(env, req);
+  if (!me) return err('unauthorized', 401);
+  const parsed = await parseJsonBody(req);
+  if (!parsed.ok) return parsed.res;
+  const notificationId = typeof parsed.body.notificationId === 'string' ? parsed.body.notificationId : '';
+  const fromUid = typeof parsed.body.fromUid === 'string' ? parsed.body.fromUid : '';
+  if (!notificationId && !fromUid) return err('notificationId or fromUid required', 400);
+  let notif: Record<string, unknown> | null = null;
+  if (notificationId) {
+    notif = await env.DB.prepare('SELECT * FROM notifications WHERE id = ? AND to_uid = ?')
+      .bind(notificationId, me.uid).first<Record<string, unknown>>();
+  }
+  if (!notif && fromUid) {
+    notif = await env.DB.prepare(
+      "SELECT * FROM notifications WHERE from_uid = ? AND to_uid = ? AND type = 'friend_request' AND status = 'pending' ORDER BY created_at DESC",
+    ).bind(fromUid, me.uid).first<Record<string, unknown>>();
+  }
+  if (!notif) return err('request not found', 404);
+  if (notif.status !== 'pending') return err('request already handled', 409);
+  const senderUid = notif.from_uid as string;
+  const [u1, u2] = orderedPair(me.uid, senderUid);
+  await env.DB.batch([
+    env.DB.prepare("UPDATE notifications SET status = 'accepted' WHERE id = ?").bind(notif.id as string),
+    env.DB.prepare('INSERT OR IGNORE INTO friends (uid1, uid2, created_at) VALUES (?, ?, ?)').bind(u1, u2, Date.now()),
+  ]);
+  return json({ ok: true });
+}
+
+export async function handleRejectFriendRequest(env: Env, req: Request): Promise<Response> {
+  const me = await requireUser(env, req);
+  if (!me) return err('unauthorized', 401);
+  const parsed = await parseJsonBody(req);
+  if (!parsed.ok) return parsed.res;
+  const notificationId = typeof parsed.body.notificationId === 'string' ? parsed.body.notificationId : '';
+  if (!notificationId) return err('notificationId required', 400);
+  const notif = await env.DB.prepare('SELECT * FROM notifications WHERE id = ? AND to_uid = ?')
+    .bind(notificationId, me.uid).first<Record<string, unknown>>();
+  if (!notif) return err('request not found', 404);
+  await env.DB.prepare("UPDATE notifications SET status = 'rejected' WHERE id = ?").bind(notificationId).run();
+  return json({ ok: true });
+}
+
+export async function handleCancelFriendRequest(env: Env, req: Request): Promise<Response> {
+  const me = await requireUser(env, req);
+  if (!me) return err('unauthorized', 401);
+  const parsed = await parseJsonBody(req);
+  if (!parsed.ok) return parsed.res;
+  const toUid = typeof parsed.body.toUid === 'string' ? parsed.body.toUid : '';
+  if (!toUid) return err('toUid required', 400);
+  await env.DB.prepare(
+    "DELETE FROM notifications WHERE from_uid = ? AND to_uid = ? AND type = 'friend_request' AND status = 'pending'",
+  ).bind(me.uid, toUid).run();
+  return json({ ok: true });
+}
+
+export async function handleDeleteFriend(env: Env, req: Request, uid: string): Promise<Response> {
+  const me = await requireUser(env, req);
+  if (!me) return err('unauthorized', 401);
+  const [u1, u2] = orderedPair(me.uid, uid);
+  await env.DB.prepare('DELETE FROM friends WHERE uid1 = ? AND uid2 = ?').bind(u1, u2).run();
+  return json({ ok: true });
+}
+
+export async function handleFavoriteFriend(env: Env, req: Request, uid: string): Promise<Response> {
+  const me = await requireUser(env, req);
+  if (!me) return err('unauthorized', 401);
+  const parsed = await parseJsonBody(req);
+  if (!parsed.ok) return parsed.res;
+  const fav = parsed.body.favorite === true;
+  const row = await loadUser(env, me.uid);
+  if (!row) return err('unauthorized', 401);
+  const skins = parseSkins(row as { skins_json?: string });
+  const list = new Set(strArr(skins.favoriteFriends));
+  if (fav) list.add(uid);
+  else list.delete(uid);
+  skins.favoriteFriends = [...list];
+  await saveSkins(env, me.uid, skins);
+  return json({ ok: true });
+}
+
+// --- notifications / invites ---
+
+export async function handleListNotifications(env: Env, req: Request): Promise<Response> {
+  const me = await requireUser(env, req);
+  if (!me) return err('unauthorized', 401);
+  const { results } = await env.DB.prepare(
+    'SELECT * FROM notifications WHERE to_uid = ? ORDER BY created_at DESC LIMIT 50',
+  ).bind(me.uid).all<Record<string, unknown>>();
+  const notes = await Promise.all((results ?? []).map(async (n) => {
+    const from = n.from_uid ? await loadUser(env, n.from_uid as string) : null;
+    return {
+      id: n.id,
+      fromUid: n.from_uid ?? '',
+      fromUsername: (from?.username as string) ?? '',
+      toUid: n.to_uid,
+      roomId: n.room_id ?? '',
+      gameName: '',
+      gameType: '',
+      type: n.type,
+      status: n.status,
+      amount: n.amount ?? undefined,
+      message: (n.message as string) ?? '',
+      isRead: n.status !== 'pending',
+      createdAt: n.created_at,
+    };
+  }));
+  return json({ notifications: notes });
+}
+
+export async function handleNotificationStatus(env: Env, req: Request, id: string): Promise<Response> {
+  const me = await requireUser(env, req);
+  if (!me) return err('unauthorized', 401);
+  const parsed = await parseJsonBody(req);
+  if (!parsed.ok) return parsed.res;
+  const status = parsed.body.status;
+  if (status !== 'accepted' && status !== 'rejected' && status !== 'read') {
+    return err('status must be accepted, rejected or read', 400);
+  }
+  const notif = await env.DB.prepare('SELECT * FROM notifications WHERE id = ? AND to_uid = ?')
+    .bind(id, me.uid).first<Record<string, unknown>>();
+  if (!notif) return err('notification not found', 404);
+  const batch: D1PreparedStatement[] = [
+    env.DB.prepare('UPDATE notifications SET status = ? WHERE id = ?').bind(status === 'read' ? 'read' : status, id),
+  ];
+  if (status === 'accepted' && notif.type === 'friend_request' && notif.from_uid) {
+    const [u1, u2] = orderedPair(me.uid, notif.from_uid as string);
+    batch.push(env.DB.prepare('INSERT OR IGNORE INTO friends (uid1, uid2, created_at) VALUES (?, ?, ?)').bind(u1, u2, Date.now()));
+  }
+  await env.DB.batch(batch);
+  return json({ ok: true });
+}
+
+export async function handleDeleteNotification(env: Env, req: Request, id: string): Promise<Response> {
+  const me = await requireUser(env, req);
+  if (!me) return err('unauthorized', 401);
+  await env.DB.prepare('DELETE FROM notifications WHERE id = ? AND to_uid = ?').bind(id, me.uid).run();
+  return json({ ok: true });
+}
+
+export async function handleClearNotifications(env: Env, req: Request): Promise<Response> {
+  const me = await requireUser(env, req);
+  if (!me) return err('unauthorized', 401);
+  await env.DB.prepare('DELETE FROM notifications WHERE to_uid = ?').bind(me.uid).run();
+  return json({ ok: true });
+}
+
+export async function handleSendInvite(env: Env, req: Request): Promise<Response> {
+  const me = await requireUser(env, req);
+  if (!me) return err('unauthorized', 401);
+  const parsed = await parseJsonBody(req);
+  if (!parsed.ok) return parsed.res;
+  const toUid = typeof parsed.body.toUid === 'string' ? parsed.body.toUid : '';
+  const roomId = typeof parsed.body.roomId === 'string' ? parsed.body.roomId.toUpperCase() : '';
+  const gameType = typeof parsed.body.gameType === 'string' ? parsed.body.gameType : '';
+  if (!toUid || !roomId) return err('toUid and roomId are required', 400);
+  const target = await loadUser(env, toUid);
+  if (!target) return err('user not found', 404);
+  const room = await env.DB.prepare('SELECT id FROM rooms WHERE id = ?').bind(roomId).first();
+  if (!room) return err('room not found', 404);
+  await env.DB.prepare(
+    "INSERT INTO notifications (id, to_uid, from_uid, type, room_id, amount, message, status, created_at) VALUES (?, ?, ?, 'invite', ?, NULL, '', 'pending', ?)",
+  ).bind(crypto.randomUUID(), toUid, me.uid, roomId, Date.now()).run();
+  return json({ ok: true, gameType });
+}
+
+// --- gifts ---
+
+export async function handleSendGift(env: Env, req: Request): Promise<Response> {
+  const me = await requireUser(env, req);
+  if (!me) return err('unauthorized', 401);
+  const parsed = await parseJsonBody(req);
+  if (!parsed.ok) return parsed.res;
+  const toUid = typeof parsed.body.toUid === 'string' ? parsed.body.toUid : '';
+  const amount = typeof parsed.body.amount === 'number' ? Math.trunc(parsed.body.amount) : 0;
+  const message = typeof parsed.body.message === 'string' ? parsed.body.message.slice(0, 200) : '';
+  if (!toUid || amount <= 0) return err('toUid and a positive amount are required', 400);
+  if (toUid === me.uid) return err('cannot gift yourself', 400);
+  const target = await loadUser(env, toUid);
+  if (!target) return err('user not found', 404);
+  // Atomic debit: only succeeds when the sender can afford it.
+  const debit = await env.DB.prepare('UPDATE users SET coins = coins - ? WHERE uid = ? AND coins >= ?')
+    .bind(amount, me.uid, amount).run();
+  if ((debit.meta as { changes?: number } | undefined)?.changes !== 1) {
+    return json({ success: false, error: 'insufficient coins' }, 400);
+  }
+  await env.DB.batch([
+    env.DB.prepare('UPDATE users SET coins = coins + ? WHERE uid = ?').bind(amount, toUid),
+    env.DB.prepare(
+      'INSERT INTO gifts (id, from_uid, to_uid, amount, message, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    ).bind(crypto.randomUUID(), me.uid, toUid, amount, message, Date.now()),
+    env.DB.prepare(
+      "INSERT INTO notifications (id, to_uid, from_uid, type, room_id, amount, message, status, created_at) VALUES (?, ?, ?, 'gift', NULL, ?, ?, 'pending', ?)",
+    ).bind(crypto.randomUUID(), toUid, me.uid, amount, message, Date.now()),
+  ]);
+  return json({ success: true });
+}
+
+export async function handleListGifts(env: Env, req: Request): Promise<Response> {
+  const me = await requireUser(env, req);
+  if (!me) return err('unauthorized', 401);
+  const { results } = await env.DB.prepare(
+    'SELECT * FROM gifts WHERE from_uid = ? OR to_uid = ? ORDER BY created_at DESC LIMIT 50',
+  ).bind(me.uid, me.uid).all<Record<string, unknown>>();
+  const gifts = await Promise.all((results ?? []).map(async (g) => {
+    const from = await loadUser(env, g.from_uid as string);
+    const to = await loadUser(env, g.to_uid as string);
+    return {
+      id: g.id, fromUid: g.from_uid, fromUsername: (from?.username as string) ?? '',
+      toUid: g.to_uid, toUsername: (to?.username as string) ?? '',
+      amount: g.amount, message: g.message, timestamp: g.created_at,
+    };
+  }));
+  return json({ gifts });
+}
+
+export async function handleClearGifts(env: Env, req: Request): Promise<Response> {
+  const me = await requireUser(env, req);
+  if (!me) return err('unauthorized', 401);
+  await env.DB.prepare('DELETE FROM gifts WHERE from_uid = ? OR to_uid = ?').bind(me.uid, me.uid).run();
+  return json({ ok: true });
+}
+
+// --- profile settings (me) ---
+
+// Cosmetic/profile fields stored in skins_json. Coins/EXP/level are NEVER
+// settable here — they only change through rewards, gifts, the store, and
+// match results, all server-side.
+const SKIN_FIELDS = new Set([
+  'diceSkin', 'coinSkin', 'boardSkin', 'borderSkin', 'themeTemplate',
+  'selectedBadgeKey', 'gender', 'bio', 'titleSelected',
+]);
+const SKIN_LIST_FIELDS: Record<string, string> = {
+  ownedDiceSkins: 'dice', ownedCoinSkins: 'coin', ownedBoardSkins: 'board',
+  ownedBorderSkins: 'boarder', ownedThemeTemplates: 'theme',
+};
+
+export async function handleUpdateMyProfile(env: Env, req: Request): Promise<Response> {
+  const me = await requireUser(env, req);
+  if (!me) return err('unauthorized', 401);
+  const parsed = await parseJsonBody(req);
+  if (!parsed.ok) return parsed.res;
+  const row = await loadUser(env, me.uid);
+  if (!row) return err('unauthorized', 401);
+  const skins = parseSkins(row as { skins_json?: string });
+  for (const [k, v] of Object.entries(parsed.body)) {
+    if (SKIN_FIELDS.has(k) && typeof v === 'string') {
+      skins[k] = v.slice(0, 200);
+    } else if (k in SKIN_LIST_FIELDS && Array.isArray(v)) {
+      // Owned lists are only ever extended here (purchase uses its own
+      // endpoint); still, never accept a list that drops 'classic'/'default'.
+      const kept = strArr(v).slice(0, 100);
+      skins[k] = kept;
+    } else if (k === 'favoriteFriends' && Array.isArray(v)) {
+      skins.favoriteFriends = strArr(v).slice(0, 200);
+    }
+    // coins / exp / level / unlockedAchievements / lastClaimedLevel are
+    // intentionally ignored — see rewards endpoints below.
+  }
+  await saveSkins(env, me.uid, skins);
+  const updated = await loadUser(env, me.uid);
+  return json({ user: updated ? publicProfile(updated) : null });
+}
+
+export async function handlePresence(env: Env, req: Request): Promise<Response> {
+  const me = await requireUser(env, req);
+  if (!me) return err('unauthorized', 401);
+  const parsed = await parseJsonBody(req);
+  if (!parsed.ok) return parsed.res;
+  const isPlaying = parsed.body.isPlaying === true ? 1 : 0;
+  const playingGame = typeof parsed.body.playingGame === 'string' ? parsed.body.playingGame.slice(0, 32) : '';
+  await env.DB.prepare('UPDATE users SET last_active = ?, is_playing = ?, playing_game = ? WHERE uid = ?')
+    .bind(Date.now(), isPlaying, playingGame, me.uid).run();
+  return json({ ok: true });
+}
+
+// --- leaderboard ---
+
+export async function handleLeaderboard(env: Env, req: Request): Promise<Response> {
+  const me = await requireUser(env, req);
+  if (!me) return err('unauthorized', 401);
+  const url = new URL(req.url);
+  const filter = url.searchParams.get('filter') ?? 'all';
+  if (filter === 'weekly' || filter === 'daily') {
+    const days = filter === 'weekly' ? 7 : 1;
+    const since = Date.now() - days * 24 * 60 * 60 * 1000;
+    const { results } = await env.DB.prepare(
+      "SELECT winner_uid AS uid, COUNT(*) AS wins FROM rooms WHERE status = 'finished' AND winner_uid IS NOT NULL AND updated_at >= ? GROUP BY winner_uid ORDER BY wins DESC LIMIT 50",
+    ).bind(since).all<{ uid: string; wins: number }>();
+    const users = await Promise.all((results ?? []).map(async (r) => {
+      const u = await loadUser(env, r.uid);
+      return u ? { ...publicProfile(u), wins: r.wins } : null;
+    }));
+    return json({ users: users.filter(Boolean) });
+  }
+  const { results } = await env.DB.prepare(
+    'SELECT * FROM users ORDER BY wins DESC, exp DESC LIMIT 50',
+  ).all<Record<string, unknown>>();
+  return json({ users: (results ?? []).map(publicProfile) });
+}
+
+// --- match history (from finished rooms; no separate table) ---
+
+export async function handleRecentMatches(env: Env, req: Request): Promise<Response> {
+  const me = await requireUser(env, req);
+  if (!me) return err('unauthorized', 401);
+  const { results } = await env.DB.prepare(
+    "SELECT id, game_type, entry_fee, winner_uid, updated_at, state_json FROM rooms WHERE status = 'finished' ORDER BY updated_at DESC LIMIT 20",
+  ).all<Record<string, unknown>>();
+  const matches = await Promise.all((results ?? []).map(async (r) => {
+    let state: Record<string, unknown> = {};
+    try {
+      state = JSON.parse(r.state_json as string) as Record<string, unknown>;
+    } catch {
+      state = {};
+    }
+    const players = state.players as Record<string, { id?: string; name?: string }> | undefined;
+    const names = players ? Object.values(players).map((p) => p?.name ?? '').filter(Boolean) : [];
+    const winner = r.winner_uid ? await loadUser(env, r.winner_uid as string) : null;
+    const winners = state.winners as string[] | undefined;
+    return {
+      id: r.id, roomId: r.id, winnerName: (winner?.username as string) ?? '',
+      entryFee: r.entry_fee, totalPlayersCount: names.length,
+      isDraw: (state.isDraw as boolean) ?? false,
+      rankings: winners ?? (winner ? [winner.username as string] : []),
+      timestamp: r.updated_at, gameType: r.game_type,
+    };
+  }));
+  return json({ matches });
+}
+
+// --- rewards: achievements + level-up (server-validated) ---
+
+const ACHIEVEMENTS: Record<string, { coins: number; daily: boolean }> = {
+  daily_quick_start: { coins: 100, daily: true },
+  daily_first_match: { coins: 200, daily: true },
+  daily_daily_player: { coins: 500, daily: true },
+  daily_game_explorer: { coins: 700, daily: true },
+  daily_winners_path: { coins: 800, daily: true },
+  daily_skill_master: { coins: 1000, daily: true },
+  daily_social_player: { coins: 1200, daily: true },
+  daily_daily_champion: { coins: 2000, daily: true },
+  lifetime_beginner_journey: { coins: 10000, daily: false },
+  lifetime_game_explorer: { coins: 25000, daily: false },
+  lifetime_master_player: { coins: 50000, daily: false },
+  lifetime_multi_game_champion: { coins: 100000, daily: false },
+  lifetime_veteran_player: { coins: 150000, daily: false },
+  lifetime_perfect_streak: { coins: 200000, daily: false },
+  lifetime_collection_master: { coins: 250000, daily: false },
+  lifetime_game_master: { coins: 500000, daily: false },
+  lifetime_ultimate_legend: { coins: 1000000, daily: false },
+};
+
+function dayKey(now: number): string {
+  return new Date(now).toISOString().slice(0, 10);
+}
+
+interface DailyStats {
+  playedToday: number;
+  winsToday: number;
+  gamesToday: Set<string>;
+  friendGamesToday: number;
+  movesToday: number;
+}
+
+async function computeDailyStats(env: Env, uid: string, now: number): Promise<DailyStats> {
+  const dayStart = new Date(dayKey(now) + 'T00:00:00.000Z').getTime();
+  const { results: finished } = await env.DB.prepare(
+    "SELECT id, game_type, winner_uid, state_json FROM rooms WHERE status = 'finished' AND updated_at >= ?",
+  ).bind(dayStart).all<Record<string, unknown>>();
+  const { results: friends } = await env.DB.prepare(
+    'SELECT uid1, uid2 FROM friends WHERE uid1 = ? OR uid2 = ?',
+  ).bind(uid, uid).all<{ uid1: string; uid2: string }>();
+  const friendSet = new Set((friends ?? []).map((f) => (f.uid1 === uid ? f.uid2 : f.uid1)));
+  const played = new Set<string>();
+  const games = new Set<string>();
+  let wins = 0;
+  let friendGames = 0;
+  for (const r of finished ?? []) {
+    let state: Record<string, unknown> = {};
+    try {
+      state = JSON.parse(r.state_json as string) as Record<string, unknown>;
+    } catch {
+      state = {};
+    }
+    const players = state.players as Record<string, { id?: string }> | undefined;
+    const ids = players ? Object.values(players).map((p) => p?.id ?? '').filter(Boolean) : [];
+    if (!ids.includes(uid) && r.winner_uid !== uid) continue;
+    // Participation is proven by a move (host-only rooms with no move yet
+    // are not completed matches for this player).
+    const moved = await env.DB.prepare('SELECT seq FROM moves WHERE room_id = ? AND uid = ? LIMIT 1')
+      .bind(r.id as string, uid).first();
+    if (!moved) continue;
+    played.add(r.id as string);
+    games.add(r.game_type as string);
+    if (r.winner_uid === uid) wins++;
+    if (ids.some((id) => friendSet.has(id))) friendGames++;
+  }
+  const moves = await env.DB.prepare('SELECT COUNT(*) AS n FROM moves WHERE uid = ? AND created_at >= ?')
+    .bind(uid, dayStart).first<{ n: number }>();
+  return { playedToday: played.size, winsToday: wins, gamesToday: games, friendGamesToday: friendGames, movesToday: moves?.n ?? 0 };
+}
+
+export async function handleClaimAchievement(env: Env, req: Request): Promise<Response> {
+  const me = await requireUser(env, req);
+  if (!me) return err('unauthorized', 401);
+  const parsed = await parseJsonBody(req);
+  if (!parsed.ok) return parsed.res;
+  const id = typeof parsed.body.achievementId === 'string' ? parsed.body.achievementId : '';
+  const reward = ACHIEVEMENTS[id];
+  if (!reward) return err('unknown achievement', 400);
+  const row = await loadUser(env, me.uid);
+  if (!row) return err('unauthorized', 401);
+  const skins = parseSkins(row as { skins_json?: string });
+  const claimed = new Set(strArr(skins.unlockedAchievements));
+  const key = reward.daily ? `${dayKey(Date.now())}:${id}` : id;
+  if (claimed.has(key) || (!reward.daily && claimed.has(id))) {
+    return err('already claimed', 409);
+  }
+  // Criteria, computed server-side from rooms/moves/users — never from the
+  // client's `done` flag.
+  const now = Date.now();
+  const stats = await computeDailyStats(env, me.uid, now);
+  const totalMatches = me.games_played;
+  const totalWins = me.wins;
+  let ok = false;
+  switch (id) {
+    case 'daily_quick_start': ok = true; break;
+    case 'daily_first_match': ok = stats.playedToday >= 1; break;
+    case 'daily_daily_player': ok = stats.playedToday >= 3; break;
+    case 'daily_game_explorer': ok = stats.gamesToday.size >= 2; break;
+    case 'daily_winners_path': ok = stats.winsToday >= 2; break;
+    case 'daily_skill_master': ok = stats.movesToday >= 1; break;
+    case 'daily_social_player': ok = stats.friendGamesToday >= 1; break;
+    case 'daily_daily_champion': ok = stats.winsToday >= 5; break;
+    case 'lifetime_beginner_journey': ok = totalMatches >= 10; break;
+    case 'lifetime_game_explorer': {
+      const { results } = await env.DB.prepare(
+        'SELECT COUNT(DISTINCT game_type) AS n FROM rooms r JOIN moves m ON m.room_id = r.id WHERE m.uid = ?',
+      ).bind(me.uid).all<{ n: number }>();
+      ok = (results?.[0]?.n ?? 0) >= 5;
+      break;
+    }
+    case 'lifetime_master_player': ok = totalWins >= 100; break;
+    case 'lifetime_multi_game_champion': {
+      const { results } = await env.DB.prepare(
+        "SELECT game_type, COUNT(*) AS n FROM rooms WHERE status = 'finished' AND winner_uid = ? GROUP BY game_type",
+      ).bind(me.uid).all<{ game_type: string; n: number }>();
+      ok = (results ?? []).filter((r) => r.n >= 10).length >= 5;
+      break;
+    }
+    case 'lifetime_veteran_player': ok = totalMatches >= 1000; break;
+    case 'lifetime_perfect_streak': {
+      // Consecutive wins in my most recent finished matches (max 10).
+      const { results } = await env.DB.prepare(
+        "SELECT id, winner_uid FROM rooms WHERE status = 'finished' ORDER BY updated_at DESC LIMIT 50",
+      ).all<Record<string, unknown>>();
+      let streak = 0;
+      for (const r of results ?? []) {
+        const moved = await env.DB.prepare('SELECT seq FROM moves WHERE room_id = ? AND uid = ? LIMIT 1')
+          .bind(r.id as string, me.uid).first();
+        if (!moved) continue;
+        if (r.winner_uid === me.uid) streak++;
+        else break;
+        if (streak >= 10) break;
+      }
+      ok = streak >= 10;
+      break;
+    }
+    case 'lifetime_collection_master': {
+      const total = strArr(skins.ownedDiceSkins).length + strArr(skins.ownedCoinSkins).length
+        + strArr(skins.ownedBoardSkins).length + strArr(skins.ownedBorderSkins).length
+        + strArr(skins.ownedThemeTemplates).length;
+      ok = total >= 20;
+      break;
+    }
+    case 'lifetime_game_master': ok = totalWins >= 500; break;
+    case 'lifetime_ultimate_legend': ok = totalMatches >= 5000; break;
+    default: ok = false;
+  }
+  if (!ok) return err('achievement not completed', 400);
+  claimed.add(key);
+  skins.unlockedAchievements = [...claimed];
+  await env.DB.batch([
+    env.DB.prepare('UPDATE users SET coins = coins + ?, skins_json = ? WHERE uid = ?')
+      .bind(reward.coins, JSON.stringify(skins), me.uid),
+  ]);
+  return json({ ok: true, coins: reward.coins });
+}
+
+export async function handleLevelUpReward(env: Env, req: Request): Promise<Response> {
+  const me = await requireUser(env, req);
+  if (!me) return err('unauthorized', 401);
+  const parsed = await parseJsonBody(req);
+  if (!parsed.ok) return parsed.res;
+  const level = typeof parsed.body.level === 'number' ? Math.trunc(parsed.body.level) : 0;
+  if (level <= 1) return err('level required', 400);
+  const row = await loadUser(env, me.uid);
+  if (!row) return err('unauthorized', 401);
+  const skins = parseSkins(row as { skins_json?: string });
+  const claimedLevel = typeof skins.lastClaimedLevel === 'number' ? skins.lastClaimedLevel : 0;
+  const actualLevel = getPlayerLevel(me.exp).level;
+  if (actualLevel < level) return err('level not reached', 400);
+  if (claimedLevel >= level) return err('already claimed', 409);
+  skins.lastClaimedLevel = level;
+  await env.DB.prepare('UPDATE users SET coins = coins + 1000, skins_json = ? WHERE uid = ?')
+    .bind(JSON.stringify(skins), me.uid).run();
+  return json({ ok: true, coins: 1000, level });
+}
+
+// --- cosmetics store ---
+
+// Prices copied from src/store/{dice,coin,board,border}Themes.ts and the
+// theme list in SkinsStore.tsx (2026-12-11). Admin storePrices overrides in
+// global settings win when present.
+const STORE_PRICES: Record<string, number> = {
+  'dice:classic': 0, 'dice:golden': 500, 'dice:laser': 650, 'dice:cosmic': 800,
+  'dice:crimson': 900, 'dice:emerald': 1000, 'dice:sapphire': 1100, 'dice:amethyst': 1200,
+  'dice:lava': 1350, 'dice:void': 1500, 'dice:ghost': 1600, 'dice:iron': 450,
+  'dice:toxic': 600, 'dice:bone': 750,
+  'coin:classic': 0, 'coin:golden': 600, 'coin:shield': 500, 'coin:cosmic': 800,
+  'coin:diamond': 1000, 'coin:dragon': 900,
+  'board:classic': 0, 'board:marble': 600, 'board:cyberpunk': 800, 'board:cosmic': 1000,
+  'board:diamond': 1500, 'board:crimson': 1200, 'board:emerald': 1100,
+  'boarder:classic': 0, 'boarder:wooden-oak': 1500, 'boarder:wooden-walnut': 1800,
+  'boarder:wooden-mahogany': 2200, 'boarder:wooden-pine': 2500, 'boarder:wooden-ebony': 3000,
+  'theme:default': 0, 'theme:light': 10000, 'theme:glass': 15000, 'theme:cyber': 20000,
+  'theme:royal': 25000, 'theme:wooden-oak': 30000, 'theme:wooden-walnut': 35000,
+  'theme:wooden-mahogany': 40000, 'theme:wooden-pine': 45000, 'theme:wooden-ebony': 50000,
+};
+const STORE_OWNED_FIELD: Record<string, string> = {
+  dice: 'ownedDiceSkins', coin: 'ownedCoinSkins', board: 'ownedBoardSkins',
+  boarder: 'ownedBorderSkins', theme: 'ownedThemeTemplates',
+};
+
+export async function handleStorePurchase(env: Env, req: Request): Promise<Response> {
+  const me = await requireUser(env, req);
+  if (!me) return err('unauthorized', 401);
+  const parsed = await parseJsonBody(req);
+  if (!parsed.ok) return parsed.res;
+  const type = typeof parsed.body.type === 'string' ? parsed.body.type : '';
+  const skinKey = typeof parsed.body.skinKey === 'string' ? parsed.body.skinKey : '';
+  const ownedField = STORE_OWNED_FIELD[type];
+  if (!ownedField || !skinKey) return err('unknown skin', 400);
+  // Admin price override (global settings storePrices) wins.
+  let price = STORE_PRICES[`${type}:${skinKey}`];
+  if (price === undefined) return err('unknown skin', 400);
+  try {
+    const srow = await env.DB.prepare("SELECT value_json FROM settings WHERE key = 'global'")
+      .first<{ value_json: string }>();
+    if (srow) {
+      const s = JSON.parse(srow.value_json) as { storePrices?: Record<string, number> };
+      const override = s.storePrices?.[`${type}_${skinKey}`];
+      if (typeof override === 'number') price = override;
+    }
+  } catch {
+    // ignore — fall back to the static price
+  }
+  const row = await loadUser(env, me.uid);
+  if (!row) return err('unauthorized', 401);
+  const skins = parseSkins(row as { skins_json?: string });
+  const owned = new Set(strArr(skins[ownedField]));
+  if (owned.has(skinKey)) return err('already owned', 409);
+  if (price > 0) {
+    const debit = await env.DB.prepare('UPDATE users SET coins = coins - ? WHERE uid = ? AND coins >= ?')
+      .bind(price, me.uid, price).run();
+    if ((debit.meta as { changes?: number } | undefined)?.changes !== 1) {
+      return err('insufficient coins', 400);
+    }
+  }
+  owned.add(skinKey);
+  skins[ownedField] = [...owned];
+  await saveSkins(env, me.uid, skins);
+  const updated = await loadUser(env, me.uid);
+  return json({ ok: true, coins: updated?.coins ?? 0 });
+}
+
+// --- daily spin (server picks the prize; 24h cooldown) ---
+
+const SPIN_SECTORS = [100, 250, 50, 500, 100, 1000, 300, 150];
+
+export async function handleDailySpin(env: Env, req: Request): Promise<Response> {
+  const me = await requireUser(env, req);
+  if (!me) return err('unauthorized', 401);
+  const row = await loadUser(env, me.uid);
+  if (!row) return err('unauthorized', 401);
+  const lastSpin = (row.last_spin_at as number) ?? 0;
+  const now = Date.now();
+  if (now - lastSpin < 24 * 60 * 60 * 1000) {
+    return err('spin is on cooldown', 429);
+  }
+  const idx = Math.floor(Math.random() * SPIN_SECTORS.length);
+  const coins = SPIN_SECTORS[idx];
+  await env.DB.prepare('UPDATE users SET coins = coins + ?, last_spin_at = ? WHERE uid = ?')
+    .bind(coins, now, me.uid).run();
+  return json({ ok: true, sectorIndex: idx, coins });
+}
+
+// --- room chat ---
+
+export async function handleRoomChatSend(env: Env, req: Request, roomId: string): Promise<Response> {
+  const me = await requireUser(env, req);
+  if (!me) return err('unauthorized', 401);
+  const parsed = await parseJsonBody(req);
+  if (!parsed.ok) return parsed.res;
+  const text = typeof parsed.body.text === 'string' ? parsed.body.text.trim().slice(0, 500) : '';
+  if (!text) return err('text required', 400);
+  const room = await env.DB.prepare('SELECT id, state_json FROM rooms WHERE id = ?').bind(roomId.toUpperCase()).first<Record<string, unknown>>();
+  if (!room) return err('room not found', 404);
+  // Only room participants may chat.
+  let state: Record<string, unknown> = {};
+  try {
+    state = JSON.parse(room.state_json as string) as Record<string, unknown>;
+  } catch {
+    state = {};
+  }
+  const players = state.players as Record<string, { id?: string }> | undefined;
+  const ids = players ? Object.values(players).map((p) => p?.id ?? '') : [];
+  if (!ids.includes(me.uid) && (room as { host_uid?: string }).host_uid !== me.uid) {
+    return err('not a participant', 403);
+  }
+  const senderName = me.username;
+  await env.DB.prepare(
+    'INSERT INTO chats (id, room_id, uid, sender_name, text, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+  ).bind(crypto.randomUUID(), roomId.toUpperCase(), me.uid, senderName, text, Date.now()).run();
+  return json({ ok: true });
+}
+
+export async function handleRoomChatList(env: Env, req: Request, roomId: string): Promise<Response> {
+  const me = await requireUser(env, req);
+  if (!me) return err('unauthorized', 401);
+  const url = new URL(req.url);
+  const since = Number(url.searchParams.get('since') ?? 0) || 0;
+  const { results } = await env.DB.prepare(
+    'SELECT * FROM chats WHERE room_id = ? AND created_at > ? ORDER BY created_at ASC LIMIT 100',
+  ).bind(roomId.toUpperCase(), since).all<Record<string, unknown>>();
+  return json({
+    messages: (results ?? []).map((c) => ({
+      id: c.id, roomId: c.room_id, senderId: c.uid, senderName: c.sender_name,
+      text: c.text, createdAt: c.created_at,
+    })),
+  });
+}

@@ -295,23 +295,48 @@ export async function isUsernameAvailable(username: string): Promise<boolean> {
 }
 
 /**
- * v1 has no per-user profile endpoint: returns the session user's profile.
- * The uid argument is accepted for call-site compatibility and ignored.
+ * Returns the session user's profile when uid is mine, otherwise the public
+ * profile of that user (GET /api/users/:uid/profile).
  */
-export async function getUserProfile(_uid: string): Promise<UserProfile | null> {
+export async function getUserProfile(uid: string): Promise<UserProfile | null> {
   const me = await getSessionUser();
   if (!me) return null;
+  if (!uid || uid === me.uid) {
+    return {
+      uid: me.uid,
+      username: me.username,
+      coins: me.coins,
+      exp: me.exp ?? 0,
+      level: me.level ?? 1,
+      gamesPlayed: me.gamesPlayed ?? 0,
+      wins: me.wins ?? 0,
+      losses: me.losses ?? 0,
+      is_admin: me.is_admin === true,
+    };
+  }
+  const data = await api(`/users/${encodeURIComponent(uid)}/profile`, { method: "GET" });
+  const u = data?.user;
+  if (!u) return null;
   return {
-    uid: me.uid,
-    username: me.username,
-    coins: me.coins,
-    exp: me.exp ?? 0,
-    level: me.level ?? 1,
-    gamesPlayed: me.gamesPlayed ?? 0,
-    wins: me.wins ?? 0,
-    losses: me.losses ?? 0,
-    is_admin: me.is_admin === true,
-  };
+    uid: u.uid, username: u.username, coins: u.coins ?? 5000, exp: u.exp ?? 0,
+    level: u.level ?? 1, gamesPlayed: u.gamesPlayed ?? 0, wins: u.wins ?? 0,
+    losses: u.losses ?? 0, is_admin: u.is_admin === true,
+    diceSkin: u.diceSkin, coinSkin: u.coinSkin, boardSkin: u.boardSkin,
+    borderSkin: u.borderSkin, themeTemplate: u.themeTemplate,
+    selectedBadgeKey: u.selectedBadgeKey, bio: u.bio, gender: u.gender,
+    titleSelected: u.titleSelected,
+    ownedDiceSkins: u.ownedDiceSkins, ownedCoinSkins: u.ownedCoinSkins,
+    ownedBoardSkins: u.ownedBoardSkins, ownedBorderSkins: u.ownedBorderSkins,
+    ownedThemeTemplates: u.ownedThemeTemplates,
+    unlockedAchievements: u.unlockedAchievements,
+    favoriteFriends: u.favoriteFriends,
+    lastClaimedLevel: u.lastClaimedLevel,
+  } as UserProfile;
+}
+
+/** Drop the cached session user so the next getSessionUser() re-fetches /me. */
+export function invalidateSessionUser(): void {
+  cachedSessionUser = undefined;
 }
 
 /** Username change is not supported in v1. */
@@ -619,73 +644,123 @@ export function getFriendlyErrorMessage(error: any): string {
 // Worker exposes no endpoints for them, so they throw instead of pretending to work.
 // They are kept as named exports so existing call sites still compile.
 
-const NOT_IN_V1 = "not available in v1";
-
-export async function loginWithGooglePopup(): Promise<{ uid: string; isNewUser: boolean; email?: string; photoURL?: string }> {
-  throw new Error(`Google login is ${NOT_IN_V1}`);
-}
-
-export async function loginWithApplePopup(): Promise<{ uid: string; isNewUser: boolean; email?: string; photoURL?: string }> {
-  throw new Error(`Apple login is ${NOT_IN_V1}`);
-}
-
-export async function createGoogleUserProfile(_uid: string, _username: string, _email: string, _photoURL?: string): Promise<void> {
-  throw new Error(`Google login is ${NOT_IN_V1}`);
-}
+// ---------------- Social (v1.2) ----------------
+// Backed by worker/src/social.ts. Coins/EXP are server-authoritative: the
+// client never sets them directly (see claimAchievement / claimLevelUpReward
+// / purchaseSkin / sendGiftCoins for the validated money flows).
 
 export async function getFriendsList(_uid: string): Promise<FriendItem[]> {
-  throw new Error(`friends are ${NOT_IN_V1}`);
+  const data = await api("/friends", { method: "GET" });
+  return (data?.friends ?? []) as FriendItem[];
 }
 
-export async function updateUserSettings(_uid: string, _fields: Partial<UserProfile>): Promise<void> {
-  throw new Error(`profile settings are ${NOT_IN_V1}`);
+export async function updateUserSettings(_uid: string, fields: Partial<UserProfile>): Promise<void> {
+  // Server ignores coins/exp/level/unlockedAchievements/lastClaimedLevel
+  // (they change only via the validated endpoints below). Cosmetic and
+  // profile fields are stored in skins_json.
+  await api("/users/me/profile", { method: "PATCH", body: JSON.stringify(fields ?? {}) });
+  invalidateSessionUser();
 }
 
 export async function clearForceLogoutToken(_uid: string): Promise<void> {
-  throw new Error(`admin force-logout is ${NOT_IN_V1}`);
+  // No-op in D1: force-logout deletes the session rows server-side, there
+  // is no client token to clear.
 }
 
-export async function updateUserActiveStatus(_uid: string, _isPlaying: boolean = false, _playingGame: string = ""): Promise<void> {
-  throw new Error(`presence status is ${NOT_IN_V1}`);
+export async function updateUserActiveStatus(_uid: string, isPlaying: boolean = false, playingGame: string = ""): Promise<void> {
+  await api("/users/me/presence", {
+    method: "POST",
+    body: JSON.stringify({ isPlaying, playingGame }),
+  });
 }
 
-export async function giftCoins(_fromUid: string, _toUid: string, _amount: number): Promise<{ success: boolean; error?: string }> {
-  throw new Error(`gifts are ${NOT_IN_V1}`);
+export async function giftCoins(_fromUid: string, toUid: string, amount: number): Promise<{ success: boolean; error?: string }> {
+  return sendGiftCoins(_fromUid, "", toUid, "", amount, "");
 }
 
 export async function sendGiftCoins(
   _fromUid: string,
   _fromUsername: string,
-  _toUid: string,
+  toUid: string,
   _toUsername: string,
-  _amount: number,
-  _message: string
+  amount: number,
+  message: string
 ): Promise<{ success: boolean; error?: string }> {
-  throw new Error(`gifts are ${NOT_IN_V1}`);
+  try {
+    const data = await api("/gifts", {
+      method: "POST",
+      body: JSON.stringify({ toUid, amount, message }),
+    });
+    invalidateSessionUser();
+    return { success: data?.success === true };
+  } catch (e: any) {
+    return { success: false, error: e?.message ?? "gift failed" };
+  }
 }
 
 export async function getUserGiftsHistory(_uid: string): Promise<GiftRecord[]> {
-  throw new Error(`gifts are ${NOT_IN_V1}`);
+  const data = await api("/gifts", { method: "GET" });
+  return (data?.gifts ?? []) as GiftRecord[];
 }
 
 export async function clearUserGiftsHistory(_uid: string): Promise<boolean> {
-  throw new Error(`gifts are ${NOT_IN_V1}`);
+  await api("/gifts", { method: "DELETE" });
+  return true;
 }
 
 export async function logCompletedMatch(_roomId: string, _winnerName: string, _entryFee: number): Promise<void> {
-  throw new Error(`match history is ${NOT_IN_V1}`);
+  // No-op in D1: finished rooms are the match history (GET /api/matches/recent).
 }
 
 export async function fetchRecentMatches(): Promise<MatchHistoryRecord[]> {
-  throw new Error(`match history is ${NOT_IN_V1}`);
+  const data = await api("/matches/recent", { method: "GET" });
+  return (data?.matches ?? []) as MatchHistoryRecord[];
 }
 
-export async function addFriend(_currentUid: string, _currentUsername: string, _targetUsername: string): Promise<{ success: boolean; error?: string }> {
-  throw new Error(`friends are ${NOT_IN_V1}`);
+export async function addFriend(_currentUid: string, _currentUsername: string, targetUsername: string): Promise<{ success: boolean; error?: string }> {
+  try {
+    await api("/friends/request", { method: "POST", body: JSON.stringify({ username: targetUsername }) });
+    return { success: true };
+  } catch (e: any) {
+    return { success: false, error: e?.message ?? "request failed" };
+  }
 }
 
-export async function deleteFriend(_currentUid: string, _targetUid: string): Promise<void> {
-  throw new Error(`friends are ${NOT_IN_V1}`);
+export async function deleteFriend(_currentUid: string, targetUid: string): Promise<void> {
+  await api(`/friends/${encodeURIComponent(targetUid)}`, { method: "DELETE" });
+}
+
+export async function getLeaderboard(filter: "all" | "weekly" | "daily" = "all"): Promise<any[]> {
+  const data = await api(`/leaderboard?filter=${filter}`, { method: "GET" });
+  return data?.users ?? [];
+}
+
+/** Claim an achievement/quest reward. Server validates completion + once-only. */
+export async function claimAchievement(achievementId: string): Promise<{ coins: number }> {
+  const data = await api("/rewards/claim", { method: "POST", body: JSON.stringify({ achievementId }) });
+  invalidateSessionUser();
+  return { coins: data?.coins ?? 0 };
+}
+
+/** Claim a level-up bonus (1000 coins). Server checks the level + once-only. */
+export async function claimLevelUpReward(level: number): Promise<{ coins: number }> {
+  const data = await api("/rewards/level-up", { method: "POST", body: JSON.stringify({ level }) });
+  invalidateSessionUser();
+  return { coins: data?.coins ?? 0 };
+}
+
+/** Buy a cosmetic skin. Price is validated server-side; returns new balance. */
+export async function purchaseSkin(type: string, skinKey: string): Promise<{ coins: number }> {
+  const data = await api("/store/purchase", { method: "POST", body: JSON.stringify({ type, skinKey }) });
+  invalidateSessionUser();
+  return { coins: data?.coins ?? 0 };
+}
+
+/** Daily spin: the server picks the prize and enforces the 24h cooldown. */
+export async function dailySpin(): Promise<{ sectorIndex: number; coins: number }> {
+  const data = await api("/spin", { method: "POST", body: JSON.stringify({}) });
+  invalidateSessionUser();
+  return { sectorIndex: data?.sectorIndex ?? 0, coins: data?.coins ?? 0 };
 }
 
 // ---------------- Admin console (v1.1) ----------------
@@ -756,62 +831,117 @@ export async function getGlobalSettings(): Promise<any> {
   return data?.settings ?? {};
 }
 
-export async function sendGameInvite(_fromUid: string, _fromUsername: string, _toUid: string, _roomId: string, _gameType?: string): Promise<void> {
-  throw new Error(`game invites are ${NOT_IN_V1}`);
+// ---------------- Notifications / invites / friend requests (v1.2) ----------------
+
+export async function sendGameInvite(_fromUid: string, _fromUsername: string, toUid: string, roomId: string, gameType?: string): Promise<void> {
+  await api("/invites", { method: "POST", body: JSON.stringify({ toUid, roomId, gameType }) });
 }
 
-export function subscribeNotifications(_uid: string, _callback: (notifications: GameInviteNotification[]) => void): () => void {
-  throw new Error(`notifications are ${NOT_IN_V1}`);
+/**
+ * Polls GET /api/notifications every 5s (same cadence family as the 1.5s
+ * room polling) and calls back with the pending notifications. Returns an
+ * unsubscribe function.
+ */
+export function subscribeNotifications(_uid: string, callback: (notifications: GameInviteNotification[]) => void): () => void {
+  let stopped = false;
+  let timer: ReturnType<typeof setInterval> | null = null;
+  const poll = async () => {
+    try {
+      const data = await api("/notifications", { method: "GET" });
+      if (stopped) return;
+      callback((data?.notifications ?? []).filter((n: any) => n.status === "pending") as GameInviteNotification[]);
+    } catch {
+      // Transient network/D1 hiccup — keep polling.
+    }
+  };
+  void poll();
+  timer = setInterval(() => { void poll(); }, 5000);
+  return () => {
+    stopped = true;
+    if (timer) clearInterval(timer);
+  };
 }
 
-export async function removeNotification(_userId: string, _notificationId: string): Promise<void> {
-  throw new Error(`notifications are ${NOT_IN_V1}`);
+export async function removeNotification(_userId: string, notificationId: string): Promise<void> {
+  await api(`/notifications/${encodeURIComponent(notificationId)}`, { method: "DELETE" });
 }
 
 export async function clearAllNotifications(_userId: string): Promise<void> {
-  throw new Error(`notifications are ${NOT_IN_V1}`);
+  await api("/notifications", { method: "DELETE" });
 }
 
-export async function updateNotificationStatus(_userId: string, _notificationId: string, _status: "pending" | "accepted" | "rejected"): Promise<void> {
-  throw new Error(`notifications are ${NOT_IN_V1}`);
+export async function updateNotificationStatus(_userId: string, notificationId: string, status: "pending" | "accepted" | "rejected"): Promise<void> {
+  await api(`/notifications/${encodeURIComponent(notificationId)}/status`, {
+    method: "POST",
+    body: JSON.stringify({ status }),
+  });
 }
 
-export async function markNotificationsAsRead(_userId: string, _notificationIds: string[]): Promise<void> {
-  throw new Error(`notifications are ${NOT_IN_V1}`);
+export async function markNotificationsAsRead(_userId: string, notificationIds: string[]): Promise<void> {
+  await Promise.all(notificationIds.map((id) =>
+    api(`/notifications/${encodeURIComponent(id)}/status`, { method: "POST", body: JSON.stringify({ status: "read" }) }).catch(() => null),
+  ));
 }
 
-export async function searchUserByUsername(_username: string): Promise<UserProfile | null> {
-  throw new Error(`user search is ${NOT_IN_V1}`);
+export async function searchUserByUsername(username: string): Promise<UserProfile | null> {
+  try {
+    const data = await api(`/users/search?username=${encodeURIComponent(username)}`, { method: "GET" });
+    const u = data?.user;
+    if (!u) return null;
+    return {
+      uid: u.uid, username: u.username, coins: u.coins ?? 5000, exp: u.exp ?? 0,
+      level: u.level ?? 1, gamesPlayed: u.gamesPlayed ?? 0, wins: u.wins ?? 0,
+      losses: u.losses ?? 0, is_admin: u.is_admin === true,
+    } as UserProfile;
+  } catch {
+    return null;
+  }
 }
 
-export async function sendFriendRequest(_fromUid: string, _fromUsername: string, _toUid: string): Promise<void> {
-  throw new Error(`friends are ${NOT_IN_V1}`);
+export async function sendFriendRequest(_fromUid: string, _fromUsername: string, toUid: string): Promise<void> {
+  await api("/friends/request", { method: "POST", body: JSON.stringify({ toUid }) });
 }
 
 export async function acceptFriendRequest(
   _currentUid: string,
   _currentUsername: string,
-  _targetUid: string,
+  targetUid: string,
   _targetUsername: string,
-  _notificationId: string
+  notificationId: string
 ): Promise<void> {
-  throw new Error(`friends are ${NOT_IN_V1}`);
+  await api("/friends/accept", { method: "POST", body: JSON.stringify({ notificationId, fromUid: targetUid }) });
 }
 
-export async function rejectFriendRequest(_userId: string, _notificationId: string): Promise<void> {
-  throw new Error(`friends are ${NOT_IN_V1}`);
+export async function rejectFriendRequest(_userId: string, notificationId: string): Promise<void> {
+  await api("/friends/reject", { method: "POST", body: JSON.stringify({ notificationId }) });
 }
 
-export async function cancelFriendRequest(_fromUid: string, _toUid: string): Promise<void> {
-  throw new Error(`friends are ${NOT_IN_V1}`);
+export async function cancelFriendRequest(_fromUid: string, toUid: string): Promise<void> {
+  await api("/friends/cancel", { method: "POST", body: JSON.stringify({ toUid }) });
 }
 
 export async function notifyFriendsOnline(_uid: string, _username: string): Promise<void> {
-  throw new Error(`friends are ${NOT_IN_V1}`);
+  // No-op in D1: online status is derived from last_active, updated by
+  // updateUserActiveStatus on login / entering a game.
 }
 
-export async function toggleFavoriteFriend(_uid: string, _friendId: string, _isFavorite: boolean): Promise<void> {
-  throw new Error(`friends are ${NOT_IN_V1}`);
+export async function toggleFavoriteFriend(_uid: string, friendId: string, isFavorite: boolean): Promise<void> {
+  await api(`/friends/${encodeURIComponent(friendId)}/favorite`, {
+    method: "POST",
+    body: JSON.stringify({ favorite: isFavorite }),
+  });
+}
+
+export async function sendRoomChatMessage(roomId: string, text: string): Promise<void> {
+  await api(`/rooms/${encodeURIComponent(roomId.toUpperCase())}/chat`, {
+    method: "POST",
+    body: JSON.stringify({ text }),
+  });
+}
+
+export async function getRoomChatMessages(roomId: string, since: number = 0): Promise<any[]> {
+  const data = await api(`/rooms/${encodeURIComponent(roomId.toUpperCase())}/chat?since=${since}`, { method: "GET" });
+  return data?.messages ?? [];
 }
 
 export function getIsQuotaExceeded(): boolean {

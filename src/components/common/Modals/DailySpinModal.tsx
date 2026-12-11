@@ -5,6 +5,7 @@ import * as confettiModule from 'canvas-confetti';
 const confetti = (confettiModule as any).default || confettiModule;
 import { playMenuClickSound, playWheelTickSound, playLuckyWinFanfareSound } from '../../../services/audio';
 import { safeStorage } from '../../../services/storage';
+import { dailySpin } from '../../../services/d1Client';
 
 interface DailySpinModalProps {
   isOpen: boolean;
@@ -83,8 +84,25 @@ export const DailySpinModal: React.FC<DailySpinModalProps> = ({
     setIsSpinning(true);
     setWonPrize(null);
 
-    // Random sector pick with weighted probability
-    const randomIndex = Math.floor(Math.random() * SECTORS.length);
+    // v1.2: the server picks the prize and enforces the 24h cooldown, so
+    // the prize can't be faked client-side. Fall back to a local pick only
+    // for guests (no account to credit).
+    let randomIndex = Math.floor(Math.random() * SECTORS.length);
+    let serverCoins: number | null = null;
+    if (userId) {
+      try {
+        const res = await dailySpin();
+        randomIndex = res.sectorIndex;
+        serverCoins = res.coins;
+      } catch (e: any) {
+        setIsSpinning(false);
+        if (e?.status === 429) {
+          setCanSpin(false);
+          alert("Daily spin is on cooldown. Come back tomorrow!");
+        }
+        return;
+      }
+    }
     const selectedSector = SECTORS[randomIndex];
 
     // Calculate rotation: 6 full spins + sector offset
@@ -114,9 +132,17 @@ export const DailySpinModal: React.FC<DailySpinModalProps> = ({
         });
       } catch {}
 
-      // D1 v1: there is no server endpoint to credit spin coins, so the spin
-      // is visual-only in v1 — the prize is shown but no coins are awarded
-      // (onCoinsAwarded is intentionally not called).
+      // v1.2: the server already credited the prize. Tell the lobby the
+      // new balance so the profile updates.
+      if (serverCoins !== null && onCoinsAwarded) {
+        try {
+          const { getSessionUser } = await import('../../../services/d1Client');
+          const me = await getSessionUser();
+          if (me) onCoinsAwarded(me.coins);
+        } catch {
+          // profile refresh is best-effort; the coins are already credited
+        }
+      }
     }, 4600);
   };
 
