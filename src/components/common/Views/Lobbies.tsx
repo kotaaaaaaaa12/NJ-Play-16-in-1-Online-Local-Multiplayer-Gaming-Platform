@@ -494,6 +494,15 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     }
   });
 
+  const [ownedChessPresets, setOwnedChessPresets] = useState<string[]>(() => {
+    try {
+      const saved = safeStorage.getItem('ownedChessPresets');
+      return saved ? JSON.parse(saved) : ['default'];
+    } catch {
+      return ['default'];
+    }
+  });
+
   const [floatingCoins, setFloatingCoins] = useState<FloatingCoinAnim[]>([]);
   const triggerCoinFlight = (startX: number, startY: number) => {
     const target = document.getElementById("header-coins-counter") || document.getElementById("mobile-coins-counter");
@@ -527,6 +536,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
   const [activeBorderSkin, setActiveBorderSkin] = useState(() => safeStorage.getItem('borderThemeSelected') || 'classic');
   const [activeThemeTemplate, setActiveThemeTemplate] = useState(() => safeStorage.getItem('themeTemplateSelected') || 'default');
   const [activeShogiPieceSet, setActiveShogiPieceSet] = useState(() => safeStorage.getItem('shogiPieceSetSelected') || 'default');
+  const [activeChessPieceSet, setActiveChessPieceSet] = useState(() => safeStorage.getItem('chessPieceSetSelected') || 'default');
 
   const [mobileTab, setMobileTab] = useState<'play' | 'friends'>('play');
   const [achSubTab, setAchSubTab] = useState<'rank' | 'level'>('rank');
@@ -613,6 +623,10 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         setOwnedShogiPresets(userProfile.ownedShogiPresets);
         safeStorage.setItem('ownedShogiPresets', JSON.stringify(userProfile.ownedShogiPresets));
       }
+      if (userProfile.ownedChessPresets && userProfile.ownedChessPresets.length > 0) {
+        setOwnedChessPresets(userProfile.ownedChessPresets);
+        safeStorage.setItem('ownedChessPresets', JSON.stringify(userProfile.ownedChessPresets));
+      }
       if (userProfile.diceSkin) {
         setActiveDiceSkin(userProfile.diceSkin);
         safeStorage.setItem('diceSkinSelected', userProfile.diceSkin);
@@ -642,6 +656,11 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         setActiveShogiPieceSet(userProfile.shogiPieceSet);
         safeStorage.setItem('shogiPieceSetSelected', userProfile.shogiPieceSet);
         window.dispatchEvent(new Event('shogiPieceSetChanged'));
+      }
+      if (userProfile.chessPieceSet) {
+        setActiveChessPieceSet(userProfile.chessPieceSet);
+        safeStorage.setItem('chessPieceSetSelected', userProfile.chessPieceSet);
+        window.dispatchEvent(new Event('chessPieceSetChanged'));
       }
     }
   }, [userProfile]);
@@ -736,7 +755,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     const ownedCoinSkins = userProfile?.ownedCoinSkins ?? [];
     const ownedBorderSkins = userProfile?.ownedBorderSkins ?? [];
     const ownedThemeTemplates = userProfile?.ownedThemeTemplates ?? [];
-    const totalSkinsCount = (ownedDiceSkins.length || 0) + (ownedBoardSkins.length || 0) + (ownedCoinSkins.length || 0) + (ownedBorderSkins.length || 0) + (ownedThemeTemplates.length || 0) + (ownedShogiPresets.length || 0);
+    const totalSkinsCount = (ownedDiceSkins.length || 0) + (ownedBoardSkins.length || 0) + (ownedCoinSkins.length || 0) + (ownedBorderSkins.length || 0) + (ownedThemeTemplates.length || 0) + (ownedShogiPresets.length || 0) + (ownedChessPresets.length || 0);
 
     return [
       // DAILY QUESTS
@@ -2251,7 +2270,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     }
   };
 
-  const handlePurchaseItem = async (skinKey: string, price: number, type: 'dice' | 'coin' | 'board' | 'boarder' | 'theme' | 'shogi') => {
+  const handlePurchaseItem = async (skinKey: string, price: number, type: 'dice' | 'coin' | 'board' | 'boarder' | 'theme' | 'shogi' | 'chess') => {
     const activeUid = userProfile?.uid || (userProfile?.uid || currentUser?.uid || '') || (currentUser && !currentUser.isAnonymous ? currentUser.uid : null);
     const isLoggedUser = Boolean(activeUid && !isGuest);
 
@@ -2272,6 +2291,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     let updatedBorder = ownedBorderSkins;
     let updatedTheme = ownedThemeTemplates;
     let updatedShogi = ownedShogiPresets;
+    let updatedChess = ownedChessPresets;
 
     if (type === 'dice') {
       updatedDice = Array.from(new Set([...ownedDiceSkins, skinKey]));
@@ -2297,6 +2317,10 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       updatedShogi = Array.from(new Set([...ownedShogiPresets, skinKey]));
       setOwnedShogiPresets(updatedShogi);
       safeStorage.setItem('ownedShogiPresets', JSON.stringify(updatedShogi));
+    } else if (type === 'chess') {
+      updatedChess = Array.from(new Set([...ownedChessPresets, skinKey]));
+      setOwnedChessPresets(updatedChess);
+      safeStorage.setItem('ownedChessPresets', JSON.stringify(updatedChess));
     }
 
     if (isLoggedUser && activeUid) {
@@ -2309,7 +2333,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         ownedBoardSkins: updatedBoard,
         ownedBorderSkins: updatedBorder,
         ownedThemeTemplates: updatedTheme,
-        ownedShogiPresets: updatedShogi
+        ownedShogiPresets: updatedShogi,
+        ownedChessPresets: updatedChess
       }) : null);
 
       try {
@@ -2327,12 +2352,14 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         setOwnedBorderSkins(ownedBorderSkins);
         setOwnedThemeTemplates(ownedThemeTemplates);
         setOwnedShogiPresets(ownedShogiPresets);
+        setOwnedChessPresets(ownedChessPresets);
         safeStorage.setItem('ownedDiceSkins', JSON.stringify(ownedDiceSkins));
         safeStorage.setItem('ownedCoinSkins', JSON.stringify(ownedCoinSkins));
         safeStorage.setItem('ownedBoardSkins', JSON.stringify(ownedBoardSkins));
         safeStorage.setItem('ownedBorderSkins', JSON.stringify(ownedBorderSkins));
         safeStorage.setItem('ownedThemeTemplates', JSON.stringify(ownedThemeTemplates));
         safeStorage.setItem('ownedShogiPresets', JSON.stringify(ownedShogiPresets));
+        safeStorage.setItem('ownedChessPresets', JSON.stringify(ownedChessPresets));
         setUserProfile((prev: any) => prev ? { ...prev, coins: currentCoins } : null);
         alert(t.error_purchaseFailed);
       }
@@ -2343,7 +2370,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     playMessageChime();
   };
 
-  const handleEquipItem = async (skinKey: string, type: 'dice' | 'coin' | 'board' | 'boarder' | 'theme' | 'shogi') => {
+  const handleEquipItem = async (skinKey: string, type: 'dice' | 'coin' | 'board' | 'boarder' | 'theme' | 'shogi' | 'chess') => {
     const activeUid = userProfile?.uid || (userProfile?.uid || currentUser?.uid || '') || (currentUser && !currentUser.isAnonymous ? currentUser.uid : null);
     const isLoggedUser = Boolean(activeUid && !isGuest);
 
@@ -2419,6 +2446,18 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
           console.error("Failed to sync shogi piece set to D1:", err);
         }
       }
+    } else if (type === 'chess') {
+      safeStorage.setItem('chessPieceSetSelected', skinKey);
+      setActiveChessPieceSet(skinKey);
+      window.dispatchEvent(new Event('chessPieceSetChanged'));
+      if (isLoggedUser && activeUid) {
+        try {
+          await updateUserSettings(activeUid, { chessPieceSet: skinKey });
+          setUserProfile(prev => prev ? { ...prev, chessPieceSet: skinKey } : null);
+        } catch (err) {
+          console.error("Failed to sync chess piece set to D1:", err);
+        }
+      }
     }
     playMessageChime();
   };
@@ -2451,6 +2490,10 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     setActiveShogiPieceSet('default');
     window.dispatchEvent(new Event('shogiPieceSetChanged'));
 
+    safeStorage.setItem('chessPieceSetSelected', 'default');
+    setActiveChessPieceSet('default');
+    window.dispatchEvent(new Event('chessPieceSetChanged'));
+
     if (!isGuest && currentUser && userProfile) {
       try {
         await updateUserSettings(currentUser.uid, {
@@ -2459,7 +2502,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
           boardSkin: 'classic',
           borderSkin: 'classic',
           themeTemplate: 'default',
-          shogiPieceSet: 'default'
+          shogiPieceSet: 'default',
+          chessPieceSet: 'default'
         });
         setUserProfile(prev => prev ? {
           ...prev,
@@ -2468,7 +2512,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
           boardSkin: 'classic',
           borderSkin: 'classic',
           themeTemplate: 'default',
-          shogiPieceSet: 'default'
+          shogiPieceSet: 'default',
+          chessPieceSet: 'default'
         } : null);
       } catch (err) {
         console.error("Failed to reset skins to D1:", err);
@@ -3136,12 +3181,14 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   ownedBorderSkins={ownedBorderSkins}
                   ownedThemeTemplates={ownedThemeTemplates}
                   ownedShogiPresets={ownedShogiPresets}
+                  ownedChessPresets={ownedChessPresets}
                   activeDiceSkin={activeDiceSkin}
                   activeCoinSkin={activeCoinSkin}
                   activeBoardSkin={activeBoardSkin}
                   activeBorderSkin={activeBorderSkin}
                   activeThemeTemplate={activeThemeTemplate}
                   activeShogiPieceSet={activeShogiPieceSet}
+                  activeChessPieceSet={activeChessPieceSet}
                   handlePurchaseItem={handlePurchaseItem}
                   handleEquipItem={handleEquipItem}
                   handleResetSkins={handleResetSkins}

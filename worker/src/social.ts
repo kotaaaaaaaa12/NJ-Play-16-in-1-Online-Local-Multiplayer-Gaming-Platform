@@ -57,6 +57,7 @@ function publicProfile(u: Record<string, unknown>): Record<string, unknown> {
     borderSkin: skins.borderSkin ?? 'classic',
     themeTemplate: skins.themeTemplate ?? 'default',
     shogiPieceSet: skins.shogiPieceSet ?? 'default',
+    chessPieceSet: skins.chessPieceSet ?? 'default',
     selectedBadgeKey: skins.selectedBadgeKey ?? '',
     bio: skins.bio ?? '',
     gender: skins.gender ?? '',
@@ -69,6 +70,7 @@ function publicProfile(u: Record<string, unknown>): Record<string, unknown> {
     ownedBorderSkins: strArr(skins.ownedBorderSkins),
     ownedThemeTemplates: strArr(skins.ownedThemeTemplates),
     ownedShogiPresets: strArr(skins.ownedShogiPresets),
+    ownedChessPresets: strArr(skins.ownedChessPresets),
     unlockedAchievements: strArr(skins.unlockedAchievements),
     favoriteFriends: strArr(skins.favoriteFriends),
     lastClaimedLevel: typeof skins.lastClaimedLevel === 'number' ? skins.lastClaimedLevel : 0,
@@ -429,6 +431,7 @@ export async function handleClearGifts(env: Env, req: Request): Promise<Response
 const SKIN_FIELDS = new Set([
   'diceSkin', 'coinSkin', 'boardSkin', 'borderSkin', 'themeTemplate',
   'shogiPieceSet',
+  'chessPieceSet',
   'selectedBadgeKey', 'gender', 'bio', 'titleSelected',
   // v1.2.8: country was sent by the client but dropped here, so the
   // country select never stuck. Stored in skins_json like the rest.
@@ -705,7 +708,8 @@ export async function handleClaimAchievement(env: Env, req: Request): Promise<Re
     case 'lifetime_collection_master': {
       const total = strArr(skins.ownedDiceSkins).length + strArr(skins.ownedCoinSkins).length
         + strArr(skins.ownedBoardSkins).length + strArr(skins.ownedBorderSkins).length
-        + strArr(skins.ownedThemeTemplates).length + strArr(skins.ownedShogiPresets).length;
+        + strArr(skins.ownedThemeTemplates).length + strArr(skins.ownedShogiPresets).length
+        + strArr(skins.ownedChessPresets).length;
       ok = total >= 20;
       break;
     }
@@ -807,10 +811,28 @@ const STORE_PRICES: Record<string, number> = {
   'shogi:shogi_bnw': 5000, 'shogi:shogi_cz': 5000, 'shogi:shogi_fcz': 5000,
   'shogi:simple_kanji': 5000, 'shogi:vald_opt': 5000, 'shogi:valdivia': 5000,
   'shogi:western': 5000,
+  // v1.3.9: chess piece presets (lichess lila art, public/chess/presets/).
+  // 'default' is the free Cburnett set; every lichess set is 5000.
+  'chess:default': 0,
+  'chess:merida': 5000, 'chess:alpha': 5000, 'chess:pirouetti': 5000,
+  'chess:chessnut': 5000, 'chess:chess7': 5000, 'chess:reillycraig': 5000,
+  'chess:companion': 5000, 'chess:riohacha': 5000, 'chess:kosal': 5000,
+  'chess:leipzig': 5000, 'chess:fantasy': 5000, 'chess:spatial': 5000,
+  'chess:celtic': 5000, 'chess:california': 5000, 'chess:caliente': 5000,
+  'chess:pixel': 5000, 'chess:firi': 5000, 'chess:rhosgfx': 5000,
+  'chess:maestro': 5000, 'chess:fresca': 5000, 'chess:cardinal': 5000,
+  'chess:gioco': 5000, 'chess:tatiana': 5000, 'chess:staunty': 5000,
+  'chess:cooke': 5000, 'chess:papercut': 5000, 'chess:minimal-warmth': 5000,
+  'chess:governor': 5000, 'chess:dubrovny': 5000, 'chess:shahi-ivory-brown': 5000,
+  'chess:icpieces': 5000, 'chess:mpchess': 5000, 'chess:kiwen-suwi': 5000,
+  'chess:totoy': 5000, 'chess:chessboart': 5000, 'chess:horsey': 5000,
+  'chess:anarcandy': 5000, 'chess:xkcd': 5000, 'chess:shapes': 5000,
+  'chess:letter': 5000, 'chess:disguised': 5000,
 };
 const STORE_OWNED_FIELD: Record<string, string> = {
   dice: 'ownedDiceSkins', coin: 'ownedCoinSkins', board: 'ownedBoardSkins',
   boarder: 'ownedBorderSkins', theme: 'ownedThemeTemplates', shogi: 'ownedShogiPresets',
+  chess: 'ownedChessPresets',
 };
 
 export async function handleStorePurchase(env: Env, req: Request): Promise<Response> {

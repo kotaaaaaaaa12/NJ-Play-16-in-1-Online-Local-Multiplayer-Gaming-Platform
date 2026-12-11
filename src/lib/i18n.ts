@@ -138,6 +138,7 @@ export interface Translations {
   admin_showingPre: string;
   admin_skinBoard: string;
   admin_skinBorder: string;
+  admin_skinChess: string;
   admin_skinCoin: string;
   admin_skinDice: string;
   admin_skinPrices: string;
@@ -1420,10 +1421,12 @@ export interface Translations {
   shop_catApp: string;
   shop_catBoard: string;
   shop_catBoarder: string;
+  shop_catChess: string;
   shop_catDice: string;
   shop_catShogi: string;
   shop_catTitleBoard: string;
   shop_catTitleBoarder: string;
+  shop_catTitleChess: string;
   shop_catTitleCoin: string;
   shop_catTitleDice: string;
   shop_catTitleShogi: string;
@@ -1436,6 +1439,7 @@ export interface Translations {
   shop_equip: string;
   shop_hintBoard: string;
   shop_hintBoarder: string;
+  shop_hintChess: string;
   shop_hintCoin: string;
   shop_hintDice: string;
   shop_hintShogi: string;
@@ -1444,6 +1448,7 @@ export interface Translations {
   shop_localOnlyNote: string;
   shop_resetAll: string;
   shop_shortBoard: string;
+  shop_shortChess: string;
   shop_shortDice: string;
   shop_shortFrame: string;
   shop_shortShogi: string;
@@ -1548,6 +1553,48 @@ export interface Translations {
   product_wallpaper_candy: string;
   product_wallpaper_lavender: string;
   product_wallpaper_custom: string;
+  product_chess_default: string;
+  product_chess_merida: string;
+  product_chess_alpha: string;
+  product_chess_pirouetti: string;
+  product_chess_chessnut: string;
+  product_chess_chess7: string;
+  product_chess_reillycraig: string;
+  product_chess_companion: string;
+  product_chess_riohacha: string;
+  product_chess_kosal: string;
+  product_chess_leipzig: string;
+  product_chess_fantasy: string;
+  product_chess_spatial: string;
+  product_chess_celtic: string;
+  product_chess_california: string;
+  product_chess_caliente: string;
+  product_chess_pixel: string;
+  product_chess_firi: string;
+  product_chess_rhosgfx: string;
+  product_chess_maestro: string;
+  product_chess_fresca: string;
+  product_chess_cardinal: string;
+  product_chess_gioco: string;
+  product_chess_tatiana: string;
+  product_chess_staunty: string;
+  product_chess_cooke: string;
+  product_chess_papercut: string;
+  product_chess_minimal_warmth: string;
+  product_chess_governor: string;
+  product_chess_dubrovny: string;
+  product_chess_shahi_ivory_brown: string;
+  product_chess_icpieces: string;
+  product_chess_mpchess: string;
+  product_chess_kiwen_suwi: string;
+  product_chess_totoy: string;
+  product_chess_chessboart: string;
+  product_chess_horsey: string;
+  product_chess_anarcandy: string;
+  product_chess_xkcd: string;
+  product_chess_shapes: string;
+  product_chess_letter: string;
+  product_chess_disguised: string;
   product_shogi_default: string;
   product_shogi_1kanji_3d: string;
   product_shogi_2kanji_3d: string;
@@ -1824,6 +1871,7 @@ export const translations: {
     admin_showingPre: "Showing",
     admin_skinBoard: "Board Skins",
     admin_skinBorder: "Border Skins",
+    admin_skinChess: "Chess Piece Sets",
     admin_skinCoin: "Coin Skins",
     admin_skinDice: "Dice Skins",
     admin_skinPrices: "Skin Prices",
@@ -3044,10 +3092,12 @@ export const translations: {
     shop_catApp: "App Themes",
     shop_catBoard: "Board Themes",
     shop_catBoarder: "Boarder Themes",
+    shop_catChess: "Chess Piece Sets",
     shop_catDice: "Dice Themes",
     shop_catShogi: "Shogi Piece Sets",
     shop_catTitleBoard: "Client Board Themes",
     shop_catTitleBoarder: "Premium Border Themes",
+    shop_catTitleChess: "Chess Piece Presets",
     shop_catTitleCoin: "Metallic Token Themes",
     shop_catTitleDice: "Premium Dice Themes",
     shop_catTitleShogi: "Shogi Piece Presets",
@@ -3060,6 +3110,7 @@ export const translations: {
     shop_equip: "Equip",
     shop_hintBoard: "Customize the board visual aesthetics",
     shop_hintBoarder: "Premium heavy timber borders and golden frames",
+    shop_hintChess: "Collectible chess piece art — equip a set to change every piece on your board",
     shop_hintCoin: "Equip exclusive status tokens to flex in game",
     shop_hintDice: "Unlock high roller 3D dice rolling animations",
     shop_hintShogi: "Collectible shogi piece art — equip a set to change every piece on your board",
@@ -3068,6 +3119,7 @@ export const translations: {
     shop_localOnlyNote: "Board & Border themes are locally visual only to you.",
     shop_resetAll: "Reset All to Default",
     shop_shortBoard: "Board",
+    shop_shortChess: "Chess",
     shop_shortDice: "Dice",
     shop_shortFrame: "Frame",
     shop_shortShogi: "Shogi",
@@ -3172,6 +3224,48 @@ export const translations: {
     product_wallpaper_candy: "Candy",
     product_wallpaper_lavender: "Lavender",
     product_wallpaper_custom: "Custom",
+    product_chess_default: "Cburnett",
+    product_chess_merida: "Merida",
+    product_chess_alpha: "Alpha",
+    product_chess_pirouetti: "Pirouetti",
+    product_chess_chessnut: "Chessnut",
+    product_chess_chess7: "Chess7",
+    product_chess_reillycraig: "Reillycraig",
+    product_chess_companion: "Companion",
+    product_chess_riohacha: "Riohacha",
+    product_chess_kosal: "Kosal",
+    product_chess_leipzig: "Leipzig",
+    product_chess_fantasy: "Fantasy",
+    product_chess_spatial: "Spatial",
+    product_chess_celtic: "Celtic",
+    product_chess_california: "California",
+    product_chess_caliente: "Caliente",
+    product_chess_pixel: "Pixel",
+    product_chess_firi: "Firi",
+    product_chess_rhosgfx: "Rhosgfx",
+    product_chess_maestro: "Maestro",
+    product_chess_fresca: "Fresca",
+    product_chess_cardinal: "Cardinal",
+    product_chess_gioco: "Gioco",
+    product_chess_tatiana: "Tatiana",
+    product_chess_staunty: "Staunty",
+    product_chess_cooke: "Cooke",
+    product_chess_papercut: "Papercut",
+    product_chess_minimal_warmth: "Minimal Warmth",
+    product_chess_governor: "Governor",
+    product_chess_dubrovny: "Dubrovny",
+    product_chess_shahi_ivory_brown: "Shahi Ivory Brown",
+    product_chess_icpieces: "Icpieces",
+    product_chess_mpchess: "Mpchess",
+    product_chess_kiwen_suwi: "Kiwen Suwi",
+    product_chess_totoy: "Totoy",
+    product_chess_chessboart: "Chessboart",
+    product_chess_horsey: "Horsey",
+    product_chess_anarcandy: "Anarcandy",
+    product_chess_xkcd: "Xkcd",
+    product_chess_shapes: "Shapes",
+    product_chess_letter: "Letter",
+    product_chess_disguised: "Disguised",
     product_shogi_default: "Classic Wood",
     product_shogi_1kanji_3d: "Kanji 3D",
     product_shogi_2kanji_3d: "2-Kanji 3D",
@@ -3582,6 +3676,7 @@ export const translations: {
     admin_showingPre: "",
     admin_skinBoard: "ボードスキン",
     admin_skinBorder: "ボーダースキン",
+    admin_skinChess: "チェスの駒セット",
     admin_skinCoin: "コインスキン",
     admin_skinDice: "サイコロスキン",
     admin_skinPrices: "スキン価格",
@@ -4802,10 +4897,12 @@ export const translations: {
     shop_catApp: "アプリテーマ",
     shop_catBoard: "ボードテーマ",
     shop_catBoarder: "フレームテーマ",
+    shop_catChess: "チェスの駒セット",
     shop_catDice: "サイコロテーマ",
     shop_catShogi: "将棋の駒セット",
     shop_catTitleBoard: "クライアントボードテーマ",
     shop_catTitleBoarder: "プレミアムボーダーテーマ",
+    shop_catTitleChess: "チェスの駒プリセット",
     shop_catTitleCoin: "メタリックトークンテーマ",
     shop_catTitleDice: "プレミアムサイコロテーマ",
     shop_catTitleShogi: "将棋の駒プリセット",
@@ -4818,6 +4915,7 @@ export const translations: {
     shop_equip: "装備する",
     shop_hintBoard: "ボードの見た目をカスタマイズ",
     shop_hintBoarder: "プレミアムな木製ボーダーと金のフレーム",
+    shop_hintChess: "集められるチェスの駒デザイン——装備すると盤上の駒がすべて変わる",
     shop_hintCoin: "限定ステータストークンを装備してアピールしよう",
     shop_hintDice: "ハイローラーな3Dサイコロのアニメーションをアンロック",
     shop_hintShogi: "集められる将棋の駒デザイン——装備すると盤上の駒がすべて変わる",
@@ -4826,6 +4924,7 @@ export const translations: {
     shop_localOnlyNote: "ボード＆ボーダーテーマはあなただけに表示されます。",
     shop_resetAll: "すべてデフォルトに戻す",
     shop_shortBoard: "ボード",
+    shop_shortChess: "チェス",
     shop_shortDice: "サイコロ",
     shop_shortFrame: "フレーム",
     shop_shortShogi: "将棋",
@@ -4930,6 +5029,48 @@ export const translations: {
     product_wallpaper_candy: "キャンディ",
     product_wallpaper_lavender: "ラベンダー",
     product_wallpaper_custom: "カスタム",
+    product_chess_default: "シーバーネット",
+    product_chess_merida: "メリダ",
+    product_chess_alpha: "アルファ",
+    product_chess_pirouetti: "ピロエッティ",
+    product_chess_chessnut: "チェスナット",
+    product_chess_chess7: "チェスセブン",
+    product_chess_reillycraig: "ライリークレイグ",
+    product_chess_companion: "コンパニオン",
+    product_chess_riohacha: "リオアチャ",
+    product_chess_kosal: "コサル",
+    product_chess_leipzig: "ライプツィヒ",
+    product_chess_fantasy: "ファンタジー",
+    product_chess_spatial: "スペイシャル",
+    product_chess_celtic: "ケルティック",
+    product_chess_california: "カリフォルニア",
+    product_chess_caliente: "カリエンテ",
+    product_chess_pixel: "ピクセル",
+    product_chess_firi: "フィリ",
+    product_chess_rhosgfx: "ロスジーエフエックス",
+    product_chess_maestro: "マエストロ",
+    product_chess_fresca: "フレスカ",
+    product_chess_cardinal: "カーディナル",
+    product_chess_gioco: "ジョーコ",
+    product_chess_tatiana: "タティアナ",
+    product_chess_staunty: "ストーンティ",
+    product_chess_cooke: "クック",
+    product_chess_papercut: "ペーパーカット",
+    product_chess_minimal_warmth: "ミニマルウォームス",
+    product_chess_governor: "ガバナー",
+    product_chess_dubrovny: "ドゥブロヴニー",
+    product_chess_shahi_ivory_brown: "シャヒアイボリーブラウン",
+    product_chess_icpieces: "アイシーピーシーズ",
+    product_chess_mpchess: "エムピーチェス",
+    product_chess_kiwen_suwi: "キウェンスウィ",
+    product_chess_totoy: "トトイ",
+    product_chess_chessboart: "チェスボアート",
+    product_chess_horsey: "ホーシー",
+    product_chess_anarcandy: "アナーキャンディ",
+    product_chess_xkcd: "エックスケーシーディー",
+    product_chess_shapes: "シェイプス",
+    product_chess_letter: "レター",
+    product_chess_disguised: "ディスガイズド",
     product_shogi_default: "クラシックウッド",
     product_shogi_1kanji_3d: "カンジ3D",
     product_shogi_2kanji_3d: "2カンジ3D",

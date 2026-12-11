@@ -19,6 +19,8 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import { Award, Sparkles, Flame, Crown, Clock } from 'lucide-react';
 import { useLanguage } from '../../lib/i18n';
+import { safeStorage } from '../../services/storage';
+import { chessPresetPieceSrc, CHESS_PRESET_DEFAULT } from '../../store/chessPresets';
 
 interface ChessProps {
   gameState: GameState;
@@ -28,27 +30,32 @@ interface ChessProps {
   timeLeft?: number;
 }
 
-// Chess piece SVGs (public/chess/, Cburnett set) — White: *lt45, Black: *dt45
-const CHESS_SYMBOLS: Record<string, string> = {
-  'white_k': '/chess/Chess_klt45.svg',
-  'white_q': '/chess/Chess_qlt45.svg',
-  'white_r': '/chess/Chess_rlt45.svg',
-  'white_b': '/chess/Chess_blt45.svg',
-  'white_n': '/chess/Chess_nlt45.svg',
-  'white_p': '/chess/Chess_plt45.svg',
-
-  'black_k': '/chess/Chess_kdt45.svg',
-  'black_q': '/chess/Chess_qdt45.svg',
-  'black_r': '/chess/Chess_rdt45.svg',
-  'black_b': '/chess/Chess_bdt45.svg',
-  'black_n': '/chess/Chess_ndt45.svg',
-  'black_p': '/chess/Chess_pdt45.svg',
-};
+// Chess piece SVGs come from the equipped preset via chessPresetPieceSrc
+// (default: public/chess/Chess_<piece><l|d>t45.svg, Cburnett set;
+// presets: public/chess/presets/<key>/<w|b><K|Q|R|B|N|P>.svg).
 
 export function ChessBoardComponent({ gameState, playingColor, onChessMove, canMove, timeLeft }: ChessProps) {
   const { t } = useLanguage();
   const [selectedChessIndex, setSelectedChessIndex] = useState<number | null>(null);
   const [pendingPromotion, setPendingPromotion] = useState<{ from: number; to: number } | null>(null);
+
+  // v1.3.9: chess piece preset — 'default' is the Cburnett set in
+  // public/chess/, other sets live in public/chess/presets/<key>/.
+  // The equipped preset lives in localStorage (set by the shop) and syncs
+  // from the server profile on lobby boot, like the other skins
+  // (same mechanism as ShogiBoard's shogiPieceSetSelected).
+  // Chess pieces are never rotated (unlike shogi's gote pieces).
+  const [piecePreset, setPiecePreset] = useState(() => safeStorage.getItem('chessPieceSetSelected') || CHESS_PRESET_DEFAULT);
+  useEffect(() => {
+    const syncPreset = () => setPiecePreset(safeStorage.getItem('chessPieceSetSelected') || CHESS_PRESET_DEFAULT);
+    syncPreset();
+    window.addEventListener('storage', syncPreset);
+    window.addEventListener('chessPieceSetChanged', syncPreset);
+    return () => {
+      window.removeEventListener('storage', syncPreset);
+      window.removeEventListener('chessPieceSetChanged', syncPreset);
+    };
+  }, []);
 
   const fen = gameState.chessFen || 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
   const chessBoard = getChessBoardFromFen(fen);
@@ -216,7 +223,7 @@ export function ChessBoardComponent({ gameState, playingColor, onChessMove, canM
             const hasEnemyPiece = piece && !piece.startsWith(myChessColor || '');
             const isWhitePiece = piece?.startsWith('white');
 
-            const pieceSymbol = piece ? CHESS_SYMBOLS[piece] : null;
+            const pieceSymbol = piece ? chessPresetPieceSrc(piecePreset, piece) : null;
 
             return (
               <div
@@ -306,7 +313,7 @@ export function ChessBoardComponent({ gameState, playingColor, onChessMove, canM
                     { type: 'n', label: t.game_chessKnight },
                   ].map((p) => {
                     const symKey = `${myChessColor}_${p.type}`;
-                    const sym = CHESS_SYMBOLS[symKey] || '/chess/Chess_qlt45.svg';
+                    const sym = chessPresetPieceSrc(piecePreset, symKey);
                     return (
                       <button
                         key={p.type}

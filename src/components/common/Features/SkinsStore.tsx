@@ -1,5 +1,5 @@
 import { Check, Dices, Coins, Palette, TreePine, Sparkles, RotateCcw, type LucideIcon } from 'lucide-react';
-import { Crown } from 'lucide-react';
+import { Crown, Castle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { UserProfile } from "../../../services/d1Client";
 import { formatCoins } from '../../../utils/gameUtils';
@@ -10,6 +10,7 @@ import { BOARD_SKINS_LIST } from '../../../store/boardThemes';
 import { BORDER_SKINS_LIST } from '../../../store/borderThemes';
 import { LIQUID_GLASS_WALLPAPERS, getLiquidGlassWallpaper, setLiquidGlassWallpaper, type ResolvedWallpaper } from '../../../store/liquidGlassWallpapers';
 import { SHOGI_PRESETS_LIST, shogiPresetPreviewSrc } from '../../../store/shogiPresets';
+import { CHESS_PRESETS_LIST, chessPresetPreviewSrc } from '../../../store/chessPresets';
 import { useLanguage } from '../../../lib/i18n';
 
 interface SkinsStoreProps {
@@ -21,19 +22,21 @@ interface SkinsStoreProps {
   ownedBorderSkins?: string[];
   ownedThemeTemplates?: string[];
   ownedShogiPresets?: string[];
+  ownedChessPresets?: string[];
   activeDiceSkin: string;
   activeCoinSkin: string;
   activeBoardSkin: string;
   activeBorderSkin?: string;
   activeThemeTemplate?: string;
   activeShogiPieceSet?: string;
-  handlePurchaseItem: (skinKey: string, price: number, type: 'dice' | 'coin' | 'board' | 'boarder' | 'theme' | 'shogi') => void;
-  handleEquipItem: (skinKey: string, type: 'dice' | 'coin' | 'board' | 'boarder' | 'theme' | 'shogi') => void;
+  activeChessPieceSet?: string;
+  handlePurchaseItem: (skinKey: string, price: number, type: 'dice' | 'coin' | 'board' | 'boarder' | 'theme' | 'shogi' | 'chess') => void;
+  handleEquipItem: (skinKey: string, type: 'dice' | 'coin' | 'board' | 'boarder' | 'theme' | 'shogi' | 'chess') => void;
   handleResetSkins: () => void;
   globalSettings?: any;
 }
 
-type CategoryType = 'dice' | 'coin' | 'board' | 'boarder' | 'theme' | 'shogi';
+type CategoryType = 'dice' | 'coin' | 'board' | 'boarder' | 'theme' | 'shogi' | 'chess';
 
 export function SkinsStore({
   userProfile,
@@ -44,12 +47,14 @@ export function SkinsStore({
   ownedBorderSkins = ['classic'],
   ownedThemeTemplates = ['default'],
   ownedShogiPresets = ['default'],
+  ownedChessPresets = ['default'],
   activeDiceSkin,
   activeCoinSkin,
   activeBoardSkin,
   activeBorderSkin = 'classic',
   activeThemeTemplate = 'default',
   activeShogiPieceSet = 'default',
+  activeChessPieceSet = 'default',
   handlePurchaseItem,
   handleEquipItem,
   handleResetSkins,
@@ -206,6 +211,18 @@ export function SkinsStore({
     previewImg: shogiPresetPreviewSrc(skin.key),
   }));
 
+  // v1.3.9: chess piece presets (lichess/lila art). 'default' is the free
+  // Cburnett set; the rest cost 5000 coins each. Attribution (author +
+  // license) is shown under each item in the shop.
+  const dynamicChessPresets = CHESS_PRESETS_LIST.map(skin => ({
+    ...skin,
+    uniqueKey: `chess-${skin.key}`,
+    price: getPrice('chess', skin.key, 5000),
+    previewClass: 'bg-[#f0d9b5] border-stone-500/50',
+    previewImg: chessPresetPreviewSrc(skin.key),
+    attribution: [skin.author, skin.license].filter(Boolean).join(' · ') || undefined,
+  }));
+
   const currentCoins = userProfile ? (userProfile.coins !== undefined ? userProfile.coins : 500) : guestCoins;
 
   // Get the active list based on category
@@ -307,6 +324,22 @@ export function SkinsStore({
           buttonBorder: 'border-white/20',
           buttonText: ''
         }));
+      case 'chess':
+        return dynamicChessPresets.map(item => ({
+          ...item,
+          isOwned: ownedChessPresets.includes(item.key) || item.key === 'default',
+          isEquipped: activeChessPieceSet === item.key,
+          type: 'chess' as const,
+          colorClass: 'sky',
+          borderColor: 'border-sky-500/20',
+          hoverColor: 'hover:border-sky-500/30 hover:shadow-[0_0_15px_rgba(14,165,233,0.15)]',
+          equippedBg: 'bg-sky-600 text-white',
+          equippedText: 'text-sky-200',
+          buttonBg: 'btn-accent',
+          buttonHover: 'hover:bg-sky-600',
+          buttonBorder: 'border-white/20',
+          buttonText: ''
+        }));
     }
   };
 
@@ -327,6 +360,8 @@ export function SkinsStore({
         return { title: t.shop_catTitleTheme, icon: Sparkles as LucideIcon, color: 'fuchsia' };
       case 'shogi':
         return { title: t.shop_catTitleShogi, icon: Crown as LucideIcon, color: 'orange' };
+      case 'chess':
+        return { title: t.shop_catTitleChess, icon: Castle as LucideIcon, color: 'sky' };
     }
   };
 
@@ -443,6 +478,17 @@ export function SkinsStore({
           >
             <span className="flex items-center gap-1.5"><Crown className="w-4 h-4" /> {t.shop_catShogi}</span>
           </button>
+
+          <button
+            onClick={() => setActiveCategory('chess')}
+            className={`w-full text-left px-4 py-3.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all duration-200 border cursor-pointer ${
+              activeCategory === 'chess'
+                ? 'btn-accent border-white/20 shadow-md'
+                : 'bg-slate-900/60 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
+            }`}
+          >
+            <span className="flex items-center gap-1.5"><Castle className="w-4 h-4" /> {t.shop_catChess}</span>
+          </button>
           
           <div className="mt-4 p-3 bg-slate-950/40 border border-slate-900 rounded-xl">
             <p className="text-[9px] text-slate-500 font-bold uppercase text-center leading-relaxed">
@@ -452,6 +498,7 @@ export function SkinsStore({
               {activeCategory === 'boarder' && t.shop_hintBoarder}
               {activeCategory === 'theme' && t.shop_hintTheme}
               {activeCategory === 'shogi' && t.shop_hintShogi}
+              {activeCategory === 'chess' && t.shop_hintChess}
             </p>
           </div>
         </div>
@@ -463,7 +510,7 @@ export function SkinsStore({
               activeCategory === 'dice' ? 'text-indigo-400 border-indigo-500' :
               activeCategory === 'coin' ? 'text-rose-400 border-rose-500' :
               activeCategory === 'board' ? 'text-emerald-400 border-emerald-500' :
-              activeCategory === 'boarder' ? 'text-amber-400 border-amber-500' : activeCategory === 'shogi' ? 'text-orange-400 border-orange-500' : 'text-fuchsia-400 border-fuchsia-500'
+              activeCategory === 'boarder' ? 'text-amber-400 border-amber-500' : activeCategory === 'shogi' ? 'text-orange-400 border-orange-500' : activeCategory === 'chess' ? 'text-sky-400 border-sky-500' : 'text-fuchsia-400 border-fuchsia-500'
             }`}>
               <CategoryIcon className="w-4 h-4 inline-block align-[-2px] mr-1.5" />{categoryInfo.title}
             </h3>
@@ -498,6 +545,9 @@ export function SkinsStore({
                         </span>
                       )}
                     </div>
+                    {(item as any).attribution && (
+                      <p className="text-[9px] text-slate-500 truncate mt-0.5">{(item as any).attribution}</p>
+                    )}
                   </div>
                 </div>
                 
@@ -533,7 +583,7 @@ export function SkinsStore({
       {/* Mobile Layout (less than md): Top category selector buttons, bottom item list */}
       <div className="md:hidden space-y-5">
         {/* Horizontal Category buttons on top */}
-        <div className="flex items-center min-w-0 gap-0.5 overflow-x-auto scrollbar-none sm:grid sm:grid-cols-6 sm:gap-1 bg-slate-900/40 p-1 border border-slate-900 rounded-2xl">
+        <div className="flex items-center min-w-0 gap-0.5 overflow-x-auto scrollbar-none sm:grid sm:grid-cols-7 sm:gap-1 bg-slate-900/40 p-1 border border-slate-900 rounded-2xl">
           <button
             onClick={() => setActiveCategory('dice')}
             className={`py-2 px-1.5 min-w-[62px] shrink-0 sm:px-0 sm:min-w-0 sm:shrink rounded-xl text-[8px] sm:text-[10px] font-black uppercase tracking-wider text-center transition-all border cursor-pointer ${
@@ -599,6 +649,17 @@ export function SkinsStore({
           >
             <Crown className="w-3.5 h-3.5 inline-block align-[-2px] mr-1" /> {t.shop_shortShogi}
           </button>
+
+          <button
+            onClick={() => setActiveCategory('chess')}
+            className={`py-2 px-1.5 min-w-[62px] shrink-0 sm:px-0 sm:min-w-0 sm:shrink rounded-xl text-[8px] sm:text-[10px] font-black uppercase tracking-wider text-center transition-all border cursor-pointer ${
+              activeCategory === 'chess'
+                ? 'btn-accent border-white/20 shadow-sm'
+                : 'bg-transparent border-transparent text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Castle className="w-3.5 h-3.5 inline-block align-[-2px] mr-1" /> {t.shop_shortChess}
+          </button>
         </div>
 
         {/* Items rendered below */}
@@ -608,7 +669,7 @@ export function SkinsStore({
               activeCategory === 'dice' ? 'text-indigo-400 border-indigo-500' :
               activeCategory === 'coin' ? 'text-rose-400 border-rose-500' :
               activeCategory === 'board' ? 'text-emerald-400 border-emerald-500' :
-              activeCategory === 'boarder' ? 'text-amber-400 border-amber-500' : activeCategory === 'shogi' ? 'text-orange-400 border-orange-500' : 'text-fuchsia-400 border-fuchsia-500'
+              activeCategory === 'boarder' ? 'text-amber-400 border-amber-500' : activeCategory === 'shogi' ? 'text-orange-400 border-orange-500' : activeCategory === 'chess' ? 'text-sky-400 border-sky-500' : 'text-fuchsia-400 border-fuchsia-500'
             }`}>
               <CategoryIcon className="w-4 h-4 inline-block align-[-2px] mr-1.5" />{categoryInfo.title}
             </h3>
@@ -643,6 +704,9 @@ export function SkinsStore({
                       <span className={`inline-block mt-0.5 text-[5.5px] ${item.equippedBg} px-1.5 py-0.5 rounded font-black uppercase tracking-wider`}>
                         {t.shop_active}
                       </span>
+                    )}
+                    {(item as any).attribution && (
+                      <p className="text-[8px] text-slate-500 truncate mt-0.5">{(item as any).attribution}</p>
                     )}
                   </div>
                 </div>
