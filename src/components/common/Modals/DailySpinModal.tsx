@@ -141,7 +141,8 @@ export const DailySpinModal: React.FC<DailySpinModalProps> = ({
       // new balance so the profile updates.
       if (serverCoins !== null && onCoinsAwarded) {
         try {
-          const { getSessionUser } = await import('../../../services/d1Client');
+          const { getSessionUser, invalidateSessionUser } = await import('../../../services/d1Client');
+          invalidateSessionUser();
           const me = await getSessionUser();
           if (me) onCoinsAwarded(me.coins);
         } catch {

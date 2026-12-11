@@ -46,6 +46,7 @@ import { checkNewSOSLines, isSOSBoardFull, calculateSOSWinner } from "../games/S
 import {
   ensureSignedIn,
   getSessionUser,
+  invalidateSessionUser,
   getGlobalSettings,
   getFriendsList,
   subscribeNotifications,
@@ -403,6 +404,9 @@ export function useMainGameLogic() {
 
   useEffect(() => {
     if (gameState?.status === "finished") {
+      // v1.2.2: the Worker just paid match rewards — drop the cached
+      // session user so the lobby / results show the new balance.
+      invalidateSessionUser();
       const isDelayedGame = (gameState.gameType === "xox" || gameState.gameType === "connect4") && gameState.winner;
       if (isDelayedGame) {
         const timer = setTimeout(() => {

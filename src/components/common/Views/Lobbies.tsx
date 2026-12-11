@@ -67,6 +67,7 @@ import {
   register,
   login,
   getSessionUser,
+  invalidateSessionUser,
   fetchRoom,
   logoutUser,
   getUserProfile,
@@ -1455,8 +1456,12 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
   // Session check on boot (D1 v1: GET /api/auth/me via the HttpOnly cookie).
   // Logged-out users see the login screen; never auto-enter as Guest.
+  // v1.2.2: getSessionUser() caches in-memory — invalidate first, or the
+  // lobby keeps showing the pre-game balance until a full page reload
+  // (entry fees / match rewards / gifts all move coins server-side).
   useEffect(() => {
     let cancelled = false;
+    invalidateSessionUser();
     getSessionUser()
       .then((me) => {
         if (cancelled) return;
