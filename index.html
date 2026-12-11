@@ -21,6 +21,32 @@
         document.documentElement.setAttribute('data-theme', __dt);
         var __b = { default: 'linear-gradient(135deg,#ccfbf1 0%,#99f6e4 55%,#a5f3fc 100%)', 'light-clean': '#f8fafc', 'glass-ui': 'linear-gradient(135deg,#99f6e4 0%,#5eead4 50%,#67e8f9 100%)', 'liquid-glass': 'linear-gradient(135deg,#c084fc 0%,#f472b6 30%,#818cf8 60%,#22d3ee 100%)', 'cyber-neon': '#030014', 'royal-gold': '#0a0802', 'wooden-oak': '#362013', 'wooden-walnut': '#1e110a', 'wooden-mahogany': '#290a0a', 'wooden-pine': '#3d2c1a', 'wooden-ebony': '#0d0d0d' };
         document.documentElement.style.background = __b[__dt] || __b['default'];
+        // v1.2.21: Liquid Glass wallpaper (choosable in the shop). Same
+        // presets as src/store/liquidGlassWallpapers.ts; 'custom' builds a
+        // gradient from one colour by mixing toward white/black.
+        if (__dt === 'liquid-glass') {
+          var __w = {
+            aurora: 'linear-gradient(135deg,#c084fc 0%,#f472b6 30%,#818cf8 60%,#22d3ee 100%)',
+            sunset: 'linear-gradient(135deg,#fbbf24 0%,#f97316 35%,#ef4444 65%,#a855f7 100%)',
+            ocean: 'linear-gradient(135deg,#7dd3fc 0%,#38bdf8 35%,#3b82f6 65%,#14b8a6 100%)',
+            forest: 'linear-gradient(135deg,#bef264 0%,#4ade80 35%,#2dd4bf 65%,#22c55e 100%)',
+            candy: 'linear-gradient(135deg,#f9a8d4 0%,#f472b6 35%,#c084fc 65%,#fb7185 100%)',
+            lavender: 'linear-gradient(135deg,#ddd6fe 0%,#a78bfa 35%,#818cf8 65%,#c084fc 100%)'
+          };
+          var __wk = localStorage.getItem('liquidGlassWallpaper') || 'aurora';
+          var __wg = __w[__wk];
+          if (!__wg && __wk === 'custom') {
+            var __hex = localStorage.getItem('liquidGlassWallpaperCustom') || '#8b5cf6';
+            var __mix = function (h, amt) {
+              var n = parseInt(h.slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+              var t = amt > 0 ? 255 : 0, p = Math.abs(amt);
+              var m = function (v) { return Math.round(v + (t - v) * p).toString(16).padStart(2, '0'); };
+              return '#' + m(r) + m(g) + m(b);
+            };
+            __wg = 'linear-gradient(135deg,' + __mix(__hex, 0.45) + ' 0%,' + __hex + ' 45%,' + __mix(__hex, -0.35) + ' 100%)';
+          }
+          if (__wg) document.documentElement.style.setProperty('--lg-wallpaper', __wg);
+        }
       } catch (e) {}
     </script>
     

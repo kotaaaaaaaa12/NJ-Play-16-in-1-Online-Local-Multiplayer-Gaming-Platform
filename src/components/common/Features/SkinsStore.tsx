@@ -1,5 +1,5 @@
 import { Check, Dices, Coins, Palette, TreePine, Sparkles, RotateCcw, type LucideIcon } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { UserProfile } from "../../../services/d1Client";
 import { formatCoins } from '../../../utils/gameUtils';
 import { NjMoneyIcon } from '../Core/NjMoneyIcon';
@@ -7,6 +7,7 @@ import { DICE_SKINS_LIST } from '../../../store/diceThemes';
 import { COIN_SKINS_LIST } from '../../../store/coinThemes';
 import { BOARD_SKINS_LIST } from '../../../store/boardThemes';
 import { BORDER_SKINS_LIST } from '../../../store/borderThemes';
+import { LIQUID_GLASS_WALLPAPERS, customWallpaperGradient, getLiquidGlassWallpaper, setLiquidGlassWallpaper, type ResolvedWallpaper } from '../../../store/liquidGlassWallpapers';
 
 interface SkinsStoreProps {
   userProfile: UserProfile | null;
@@ -49,6 +50,16 @@ export function SkinsStore({
 }: SkinsStoreProps) {
 
   const [activeCategory, setActiveCategory] = useState<CategoryType>('dice');
+
+  // v1.2.21: Liquid Glass wallpaper picker state. Refreshed whenever the
+  // active theme changes so the picker shows the stored choice when it
+  // appears (the shop can stay mounted while themes are equipped).
+  const [lgWallpaper, setLgWallpaperState] = useState<ResolvedWallpaper>(() => getLiquidGlassWallpaper());
+  useEffect(() => { setLgWallpaperState(getLiquidGlassWallpaper()); }, [activeThemeTemplate]);
+  const handleWallpaperPick = (key: string, customHex?: string) => {
+    setLiquidGlassWallpaper(key, customHex);
+    setLgWallpaperState(getLiquidGlassWallpaper());
+  };
 
   const getPrice = (type: string, key: string, defaultPrice: number) => {
     const custom = globalSettings?.storePrices?.[`${type}_${key}`];
@@ -586,6 +597,53 @@ export function SkinsStore({
           </div>
         </div>
       </div>
+
+      {/* v1.2.21: Liquid Glass wallpaper picker — only when Liquid Glass is
+          the active theme, since it is the only theme with a choosable
+          backdrop. Applies instantly (no reload); stored per device. */}
+      {activeCategory === 'theme' && activeThemeTemplate === 'liquid-glass' && (
+        <div className="mt-5 bg-slate-900/40 border border-fuchsia-500/30 rounded-2xl p-4 sm:p-5">
+          <h3 className="text-xs font-black uppercase tracking-widest text-fuchsia-300 flex items-center gap-2">
+            <Sparkles className="w-4 h-4" /> Liquid Glass Wallpaper
+          </h3>
+          <p className="text-[11px] text-slate-400 mt-1">The panels are glass — pick the colour behind them. Applies instantly, Liquid Glass only.</p>
+          <div className="grid grid-cols-3 sm:grid-cols-7 gap-2 mt-3">
+            {LIQUID_GLASS_WALLPAPERS.map((w) => {
+              const selected = lgWallpaper.key === w.key;
+              return (
+                <button
+                  key={w.key}
+                  onClick={() => handleWallpaperPick(w.key)}
+                  className={`rounded-xl text-left cursor-pointer transition-all ${selected ? 'ring-2 ring-fuchsia-400' : 'hover:ring-1 hover:ring-slate-500'}`}
+                >
+                  <span className={`block h-10 rounded-xl border ${w.previewClass} ${selected ? 'border-white' : 'border-slate-700'}`} />
+                  <span className="flex items-center gap-1 mt-1 text-[10px] font-bold text-slate-300">
+                    {selected && <Check className="w-3 h-3 text-emerald-400" />}
+                    {w.name}
+                  </span>
+                </button>
+              );
+            })}
+            <label className={`rounded-xl text-left cursor-pointer transition-all ${lgWallpaper.key === 'custom' ? 'ring-2 ring-fuchsia-400' : 'hover:ring-1 hover:ring-slate-500'}`}>
+              <span
+                className="block h-10 rounded-xl border border-slate-700"
+                style={{ background: lgWallpaper.customHex ? customWallpaperGradient(lgWallpaper.customHex) : 'linear-gradient(135deg,#f472b6,#a78bfa,#22d3ee)' }}
+              />
+              <span className="flex items-center gap-1 mt-1 text-[10px] font-bold text-slate-300">
+                {lgWallpaper.key === 'custom' && <Check className="w-3 h-3 text-emerald-400" />}
+                Custom
+              </span>
+              <input
+                type="color"
+                aria-label="Pick a custom wallpaper colour"
+                value={lgWallpaper.customHex ?? '#8b5cf6'}
+                onChange={(e) => handleWallpaperPick('custom', e.target.value)}
+                className="sr-only"
+              />
+            </label>
+          </div>
+        </div>
+      )}
 
     </div>
   );

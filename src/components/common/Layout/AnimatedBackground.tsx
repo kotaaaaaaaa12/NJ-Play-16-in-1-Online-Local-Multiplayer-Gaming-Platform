@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { getLiquidGlassWallpaper, LG_WALLPAPER_EVENT, type ResolvedWallpaper } from '../../../store/liquidGlassWallpapers';
 
 interface AnimatedBackgroundProps {
   intensity?: 'low' | 'medium' | 'high';
@@ -19,7 +20,18 @@ export const AnimatedBackground: React.FC<AnimatedBackgroundProps> = ({
   const isLobby = theme === 'lobby';
   const isLight = pageTheme === 'default' || pageTheme === 'light' || pageTheme === 'light-clean' || pageTheme === 'glass' || pageTheme === 'glass-ui' || pageTheme === 'liquid-glass';
 
+  // v1.2.21: Liquid Glass wallpaper is choosable (shop). Keep it in state
+  // and refresh on the wallpaper event so it updates live, even when the
+  // picker changes it while this background is mounted.
+  const [lgWallpaper, setLgWallpaper] = useState<ResolvedWallpaper>(() => getLiquidGlassWallpaper());
+  useEffect(() => {
+    const handleWallpaperChanged = () => setLgWallpaper(getLiquidGlassWallpaper());
+    window.addEventListener(LG_WALLPAPER_EVENT, handleWallpaperChanged);
+    return () => window.removeEventListener(LG_WALLPAPER_EVENT, handleWallpaperChanged);
+  }, []);
+
   let baseBgClass = isLobby ? 'bg-[#0b0f19]' : 'bg-[#0d1222]';
+  let baseBgStyle: React.CSSProperties | undefined;
   let orb1 = 'bg-rose-600';
   let orb2 = 'bg-emerald-500';
   let orb3 = 'bg-amber-500';
@@ -48,13 +60,15 @@ export const AnimatedBackground: React.FC<AnimatedBackgroundProps> = ({
     orb3 = 'bg-cyan-200';
     orb4 = 'bg-emerald-200';
   } else if (pageTheme === 'liquid-glass') {
-    // Liquid Glass — the vivid iOS 26 wallpaper: violet/pink/cyan gradient
-    // base with bright iridescent orbs drifting over it.
-    baseBgClass = 'bg-gradient-to-br from-[#c084fc] via-[#f472b6] to-[#22d3ee]';
-    orb1 = 'bg-white';
-    orb2 = 'bg-fuchsia-300';
-    orb3 = 'bg-violet-300';
-    orb4 = 'bg-cyan-300';
+    // Liquid Glass — the wallpaper is choosable (shop). The gradient comes
+    // from the stored choice as an inline style (it is dynamic, so no
+    // Tailwind class can express it); the orbs match the wallpaper.
+    baseBgClass = '';
+    baseBgStyle = { background: lgWallpaper.gradient };
+    orb1 = lgWallpaper.orbs[0];
+    orb2 = lgWallpaper.orbs[1];
+    orb3 = lgWallpaper.orbs[2];
+    orb4 = lgWallpaper.orbs[3];
   } else if (pageTheme === 'cyber' || pageTheme === 'cyber-neon' || pageTheme === 'neon') {
     baseBgClass = 'bg-[#030014]';
     orb1 = 'bg-fuchsia-600';
@@ -118,7 +132,7 @@ export const AnimatedBackground: React.FC<AnimatedBackgroundProps> = ({
       id="animated-dynamic-background"
     >
       {/* Base Layer */}
-      <div className={`absolute inset-0 transition-colors duration-1000 ${baseBgClass}`} />
+      <div className={`absolute inset-0 transition-colors duration-1000 ${baseBgClass}`} style={baseBgStyle} />
 
       {/* Grid Overlay */}
       <div 

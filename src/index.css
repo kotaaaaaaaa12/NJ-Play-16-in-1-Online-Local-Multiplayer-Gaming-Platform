@@ -189,7 +189,10 @@ html[data-theme="glass-ui"] .lobby-scope {
    Dark text stays dark. Indigo is kept as violet/indigo — the liquid-glass
    identity (default/glass remap it to teal). */
 html[data-theme="liquid-glass"] body {
-  background: linear-gradient(135deg, #c084fc 0%, #f472b6 30%, #818cf8 60%, #22d3ee 100%) !important;
+  /* v1.2.21: the wallpaper is choosable — --lg-wallpaper is set from
+     localStorage (index.html before paint, the picker afterwards).
+     The fallback is the Aurora preset. */
+  background: var(--lg-wallpaper, linear-gradient(135deg, #c084fc 0%, #f472b6 30%, #818cf8 60%, #22d3ee 100%)) !important;
   background-size: 200% 200% !important;
   animation: lg-bg-drift 12s ease-in-out infinite alternate !important;
   color: #0f172a !important;
