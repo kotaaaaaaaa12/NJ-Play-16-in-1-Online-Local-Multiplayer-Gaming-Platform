@@ -756,6 +756,12 @@ export async function purchaseSkin(type: string, skinKey: string): Promise<{ coi
   return { coins: data?.coins ?? 0 };
 }
 
+/** Daily + lifetime stats for the quests/achievements UI. */
+export async function getMyStats(): Promise<any> {
+  const data = await api("/stats", { method: "GET" });
+  return data ?? { daily: {}, lifetime: {} };
+}
+
 /** Daily spin: the server picks the prize and enforces the 24h cooldown. */
 export async function dailySpin(): Promise<{ sectorIndex: number; coins: number }> {
   const data = await api("/spin", { method: "POST", body: JSON.stringify({}) });
@@ -849,7 +855,9 @@ export function subscribeNotifications(_uid: string, callback: (notifications: G
     try {
       const data = await api("/notifications", { method: "GET" });
       if (stopped) return;
-      callback((data?.notifications ?? []).filter((n: any) => n.status === "pending") as GameInviteNotification[]);
+      // All notifications (pending + handled) — the lobby dropdown shows
+      // handled ones with their status, and the badge counts unread.
+      callback((data?.notifications ?? []) as GameInviteNotification[]);
     } catch {
       // Transient network/D1 hiccup — keep polling.
     }

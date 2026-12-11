@@ -106,6 +106,7 @@ import {
   fetchRecentMatches,
   toggleFavoriteFriend,
   getLeaderboard,
+  getMyStats,
   claimAchievement,
   claimLevelUpReward,
   purchaseSkin,
@@ -590,28 +591,50 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
   const [guestClaimedAchievements, setGuestClaimedAchievements] = useState<string[]>([]);
   const [sessionClaimedIds, setSessionClaimedIds] = useState<string[]>([]);
 
+  // v1.2: daily/lifetime stats from the server — the quests UI used to
+  // read gamesPlayedToday etc. off the profile, which the server never
+  // set, so daily quests could never show as done.
+  const [myStats, setMyStats] = useState<any>(null);
+  const loadMyStats = async () => {
+    if (isGuest) return;
+    try {
+      setMyStats(await getMyStats());
+    } catch {
+      // stats are best-effort; quests fall back to zeros
+    }
+  };
+  useEffect(() => {
+    loadMyStats();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentUser, userProfile?.uid]);
+  useEffect(() => {
+    if (currentTab === 'quests') loadMyStats();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentTab]);
+
   // Dynamically compute tasks & quests from user profile stats
   const achievements = useMemo(() => {
     // Combine profile unlocked achievements, guest claimed, and session claimed
     const baseClaimed = !userProfile || !currentUser ? guestClaimedAchievements : (userProfile?.unlockedAchievements ?? []);
     const claimedAchievements = Array.from(new Set([...baseClaimed, ...sessionClaimedIds]));
 
-    const gamesPlayedToday = userProfile?.gamesPlayedToday ?? 0;
-    const winsToday = userProfile?.winsToday ?? 0;
-    const friendGamesToday = userProfile?.friendGamesToday ?? 0;
-    const gamesPlayedTodayGames = userProfile?.gamesPlayedTodayGames ?? [];
-    const specialActionToday = userProfile?.specialActionToday ?? (gamesPlayedToday > 0); // fallback if they completed games
+    // v1.2: daily progress comes from GET /api/stats, not the profile.
+    const gamesPlayedToday = myStats?.daily?.playedToday ?? userProfile?.gamesPlayedToday ?? 0;
+    const winsToday = myStats?.daily?.winsToday ?? userProfile?.winsToday ?? 0;
+    const friendGamesToday = myStats?.daily?.friendGamesToday ?? userProfile?.friendGamesToday ?? 0;
+    const gamesPlayedTodayGames = myStats?.daily?.gamesToday ?? userProfile?.gamesPlayedTodayGames ?? [];
+    const specialActionToday = (myStats?.daily?.movesToday ?? 0) > 0 || (gamesPlayedToday > 0);
 
     const totalMatches = userProfile?.totalMatches ?? (userProfile?.gamesPlayed ?? 0);
     const totalWins = userProfile?.totalWins ?? (userProfile?.wins ?? 0);
     const friendGamesPlayed = userProfile?.friendGamesPlayed ?? 0;
-    const maxWinStreak = userProfile?.maxWinStreak ?? 0;
+    const maxWinStreak = myStats?.lifetime?.maxWinStreak ?? userProfile?.maxWinStreak ?? 0;
 
-    // Calculate unique games count
-    const uniqueGamesCount = Math.min(5, userProfile?.gamesPlayed ?? 0);
+    // Unique games ever played (server-counted, was min(5, gamesPlayed)).
+    const uniqueGamesCount = myStats?.lifetime?.uniqueGames ?? Math.min(5, userProfile?.gamesPlayed ?? 0);
 
-    // Calculate multi-game champion wins: Wins >= 10 in how many games
-    const multiGameWinCount = Math.min(5, Math.floor((userProfile?.wins ?? 0) / 10));
+    // Games in which the user has >= 10 wins (server-counted).
+    const multiGameWinCount = myStats?.lifetime?.gamesWith10Wins ?? Math.min(5, Math.floor((userProfile?.wins ?? 0) / 10));
 
     // Calculate skins count
     const ownedDiceSkins = userProfile?.ownedDiceSkins ?? [];
@@ -842,7 +865,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         claimed: claimedAchievements.includes("lifetime_ultimate_legend")
       }
     ];
-  }, [userProfile, currentUser, guestClaimedAchievements]);
+  }, [userProfile, currentUser, guestClaimedAchievements, myStats]);
 
   const [celebrationReward, setCelebrationReward] = useState<{ coins: number; badge: string; name: string } | null>(null);
   const [levelUpData, setLevelUpData] = useState<{ isOpen: boolean; oldLevel: number; newLevel: number; bonusCoins: number } | null>(null);
@@ -955,6 +978,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         // v1.2: the server checks completion, applies the once-only rule
         // and credits the coins; the local state above already shows it.
         await claimAchievement(id);
+        loadMyStats();
       } catch (e) {
         console.error("Failed to claim achievement reward:", e);
       }
@@ -1014,6 +1038,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
           console.error("Failed to claim achievement reward:", aid, e);
         }
       }
+      loadMyStats();
     } else {
       const nextGuestCoins = guestCoins + totalCoins;
       setGuestCoins(nextGuestCoins);
@@ -1192,9 +1217,31 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     // Disabled as per user request to only close via the Close button
   }, [showNotificationsDropdown]);
 
-  // D1 v1: notifications are not available (no Worker endpoint yet).
+  // v1.2: subscribe to notifications (invites / friend requests / gifts).
+  // The poller returns all recent notifications; new arrivals play a
+  // sound (skipped on the first load so old ones don't chime).
   useEffect(() => {
-    setNotifications([]);
+    const uid = userProfile?.uid || currentUser?.uid;
+    if (!uid || isGuest) {
+      setNotifications([]);
+      knownNotifIdsRef.current = new Set();
+      isFirstNotifLoadRef.current = true;
+      return;
+    }
+    const unsubscribe = subscribeNotifications(uid, (list) => {
+      setNotifications(list);
+      if (isFirstNotifLoadRef.current) {
+        knownNotifIdsRef.current = new Set(list.map((n) => n.id));
+        isFirstNotifLoadRef.current = false;
+        return;
+      }
+      const fresh = list.filter((n) => !knownNotifIdsRef.current.has(n.id));
+      if (fresh.length > 0) {
+        knownNotifIdsRef.current = new Set(list.map((n) => n.id));
+        playNotificationSound();
+      }
+    });
+    return unsubscribe;
   }, [currentUser, userProfile?.uid]);
 
   const handleToggleNotifications = async () => {
@@ -6013,7 +6060,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         deferredPrompt={deferredPrompt}
       />
 
-      {/* ADMIN CONSOLE MODAL (not available in D1 v1) */}
+      {/* ADMIN CONSOLE MODAL (v1.1) */}
       <AnimatePresence>
         {isAdmin && showAdminModal && (
           <motion.div

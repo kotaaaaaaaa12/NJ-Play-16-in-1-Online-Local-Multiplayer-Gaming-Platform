@@ -293,7 +293,7 @@ export const DailySpinModal: React.FC<DailySpinModalProps> = ({
                   {wonPrize.coins} NJ Coins
                 </span>
               </div>
-              <p className="text-[10px] font-bold text-slate-400 mt-1">Coin rewards are not available in D1 v1 — no coins were credited.</p>
+              <p className="text-[10px] font-bold text-slate-400 mt-1">Coins have been credited to your balance.</p>
             </motion.div>
           )}
         </AnimatePresence>

@@ -430,6 +430,36 @@ export async function handlePresence(env: Env, req: Request): Promise<Response> 
   return json({ ok: true });
 }
 
+// --- stats (feeds the quests/achievements UI progress bars) ---
+
+export async function handleMyStats(env: Env, req: Request): Promise<Response> {
+  const me = await requireUser(env, req);
+  if (!me) return err('unauthorized', 401);
+  const now = Date.now();
+  const daily = await computeDailyStats(env, me.uid, now);
+  const { results: uniqueGames } = await env.DB.prepare(
+    'SELECT COUNT(DISTINCT game_type) AS n FROM rooms r JOIN moves m ON m.room_id = r.id WHERE m.uid = ?',
+  ).bind(me.uid).all<{ n: number }>();
+  const { results: winsByGame } = await env.DB.prepare(
+    "SELECT game_type, COUNT(*) AS n FROM rooms WHERE status = 'finished' AND winner_uid = ? GROUP BY game_type",
+  ).bind(me.uid).all<{ game_type: string; n: number }>();
+  const streak = await computeWinStreak(env, me.uid);
+  return json({
+    daily: {
+      playedToday: daily.playedToday,
+      winsToday: daily.winsToday,
+      gamesToday: [...daily.gamesToday],
+      friendGamesToday: daily.friendGamesToday,
+      movesToday: daily.movesToday,
+    },
+    lifetime: {
+      uniqueGames: uniqueGames?.[0]?.n ?? 0,
+      gamesWith10Wins: (winsByGame ?? []).filter((r) => r.n >= 10).length,
+      maxWinStreak: streak,
+    },
+  });
+}
+
 // --- leaderboard ---
 
 export async function handleLeaderboard(env: Env, req: Request): Promise<Response> {
@@ -557,6 +587,21 @@ async function computeDailyStats(env: Env, uid: string, now: number): Promise<Da
   return { playedToday: played.size, winsToday: wins, gamesToday: games, friendGamesToday: friendGames, movesToday: moves?.n ?? 0 };
 }
 
+async function computeWinStreak(env: Env, uid: string, maxRooms = 50): Promise<number> {
+  const { results } = await env.DB.prepare(
+    "SELECT id, winner_uid FROM rooms WHERE status = 'finished' ORDER BY updated_at DESC LIMIT ?",
+  ).bind(maxRooms).all<Record<string, unknown>>();
+  let streak = 0;
+  for (const r of results ?? []) {
+    const moved = await env.DB.prepare('SELECT seq FROM moves WHERE room_id = ? AND uid = ? LIMIT 1')
+      .bind(r.id as string, uid).first();
+    if (!moved) continue;
+    if (r.winner_uid === uid) streak++;
+    else break;
+  }
+  return streak;
+}
+
 export async function handleClaimAchievement(env: Env, req: Request): Promise<Response> {
   const me = await requireUser(env, req);
   if (!me) return err('unauthorized', 401);
@@ -608,19 +653,7 @@ export async function handleClaimAchievement(env: Env, req: Request): Promise<Re
     case 'lifetime_veteran_player': ok = totalMatches >= 1000; break;
     case 'lifetime_perfect_streak': {
       // Consecutive wins in my most recent finished matches (max 10).
-      const { results } = await env.DB.prepare(
-        "SELECT id, winner_uid FROM rooms WHERE status = 'finished' ORDER BY updated_at DESC LIMIT 50",
-      ).all<Record<string, unknown>>();
-      let streak = 0;
-      for (const r of results ?? []) {
-        const moved = await env.DB.prepare('SELECT seq FROM moves WHERE room_id = ? AND uid = ? LIMIT 1')
-          .bind(r.id as string, me.uid).first();
-        if (!moved) continue;
-        if (r.winner_uid === me.uid) streak++;
-        else break;
-        if (streak >= 10) break;
-      }
-      ok = streak >= 10;
+      ok = (await computeWinStreak(env, me.uid)) >= 10;
       break;
     }
     case 'lifetime_collection_master': {

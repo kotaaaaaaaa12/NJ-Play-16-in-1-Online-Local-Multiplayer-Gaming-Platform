@@ -48,6 +48,7 @@ import {
   getSessionUser,
   getGlobalSettings,
   getFriendsList,
+  subscribeNotifications,
   updateNotificationStatus,
   GameInviteNotification,
   getFriendlyErrorMessage,
@@ -435,12 +436,44 @@ export function useMainGameLogic() {
   const knownNotifIdsRef = useRef<Set<string>>(new Set());
   const isFirstNotifLoadRef = useRef(true);
 
+  // v1.2: subscribe to notifications while in a game — new invites and
+  // friend requests pop up as floating toasts (first load is silent).
   useEffect(() => {
-    // D1 v1: notifications are not available (no Worker endpoint yet).
-    // Invites / friend requests / gifts arrive in v1 later.
-    setNotifications([]);
-    setActiveToasts([]);
-    isFirstNotifLoadRef.current = true;
+    if (!userId) {
+      setNotifications([]);
+      setActiveToasts([]);
+      isFirstNotifLoadRef.current = true;
+      return;
+    }
+    const unsubscribe = subscribeNotifications(userId, (list) => {
+      setNotifications(list);
+      if (isFirstNotifLoadRef.current) {
+        knownNotifIdsRef.current = new Set(list.map((n) => n.id));
+        isFirstNotifLoadRef.current = false;
+        return;
+      }
+      const fresh = list.filter(
+        (n) => n.status === 'pending'
+          && (n.type === 'invite' || n.type === 'friend_request')
+          && !knownNotifIdsRef.current.has(n.id),
+      );
+      if (fresh.length > 0) {
+        knownNotifIdsRef.current = new Set(list.map((n) => n.id));
+        playNotificationSound();
+        setActiveToasts((prev) => [
+          ...prev,
+          ...fresh.map((n) => ({
+            id: `toast-${n.id}`,
+            fromUsername: n.fromUsername,
+            roomId: n.roomId,
+            type: n.type as 'invite' | 'friend_request',
+            notifId: n.id,
+            fullNotif: n,
+          })),
+        ]);
+      }
+    });
+    return unsubscribe;
   }, [userId, !!gameState]);
 
   const handleAcceptInvite = async (notif: GameInviteNotification) => {
@@ -495,9 +528,15 @@ export function useMainGameLogic() {
     }
   };
 
-  // D1 v1: friends are not available (no Worker endpoint yet).
+  // v1.2: load the friends list (used for invites + the in-game roster).
   useEffect(() => {
-    setFriends([]);
+    if (!userId) {
+      setFriends([]);
+      return;
+    }
+    getFriendsList(userId)
+      .then((list) => setFriends(list))
+      .catch(() => {});
   }, [userId, activeRoomId]);
 
   const prevGameStateRef = useRef<GameState | null>(null);

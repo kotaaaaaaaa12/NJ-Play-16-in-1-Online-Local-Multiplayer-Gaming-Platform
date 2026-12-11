@@ -2933,8 +2933,12 @@ export default function MainGame() {
         currentUsername={gameState?.players[myColor || "red"]?.name || ""}
         friends={friends}
         onFriendAdded={() => {
-          // D1 v1: friends are not available (no Worker endpoint yet).
-          setFriends([]);
+          // v1.2: reload the friends list after adding one in-game.
+          if (userId) {
+            getFriendsList(userId)
+              .then((list) => setFriends(list))
+              .catch(() => {});
+          }
         }}
       />
 

@@ -35,6 +35,7 @@ import {
   handleListFriends,
   handleListGifts,
   handleListNotifications,
+  handleMyStats,
   handleNotificationStatus,
   handlePresence,
   handleRecentMatches,
@@ -127,6 +128,7 @@ function routeApi(req: Request, env: Env, url: URL): Promise<Response> | Respons
     return err('not found', 404);
   }
   if (parts[1] === 'leaderboard' && parts.length === 2 && method === 'GET') return handleLeaderboard(env, req);
+  if (parts[1] === 'stats' && parts.length === 2 && method === 'GET') return handleMyStats(env, req);
   if (parts[1] === 'matches' && parts[2] === 'recent' && method === 'GET') return handleRecentMatches(env, req);
   if (parts[1] === 'rewards') {
     if (parts[2] === 'claim' && method === 'POST') return handleClaimAchievement(env, req);
