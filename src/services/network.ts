@@ -1265,6 +1265,7 @@ export function subscribeToChat(
         senderColor: "red" as Color,
         text: m.text ?? "",
         timestamp: m.createdAt ?? 0,
+        photoURL: m.senderPhotoURL ?? "",
       }));
       if (messages.length > 0) {
         since = Math.max(since, ...messages.map((m: ChatMessage) => m.timestamp));

@@ -44,6 +44,7 @@ export interface ChatMessage {
   senderColor: Color;
   text: string;
   timestamp: number;
+  photoURL?: string;
 }
 
 export interface GameState {

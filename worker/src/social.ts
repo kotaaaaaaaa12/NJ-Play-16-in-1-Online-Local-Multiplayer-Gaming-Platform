@@ -939,12 +939,13 @@ export async function handleRoomChatList(env: Env, req: Request, roomId: string)
   const url = new URL(req.url);
   const since = Number(url.searchParams.get('since') ?? 0) || 0;
   const { results } = await env.DB.prepare(
-    'SELECT * FROM chats WHERE room_id = ? AND created_at > ? ORDER BY created_at ASC LIMIT 100',
+    'SELECT c.*, u.avatar_updated_at FROM chats c LEFT JOIN users u ON u.uid = c.uid WHERE c.room_id = ? AND c.created_at > ? ORDER BY c.created_at ASC LIMIT 100',
   ).bind(roomId.toUpperCase(), since).all<Record<string, unknown>>();
   return json({
     messages: (results ?? []).map((c) => ({
       id: c.id, roomId: c.room_id, senderId: c.uid, senderName: c.sender_name,
       text: c.text, createdAt: c.created_at,
+      senderPhotoURL: avatarUrlFor({ uid: c.uid as string, avatar_updated_at: c.avatar_updated_at }),
     })),
   });
 }

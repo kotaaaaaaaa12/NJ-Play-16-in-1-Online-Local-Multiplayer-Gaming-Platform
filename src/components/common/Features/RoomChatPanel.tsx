@@ -99,6 +99,7 @@ export function RoomChatPanel({ roomId, myName, myColor, players, open, onClose,
           senderColor: 'red' as Color,
           text: m.text ?? '',
           timestamp: m.createdAt ?? 0,
+          photoURL: m.senderPhotoURL ?? '',
         }));
         setMessages((prev) => {
           const seen = new Set(prev.map((m) => m.id));
@@ -143,9 +144,16 @@ export function RoomChatPanel({ roomId, myName, myColor, players, open, onClose,
           const mine = m.senderName === myName;
           return (
             <div key={m.id} className={`flex flex-col ${mine ? 'items-end' : 'items-start'}`}>
-              <span className={`text-[10px] font-bold mb-0.5 ${mine ? 'text-indigo-300' : colorOf(m.senderName)}`}>
+              <span className={`text-[10px] font-bold mb-0.5 flex items-center gap-1 ${mine ? 'text-indigo-300' : colorOf(m.senderName)}`}>
+                {m.photoURL ? (
+                  <img src={m.photoURL} alt="" className="w-4 h-4 rounded-full object-cover shrink-0" referrerPolicy="no-referrer" />
+                ) : (
+                  <span className="w-4 h-4 rounded-full bg-slate-700 text-slate-300 flex items-center justify-center text-[8px] font-black uppercase shrink-0">
+                    {m.senderName?.slice(0, 2)}
+                  </span>
+                )}
                 {mine ? t.chat_you : m.senderName}
-                <span className="text-slate-600 font-normal ml-1.5">
+                <span className="text-slate-600 font-normal ml-0.5">
                   {new Date(m.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                 </span>
               </span>

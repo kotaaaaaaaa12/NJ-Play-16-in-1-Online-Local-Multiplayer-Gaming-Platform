@@ -1581,7 +1581,7 @@ export default function MainGame() {
                             className="p-1.5 rounded-lg bg-amber-500/20 text-amber-400 border border-amber-500/40 shadow-sm flex items-center gap-1 text-[10px] font-black uppercase"
                             title={t.game_hostBadge}
                           >
-                            <Crown className="w-3.5 h-3.5" /> {t.game_hostBadge}
+                            <Crown className="w-3.5 h-3.5" />
                           </span>
                         )}
                       </div>
