@@ -38,7 +38,7 @@ function logRoomError(error: unknown, context: string): void {
 // Load the current room state + version from the Worker.
 async function loadRoomState(roomId: string): Promise<{ state: GameState; version: number }> {
   const { room, version } = await fetchRoom(roomId);
-  if (!room || !room.state) throw new Error("Room not found");
+  if (!room || !room.state) throw new Error("room not found");
   return { state: room.state as GameState, version };
 }
 

@@ -154,9 +154,10 @@ export function roomHasBot(state: GameState): boolean {
  * INSERT, so rewards can never be paid without the room update (and the
  * caller gates on rewards_processed=1 for idempotency).
  * Returns [] when there is nothing to pay (e.g. no ranked users).
- * Bot rooms (roomHasBot): human rows get EXP only, at the same PvP amounts
- * from computeRankings — coins, games_played, wins and losses are untouched,
- * and the streak is never touched either (v1.4.0).
+ * Bot rooms (roomHasBot): human rows get EXP at the same PvP amounts
+ * from computeRankings, plus games_played +1 per finished match (v1.4.9:
+ * Kotaro wants the play count to grow even in AI matches). Coins, wins
+ * and losses are still untouched, and the streak is never touched either.
  * PvP rooms: a rank-0 win extends the JST-day streak (streak.ts), pays
  * milestone coins for newly reached days (94,000 total for days 1-7), and
  * match EXP is boosted by 1 + 0.15 * streak — the winner's new streak,
@@ -193,17 +194,15 @@ export async function collectRewardStatements(
       state.isDraw === true ||
       (state.status === 'finished' && !state.winner && (!state.winners || state.winners.length === 0));
     if (hasBot) {
-      // Bot room: EXP only, same PvP amount; coins and record untouched.
-      // The streak is never touched here (v1.4.0): bot wins must not
-      // farm streaks, milestones or EXP bonuses.
+      // Bot room: EXP at the PvP amount + games_played +1 (v1.4.9); coins,
+      // wins and losses untouched. The streak is never touched here
+      // (v1.4.0): bot wins must not farm streaks, milestones or EXP bonuses.
       const newExp = (row.exp ?? 0) + r.exp;
       const newLevel = getPlayerLevel(newExp).level;
       statements.push(
-        env.DB.prepare('UPDATE users SET exp = ?, level = ? WHERE uid = ?').bind(
-          newExp,
-          newLevel,
-          r.uid,
-        ),
+        env.DB.prepare(
+          'UPDATE users SET exp = ?, level = ?, games_played = ? WHERE uid = ?',
+        ).bind(newExp, newLevel, (row.games_played ?? 0) + 1, r.uid),
       );
       continue;
     }

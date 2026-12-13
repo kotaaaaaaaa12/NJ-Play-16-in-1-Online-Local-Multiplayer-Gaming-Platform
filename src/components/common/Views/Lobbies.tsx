@@ -3955,7 +3955,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   <div className="w-16 h-16 mx-auto mb-3 flex items-center justify-center">
                     <img src="/njplay.png" alt={t.common_njPlayLogo} className="w-full h-full object-contain drop-shadow-md" />
                   </div>
-                  <h3 className="text-xl font-black tracking-widest uppercase text-white font-display">NJ Play Kingdom</h3>
+                  <h3 className="text-xl font-black tracking-widest uppercase text-white font-display">{t.auth_title}</h3>
                   <p className="text-[11px] text-slate-400 mt-1.5 max-w-[280px] mx-auto leading-relaxed">{t.auth_loginDesc}</p>
                 </div>
 
@@ -4725,7 +4725,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
                     <div className="text-center pb-4 border-b border-slate-800/80">
                       <span className="text-[9px] font-black uppercase tracking-widest text-indigo-400 bg-indigo-950/60 border border-indigo-900/60 px-3 py-1 rounded-full">
-                        NJ ONLINE ARENA
+                        {t.room_onlineBadge}
                       </span>
                       <h2 className="text-2xl font-black text-white uppercase tracking-wider font-display mt-2">
                         {t.room_enterCode}
@@ -5186,8 +5186,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
                         {/* v1.4.5: bot difficulty for solo quick play — applies to every bot in the room */}
                         <div className="flex items-center justify-between gap-2 px-1">
-                          <span className="text-[11px] font-black text-slate-300 flex items-center gap-1.5 uppercase tracking-wider">
-                            <Bot className="w-3.5 h-3.5 text-indigo-300" /> {t.difficulty_label}
+                          <span className="text-xs font-black text-slate-200 flex items-center gap-1.5 uppercase tracking-wider">
+                            <Bot className="w-4 h-4 text-indigo-300" /> {t.difficulty_label}
                           </span>
                           <div className="flex gap-1" role="group" aria-label={t.difficulty_label}>
                             {(['easy', 'normal', 'hard'] as BotDifficulty[]).map((d) => (
@@ -5196,10 +5196,10 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                                 type="button"
                                 onClick={() => setSoloDifficulty(d)}
                                 disabled={soloLoading || isLoading}
-                                className={`px-3 py-1.5 rounded-lg text-[11px] font-black transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed active:scale-95 ${
+                                className={`px-3 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed active:scale-95 ${
                                   soloDifficulty === d
                                     ? 'btn-accent shadow-md'
-                                    : 'bg-slate-800/80 text-slate-400 hover:text-white border border-slate-700'
+                                    : 'bg-slate-800 text-slate-200 hover:text-white border border-slate-600'
                                 }`}
                               >
                                 {d === 'easy' ? t.difficulty_easy : d === 'normal' ? t.difficulty_normal : t.difficulty_hard}
@@ -6118,7 +6118,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                         {/* Hover Tooltip */}
                         <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover:flex flex-col items-center pointer-events-none z-50 whitespace-nowrap">
                           <div className="bg-slate-955 border border-slate-800 text-[10px] font-bold text-white px-2.5 py-1.5 rounded-xl shadow-2xl flex flex-col items-center gap-0.5">
-                            <span className="text-indigo-300 font-black">{b.label}</span>
+                            <span className="text-indigo-300 font-black">{badgeDisplayLabel(b.label, t)}</span>
                             <span className="text-[8px] text-slate-455">
                               {b.gamesRequired === 0 ? t.badge_joinedRookie : formatStr(t.badge_requiresMatches, { count: b.gamesRequired })}
                             </span>

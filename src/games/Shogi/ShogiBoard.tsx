@@ -32,6 +32,7 @@ import {
 } from "../../services/audio";
 import { motion, AnimatePresence } from 'motion/react';
 import { Award, Sparkles, Flame, Crown } from 'lucide-react';
+import { useLanguage } from '../../lib/i18n';
 
 interface ShogiProps {
   gameState: GameState;
@@ -74,6 +75,7 @@ const HAND_KIND_TO_RAW: Record<ShogiDropKind, keyof ShogiHandCounts> = {
 };
 
 export function ShogiBoardComponent({ gameState, playingColor, onShogiMove, canMove, timeLeft }: ShogiProps) {
+  const { t } = useLanguage();
   const [selectedShogiIndex, setSelectedShogiIndex] = useState<number | null>(null);
   const [selectedHandKind, setSelectedHandKind] = useState<ShogiDropKind | null>(null);
   const [pendingPromotion, setPendingPromotion] = useState<{ from: number; to: number } | null>(null);
@@ -264,9 +266,9 @@ export function ShogiBoardComponent({ gameState, playingColor, onShogiMove, canM
     return (
       <div className="w-full flex items-center justify-center gap-1.5 sm:gap-2 py-1.5 px-1">
         <span className="text-[10px] sm:text-xs font-black uppercase tracking-widest text-amber-200/70 shrink-0">
-          {side === 'sente' ? '先手' : '後手'}
+          {side === 'sente' ? t.shogi_sente : t.shogi_gote}
         </span>
-        <span className="text-[10px] sm:text-xs font-black uppercase tracking-widest text-slate-400 shrink-0">持ち駒</span>
+        <span className="text-[10px] sm:text-xs font-black uppercase tracking-widest text-slate-400 shrink-0">{t.shogi_handPieces}</span>
         <div className="flex items-center gap-1 sm:gap-1.5 flex-wrap justify-center">
           {HAND_ORDER.map(({ kind, kanji }) => {
             const count = hand[HAND_KIND_TO_RAW[kind]] || 0;
@@ -350,7 +352,7 @@ export function ShogiBoardComponent({ gameState, playingColor, onShogiMove, canM
               className="absolute top-3 left-1/2 -translate-x-1/2 z-40 bg-gradient-to-r from-red-600 to-rose-600 text-white font-black text-xs uppercase tracking-widest px-4 py-1.5 rounded-full shadow-[0_0_20px_rgba(239,68,68,0.9)] border border-white/40 flex items-center gap-1.5 animate-pulse pointer-events-none"
             >
               <Flame className="w-4 h-4 text-amber-300" />
-              <span>王手！</span>
+              <span>{t.shogi_check}</span>
             </motion.div>
           )}
 
@@ -364,20 +366,20 @@ export function ShogiBoardComponent({ gameState, playingColor, onShogiMove, canM
                 <>
                   <Award className="w-14 h-14 text-cyan-400 mb-2 animate-bounce" />
                   <h3 className="text-2xl font-black text-white uppercase tracking-wider font-display">
-                    手詰まり
+                    {t.shogi_stalemate}
                   </h3>
                   <p className="text-xs text-slate-300 font-bold uppercase tracking-widest mt-1">
-                    {winner === 'b' ? '先手の勝ち' : '後手の勝ち'}
+                    {winner === 'b' ? t.shogi_senteWins : t.shogi_goteWins}
                   </p>
                 </>
               ) : (
                 <>
                   <Crown className="w-16 h-16 text-yellow-400 mb-2 animate-bounce drop-shadow-[0_0_20px_rgba(250,204,21,0.8)]" />
                   <h3 className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-yellow-300 via-amber-400 to-yellow-500 uppercase tracking-widest font-display">
-                    詰み
+                    {t.shogi_checkmate}
                   </h3>
                   <p className="text-sm text-slate-200 font-black uppercase tracking-wider mt-1">
-                    {winner === 'b' ? '先手の勝ち' : '後手の勝ち'}
+                    {winner === 'b' ? t.shogi_senteWins : t.shogi_goteWins}
                   </p>
                 </>
               )}
@@ -475,7 +477,7 @@ export function ShogiBoardComponent({ gameState, playingColor, onShogiMove, canM
             >
               <div className="bg-slate-900 border border-amber-500/40 rounded-3xl p-5 shadow-2xl text-center space-y-4 max-w-xs w-full">
                 <h4 className="text-sm font-black uppercase tracking-wider text-amber-400 flex items-center justify-center gap-1.5">
-                  <Sparkles className="w-4 h-4" /> 成りますか？
+                  <Sparkles className="w-4 h-4" /> {t.shogi_promotePrompt}
                 </h4>
                 <div className="grid grid-cols-2 gap-2">
                   {(() => {
@@ -496,14 +498,14 @@ export function ShogiBoardComponent({ gameState, playingColor, onShogiMove, canM
                           className="p-3 bg-slate-950 hover:bg-amber-500/20 border border-slate-800 hover:border-amber-500/50 rounded-2xl transition flex flex-col items-center gap-1 cursor-pointer active:scale-95 shadow-md"
                         >
                           <img src={promotedSrc} alt="" draggable={false} className="w-12 h-[54px] object-contain pointer-events-none" style={{ filter: 'drop-shadow(0 2px 2px rgba(0,0,0,0.45))', transform: promptRotate }} />
-                          <span className="text-[10px] font-black uppercase text-slate-300">成る</span>
+                          <span className="text-[10px] font-black uppercase text-slate-300">{t.shogi_promote}</span>
                         </button>
                         <button
                           onClick={() => handleSelectPromotion(false)}
                           className="p-3 bg-slate-950 hover:bg-amber-500/20 border border-slate-800 hover:border-amber-500/50 rounded-2xl transition flex flex-col items-center gap-1 cursor-pointer active:scale-95 shadow-md"
                         >
                           <img src={plainSrc} alt="" draggable={false} className="w-12 h-[54px] object-contain pointer-events-none" style={{ filter: 'drop-shadow(0 2px 2px rgba(0,0,0,0.45))', transform: promptRotate }} />
-                          <span className="text-[10px] font-black uppercase text-slate-300">不成</span>
+                          <span className="text-[10px] font-black uppercase text-slate-300">{t.shogi_noPromote}</span>
                         </button>
                       </>
                     );

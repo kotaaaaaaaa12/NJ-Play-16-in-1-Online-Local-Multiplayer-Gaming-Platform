@@ -1294,15 +1294,15 @@ export default function MainGame() {
               <div className="absolute bottom-0 left-0 w-64 h-64 bg-amber-500/10 blur-[100px] rounded-full pointer-events-none" />
 
               <div className="flex items-center justify-between relative z-10">
-                <span className="text-xs text-white font-black uppercase tracking-wider flex items-center gap-1.5 bg-indigo-600 border border-indigo-500/40 px-3 py-1 rounded-xl shadow-sm">
-                  <Hash className="w-3.5 h-3.5 text-white" /> {gameState.gameType ? gameState.gameType.toUpperCase() : "LUDO"} {t.game_arenaSuffix}
+                <span className="text-sm text-white font-black uppercase tracking-wider flex items-center gap-1.5 bg-indigo-600 border border-indigo-500/40 px-3.5 py-1.5 rounded-xl shadow-sm">
+                  <Hash className="w-4 h-4 text-white" /> {gameState.gameType ? gameState.gameType.toUpperCase() : "LUDO"} {t.game_arenaSuffix}
                 </span>
                 {isHost && (
                   <button
                     onClick={() => { playMenuClickSound(); setShowChangeGamePanel(prev => !prev); }}
-                    className="text-[10px] btn-accent hover:scale-105 border border-white/20 font-black px-3 py-1.5 rounded-xl transition-all duration-200 flex items-center gap-1.5 cursor-pointer shadow-md"
+                    className="text-xs btn-accent hover:scale-105 border border-white/20 font-black px-3.5 py-2 rounded-xl transition-all duration-200 flex items-center gap-1.5 cursor-pointer shadow-md"
                   >
-                    <SettingsIcon className="w-3.5 h-3.5" />
+                    <SettingsIcon className="w-4 h-4" />
                     <span>{t.game_switchGame}</span>
                   </button>
                 )}
@@ -1438,7 +1438,7 @@ export default function MainGame() {
                   <Users className="w-4 h-4 text-indigo-400" />
                   <span>{formatStr(t.game_arenaRoster, { count: activePlayers.length })}</span>
                 </h3>
-                <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-indigo-600 border border-indigo-500/40 text-white inline-flex items-center gap-1">
+                <span className="text-xs font-black uppercase px-3 py-1 rounded-full bg-indigo-600 border border-indigo-500/40 text-white inline-flex items-center gap-1">
                   {activePlayers.length >= 2 ? (
                     <><Zap className="w-3 h-3 text-white" /> {t.game_readyToLaunch}</>
                   ) : (
@@ -1487,7 +1487,7 @@ export default function MainGame() {
                           <span className={`w-3.5 h-3.5 rounded-full ${colStyles.badge} opacity-40`} />
                           <span>{formatStr(t.game_slotAvailable, { color: colorName(col) })}</span>
                         </span>
-                        <span className="text-[10px] uppercase font-black tracking-widest text-slate-500 bg-slate-950 px-2 py-0.5 rounded-lg border border-slate-800">
+                        <span className="text-xs uppercase font-black tracking-widest text-slate-300 bg-slate-950 px-2 py-0.5 rounded-lg border border-slate-800">
                           {t.game_openPod}
                         </span>
                       </div>
@@ -2295,7 +2295,7 @@ export default function MainGame() {
                       <span>{t.game_addBot}</span>
                     </button>
                   </div>
-                  <p className="text-[10px] text-slate-400 leading-snug">
+                  <p className="text-xs text-slate-300 leading-snug">
                     {t.game_addBotHint}
                   </p>
                   {/* v1.4.5: host-only bot difficulty — only while a bot is seated; hidden otherwise */}
@@ -2304,8 +2304,8 @@ export default function MainGame() {
                     return !!p && (p.isBot || p.id?.startsWith('bot_'));
                   }) && (
                     <div className="flex items-center justify-between gap-2 pt-1">
-                      <span className="text-[11px] font-black text-slate-200 flex items-center gap-1.5 uppercase tracking-wider">
-                        <Bot className="w-3.5 h-3.5" /> {t.difficulty_label}
+                      <span className="text-xs font-black text-slate-200 flex items-center gap-1.5 uppercase tracking-wider">
+                        <Bot className="w-4 h-4" /> {t.difficulty_label}
                       </span>
                       <div className="flex gap-1" role="group" aria-label={t.difficulty_label}>
                         {BOT_DIFFICULTIES.map((d) => (
@@ -2313,10 +2313,10 @@ export default function MainGame() {
                             key={d}
                             type="button"
                             onClick={() => handleChangeBotDifficulty(d)}
-                            className={`px-2.5 py-1 rounded-lg text-[10px] font-black transition-all cursor-pointer active:scale-95 ${
+                            className={`px-3 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer active:scale-95 ${
                               (gameState.botDifficulty ?? 'easy') === d
                                 ? 'btn-accent shadow-md'
-                                : 'bg-slate-800/80 text-slate-400 hover:text-white border border-slate-700'
+                                : 'bg-slate-800 text-slate-200 hover:text-white border border-slate-600'
                             }`}
                           >
                             {botDifficultyLabel(d)}

@@ -741,6 +741,15 @@ const ERROR_MESSAGE_KEYS: Record<string, keyof Translations> = {
   'insufficient coins': 'error_insufficientCoins',
   'room is full (4 players maximum)': 'error_serverRoomFull',
   'room not found': 'error_roomNotFound',
+  // v1.4.10: client-thrown / bot-add errors that reach the user via
+  // getFriendlyErrorMessage (setError banner / solo-play localError).
+  // Keys are defined in i18n.ts by the coordinator; the map keys match
+  // the raw strings with any trailing '.' stripped (see lookup below).
+  'Invalid player identifier': 'error_invalidPlayerId',
+  'Room ID is required': 'error_botRoomIdRequired',
+  'Cannot add bot once game has started': 'error_gameStarted',
+  'Cannot add bot to a room with an entry fee': 'error_botEntryFee',
+  'Room is already full': 'error_botRoomFull',
   'not your turn': 'error_notYourTurn',
   'game has already finished': 'error_gameFinished',
   'this game has already finished': 'error_gameFinished2',

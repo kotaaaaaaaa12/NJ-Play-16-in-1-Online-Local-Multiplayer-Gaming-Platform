@@ -591,8 +591,8 @@ export function useMainGameLogic() {
     const restartedMidGame =
       oldState.status === "playing" &&
       newState.status === "playing" &&
-      newState.lastAction === "Game has been restarted!" &&
-      oldState.lastAction !== "Game has been restarted!";
+      newState.lastAction === t.game_matchReset &&
+      oldState.lastAction !== t.game_matchReset;
 
     if (startedFromLobby || startedFromFinish || restartedMidGame) {
       if (newState.gameType !== 'snakes') {

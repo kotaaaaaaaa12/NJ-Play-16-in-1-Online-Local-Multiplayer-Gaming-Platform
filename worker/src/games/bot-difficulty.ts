@@ -1,52 +1,86 @@
-// Bot difficulty engine for NJ Play v1.4.5 (server-side).
+// Bot difficulty engine for NJ Play v1.4.7 (server-side).
 //
-// 'easy' is the v1.4.0–v1.4.2 heuristic bot, unchanged — `bot.ts`
-// calls the easy choosers directly and never reaches this module
-// for easy rooms. This module only implements 'normal' and 'hard':
-// shallow lookahead / minimax search on top of the same legal-move
-// enumeration the validators use, so every returned move is a
-// `/move` payload the validator accepts.
+// Difficulty shift (Kotaro: normal felt weak on device — shift every
+// rung up one and make hard stronger still):
+// - 'easy'   = the v1.4.5 'normal' search (shallow lookahead)
+// - 'normal' = the v1.4.5 'hard' search (deep search)
+// - 'hard'   = new in v1.4.7: deeper search / richer evaluation on top
+//   of the v1.4.5 hard engine (see per-game notes below).
+// `bot.ts` calls the difficulty choosers for ALL difficulties (easy
+// included) and falls back to the easy heuristic, then to a random
+// legal move. Every chooser returns a `/move` payload or `null`;
+// `null` means "no stronger move" — the caller falls back.
 //
 // Contract (shared with the UI agent — do not change):
 // - `randomBotMove(gameType, state, color?, difficulty?)` in bot.ts
 //   keeps its call shape; difficulty defaults to
 //   `state.botDifficulty ?? 'easy'` and is resolved inside
 //   `randomBotMove`, NOT in rooms.ts `handleBotMove`.
-// - Every chooser here returns a `/move` payload or `null`. `null`
-//   means "no stronger move" — the caller falls back to the easy
-//   heuristic, then to a random legal move. A bot with no legal move
-//   at all returns `null` from `randomBotMove` (see bot.ts header).
 // - All randomness is `crypto.getRandomValues` via `./bot-rng`
 //   (never `Math.random`); ties inside a search are broken randomly.
 // - Every search has an explicit depth AND a node budget, so one
 //   bot-move call can never blow up: when the budget is spent the
-//   search stops and the best move found so far is returned.
-// - No Stockfish: 'hard' chess is a depth-3 alpha-beta minimax with
-//   material + piece-square evaluation in plain TypeScript.
+//   search stops and the best move found so far is returned. Hard
+//   moves are capped at ~2s wall-clock (see `Budget`).
+// - No Stockfish: 'hard' chess is an iterative-deepening alpha-beta
+//   minimax (depth 2→3→4) with capture quiescence, in plain
+//   TypeScript; when depth 4 does not finish inside the wall-clock
+//   cap the last completed depth (3 + quiescence) stands.
 //
-// Per-game design (depths are for normal / hard):
-// - xox:      minimax 3 / full (9). Hard never loses.
-// - connect4: alpha-beta 3 / 5 + window evaluation.
-// - gomoku:   candidate-pruned alpha-beta 3 / 3 (top 10–12 cells
+// Per-game design (depths are for easy / normal / hard):
+// - xox:      minimax 3 / full (9) / full (9). Hard never loses;
+//             easy and normal already played the full game, so the
+//             top two rungs are identical here.
+// - connect4: alpha-beta 3 / 5 / 8 + window evaluation, with
+//             win > block > centre move ordering at every node.
+//             Depth 8 is affordable (busy-board move ~6ms at depth
+//             6; the 200000-node budget caps the worst case) and
+//             depth 6 did not separate from depth 5 (13-12 in a
+//             30-game randomized ladder), so hard goes two plies
+//             deeper instead of one.
+// - gomoku:   candidate-pruned alpha-beta 3 / 3 / 5 (top 10–12 cells
 //             near stones; full 225-cell branching is infeasible).
-//             Normal keeps the narrower search (rootK 10, deepK 4;
-//             hard 12 / 8), so hard still out-searches it.
-// - sos:      alpha-beta 2 / 3 over scoring/blocking cells, with
+//             Easy keeps the narrower reply search (rootK 10, deepK
+//             4; normal 12 / 8). Hard searches two plies deeper at
+//             deepK 6 AND uses a richer leaf evaluation (top-2
+//             DISTINCT lines + double-open-three bonus) — the v1.4.5
+//             hard-vs-normal gap was only 16-14 in 30 games, so hard
+//             needs both the extra plies and the better evaluation to
+//             separate. Depth 5 matters specifically: a double-three
+//             win takes exactly 5 plies, so depth 5 sees it as a
+//             forced win via the leaf five-check. (The bonus counts
+//             distinct lines, not cells: counting cells credited one
+//             open three as a double threat and made hard lose 13-17
+//             in two ladders. And the leaf evaluation caps an unplayed
+//             five at an open four — crediting 100000 there made
+//             depth 5 score 101774, above WIN, and chase phantom
+//             fives; see go15EvalLineScore.)
+// - sos:      alpha-beta 2 / 3 / 4 over scoring/blocking cells, with
 //             the "score keeps the turn" rule modelled.
-// - dots:     alpha-beta 2 / 3 over taking + safe edges, with the
+// - dots:     alpha-beta 2 / 3 / 4 over taking + safe edges, with the
 //             "box keeps the turn" rule modelled.
-// - reversi:  alpha-beta 3 / 5 + positional weights + mobility.
-// - go:       1-ply safety (normal) / + opponent-reply check
-//             (hard): captures, atari, self-atari avoidance.
-// - chess:    alpha-beta 2 / 3 + material + piece-square tables.
-// - checkers: alpha-beta 3 / 5 + material + advancement.
-// - shogi:    easy score + recapture safety (normal) / + mate
-//             detection on checking moves (hard).
-// - quoridor: 1-ply race evaluation (normal) / 2-ply with wall
-//             replies (hard), all on BFS shortest-path distances.
-// - ludo/snakes: easy, else positional pick (normal) / positional
-//             pick outright (hard): progress + capture + home + safe.
-// - bingo:    easy (normal) / reach + potential scoring (hard).
+// - reversi:  alpha-beta 3 / 5 / 6 + positional weights + mobility.
+//             Hard adds a corner-adjacency penalty (X/C-squares are
+//             dangerous while the corner is empty) and orders moves
+//             by positional weight.
+// - go:       1-ply safety (easy) / + opponent-reply check (normal)
+//             / 3-ply: best reply, then my best answer to it (hard),
+//             plus a group-connection bonus in the move score.
+// - chess:    alpha-beta 2 / 3 / iterative 2→3→4 with capture
+//             quiescence (hard) + material + piece-square tables.
+// - checkers: alpha-beta 3 / 5 / 6 + material + advancement, jumps
+//             ordered first, back-rank guard bonus in the evaluation.
+// - shogi:    easy score + recapture safety (easy) / + mate
+//             detection on checking moves (normal) / + static
+//             exchange evaluation (SEE) on captures (hard).
+// - quoridor: 1-ply race evaluation (easy) / 2-ply with wall replies
+//             (normal) / 3-ply: my action, leader reply, my best
+//             answer (hard), all on BFS shortest-path distances.
+// - ludo/snakes: easy-then-positional pick (easy) / positional pick
+//             outright (normal) / positional pick + danger penalty
+//             for ludo (hard): progress + capture + home + safe.
+// - bingo:    easy (easy) / reach + potential scoring (normal) /
+//             reach + potential + denying the opponent's lines (hard).
 // - word/find/memory: no move-choice difference exists — word must
 //   claim the current target (validator), find just claims the
 //   current number, memory is unchanged by design — so the
@@ -111,7 +145,7 @@ class Budget {
 const WIN = 100000;
 
 // =====================================================================
-// XOX — minimax (normal depth 3, hard full)
+// XOX — minimax (easy depth 3, normal/hard full)
 // =====================================================================
 
 const XOX_LINES: number[][] = [
@@ -186,7 +220,7 @@ export function chooseXoxDifficulty(
   const empty: number[] = [];
   for (let i = 0; i < 9; i++) if (board[i] === null) empty.push(i);
   if (empty.length === 0) return null;
-  const depth = difficulty === 'hard' ? 9 : 3;
+  const depth = difficulty === 'easy' ? 3 : 9;
   const budget = new Budget(20000);
   const scored = empty.map((idx) => {
     const trial = board.slice();
@@ -201,7 +235,7 @@ export function chooseXoxDifficulty(
 }
 
 // =====================================================================
-// Connect 4 — alpha-beta + window evaluation (normal 3, hard 5)
+// Connect 4 — alpha-beta + window evaluation (easy 3, normal 5, hard 6)
 // =====================================================================
 
 const C4_ROWS = 6;
@@ -276,6 +310,25 @@ function c4Eval(board: (string | null)[], me: string, opp: string): number {
   return s;
 }
 
+/** Columns ordered best-first: immediate win, then block, then centre-out. */
+function c4OrderedCols(board: (string | null)[], toMove: string, opp: string): number[] {
+  const scored: { c: number; rank: number }[] = [];
+  for (let c = 0; c < C4_COLS; c++) {
+    const r = c4DropRow(board, c);
+    if (r < 0) continue;
+    const idx = r * C4_COLS + c;
+    board[idx] = toMove;
+    const wins = c4RunAt(board, r, c, toMove) >= 4;
+    board[idx] = opp;
+    const blocks = c4RunAt(board, r, c, opp) >= 4;
+    board[idx] = null;
+    const centre = 3 - Math.abs(c - 3);
+    scored.push({ c, rank: (wins ? 100 : 0) + (blocks ? 50 : 0) + centre });
+  }
+  scored.sort((a, b) => b.rank - a.rank);
+  return scored.map((s) => s.c);
+}
+
 function c4Search(
   board: (string | null)[],
   toMove: string,
@@ -289,9 +342,9 @@ function c4Search(
   if (depth <= 0 || !budget.take()) return c4Eval(board, me, opp);
   const maximizing = toMove === me;
   let best = maximizing ? -Infinity : Infinity;
-  // Centre-first move order improves alpha-beta pruning.
-  const order = [3, 2, 4, 1, 5, 0, 6];
-  for (const c of order) {
+  // Win > block > centre move order improves alpha-beta pruning
+  // (the minimax value is unchanged — ordering only prunes).
+  for (const c of c4OrderedCols(board, toMove, toMove === me ? opp : me)) {
     const r = c4DropRow(board, c);
     if (r < 0) continue;
     const idx = r * C4_COLS + c;
@@ -322,11 +375,10 @@ export function chooseConnect4Difficulty(
   difficulty: BotDifficulty,
 ): { col: number } | null {
   if (!Array.isArray(board) || board.length !== 42) return null;
-  const cols: number[] = [];
-  for (let c = 0; c < C4_COLS; c++) if (board[c] === null) cols.push(c);
+  const cols = c4OrderedCols(board, me, opp);
   if (cols.length === 0) return null;
-  const depth = difficulty === 'hard' ? 5 : 3;
-  const budget = new Budget(150000);
+  const depth = difficulty === 'easy' ? 3 : difficulty === 'normal' ? 5 : 8;
+  const budget = new Budget(200000);
   const scored = cols.map((c) => {
     if (budget.spent) return { item: { col: c }, score: -Infinity };
     const r = c4DropRow(board, c);
@@ -341,16 +393,26 @@ export function chooseConnect4Difficulty(
 }
 
 // =====================================================================
-// Gomoku — candidate-pruned alpha-beta (normal 3, hard 3; normal
-// was depth 2 in v1.4.5 but its leaf evaluation cannot tell an open
-// four from a closed four, so it tied blocking an open three with
-// ignoring it and lost to easy 5-25 in a 30-game ladder. Normal
-// keeps the narrower search (rootK 10 vs hard's 12, deepK 4 vs
-// hard's 8), so hard still out-searches it.)
+// Gomoku — candidate-pruned alpha-beta (easy 3, normal 3, hard 4;
+// easy was depth 2 in v1.4.5 but its leaf evaluation cannot tell an
+// open four from a closed four, so it tied blocking an open three
+// with ignoring it and lost to easy 5-25 in a 30-game ladder. Easy
+// keeps the narrower search (rootK 10 vs normal's 12, deepK 4 vs
+// normal's 8), so normal still out-searches it. Hard searches one
+// ply deeper (depth 5, deepK 6) AND uses a richer leaf evaluation
+// (top-2 DISTINCT lines + double-open-three bonus, `richEval`): the v1.4.5
+// hard-vs-normal gap was only 16-14 in 30 games, so depth alone
+// was not separating them. Depth 5 matters specifically: a
+// double-three win takes exactly 5 plies, so depth 5 sees it as a
+// forced win via the leaf five-check. Distinct lines only — the first
+// version counted cells, credited one open three as a double threat, and
+// hard LOST 13-17 in two ladders. And the leaf evaluation caps an
+// unplayed five at an open four (go15EvalLineScore): crediting 100000
+// there made depth 5 score 101774, above WIN, and chase phantom fives.)
 //
 // Full branching (up to 225) is infeasible, so each ply only
 // considers empty cells near stones, ranked by their line score,
-// top K (normal 10 / hard 12 at the root, 8 deeper).
+// top K (easy 10 / normal 12 / hard 12 at the root, 8 deeper).
 // =====================================================================
 
 const GO15 = 15;
@@ -402,6 +464,29 @@ function go15CellScore(board: (string | null)[], idx: number, color: string): nu
   return best;
 }
 
+/** Line score for evaluation only: an unplayed five is a threat the
+ * side to move will block, not a win — cap it at an open four.
+ * (go15CellScore's 100000 is correct for win checks and candidate
+ * ranking, where the stone IS placed or the move IS made. But the
+ * leaf evaluation runs on a board where nobody has played the five
+ * yet, so crediting 100000 there made deeper search chase phantom
+ * fives — depth 5 scored 101774, above WIN — and play worse.) */
+function go15EvalLineScore(run: number, openEnds: number): number {
+  if (run >= 5) return 8000;
+  return go15LineScore(run, openEnds);
+}
+
+/** Best line score `color` could make by playing at `idx`, for the
+ * leaf evaluation (five capped — see go15EvalLineScore). */
+function go15EvalCellScore(board: (string | null)[], idx: number, color: string): number {
+  let best = 0;
+  for (const [dr, dc] of GO15_DIRS) {
+    const { run, openEnds } = go15LineAt(board, idx, color, dr, dc);
+    best = Math.max(best, go15EvalLineScore(run, openEnds));
+  }
+  return best;
+}
+
 function go15HasStoneNear(board: (string | null)[], idx: number): boolean {
   const r0 = Math.floor(idx / GO15);
   const c0 = idx % GO15;
@@ -441,22 +526,93 @@ function go15Candidates(
   return scored.slice(0, k).map((s) => s.idx);
 }
 
-/** Leaf evaluation: best lines either side can make next. */
-function go15Eval(board: (string | null)[], me: string, opp: string): number {
-  let myBest = 0;
-  let oppBest = 0;
+/**
+ * Best line score per distinct line, per side (hard's rich eval).
+ * A "line" is identified by direction + the extent of the existing
+ * run adjacent to the candidate cell — so the two ends of ONE open
+ * three share a key (one threat), while two separate threes get two
+ * keys. Counting cells instead (the first version of this eval)
+ * credited a single open three as a double threat (+1500) and made
+ * hard LOSE to normal 13-17 in two ladders; distinct lines fix it.
+ */
+function go15ThreatScores(
+  board: (string | null)[],
+  me: string,
+  opp: string,
+): { my: number[]; opp: number[] } {
+  const myByKey = new Map<string, number>();
+  const oppByKey = new Map<string, number>();
   for (const idx of go15Candidates(board, me, opp, 40)) {
-    myBest = Math.max(myBest, go15CellScore(board, idx, me));
-    oppBest = Math.max(oppBest, go15CellScore(board, idx, opp));
+    const r0 = Math.floor(idx / GO15);
+    const c0 = idx % GO15;
+    for (const color of [me, opp] as const) {
+      const map = color === me ? myByKey : oppByKey;
+      for (let d = 0; d < GO15_DIRS.length; d++) {
+        const [dr, dc] = GO15_DIRS[d];
+        const { run, openEnds } = go15LineAt(board, idx, color, dr, dc);
+        const s = go15EvalLineScore(run, openEnds);
+        if (s <= 0) continue;
+        // Extent of the existing run adjacent to idx in this
+        // direction (idx itself is empty): both ends of one open
+        // three see the same run, so they share one key.
+        let sr = r0;
+        let sc = c0;
+        for (;;) {
+          const nr = sr - dr;
+          const nc = sc - dc;
+          if (nr < 0 || nr >= GO15 || nc < 0 || nc >= GO15 || board[nr * GO15 + nc] !== color) break;
+          sr = nr;
+          sc = nc;
+        }
+        let er = r0;
+        let ec = c0;
+        for (;;) {
+          const nr = er + dr;
+          const nc = ec + dc;
+          if (nr < 0 || nr >= GO15 || nc < 0 || nc >= GO15 || board[nr * GO15 + nc] !== color) break;
+          er = nr;
+          ec = nc;
+        }
+        const key = `${d}:${(sr + dr) * GO15 + (sc + dc)}-${(er - dr) * GO15 + (ec - dc)}`;
+        const prev = map.get(key) ?? 0;
+        if (s > prev) map.set(key, s);
+      }
+    }
   }
-  return myBest - oppBest * 1.05;
+  return {
+    my: [...myByKey.values()].sort((a, b) => b - a),
+    opp: [...oppByKey.values()].sort((a, b) => b - a),
+  };
+}
+
+/** Leaf evaluation: best lines either side can make next. */
+function go15Eval(board: (string | null)[], me: string, opp: string, rich = false): number {
+  if (!rich) {
+    let myBest = 0;
+    let oppBest = 0;
+    for (const idx of go15Candidates(board, me, opp, 40)) {
+      myBest = Math.max(myBest, go15EvalCellScore(board, idx, me));
+      oppBest = Math.max(oppBest, go15EvalCellScore(board, idx, opp));
+    }
+    return myBest - oppBest * 1.05;
+  }
+  // Rich (hard only): the second-best DISTINCT line matters too — a
+  // position with two open threes is nearly a forced win, while the
+  // plain max-only evaluation cannot see it at all.
+  const { my: myLines, opp: oppLines } = go15ThreatScores(board, me, opp);
+  const myVal = (myLines[0] ?? 0) + 0.5 * (myLines[1] ?? 0);
+  const oppVal = (oppLines[0] ?? 0) + 0.5 * (oppLines[1] ?? 0);
+  let s = myVal - oppVal * 1.05;
+  if ((myLines[0] ?? 0) >= 800 && (myLines[1] ?? 0) >= 800) s += 1500;
+  if ((oppLines[0] ?? 0) >= 800 && (oppLines[1] ?? 0) >= 800) s -= 1500;
+  return s;
 }
 
 /**
  * Candidate-pruned alpha-beta. `deepK` is how many candidate cells
  * each ply below the root considers (the root uses its own K):
- * hard 8, normal 4 — the narrower reply search is what keeps normal
- * below hard now that both search depth 3 (rootK alone barely
+ * hard 8, normal 8, easy 4 — the narrower reply search is what keeps
+ * easy below normal now that both search depth 3 (rootK alone barely
  * mattered: 12 vs 6 still played even at 14-15 in 30 games).
  */
 function go15Search(
@@ -469,6 +625,7 @@ function go15Search(
   beta: number,
   budget: Budget,
   deepK = 8,
+  richEval = false,
 ): number {
   if (depth <= 0 || !budget.take()) {
     // At the leaf it is `toMove`'s turn: if that side can complete
@@ -480,7 +637,7 @@ function go15Search(
         return toMove === me ? WIN : -WIN;
       }
     }
-    return go15Eval(board, me, opp);
+    return go15Eval(board, me, opp, richEval);
   }
   const maximizing = toMove === me;
   let best = maximizing ? -Infinity : Infinity;
@@ -492,7 +649,7 @@ function go15Search(
       // with the stone on the board — run>=5 scores 100000).
       v = toMove === me ? WIN : -WIN;
     } else {
-      v = go15Search(board, toMove === me ? opp : me, me, opp, depth - 1, alpha, beta, budget, deepK);
+      v = go15Search(board, toMove === me ? opp : me, me, opp, depth - 1, alpha, beta, budget, deepK, richEval);
     }
     board[idx] = null;
     if (maximizing) {
@@ -504,7 +661,7 @@ function go15Search(
     }
     if (beta <= alpha || budget.spent) break;
   }
-  return best === -Infinity || best === Infinity ? go15Eval(board, me, opp) : best;
+  return best === -Infinity || best === Infinity ? go15Eval(board, me, opp, richEval) : best;
 }
 
 export function chooseGomokuDifficulty(
@@ -518,10 +675,16 @@ export function chooseGomokuDifficulty(
   for (let i = 0; i < 225; i++) if (board[i] === null) empty.push(i);
   if (empty.length === 0) return null;
   if (empty.length === 1) return { idx: empty[0] };
-  const depth = 3;
-  const budget = new Budget(20000);
-  const rootK = difficulty === 'hard' ? 12 : 10;
-  const deepK = difficulty === 'hard' ? 8 : 4;
+  const depth = difficulty === 'hard' ? 5 : 3;
+  const budget = new Budget(difficulty === 'hard' ? 60000 : 20000);
+  const rootK = difficulty === 'easy' ? 10 : 12;
+  // Hard needs a wide-enough reply set at depth 5 to see the
+  // opponent's blocks; deepK 6 keeps the node count (~12×6^4 ≈
+  // 16k leaves) inside the budget. A double-three win takes exactly
+  // 5 plies, so depth 5 sees it as a forced win via the leaf
+  // five-check instead of relying on the eval heuristic.
+  const deepK = difficulty === 'hard' ? 6 : difficulty === 'easy' ? 4 : 8;
+  const richEval = difficulty === 'hard';
   const scored = go15Candidates(board, me, opp, rootK).map((idx) => {
     // Once the budget is spent, later root moves get no search at
     // all (score -Infinity) instead of a misleading shallow value.
@@ -530,14 +693,14 @@ export function chooseGomokuDifficulty(
     trial[idx] = me;
     let v: number;
     if (go15CellScore(trial, idx, me) >= 100000) v = WIN;
-    else v = go15Search(trial, opp, me, opp, depth - 1, -Infinity, Infinity, budget, deepK);
+    else v = go15Search(trial, opp, me, opp, depth - 1, -Infinity, Infinity, budget, deepK, richEval);
     return { item: { idx }, score: v };
   });
   return pickBest(scored) ?? null;
 }
 
 // =====================================================================
-// SOS — alpha-beta with "score keeps the turn" (normal 2, hard 3)
+// SOS — alpha-beta with "score keeps the turn" (easy 2, normal 3, hard 4)
 // =====================================================================
 
 const SOS_SIZE = 10;
@@ -676,9 +839,12 @@ export function chooseSosDifficulty(
   const empty: number[] = [];
   for (let i = 0; i < 100; i++) if (board[i] === null) empty.push(i);
   if (empty.length === 0) return null;
-  const depth = difficulty === 'hard' ? 3 : 2;
-  const budget = new Budget(20000);
+  const depth = difficulty === 'easy' ? 2 : difficulty === 'normal' ? 3 : 4;
+  const budget = new Budget(difficulty === 'hard' ? 40000 : 20000);
   const scored = sosCandidates(board, 16).map(({ idx, letter }) => {
+    // Once the budget is spent, later root moves get no search at
+    // all (score -Infinity) instead of a misleading shallow value.
+    if (budget.spent) return { item: { idx, letter }, score: -Infinity };
     const completions = sosCompletionsAt(board, idx, letter);
     const trial = board.slice();
     trial[idx] = letter;
@@ -690,7 +856,7 @@ export function chooseSosDifficulty(
 }
 
 // =====================================================================
-// Dots & Boxes — alpha-beta with "box keeps the turn" (normal 2, hard 3)
+// Dots & Boxes — alpha-beta with "box keeps the turn" (easy 2, normal 3, hard 4)
 // =====================================================================
 
 function dotsBoxEdges(r: number, c: number): [number, number, number, number] {
@@ -808,9 +974,12 @@ export function chooseDotsDifficulty(
   difficulty: BotDifficulty,
 ): { isHorizontal: boolean; idx: number } | null {
   if (!Array.isArray(h) || h.length !== 30 || !Array.isArray(v) || v.length !== 30) return null;
-  const depth = difficulty === 'hard' ? 3 : 2;
-  const budget = new Budget(20000);
+  const depth = difficulty === 'easy' ? 2 : difficulty === 'normal' ? 3 : 4;
+  const budget = new Budget(difficulty === 'hard' ? 40000 : 20000);
   const scored = dotsCandidates(h, v, 16).map(({ isHorizontal, idx }) => {
+    // Once the budget is spent, later root moves get no search at
+    // all (score -Infinity) instead of a misleading shallow value.
+    if (budget.spent) return { item: { isHorizontal, idx }, score: -Infinity };
     const completions = dotsCompletionsAt(h, v, isHorizontal, idx);
     const nh = h.slice();
     const nv = v.slice();
@@ -824,7 +993,7 @@ export function chooseDotsDifficulty(
 }
 
 // =====================================================================
-// Reversi — alpha-beta + positional weights + mobility (normal 3, hard 5)
+// Reversi — alpha-beta + positional weights + mobility (easy 3, normal 5, hard 6)
 // =====================================================================
 
 const REVERSI_WEIGHTS: number[] = [
@@ -853,7 +1022,7 @@ function reversiApply(
   return next;
 }
 
-function reversiEval(board: (Color | null)[], me: Color, opp: Color): number {
+function reversiEval(board: (Color | null)[], me: Color, opp: Color, rich = false): number {
   let s = 0;
   let myDiscs = 0;
   let oppDiscs = 0;
@@ -863,6 +1032,25 @@ function reversiEval(board: (Color | null)[], me: Color, opp: Color): number {
     if (c === me) { s += REVERSI_WEIGHTS[i]; myDiscs++; }
     else if (c === opp) { s -= REVERSI_WEIGHTS[i]; oppDiscs++; }
     else empty++;
+  }
+  if (rich) {
+    // Corner-adjacency danger (hard only): an X-square (diagonal to
+    // a corner) or C-square (edge-adjacent) is a liability while its
+    // corner is empty — occupying it hands the opponent the corner.
+    // [corner, [square, penalty]...]
+    const cornerAdj: [number, [number, number][]][] = [
+      [0, [[1, -12], [8, -12], [9, -25]]],
+      [7, [[6, -12], [15, -12], [14, -25]]],
+      [56, [[48, -12], [57, -12], [49, -25]]],
+      [63, [[55, -12], [62, -12], [54, -25]]],
+    ];
+    for (const [corner, adj] of cornerAdj) {
+      if (board[corner] !== null) continue;
+      for (const [sq, w] of adj) {
+        if (board[sq] === me) s += w;
+        else if (board[sq] === opp) s -= w;
+      }
+    }
   }
   const myMob = reversiLegalMoves(board, me, opp).length;
   const oppMob = reversiLegalMoves(board, opp, me).length;
@@ -881,6 +1069,7 @@ function reversiSearch(
   alpha: number,
   beta: number,
   budget: Budget,
+  rich = false,
 ): number {
   const moves = reversiLegalMoves(board, toMove, toMove === me ? opp : me);
   if (moves.length === 0) {
@@ -895,15 +1084,17 @@ function reversiSearch(
       }
       return d * 100;
     }
-    if (depth <= 0 || !budget.take()) return reversiEval(board, me, opp);
-    return reversiSearch(board, other, me, opp, depth - 1, alpha, beta, budget);
+    if (depth <= 0 || !budget.take()) return reversiEval(board, me, opp, rich);
+    return reversiSearch(board, other, me, opp, depth - 1, alpha, beta, budget, rich);
   }
-  if (depth <= 0 || !budget.take()) return reversiEval(board, me, opp);
+  if (depth <= 0 || !budget.take()) return reversiEval(board, me, opp, rich);
   const maximizing = toMove === me;
   let best = maximizing ? -Infinity : Infinity;
-  for (const idx of moves) {
+  // Best squares first (corners, then edges): sharper pruning.
+  const ordered = [...moves].sort((a, b) => REVERSI_WEIGHTS[b] - REVERSI_WEIGHTS[a]);
+  for (const idx of ordered) {
     const next = reversiApply(board, idx, toMove, toMove === me ? opp : me);
-    const v = reversiSearch(next, toMove === me ? opp : me, me, opp, depth - 1, alpha, beta, budget);
+    const v = reversiSearch(next, toMove === me ? opp : me, me, opp, depth - 1, alpha, beta, budget, rich);
     if (maximizing) {
       if (v > best) best = v;
       if (v > alpha) alpha = v;
@@ -928,19 +1119,24 @@ export function chooseReversiDifficulty(
   const theirs = opp as Color;
   const moves = reversiLegalMoves(b, mine, theirs);
   if (moves.length === 0) return { pass: true };
-  const depth = difficulty === 'hard' ? 5 : 3;
-  const budget = new Budget(80000);
-  const scored = moves.map((idx) => {
+  const depth = difficulty === 'easy' ? 3 : difficulty === 'normal' ? 5 : 6;
+  const budget = new Budget(difficulty === 'hard' ? 150000 : 80000);
+  const rich = difficulty === 'hard';
+  // Best squares first, so the good moves are searched before the
+  // node budget can run out.
+  const ordered = [...moves].sort((a, b) => REVERSI_WEIGHTS[b] - REVERSI_WEIGHTS[a]);
+  const scored = ordered.map((idx) => {
     if (budget.spent) return { item: { idx }, score: -Infinity };
     const next = reversiApply(b, idx, mine, theirs);
-    const v = reversiSearch(next, theirs, mine, theirs, depth - 1, -Infinity, Infinity, budget);
+    const v = reversiSearch(next, theirs, mine, theirs, depth - 1, -Infinity, Infinity, budget, rich);
     return { item: { idx }, score: v };
   });
   return pickBest(scored) ?? null;
 }
 
 // =====================================================================
-// Go — 1-ply safety (normal) / + opponent-reply check (hard)
+// Go — 1-ply safety (easy) / + opponent-reply check (normal) /
+// 3-ply: best reply, then my best answer to it (hard)
 // =====================================================================
 
 function goNeighbors9(idx: number): number[] {
@@ -982,12 +1178,14 @@ function goGroup9(
  * `checkGoMove` said so). Captures and atari dominate; a move that
  * leaves my own group with exactly one liberty is self-atari and is
  * penalised unless it captures; rescuing one of my groups from atari
- * is a bonus. Returns the score plus the simulated board.
+ * is a bonus. `rich` (hard only) adds a bonus for connecting two or
+ * more of my own groups. Returns the score plus the simulated board.
  */
 function goScoreMove(
   board: (Color | null)[],
   idx: number,
   me: Color,
+  rich = false,
 ): { score: number; sim: (Color | null)[]; captures: number } {
   const { captures, isSuicide } = checkGoMove(board, idx, me);
   if (isSuicide) return { score: -Infinity, sim: board, captures: 0 };
@@ -1024,6 +1222,19 @@ function goScoreMove(
   }
   let score = captures.size * 10 + atariGroups.size * 3 + rescued * 4;
   score += Math.max(0, own.liberties.size - 1) * 0.5;
+  if (rich) {
+    // Connecting two or more of my own groups: the merged group is
+    // harder to attack than the separate ones.
+    const seenGroups = new Set<number>();
+    for (const n of goNeighbors9(idx)) {
+      if (board[n] !== me) continue;
+      const g = goGroup9(board as (string | null)[], n);
+      let min = Infinity;
+      for (const s of g.stones) if (s < min) min = s;
+      seenGroups.add(min);
+    }
+    if (seenGroups.size >= 2) score += (seenGroups.size - 1) * 4;
+  }
   if (own.liberties.size === 1 && captures.size === 0) {
     // Self-atari: the opponent takes the last liberty next move and
     // captures this whole group. Penalise by group size.
@@ -1032,15 +1243,24 @@ function goScoreMove(
   return { score, sim, captures: captures.size };
 }
 
-/** Best 1-ply score the opponent could get on `board` (for hard's reply check). */
-function goBestReplyScore(board: (Color | null)[], opp: Color): number {
+/** Best 1-ply move for `color` on `board`: its score and the board after it. */
+function goBestReply(board: (Color | null)[], color: Color, rich = false): { score: number; sim: (Color | null)[] | null } {
   let best = -Infinity;
+  let bestSim: (Color | null)[] | null = null;
   for (let i = 0; i < 81; i++) {
     if (board[i] !== null) continue;
-    const { score } = goScoreMove(board, i, opp);
-    if (score > best) best = score;
+    const { score, sim } = goScoreMove(board, i, color, rich);
+    if (score > best) {
+      best = score;
+      bestSim = sim;
+    }
   }
-  return best === -Infinity ? 0 : best;
+  return { score: best === -Infinity ? 0 : best, sim: bestSim };
+}
+
+/** Best 1-ply score the opponent could get on `board` (for normal's reply check). */
+function goBestReplyScore(board: (Color | null)[], opp: Color, rich = false): number {
+  return goBestReply(board, opp, rich).score;
 }
 
 export function chooseGoDifficulty(
@@ -1053,30 +1273,46 @@ export function chooseGoDifficulty(
   const b = board as (Color | null)[];
   const mine = me as Color;
   const theirs = opp as Color;
+  const rich = difficulty === 'hard';
   const scored: { item: { idx: number }; score: number; sim: (Color | null)[] }[] = [];
   for (let i = 0; i < 81; i++) {
     if (b[i] !== null) continue;
-    const { score, sim } = goScoreMove(b, i, mine);
+    const { score, sim } = goScoreMove(b, i, mine, rich);
     if (score === -Infinity) continue;
     scored.push({ item: { idx: i }, score, sim });
   }
   if (scored.length === 0) return { pass: true };
-  if (difficulty === 'normal') {
+  if (difficulty === 'easy') {
     return pickBest(scored.map(({ item, score }) => ({ item, score }))) ?? null;
   }
-  // Hard: for the 6 best 1-ply moves, subtract the opponent's best
+  // Normal: for the 6 best 1-ply moves, subtract the opponent's best
   // reply score — a "strong-looking" capture that lets the opponent
   // capture more next move is not played.
   const top = [...scored].sort((a, b) => b.score - a.score).slice(0, 6);
-  const hard = top.map(({ item, score, sim }) => ({
-    item,
-    score: score - 0.7 * goBestReplyScore(sim, theirs),
-  }));
+  if (difficulty === 'normal') {
+    const normal = top.map(({ item, score, sim }) => ({
+      item,
+      score: score - 0.7 * goBestReplyScore(sim, theirs),
+    }));
+    return pickBest(normal) ?? null;
+  }
+  // Hard: 3-ply. After the opponent's best reply, my best answer to
+  // it counts too — a move whose reply the opponent cannot punish
+  // is worth more than one that only looks good for one ply.
+  const hard = top.map(({ item, score, sim }) => {
+    const reply = goBestReply(sim, theirs, rich);
+    let v = score - 0.7 * reply.score;
+    if (reply.sim) {
+      v += 0.5 * goBestReplyScore(reply.sim, mine, rich);
+    }
+    return { item, score: v };
+  });
   return pickBest(hard) ?? null;
 }
 
 // =====================================================================
-// Chess — alpha-beta + material + piece-square tables (normal 2, hard 3)
+// Chess — alpha-beta + material + piece-square tables (easy 2,
+// normal 3, hard iterative 2→3→4 with capture quiescence)
 // No Stockfish: plain TypeScript search, deliberately depth-capped.
 // =====================================================================
 
@@ -1167,10 +1403,12 @@ function chessSearch(
   alpha: number,
   beta: number,
   budget: Budget,
+  useQuiescence = false,
 ): number {
   if (chess.isCheckmate()) return -(WIN - (3 - depth) * 10);
   if (chess.isStalemate() || chess.isDraw()) return 0;
   if (depth <= 0 || !budget.take()) {
+    if (useQuiescence) return chessQuiescence(chess, alpha, beta, budget, 6);
     const v = chessEval(chess);
     return chess.turn() === 'w' ? v : -v;
   }
@@ -1180,13 +1418,52 @@ function chessSearch(
   let best = -Infinity;
   for (const m of moves) {
     chess.move(m);
-    const v = -chessSearch(chess, depth - 1, -beta, -alpha, budget);
+    const v = -chessSearch(chess, depth - 1, -beta, -alpha, budget, useQuiescence);
     chess.undo();
     if (v > best) best = v;
     if (v > alpha) alpha = v;
     if (alpha >= beta || budget.spent) break;
   }
   return best === -Infinity ? 0 : best;
+}
+
+/**
+ * Capture-only quiescence search: at a depth limit the static
+ * evaluation is meaningless while captures are still hanging, so
+ * keep searching captures (at most 6 more plies, sharing the same
+ * node budget) until the position is quiet. This is what stops hard
+ * from grabbing a "free" piece that is really a poisoned capture
+ * one exchange past the horizon.
+ */
+function chessQuiescence(
+  chess: Chess,
+  alpha: number,
+  beta: number,
+  budget: Budget,
+  qdepth: number,
+): number {
+  if (chess.isCheckmate()) return -WIN;
+  if (chess.isStalemate() || chess.isDraw()) return 0;
+  const standPat = chess.turn() === 'w' ? chessEval(chess) : -chessEval(chess);
+  if (qdepth <= 0) return standPat;
+  if (standPat >= beta) return beta;
+  if (standPat > alpha) alpha = standPat;
+  const captures = chess.moves({ verbose: true }).filter((m) => m.captured);
+  captures.sort((a, b) => (CHESS_VALUES[b.captured ?? ''] ?? 0) - (CHESS_VALUES[a.captured ?? ''] ?? 0));
+  for (const m of captures) {
+    if (!budget.take()) break;
+    chess.move(m);
+    const v = -chessQuiescence(chess, -beta, -alpha, budget, qdepth - 1);
+    chess.undo();
+    if (v >= beta) return beta;
+    if (v > alpha) alpha = v;
+    if (budget.spent) break;
+  }
+  return alpha;
+}
+
+function chessRootMoveKey(m: { from: string; to: string; promotion?: string }): string {
+  return `${m.from}${m.to}${m.promotion ?? ''}`;
 }
 
 export function chooseChessDifficulty(
@@ -1207,41 +1484,86 @@ export function chooseChessDifficulty(
     return null;
   }
   if (moves.length === 0) return null;
-  const depth = difficulty === 'hard' ? 3 : 2;
   // chess.js move generation + board() evaluation is the slowest
   // search in this module (~0.14ms/node in Node): the node budget
   // AND the wall-clock cap below keep one bot-move call near ~1s.
-  const budget = new Budget(
-    difficulty === 'hard' ? 12000 : 8000,
-    difficulty === 'hard' ? 1000 : 800,
-  );
   const ordered = [...moves].sort(
     (a, b) => (CHESS_VALUES[b.captured ?? ''] ?? 0) - (CHESS_VALUES[a.captured ?? ''] ?? 0),
   );
-  const scored: { item: { from: string; to: string; promotion?: string }; score: number }[] = [];
-  for (const m of ordered) {
-    // Once the budget is spent, stop: later root moves get no search
-    // instead of a misleading shallow value.
-    if (budget.spent) break;
-    chess.move(m);
-    let v: number;
-    if (chess.isCheckmate()) v = WIN;
-    else v = -chessSearch(chess, depth - 1, -Infinity, Infinity, budget);
-    chess.undo();
-    scored.push({
-      item: {
-        from: m.from,
-        to: m.to,
-        ...(m.promotion ? { promotion: m.promotion } : {}),
-      },
-      score: v,
-    });
+  if (difficulty !== 'hard') {
+    // Easy 2 / normal 3: exactly the v1.4.5 normal / hard searches
+    // (no quiescence) — the shift, nothing more.
+    const depth = difficulty === 'normal' ? 3 : 2;
+    const budget = new Budget(
+      difficulty === 'normal' ? 12000 : 8000,
+      difficulty === 'normal' ? 1000 : 800,
+    );
+    const scored: { item: { from: string; to: string; promotion?: string }; score: number }[] = [];
+    for (const m of ordered) {
+      // Once the budget is spent, stop: later root moves get no search
+      // instead of a misleading shallow value.
+      if (budget.spent) break;
+      chess.move(m);
+      let v: number;
+      if (chess.isCheckmate()) v = WIN;
+      else v = -chessSearch(chess, depth - 1, -Infinity, Infinity, budget);
+      chess.undo();
+      scored.push({
+        item: {
+          from: m.from,
+          to: m.to,
+          ...(m.promotion ? { promotion: m.promotion } : {}),
+        },
+        score: v,
+      });
+    }
+    return pickBest(scored) ?? null;
   }
-  return pickBest(scored) ?? null;
+  // Hard: iterative deepening 2 → 3 → 4 with capture quiescence,
+  // one shared 1800ms / 60000-node budget (the deadline is checked
+  // every 256 nodes, so the call lands just over 1800ms and stays
+  // under ~2s wall-clock). A depth only counts when every root move
+  // was searched at that depth; when the budget runs out mid-iteration
+  // the partial iteration is discarded and the last completed depth
+  // stands (so a slow middlegame position falls back to depth 3 +
+  // quiescence instead of timing out).
+  const budget = new Budget(60000, 1800);
+  let best: { item: { from: string; to: string; promotion?: string }; score: number }[] | null = null;
+  let prevScore = new Map<string, number>();
+  for (const depth of [2, 3, 4]) {
+    if (budget.spent) break;
+    // Best move from the previous iteration first (iterative
+    // deepening move ordering).
+    const rootMoves = [...ordered].sort(
+      (a, b) => (prevScore.get(chessRootMoveKey(b)) ?? 0) - (prevScore.get(chessRootMoveKey(a)) ?? 0),
+    );
+    const scored: { item: { from: string; to: string; promotion?: string }; score: number }[] = [];
+    let completed = true;
+    for (const m of rootMoves) {
+      if (budget.spent) { completed = false; break; }
+      chess.move(m);
+      let v: number;
+      if (chess.isCheckmate()) v = WIN;
+      else v = -chessSearch(chess, depth - 1, -Infinity, Infinity, budget, true);
+      chess.undo();
+      scored.push({
+        item: {
+          from: m.from,
+          to: m.to,
+          ...(m.promotion ? { promotion: m.promotion } : {}),
+        },
+        score: v,
+      });
+    }
+    if (!completed || scored.length !== rootMoves.length) break;
+    best = scored;
+    prevScore = new Map(scored.map((s) => [chessRootMoveKey(s.item), s.score]));
+  }
+  return (best ? pickBest(best) : null) ?? null;
 }
 
 // =====================================================================
-// Checkers — alpha-beta + material + advancement (normal 3, hard 5)
+// Checkers — alpha-beta + material + advancement (easy 3, normal 5, hard 6)
 // =====================================================================
 
 function checkersPieceColor(piece: string): string {
@@ -1279,7 +1601,7 @@ function checkersApply(
   return next;
 }
 
-function checkersEval(board: (string | null)[], me: string, opp: string, bottom: Color): number {
+function checkersEval(board: (string | null)[], me: string, opp: string, bottom: Color, rich = false): number {
   let s = 0;
   for (let i = 0; i < 64; i++) {
     const piece = board[i];
@@ -1291,6 +1613,11 @@ function checkersEval(board: (string | null)[], me: string, opp: string, bottom:
     if (!king) {
       // Advancement toward promotion (bottom moves toward row 0).
       v += color === bottom ? (7 - row) * 5 : row * 5;
+      if (rich) {
+        // Back-rank guard (hard only): a piece on its own back rank
+        // blocks the opponent's promotion path.
+        if ((color === bottom && row === 7) || (color !== bottom && row === 0)) v += 6;
+      }
     }
     s += color === me ? v : -v;
   }
@@ -1318,37 +1645,41 @@ function checkersSearch(
   alpha: number,
   beta: number,
   budget: Budget,
+  rich = false,
 ): number {
-  if (depth <= 0 || !budget.take()) return checkersEval(board, me, opp, bottom);
+  if (depth <= 0 || !budget.take()) return checkersEval(board, me, opp, bottom, rich);
   const maximizing = toMove === me;
   let best = maximizing ? -Infinity : Infinity;
   let any = false;
+  // Jumps first: captures dominate checkers, so they prune best.
+  const moves: { from: number; to: number }[] = [];
   for (let i = 0; i < 64; i++) {
     const piece = board[i];
     if (!piece || checkersPieceColor(piece) !== toMove) continue;
-    for (const to of checkersValidMoves(i, board, bottom)) {
-      any = true;
-      const next = checkersApply(board, i, to, bottom);
-      const other = toMove === me ? opp : me;
-      let v: number;
-      // Opponent wiped out or blocked: terminal win for the mover.
-      let oppPieces = 0;
-      for (const cell of next) {
-        if (cell && checkersPieceColor(cell) === other) oppPieces++;
-      }
-      if (oppPieces === 0 || !checkersHasMoves(next, other, bottom)) {
-        v = toMove === me ? WIN : -WIN;
-      } else {
-        v = checkersSearch(next, other, me, opp, bottom, depth - 1, alpha, beta, budget);
-      }
-      if (maximizing) {
-        if (v > best) best = v;
-        if (v > alpha) alpha = v;
-      } else {
-        if (v < best) best = v;
-        if (v < beta) beta = v;
-      }
-      if (beta <= alpha || budget.spent) break;
+    for (const to of checkersValidMoves(i, board, bottom)) moves.push({ from: i, to });
+  }
+  moves.sort((a, b) => Number(checkersIsJump(b.from, b.to)) - Number(checkersIsJump(a.from, a.to)));
+  for (const { from, to } of moves) {
+    any = true;
+    const next = checkersApply(board, from, to, bottom);
+    const other = toMove === me ? opp : me;
+    let v: number;
+    // Opponent wiped out or blocked: terminal win for the mover.
+    let oppPieces = 0;
+    for (const cell of next) {
+      if (cell && checkersPieceColor(cell) === other) oppPieces++;
+    }
+    if (oppPieces === 0 || !checkersHasMoves(next, other, bottom)) {
+      v = toMove === me ? WIN : -WIN;
+    } else {
+      v = checkersSearch(next, other, me, opp, bottom, depth - 1, alpha, beta, budget, rich);
+    }
+    if (maximizing) {
+      if (v > best) best = v;
+      if (v > alpha) alpha = v;
+    } else {
+      if (v < best) best = v;
+      if (v < beta) beta = v;
     }
     if (beta <= alpha || budget.spent) break;
   }
@@ -1365,30 +1696,37 @@ export function chooseCheckersDifficulty(
   if (!Array.isArray(board) || board.length !== 64) return null;
   const b = board as (string | null)[];
   const bottomColor = bottom as Color;
-  const depth = difficulty === 'hard' ? 5 : 3;
-  const budget = new Budget(80000);
+  const depth = difficulty === 'easy' ? 3 : difficulty === 'normal' ? 5 : 6;
+  const budget = new Budget(difficulty === 'hard' ? 120000 : 80000);
+  const rich = difficulty === 'hard';
   const scored: { item: { from: number; to: number }; score: number }[] = [];
+  // Jumps first at the root too, so the best moves are searched
+  // before the node budget can run out.
+  const rootMoves: { from: number; to: number }[] = [];
   for (let i = 0; i < 64; i++) {
     const piece = b[i];
     if (!piece || checkersPieceColor(piece) !== me) continue;
-    for (const to of checkersValidMoves(i, b, bottomColor)) {
-      if (budget.spent) break;
-      const next = checkersApply(b, i, to, bottomColor);
-      let v: number;
-      let oppPieces = 0;
-      for (const cell of next) {
-        if (cell && checkersPieceColor(cell) === opp) oppPieces++;
-      }
-      if (oppPieces === 0 || !checkersHasMoves(next, opp, bottomColor)) v = WIN;
-      else v = checkersSearch(next, opp, me, opp, bottomColor, depth - 1, -Infinity, Infinity, budget);
-      scored.push({ item: { from: i, to }, score: v });
+    for (const to of checkersValidMoves(i, b, bottomColor)) rootMoves.push({ from: i, to });
+  }
+  rootMoves.sort((a, b) => Number(checkersIsJump(b.from, b.to)) - Number(checkersIsJump(a.from, a.to)));
+  for (const { from: i, to } of rootMoves) {
+    if (budget.spent) break;
+    const next = checkersApply(b, i, to, bottomColor);
+    let v: number;
+    let oppPieces = 0;
+    for (const cell of next) {
+      if (cell && checkersPieceColor(cell) === opp) oppPieces++;
     }
+    if (oppPieces === 0 || !checkersHasMoves(next, opp, bottomColor)) v = WIN;
+    else v = checkersSearch(next, opp, me, opp, bottomColor, depth - 1, -Infinity, Infinity, budget, rich);
+    scored.push({ item: { from: i, to }, score: v });
   }
   return pickBest(scored) ?? null;
 }
 
 // =====================================================================
-// Shogi — easy score + recapture safety (normal) / + mate check (hard)
+// Shogi — easy score + recapture safety (easy) / + mate check (normal)
+// / + static exchange evaluation on captures (hard)
 // =====================================================================
 
 const SHOGI_VALUES: Record<string, number> = {
@@ -1457,6 +1795,79 @@ function shogiCheapestRecapture(
     }
   }
   return cheapest;
+}
+
+/** Least valuable `color` piece that can move onto `dest` on `trial`. */
+function shogiLeastAttacker(
+  trial: Shogi,
+  color: ShogiColor,
+  dest: { x: number; y: number },
+): { value: number; from: { x: number; y: number } } | null {
+  let best: { value: number; from: { x: number; y: number } } | null = null;
+  for (let x = 1; x <= 9; x++) {
+    for (let y = 1; y <= 9; y++) {
+      const piece = trial.get(x, y);
+      if (!piece || piece.color !== color) continue;
+      const v = SHOGI_VALUES[piece.kind as unknown as string] ?? 0;
+      if (best && v >= best.value) continue;
+      for (const mv of trial.getMovesFrom(x, y)) {
+        if (mv.to.x === dest.x && mv.to.y === dest.y) {
+          best = { value: v, from: { x, y } };
+          break;
+        }
+      }
+    }
+  }
+  return best;
+}
+
+/**
+ * Static exchange evaluation on `dest` in `trial` (opponent to move
+ * after my capture): net material gain for the side to move from the
+ * alternating capture sequence on that square. The caller negates it
+ * for my net gain. King safety is ignored (standard SEE
+ * approximation: a recapture that leaves the recapturer's king in
+ * check is still counted — it only ever makes the bot more
+ * cautious), drops cannot land on the occupied square, and
+ * promotion values are unpromoted.
+ */
+function shogiSee(
+  trial: Shogi,
+  dest: { x: number; y: number },
+  sideToMove: ShogiColor,
+): number {
+  const victim = trial.get(dest.x, dest.y) as unknown as { kind?: unknown } | null;
+  if (!victim || typeof victim.kind !== 'string') return 0;
+  // nets[k]: net for the side to move if the exchange stops after k
+  // captures (nets[0] = 0: decline to capture).
+  const nets: number[] = [0];
+  // Value of the piece currently on `dest` (the next capture's prize).
+  let prize = SHOGI_VALUES[victim.kind] ?? 0;
+  let shogi = trial;
+  let side = sideToMove;
+  for (let ply = 0; ply < 12; ply++) {
+    const att = shogiLeastAttacker(shogi, side, dest);
+    if (!att) break;
+    nets.push(nets[nets.length - 1] + (ply % 2 === 0 ? prize : -prize));
+    const next = new Shogi();
+    try {
+      next.initializeFromSFENString(shogi.toSFENString(1));
+      next.move(att.from.x, att.from.y, dest.x, dest.y, false);
+    } catch {
+      break;
+    }
+    prize = att.value;
+    shogi = next;
+    side = side === ShogiColor.Black ? ShogiColor.White : ShogiColor.Black;
+  }
+  // Backward induction: after k captures, the side to move is
+  // sideToMove when k is even (it made the captures at even plies)
+  // and maximises its own net; the opponent minimises it.
+  let result = nets[nets.length - 1];
+  for (let k = nets.length - 2; k >= 0; k--) {
+    result = k % 2 === 0 ? Math.max(nets[k], result) : Math.min(nets[k], result);
+  }
+  return result;
 }
 
 /** True when `color` has any king-safe reply on `shogi` (trial-apply port of bot.ts). */
@@ -1549,18 +1960,29 @@ export function chooseShogiDifficulty(
     }
     if (trial.isCheck(me)) continue;
     const givesCheck = trial.isCheck(opponent);
-    // Easy score (same weights as the v1.4.2 heuristic).
-    let score = captureValue * 10 + (givesCheck ? 5 : 0) + (cand.kind === 'move' && cand.promote ? 2 : 0);
-    // 1-ply safety: don't hang a piece for a cheaper recapture.
-    const recapture = shogiCheapestRecapture(trial, opponent, to);
-    if (recapture > 0 && recapture < myPieceValue) {
-      score -= (myPieceValue - recapture) * 10;
-    } else if (recapture > 0 && recapture === myPieceValue) {
-      score -= 2;
+    let score: number;
+    if (difficulty === 'hard' && captureValue > 0) {
+      // Static exchange evaluation: net material from the whole
+      // capture sequence on the destination square (opponent to
+      // move). This replaces both the raw capture value and the
+      // 1-ply recapture penalty below — SEE already prices the full
+      // exchange, including a second and third recapture.
+      const myNet = -shogiSee(trial, to, opponent);
+      score = myNet * 10 + (givesCheck ? 5 : 0) + (cand.kind === 'move' && cand.promote ? 2 : 0);
+    } else {
+      // Easy score (same weights as the v1.4.2 heuristic).
+      score = captureValue * 10 + (givesCheck ? 5 : 0) + (cand.kind === 'move' && cand.promote ? 2 : 0);
+      // 1-ply safety: don't hang a piece for a cheaper recapture.
+      const recapture = shogiCheapestRecapture(trial, opponent, to);
+      if (recapture > 0 && recapture < myPieceValue) {
+        score -= (myPieceValue - recapture) * 10;
+      } else if (recapture > 0 && recapture === myPieceValue) {
+        score -= 2;
+      }
+      // Winning an exchange outright is good; losing one is bad.
+      if (captureValue > 0) score += (captureValue - myPieceValue) * 2;
     }
-    // Winning an exchange outright is good; losing one is bad.
-    if (captureValue > 0) score += (captureValue - myPieceValue) * 2;
-    if (difficulty === 'hard' && givesCheck) {
+    if (difficulty !== 'easy' && givesCheck) {
       // Is it mate? Only checking moves pay this enumeration cost.
       if (!shogiHasKingSafeMoveLocal(trial, opponent)) score += 1000;
       else score += 3;
@@ -1572,7 +1994,8 @@ export function chooseShogiDifficulty(
 }
 
 // =====================================================================
-// Quoridor — race evaluation (normal 1-ply, hard 2-ply with wall replies)
+// Quoridor — race evaluation (easy 1-ply, normal 2-ply with wall
+// replies, hard 3-ply with a second answer of my own)
 // =====================================================================
 
 function quoridorBfs(
@@ -1715,7 +2138,7 @@ export function chooseQuoridorDifficulty(
   const valueAfter = (myP: number, oppP: number, w: QuoridorWall[]): number =>
     quoridorBfs(oppP, leader, w, activeColors) - quoridorBfs(myP, me, w, activeColors);
 
-  if (difficulty === 'normal') {
+  if (difficulty === 'easy') {
     // 1-ply race: my walk, then the leader's best walk from the new
     // position (jumps can change). Score = leader distance minus mine.
     const scored = moves.map((m) => {
@@ -1744,15 +2167,62 @@ export function chooseQuoridorDifficulty(
     return pickBest(scored) ?? null;
   }
 
-  // Hard: 2-ply. For each of my actions, the leader replies with
-  // their best walk (or a delaying wall vs me) and I keep the action
-  // whose post-reply race value is best.
+  // The leader's reply states after my action: best walks, plus (when
+  // the leader still has walls) delaying walls vs me. The leader
+  // minimises the race value (oppDist - myDist).
+  const leaderReplies = (myP: number, w: QuoridorWall[]): { oppP: number; w: QuoridorWall[] }[] => {
+    const replyPawns = { ...pawnsRecord, [me]: myP };
+    const out: { oppP: number; w: QuoridorWall[] }[] = [];
+    for (const om of getValidMoves(leaderPos, w, replyPawns, activeColors)) {
+      out.push({ oppP: om, w });
+    }
+    if ((wallsLeft?.[leader] ?? 0) > 0) {
+      for (const { wall } of quoridorDelayingWalls(replyPawns, w, activeColors, leader, me, 3)) {
+        out.push({
+          oppP: leaderPos,
+          w: [...w, { x: wall.wallX, y: wall.wallY, dir: wall.wallDir, color: leader as Color }],
+        });
+      }
+    }
+    if (out.length === 0) out.push({ oppP: leaderPos, w });
+    return out;
+  };
+
   const candidates: QuoridorAction[] = moves.map((m) => ({ type: 'move', position: m }));
   if ((wallsLeft?.[me] ?? 0) > 0) {
     for (const { wall } of quoridorDelayingWalls(pawnsRecord, cleanWalls, activeColors, me, leader, 8)) {
       candidates.push(wall);
     }
   }
+
+  if (difficulty === 'normal') {
+    // 2-ply. For each of my actions, the leader replies with their
+    // best walk (or a delaying wall vs me) and I keep the action
+    // whose post-reply race value is best.
+    const scored: { item: QuoridorAction; score: number }[] = [];
+    for (const action of candidates) {
+      let myP = myPos;
+      let w = cleanWalls;
+      if (action.type === 'move') {
+        myP = action.position;
+      } else {
+        w = [...cleanWalls, { x: action.wallX, y: action.wallY, dir: action.wallDir, color: me as Color }];
+      }
+      let worst = Infinity; // leader minimises (oppDist - myDist)
+      for (const reply of leaderReplies(myP, w)) {
+        worst = Math.min(worst, valueAfter(myP, reply.oppP, reply.w));
+        if (worst === -Infinity) break;
+      }
+      scored.push({ item: action, score: Number.isFinite(worst) ? worst : -100 });
+    }
+    return pickBest(scored) ?? null;
+  }
+
+  // Hard: 3-ply. After the leader's reply I get one more answer
+  // (best walk from the new position), so a wall that only looks
+  // good until the leader steps around it is no longer played.
+  // My second answer is walks only — walls there add little and
+  // would multiply the wall-enumeration cost.
   const scored: { item: QuoridorAction; score: number }[] = [];
   for (const action of candidates) {
     let myP = myPos;
@@ -1762,23 +2232,15 @@ export function chooseQuoridorDifficulty(
     } else {
       w = [...cleanWalls, { x: action.wallX, y: action.wallY, dir: action.wallDir, color: me as Color }];
     }
-    // Leader's reply: best walk, else best delaying wall vs me.
-    const replyPawns = { ...pawnsRecord, [me]: myP };
-    const oppMoves = getValidMoves(leaderPos, w, replyPawns, activeColors);
-    let worst = Infinity; // leader minimises (oppDist - myDist)
-    for (const om of oppMoves) {
-      worst = Math.min(worst, valueAfter(myP, om, w));
-      if (worst === -Infinity) break;
-    }
-    if (oppMoves.length === 0) worst = valueAfter(myP, leaderPos, w);
-    if ((wallsLeft?.[leader] ?? 0) > 0) {
-      for (const { wall } of quoridorDelayingWalls(replyPawns, w, activeColors, leader, me, 3)) {
-        const rw: QuoridorWall[] = [
-          ...w,
-          { x: wall.wallX, y: wall.wallY, dir: wall.wallDir, color: leader as Color },
-        ];
-        worst = Math.min(worst, valueAfter(myP, leaderPos, rw));
+    let worst = Infinity;
+    for (const reply of leaderReplies(myP, w)) {
+      const answerPawns = { ...pawnsRecord, [me]: myP, [leader]: reply.oppP };
+      let bestAnswer = valueAfter(myP, reply.oppP, reply.w);
+      for (const myNext of getValidMoves(myP, reply.w, answerPawns, activeColors)) {
+        bestAnswer = Math.max(bestAnswer, valueAfter(myNext, reply.oppP, reply.w));
       }
+      worst = Math.min(worst, bestAnswer);
+      if (worst === -Infinity) break;
     }
     scored.push({ item: action, score: Number.isFinite(worst) ? worst : -100 });
   }
@@ -1837,6 +2299,7 @@ function chooseTokenPositional(
   dice: number,
   movable: number[],
   flags: TokenMoveFlags,
+  hard = false,
 ): { tokenId: number } | null {
   const myTokens = allTokens[me];
   if (!Array.isArray(myTokens)) return null;
@@ -1890,6 +2353,31 @@ function chooseTokenPositional(
           if (captures) break;
         }
         if (captures) s += 40;
+        else if (hard) {
+          // Danger (hard only): can an opponent token reach this
+          // coordinate with some dice roll (1–6) next turn and
+          // capture the token I just moved there? Safe cells are
+          // already excluded above.
+          let danger = false;
+          outer: for (const oppColor of Object.keys(allTokens)) {
+            if (oppColor === me) continue;
+            const oppTokens = allTokens[oppColor];
+            if (!Array.isArray(oppTokens)) continue;
+            for (let t = 0; t < 4; t++) {
+              const oppStep = oppTokens[t];
+              if (typeof oppStep !== 'number' || oppStep < 0 || oppStep > 50) continue;
+              for (let d = 1; d <= 6; d++) {
+                const land = oppStep + d;
+                if (land > 50) continue;
+                for (const oppLooping of [false, true]) {
+                  const c = getTokenCoordinate(oppColor as Color, t, land, oppLooping);
+                  if (c.x === coord.x && c.y === coord.y) { danger = true; break outer; }
+                }
+              }
+            }
+          }
+          if (danger) s -= 15;
+        }
       }
       scored.push({ item: { tokenId }, score: s });
     }
@@ -1907,8 +2395,9 @@ export function chooseTokenDifficulty(
   difficulty: BotDifficulty,
 ): { tokenId: number } | null {
   if (!Array.isArray(movable) || movable.length === 0) return null;
-  if (difficulty === 'hard') return chooseTokenPositional(gameType, allTokens, me, dice, movable, flags);
-  // Normal: the easy chooser first; only when it has no preference
+  if (difficulty === 'hard') return chooseTokenPositional(gameType, allTokens, me, dice, movable, flags, true);
+  if (difficulty === 'normal') return chooseTokenPositional(gameType, allTokens, me, dice, movable, flags);
+  // Easy: the easy chooser first; only when it has no preference
   // does the positional pick replace the caller's random fallback.
   const easy = chooseTokenMove(gameType, allTokens, me, dice, movable, flags);
   if (easy) return easy;
@@ -1916,7 +2405,8 @@ export function chooseTokenDifficulty(
 }
 
 // =====================================================================
-// Bingo — reach + potential scoring (hard only; normal uses easy)
+// Bingo — easy (easy) / reach + potential scoring (normal) /
+// reach + potential + denying the opponent's lines (hard)
 // =====================================================================
 
 const BINGO_LINES: number[][] = (() => {
@@ -1928,14 +2418,24 @@ const BINGO_LINES: number[][] = (() => {
   return lines;
 })();
 
+/** Completed lines on `card` given the drawn numbers. */
+function bingoLineCount(card: number[], drawnSet: Set<number>): number {
+  let n = 0;
+  for (const line of BINGO_LINES) {
+    if (line.every((idx) => drawnSet.has(card[idx]))) n++;
+  }
+  return n;
+}
+
 export function chooseBingoDifficulty(
   myCard: number[],
   drawn: number[],
   difficulty: BotDifficulty,
+  oppCards?: number[][],
 ): { num: number } | null {
   if (!Array.isArray(myCard) || myCard.length !== 25) return null;
   if (!Array.isArray(drawn)) return null;
-  if (difficulty === 'normal') {
+  if (difficulty === 'easy') {
     // Same as easy: completing a line, else maximising reach.
     return chooseBingoNumber(myCard, drawn);
   }
@@ -1953,18 +2453,55 @@ export function chooseBingoDifficulty(
     let linesThrough = 0;
     for (const line of BINGO_LINES) {
       let hit = 0;
+      let hitBefore = 0;
       let hasNum = false;
       for (const idx of line) {
         if (after.has(myCard[idx])) hit++;
+        if (drawnSet.has(myCard[idx])) hitBefore++;
         if (myCard[idx] === num) hasNum = true;
       }
       if (hasNum) linesThrough++;
-      if (hit === 5) completes++;
+      // Only lines this pick completes count: a line already
+      // complete before the pick scores for every candidate, so
+      // counting it would both inflate the score and (worse) make
+      // the hard denial below think every pick completes a line.
+      if (hit === 5 && hitBefore < 5) completes++;
       else if (hit === 4) reach++;
       else if (hit === 3) threeHit++;
     }
     // Centre (12) sits on 4 lines; linesThrough rewards it.
-    return { item: { num }, score: completes * 100 + reach * 10 + threeHit * 2 + linesThrough * 0.5 };
+    let score = completes * 100 + reach * 10 + threeHit * 2 + linesThrough * 0.5;
+    if (difficulty === 'hard' && Array.isArray(oppCards)) {
+      // Denial (hard only): drawn numbers are shared, so a number I
+      // pick also counts for the opponents' cards. Penalise numbers
+      // that would help an opponent — but completing one of my own
+      // lines always outranks denial (lines are the score, and my
+      // 5th line wins outright), unless the pick also hands an
+      // opponent their 5th line.
+      const myAfterLines = bingoLineCount(myCard, after);
+      if (myAfterLines < 5) {
+        for (const oppCard of oppCards) {
+          if (!Array.isArray(oppCard) || oppCard.length !== 25) continue;
+          const oppBefore = bingoLineCount(oppCard, drawnSet);
+          const oppAfter = bingoLineCount(oppCard, after);
+          if (oppAfter >= 5) { score -= 1000; continue; }
+          if (completes > 0) continue;
+          if (oppAfter > oppBefore) score -= 100;
+          else {
+            for (const line of BINGO_LINES) {
+              let hit = 0;
+              let hasNum = false;
+              for (const idx of line) {
+                if (after.has(oppCard[idx])) hit++;
+                if (oppCard[idx] === num) hasNum = true;
+              }
+              if (hasNum && hit === 4) score -= 10;
+            }
+          }
+        }
+      }
+    }
+    return { item: { num }, score };
   });
   return pickBest(scored) ?? null;
 }
