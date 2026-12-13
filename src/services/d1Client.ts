@@ -7,6 +7,7 @@
 
 import type { Translations } from '../lib/i18n';
 import { getT, getLanguage } from '../lib/i18n';
+import type { BotDifficulty } from '../types';
 
 export interface SessionUser {
   uid: string;
@@ -438,6 +439,8 @@ export interface CreateRoomOptions {
   requireKillToEnterHome?: boolean;
   oneCoinOutside?: boolean;
   snakeRollAfterSix?: boolean;
+  /** v1.4.5: difficulty of the bots in this room (server defaults 'easy'). */
+  botDifficulty?: BotDifficulty;
 }
 
 export async function createRoom(

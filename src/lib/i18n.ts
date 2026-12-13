@@ -1359,6 +1359,10 @@ export interface Translations {
   solo_vsBot: string;
   solo_freeExpOnly: string;
   solo_starting: string;
+  difficulty_label: string;
+  difficulty_easy: string;
+  difficulty_normal: string;
+  difficulty_hard: string;
   room_customBet: string;
   room_doubleToken: string;
   room_doubleTokenDesc: string;
@@ -3036,6 +3040,10 @@ export const translations: {
     solo_vsBot: "Play vs Bot",
     solo_freeExpOnly: "Free entry · EXP rewards only",
     solo_starting: "Setting up your bot match…",
+    difficulty_label: "Bot strength",
+    difficulty_easy: "Easy",
+    difficulty_normal: "Normal",
+    difficulty_hard: "Hard",
     room_customBet: "Custom Bet Amount",
     room_doubleToken: "Double Token Blockade",
     room_doubleTokenDesc: "2 matching tokens shield against capture",
@@ -4847,6 +4855,10 @@ export const translations: {
     solo_vsBot: "Botと対戦",
     solo_freeExpOnly: "参加費0・報酬はEXPのみ",
     solo_starting: "Bot対戦の準備中…",
+    difficulty_label: "ボットの強さ",
+    difficulty_easy: "かんたん",
+    difficulty_normal: "ふつう",
+    difficulty_hard: "つよい",
     room_customBet: "カスタムベット額",
     room_doubleToken: "ダブルトークンブロック",
     room_doubleTokenDesc: "同じトークン2つでキャプチャを防ぐ",

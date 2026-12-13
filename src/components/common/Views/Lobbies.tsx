@@ -72,7 +72,7 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { FlagIcon } from '../FlagIcon';
-import { Color } from '../../../types';
+import { Color, type BotDifficulty } from '../../../types';
 import { AnimatedBackground } from '../Layout/AnimatedBackground';
 import { LoadingScreen } from '../Layout/LoadingScreen';
 import { DailySpinModal } from '../Modals/DailySpinModal';
@@ -554,6 +554,9 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
   const [joiningGameType, setJoiningGameType] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const [soloLoading, setSoloLoading] = useState(false);
+  // v1.4.5: bot difficulty for solo quick play (default 'easy' = the
+  // v1.4.0–v1.4.2 bot as-is). Applies to every bot in the created room.
+  const [soloDifficulty, setSoloDifficulty] = useState<BotDifficulty>('easy');
   const [checkingRoom, setCheckingRoom] = useState(false);
   const [roomHostName, setRoomHostName] = useState<string>('');
   const [roomEntryFee, setRoomEntryFee] = useState<number>(0);
@@ -2140,6 +2143,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         oneCoinOutside,
         gameType,
         snakeRollAfterSix,
+        soloDifficulty,
       );
       if (!roomId) throw new Error(t.error_createRoomFailed);
 
@@ -5179,6 +5183,30 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                         >
                           <span className="inline-flex items-center gap-2">{isLoading ? t.room_booting : (<><Zap className="w-4 h-4" /> {t.room_createTable}</>)}</span>
                         </button>
+
+                        {/* v1.4.5: bot difficulty for solo quick play — applies to every bot in the room */}
+                        <div className="flex items-center justify-between gap-2 px-1">
+                          <span className="text-[11px] font-black text-slate-300 flex items-center gap-1.5 uppercase tracking-wider">
+                            <Bot className="w-3.5 h-3.5 text-indigo-300" /> {t.difficulty_label}
+                          </span>
+                          <div className="flex gap-1" role="group" aria-label={t.difficulty_label}>
+                            {(['easy', 'normal', 'hard'] as BotDifficulty[]).map((d) => (
+                              <button
+                                key={d}
+                                type="button"
+                                onClick={() => setSoloDifficulty(d)}
+                                disabled={soloLoading || isLoading}
+                                className={`px-3 py-1.5 rounded-lg text-[11px] font-black transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed active:scale-95 ${
+                                  soloDifficulty === d
+                                    ? 'btn-accent shadow-md'
+                                    : 'bg-slate-800/80 text-slate-400 hover:text-white border border-slate-700'
+                                }`}
+                              >
+                                {d === 'easy' ? t.difficulty_easy : d === 'normal' ? t.difficulty_normal : t.difficulty_hard}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
 
                         {/* v1.4.0: solo quick play — free room, bots fill the seats, auto-start */}
                         <button

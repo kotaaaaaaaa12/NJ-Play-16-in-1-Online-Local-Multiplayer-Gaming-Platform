@@ -21,6 +21,13 @@ export const GAME_TYPES: GameType[] = [
   'word', 'memory', 'dots', 'sos', 'shogi',
 ];
 
+// v1.4.5: bot difficulty. 'easy' is the v1.4.0–v1.4.2 heuristic bot as-is;
+// 'normal' / 'hard' are stronger variants (engine owns the behaviour).
+// Rooms without the field (pre-v1.4.5) are treated as 'easy'.
+export type BotDifficulty = 'easy' | 'normal' | 'hard';
+
+export const BOT_DIFFICULTIES: BotDifficulty[] = ['easy', 'normal', 'hard'];
+
 export interface Player {
   id: string;
   uid?: string;
@@ -70,6 +77,8 @@ export interface GameState {
   requireKillToEnterHome?: boolean;
   oneCoinOutside?: boolean;
   gameType?: GameType;
+  /** v1.4.5: difficulty of the bots in this room. Absent = 'easy'. */
+  botDifficulty?: BotDifficulty;
   snakeRollAfterSix?: boolean;
   /** Ludo kill flags, validator-owned (see games/ludo.ts). Validators never
       write `players`; this top-level record replaces `players[c].hasKilled`

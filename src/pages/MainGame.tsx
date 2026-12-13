@@ -74,7 +74,7 @@ import { NjMoneyIcon } from "../components/common/Core/NjMoneyIcon";
 import { PermissionChecker } from "../components/common/System/PermissionChecker";
 
 
-import { Color, GameState, Player } from "../types";
+import { Color, GameState, Player, type BotDifficulty, BOT_DIFFICULTIES } from "../types";
 import { getLevelStyle } from '../utils/gameUtils';
 import { useLanguage, formatStr, gameName } from "../lib/i18n";
 import type { Translations } from "../lib/i18n";
@@ -413,6 +413,11 @@ export default function MainGame() {
     }
   };
 
+  // v1.4.5: current bot difficulty, shown next to BOT badges. Rooms
+  // created before v1.4.5 have no field and read as 'easy'.
+  const botDifficultyLabel = (d?: BotDifficulty) =>
+    d === 'normal' ? t.difficulty_normal : d === 'hard' ? t.difficulty_hard : t.difficulty_easy;
+
   const renderCornerBadge = (color, classes) => {
     const p = gameState?.players?.[color];
     if (!p) return null;
@@ -485,6 +490,9 @@ export default function MainGame() {
               <div className="absolute top-1 right-1 z-30 flex items-center gap-1">
                 <span className="bg-purple-600/90 text-white font-black text-[8px] px-1.5 py-0.5 rounded shadow border border-purple-400 uppercase tracking-widest">
                   {t.game_botBadge}
+                </span>
+                <span className="bg-slate-900/90 text-purple-200 font-black text-[8px] px-1.5 py-0.5 rounded shadow border border-purple-500/40 tracking-wider">
+                  {botDifficultyLabel(gameState?.botDifficulty)}
                 </span>
                 {gameState.status === 'waiting' && isHost && (
                   <button
@@ -801,6 +809,7 @@ export default function MainGame() {
     handleRejectInvite,
     handleAddBot,
     handleRemoveBot,
+    handleChangeBotDifficulty,
     handleSendQuickChat,
   } = logic;
 
@@ -2289,6 +2298,33 @@ export default function MainGame() {
                   <p className="text-[10px] text-slate-400 leading-snug">
                     {t.game_addBotHint}
                   </p>
+                  {/* v1.4.5: host-only bot difficulty — only while a bot is seated; hidden otherwise */}
+                  {(['red', 'green', 'yellow', 'blue'] as Color[]).some((c) => {
+                    const p = gameState.players[c];
+                    return !!p && (p.isBot || p.id?.startsWith('bot_'));
+                  }) && (
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <span className="text-[11px] font-black text-slate-200 flex items-center gap-1.5 uppercase tracking-wider">
+                        <Bot className="w-3.5 h-3.5" /> {t.difficulty_label}
+                      </span>
+                      <div className="flex gap-1" role="group" aria-label={t.difficulty_label}>
+                        {BOT_DIFFICULTIES.map((d) => (
+                          <button
+                            key={d}
+                            type="button"
+                            onClick={() => handleChangeBotDifficulty(d)}
+                            className={`px-2.5 py-1 rounded-lg text-[10px] font-black transition-all cursor-pointer active:scale-95 ${
+                              (gameState.botDifficulty ?? 'easy') === d
+                                ? 'btn-accent shadow-md'
+                                : 'bg-slate-800/80 text-slate-400 hover:text-white border border-slate-700'
+                            }`}
+                          >
+                            {botDifficultyLabel(d)}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

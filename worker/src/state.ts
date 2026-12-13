@@ -10,7 +10,7 @@
 //   ALL 17 games (incl. chessFen, goBoard, quoridorPawns, findBoard,
 //   wordGrid/wordList, bingo cards for every player).
 
-import { COLORS, type Color, type GameState, type GameType, type Player } from './types';
+import { COLORS, type BotDifficulty, type Color, type GameState, type GameType, type Player } from './types';
 
 export const SNAKES_LADDERS: Record<number, number> = {
   // Ladders (bottom -> top)
@@ -211,6 +211,8 @@ export interface CreateRoomOptions {
   requireKillToEnterHome?: boolean;
   oneCoinOutside?: boolean;
   snakeRollAfterSix?: boolean;
+  /** v1.4.5: difficulty of the bots in this room (default 'easy'). */
+  botDifficulty?: BotDifficulty;
 }
 
 /**
@@ -267,6 +269,7 @@ export function buildInitialState(
     oneCoinOutside,
     gameType,
     snakeRollAfterSix: opts.snakeRollAfterSix ?? false,
+    botDifficulty: opts.botDifficulty ?? 'easy',
     ludoHasKilled: { red: false, green: false, yellow: false, blue: false },
   };
 

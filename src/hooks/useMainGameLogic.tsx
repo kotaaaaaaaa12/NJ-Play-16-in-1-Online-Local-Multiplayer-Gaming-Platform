@@ -2651,6 +2651,19 @@ export function useMainGameLogic() {
     }
   };
 
+  // v1.4.5: host-only bot difficulty change in a waiting room. The
+  // Worker enforces host-only + waiting-only; the error surfaces in
+  // the same banner as the bot add/remove errors above.
+  const handleChangeBotDifficulty = async (difficulty: import("../types").BotDifficulty) => {
+    if (!activeRoomId) return;
+    try {
+      const { patchRoom } = await import("../services/network");
+      await patchRoom(activeRoomId, { botDifficulty: difficulty });
+    } catch (e: any) {
+      setError(getFriendlyErrorMessage(e));
+    }
+  };
+
   const handleSendQuickChat = async (text: string, targetColor?: Color | null) => {
     if (!text) return;
     resumeAudioContext();
@@ -2685,6 +2698,6 @@ export function useMainGameLogic() {
     activeToasts, setActiveToasts, handleAcceptInvite, handleRejectInvite,
     handleCheckersMove, handleChessMove, handleShogiMove, handleXoxMove, handleConnect4Move, handleReversiMove, handleReversiPass, handleGomokuMove, handleMemoryMove, handleDotsMove, handleBingoMove, handleFindMove,
     handleGoMove, handleGoPass, handleWordMove, handleQuoridorMove, handleSOSMove,
-    handleAddBot, handleRemoveBot, handleSendQuickChat
+    handleAddBot, handleRemoveBot, handleSendQuickChat, handleChangeBotDifficulty
   };
 }

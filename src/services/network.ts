@@ -172,7 +172,10 @@ export async function createRoom(
   requireKillToEnterHome: boolean = false,
   oneCoinOutside: boolean = false,
   gameType: import('../types').GameType = 'ludo',
-  snakeRollAfterSix: boolean = false
+  snakeRollAfterSix: boolean = false,
+  // v1.4.5: bot difficulty for a solo/bot room. Optional trailing arg so
+  // existing callers are untouched; omitted means the server default.
+  botDifficulty?: import('../types').BotDifficulty
 ): Promise<string> {
   try {
     const hostId = await ensureSignedIn();
@@ -238,6 +241,7 @@ export async function createRoom(
       requireKillToEnterHome,
       oneCoinOutside,
       snakeRollAfterSix,
+      ...(botDifficulty ? { botDifficulty } : {}),
     });
     return created.id;
   } catch (error) {

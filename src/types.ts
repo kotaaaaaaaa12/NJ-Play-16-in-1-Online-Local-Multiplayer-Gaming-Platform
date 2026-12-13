@@ -125,6 +125,8 @@ export interface GameState {
   boardTheme?: string;
   bannedUsers?: string[];
   snakeRollAfterSix?: boolean;
+  /** v1.4.5: difficulty of the bots in this room. Absent = 'easy'. */
+  botDifficulty?: BotDifficulty;
   /** Ludo kill flags, validator-owned (see worker/src/games/ludo.ts).
       `ludoHasKilled[c]` wins when present; else `players[c].hasKilled`. */
   ludoHasKilled?: Record<Color, boolean>;
@@ -133,3 +135,10 @@ export interface GameState {
 }
 
 export type GameType = 'ludo' | 'snakes' | 'xox' | 'chess' | 'connect4' | 'checkers' | 'reversi' | 'gomoku' | 'memory' | 'dots' | 'bingo' | 'find' | 'go' | 'word' | 'quoridor' | 'sos' | 'shogi';
+
+// v1.4.5: bot difficulty. 'easy' is the v1.4.0–v1.4.2 heuristic bot as-is;
+// 'normal' / 'hard' are stronger variants (engine owns the behaviour).
+// Rooms without the field (pre-v1.4.5) are treated as 'easy'.
+export type BotDifficulty = 'easy' | 'normal' | 'hard';
+
+export const BOT_DIFFICULTIES: BotDifficulty[] = ['easy', 'normal', 'hard'];

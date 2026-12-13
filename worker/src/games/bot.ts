@@ -21,8 +21,26 @@
 
 import { Chess } from 'chess.js';
 import { Color as ShogiColor, Piece, Shogi } from 'shogi.js';
-import type { Color, GameState, GameType } from '../types';
+import type { BotDifficulty, Color, GameState, GameType } from '../types';
 import { COLORS } from '../types';
+import { pick, randomInt } from './bot-rng';
+import {
+  chooseBingoDifficulty,
+  chooseCheckersDifficulty,
+  chooseChessDifficulty,
+  chooseConnect4Difficulty,
+  chooseDotsDifficulty,
+  chooseGoDifficulty,
+  chooseGomokuDifficulty,
+  chooseQuoridorDifficulty,
+  chooseReversiDifficulty,
+  chooseShogiDifficulty,
+  chooseSosDifficulty,
+  chooseTokenDifficulty,
+  chooseXoxDifficulty,
+  resolveBotDifficulty,
+  type TokenMoveFlags,
+} from './bot-difficulty';
 import {
   activeColors,
   bottomColor,
@@ -61,23 +79,8 @@ import {
 } from './bot-heuristics-misc';
 
 // --- small random helpers (crypto RNG, no Math.random) ---
-
-/** Uniform integer in [0, n). Rejection sampling avoids modulo bias. */
-function randomInt(n: number): number {
-  if (n <= 0) return 0;
-  const range = 0x100000000; // 2^32
-  const limit = Math.floor(range / n) * n;
-  const buf = new Uint32Array(1);
-  for (;;) {
-    crypto.getRandomValues(buf);
-    const v = buf[0] as number;
-    if (v < limit) return v % n;
-  }
-}
-
-function pick<T>(arr: readonly T[]): T | undefined {
-  return arr.length > 0 ? arr[randomInt(arr.length)] : undefined;
-}
+// Shared via ./bot-rng (also used by bot-difficulty.ts) so the two
+// modules never import each other.
 
 // --- bot seats ---
 
@@ -299,10 +302,14 @@ export function shogiLegalMoves(state: GameState, color: Color): unknown[] {
 
 // --- per-game generators (each returns a /move payload or null) ---
 
-function botXox(state: GameState, color: Color): unknown | null {
+function botXox(state: GameState, color: Color, diff: BotDifficulty): unknown | null {
   const board = state.xoxBoard;
   if (!Array.isArray(board) || board.length !== 9) return null;
   const opp = opponentColor(state, color);
+  if (opp && diff !== 'easy') {
+    const d = chooseXoxDifficulty(board as (string | null)[], color, opp, diff);
+    if (d) return d;
+  }
   if (opp) {
     const h = chooseXoxMove(board as (string | null)[], color, opp);
     if (h) return h;
@@ -313,10 +320,14 @@ function botXox(state: GameState, color: Color): unknown | null {
   return idx === undefined ? null : { idx };
 }
 
-function botConnect4(state: GameState, color: Color): unknown | null {
+function botConnect4(state: GameState, color: Color, diff: BotDifficulty): unknown | null {
   const board = state.connect4Board;
   if (!Array.isArray(board) || board.length !== 42) return null;
   const opp = opponentColor(state, color);
+  if (opp && diff !== 'easy') {
+    const d = chooseConnect4Difficulty(board as (string | null)[], color, opp, diff);
+    if (d) return d;
+  }
   if (opp) {
     const h = chooseConnect4Move(board as (string | null)[], color, opp);
     if (h) return h;
@@ -327,10 +338,14 @@ function botConnect4(state: GameState, color: Color): unknown | null {
   return col === undefined ? null : { col };
 }
 
-function botGomoku(state: GameState, color: Color): unknown | null {
+function botGomoku(state: GameState, color: Color, diff: BotDifficulty): unknown | null {
   const board = state.gomokuBoard;
   if (!Array.isArray(board) || board.length !== 225) return null;
   const opp = opponentColor(state, color);
+  if (opp && diff !== 'easy') {
+    const d = chooseGomokuDifficulty(board as (string | null)[], color, opp, diff);
+    if (d) return d;
+  }
   if (opp) {
     const h = chooseGomokuMove(board as (string | null)[], color, opp);
     if (h) return h;
@@ -341,11 +356,15 @@ function botGomoku(state: GameState, color: Color): unknown | null {
   return idx === undefined ? null : { idx };
 }
 
-function botReversi(state: GameState, color: Color): unknown | null {
+function botReversi(state: GameState, color: Color, diff: BotDifficulty): unknown | null {
   const board = state.reversiBoard;
   if (!Array.isArray(board) || board.length !== 64) return null;
   const opponent = opponentColor(state, color);
   if (!opponent) return null;
+  if (diff !== 'easy') {
+    const d = chooseReversiDifficulty(board as (string | null)[], color, opponent, diff);
+    if (d) return d;
+  }
   const h = chooseReversiMove(board as (string | null)[], color, opponent);
   if (h) return h;
   const moves = reversiLegalMoves(board, color, opponent);
@@ -353,9 +372,16 @@ function botReversi(state: GameState, color: Color): unknown | null {
   return { idx: pick(moves) };
 }
 
-function botGo(state: GameState, color: Color): unknown | null {
+function botGo(state: GameState, color: Color, diff: BotDifficulty): unknown | null {
   const board = state.goBoard;
   if (!Array.isArray(board) || board.length !== 81) return null;
+  if (diff !== 'easy') {
+    const opp = opponentColor(state, color);
+    if (opp) {
+      const d = chooseGoDifficulty(board as (string | null)[], color, opp, diff);
+      if (d) return d;
+    }
+  }
   const h = chooseGoMove(board as (string | null)[], color);
   if (h) return h;
   const legal: number[] = [];
@@ -366,9 +392,13 @@ function botGo(state: GameState, color: Color): unknown | null {
   return { idx: pick(legal) };
 }
 
-function botChess(state: GameState): unknown | null {
+function botChess(state: GameState, diff: BotDifficulty): unknown | null {
   const fen = state.chessFen;
   if (typeof fen !== 'string' || fen.length === 0) return null;
+  if (diff !== 'easy') {
+    const d = chooseChessDifficulty(fen, diff);
+    if (d) return d;
+  }
   const h = chooseChessMove(fen);
   if (h) return h;
   let chess: Chess;
@@ -387,10 +417,17 @@ function botChess(state: GameState): unknown | null {
   };
 }
 
-function botCheckers(state: GameState, color: Color): unknown | null {
+function botCheckers(state: GameState, color: Color, diff: BotDifficulty): unknown | null {
   const board = state.checkersBoard;
   if (!Array.isArray(board) || board.length !== 64) return null;
   const bottom = bottomColor(state);
+  if (diff !== 'easy') {
+    const opp = opponentColor(state, color);
+    if (opp) {
+      const d = chooseCheckersDifficulty(board as (string | null)[], color, opp, bottom, diff);
+      if (d) return d;
+    }
+  }
   const h = chooseCheckersMove(board as (string | null)[], color, bottom);
   if (h) return h;
   const moves: { from: number; to: number }[] = [];
@@ -402,9 +439,13 @@ function botCheckers(state: GameState, color: Color): unknown | null {
   return pick(moves) ?? null;
 }
 
-function botSos(state: GameState, color: Color): unknown | null {
+function botSos(state: GameState, color: Color, diff: BotDifficulty): unknown | null {
   const board = state.sosBoard;
   if (!Array.isArray(board) || board.length !== 100) return null;
+  if (diff !== 'easy') {
+    const d = chooseSosDifficulty(board as (string | null)[], diff);
+    if (d) return d;
+  }
   const opp = opponentColor(state, color);
   // me / opp are unused by the chooser (cells hold S/O letters), but
   // the call shape is shared; pass the bot's colour and the opponent's.
@@ -417,10 +458,18 @@ function botSos(state: GameState, color: Color): unknown | null {
   return { idx, letter: pick(['S', 'O'] as const) };
 }
 
-function botDots(state: GameState, color: Color): unknown | null {
+function botDots(state: GameState, color: Color, diff: BotDifficulty): unknown | null {
   const h = state.dotsHorizontal;
   const v = state.dotsVertical;
   if (!Array.isArray(h) || h.length !== 30 || !Array.isArray(v) || v.length !== 30) return null;
+  if (diff !== 'easy') {
+    const d = chooseDotsDifficulty(
+      h.map((e) => e !== null),
+      v.map((e) => e !== null),
+      diff,
+    );
+    if (d) return d;
+  }
   const opp = opponentColor(state, color);
   // The chooser takes booleans (drawn or not); the state holds the
   // colour that drew each edge (or null when undrawn).
@@ -436,12 +485,16 @@ function botDots(state: GameState, color: Color): unknown | null {
   return pick(edges) ?? null;
 }
 
-function botBingo(state: GameState, color: Color): unknown | null {
+function botBingo(state: GameState, color: Color, diff: BotDifficulty): unknown | null {
   const cards = state.bingoCards;
   if (!cards || typeof cards !== 'object') return null;
   const myCard = (cards as Record<string, number[]>)[color];
   if (!Array.isArray(myCard) || myCard.length !== 25) return null;
   const drawn: number[] = Array.isArray(state.bingoDrawn) ? state.bingoDrawn : [];
+  if (diff !== 'easy') {
+    const d = chooseBingoDifficulty(myCard, drawn, diff);
+    if (d) return d;
+  }
   const h = chooseBingoNumber(myCard, drawn);
   if (h) return h;
   const undrawn = myCard.filter((n) => !drawn.includes(n));
@@ -468,7 +521,7 @@ function botMemory(state: GameState): unknown | null {
   return idx === undefined ? null : { idx };
 }
 
-function botQuoridor(state: GameState, color: Color): unknown | null {
+function botQuoridor(state: GameState, color: Color, diff: BotDifficulty): unknown | null {
   const pawns = state.quoridorPawns;
   if (!pawns || typeof pawns !== 'object') return null;
   const walls: { x: number; y: number; dir: 'h' | 'v'; color: Color }[] =
@@ -480,6 +533,17 @@ function botQuoridor(state: GameState, color: Color): unknown | null {
   const active = activeColors(state);
   const myPos = (pawns as Record<string, number>)[color] ?? -1;
   if (myPos < 0 || myPos > 80) return null;
+  if (diff !== 'easy') {
+    const d = chooseQuoridorDifficulty(
+      pawns as Record<string, number>,
+      walls,
+      wallsLeft,
+      active,
+      color,
+      diff,
+    );
+    if (d) return d;
+  }
   const h = chooseQuoridorAction(
     pawns as Record<string, number>,
     walls,
@@ -540,6 +604,7 @@ function botTokenMove(
   state: GameState,
   color: Color,
   gameType: 'ludo' | 'snakes',
+  diff: BotDifficulty,
 ): unknown | null {
   if (state.hasRolled !== true) return null; // dice not rolled yet
   const tokens: unknown = state.tokens?.[color];
@@ -582,6 +647,23 @@ function botTokenMove(
     // legal.
     return { pass: true };
   }
+  const flags: TokenMoveFlags = {
+    requireSixToOpen: !!state.requireSixToOpen,
+    requireKillToEnterHome: !!state.requireKillToEnterHome,
+    hasKilled: gameType === 'ludo' ? effectiveHasKilled(state, color) : false,
+  };
+  if (diff !== 'easy') {
+    const d = chooseTokenDifficulty(
+      gameType,
+      (state.tokens ?? {}) as Record<string, number[]>,
+      color,
+      dice,
+      movable,
+      flags,
+      diff,
+    );
+    if (d) return d;
+  }
   const h = chooseTokenMove(
     gameType,
     (state.tokens ?? {}) as Record<string, number[]>,
@@ -606,55 +688,65 @@ function botTokenMove(
  * `color` is the bot's color (resolved from the turn / first bot seat
  * when omitted). For Ludo / Snakes the dice must already be rolled
  * on the state — see `rollDiceForBot`; the handler rolls first.
+ * `difficulty` defaults to `state.botDifficulty ?? 'easy'`; 'easy'
+ * is the v1.4.2 heuristic bot unchanged, 'normal' / 'hard' use the
+ * difficulty engine (bot-difficulty.ts) with fallback to easy, then
+ * to a random legal move.
  */
 export function randomBotMove(
   gameType: GameType | string,
   state: GameState,
   color?: Color,
+  difficulty?: BotDifficulty,
 ): unknown | null {
   const botColor = resolveBotColor(gameType, state, color);
   if (!botColor) return null;
+  const diff = resolveBotDifficulty(state, difficulty);
   switch (gameType) {
     case 'xox':
-      return botXox(state, botColor);
+      return botXox(state, botColor, diff);
     case 'connect4':
-      return botConnect4(state, botColor);
+      return botConnect4(state, botColor, diff);
     case 'gomoku':
-      return botGomoku(state, botColor);
+      return botGomoku(state, botColor, diff);
     case 'reversi':
-      return botReversi(state, botColor);
+      return botReversi(state, botColor, diff);
     case 'go':
-      return botGo(state, botColor);
+      return botGo(state, botColor, diff);
     case 'chess':
-      return botChess(state);
+      return botChess(state, diff);
     case 'checkers':
-      return botCheckers(state, botColor);
+      return botCheckers(state, botColor, diff);
     case 'sos':
-      return botSos(state, botColor);
+      return botSos(state, botColor, diff);
     case 'dots':
-      return botDots(state, botColor);
+      return botDots(state, botColor, diff);
     case 'bingo':
-      return botBingo(state, botColor);
+      return botBingo(state, botColor, diff);
     case 'memory':
       return botMemory(state);
     case 'quoridor':
-      return botQuoridor(state, botColor);
+      return botQuoridor(state, botColor, diff);
     case 'word':
       return botWord(state);
     case 'find':
       return botFind(state);
     case 'ludo':
-      return botTokenMove(state, botColor, 'ludo');
+      return botTokenMove(state, botColor, 'ludo', diff);
     case 'snakes':
-      return botTokenMove(state, botColor, 'snakes');
+      return botTokenMove(state, botColor, 'snakes', diff);
     case 'shogi': {
       const sfen = state.shogiSfen;
       const moves = shogiLegalMoves(state, botColor);
       if (typeof sfen === 'string' && sfen.length > 0 && moves.length > 0) {
+        const side = shogiSideOf(state, botColor) === ShogiColor.Black ? 'black' : 'white';
+        if (diff !== 'easy') {
+          const d = chooseShogiDifficulty(sfen, moves, side, diff);
+          if (d) return d;
+        }
         // The chooser returns the best legal move even when nothing
         // captures, checks, or promotes (score 0), so it only falls
         // through to random when the position disagrees with the list.
-        const side = shogiSideOf(state, botColor) === ShogiColor.Black ? 'black' : 'white';
         const h = chooseShogiMove(sfen, moves, side);
         if (h) return h;
       }

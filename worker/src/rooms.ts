@@ -13,8 +13,8 @@ import { collectRewardStatements } from './rewards';
 import { buildInitialState, buildStartState, activeColors } from './state';
 import { hasValidator, TURNLESS_GAMES, validate } from './games/index';
 import { botColors, randomBotMove, rollDiceForBot } from './games/bot';
-import type { Color, Env, GameState, GameType, Player, RoomRow, UserRow } from './types';
-import { COLORS, GAME_TYPES } from './types';
+import type { BotDifficulty, Color, Env, GameState, GameType, Player, RoomRow, UserRow } from './types';
+import { BOT_DIFFICULTIES, COLORS, GAME_TYPES } from './types';
 
 const ROOM_CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no I/L/O/0/1
 const MAX_PLAYERS = 4;
@@ -188,6 +188,16 @@ export async function handleCreateRoom(env: Env, req: Request): Promise<Response
     : typeof body.roomName === 'string' ? body.roomName : undefined;
   const hostColorRaw = typeof body.hostColor === 'string' ? body.hostColor : 'red';
   const hostColor = (COLORS as string[]).includes(hostColorRaw) ? hostColorRaw as Color : 'red';
+  // v1.4.5: bot difficulty for this room. Invalid values are rejected
+  // (400); omitted means 'easy' (buildInitialState default).
+  const botDifficultyRaw = body.botDifficulty;
+  let botDifficulty: BotDifficulty | undefined;
+  if (botDifficultyRaw !== undefined) {
+    if (typeof botDifficultyRaw !== 'string' || !(BOT_DIFFICULTIES as string[]).includes(botDifficultyRaw)) {
+      return err("botDifficulty must be 'easy', 'normal' or 'hard'", 400);
+    }
+    botDifficulty = botDifficultyRaw as BotDifficulty;
+  }
   const strOpt = (k: string): string | undefined =>
     typeof body[k] === 'string' ? (body[k] as string) : undefined;
   // Host pays the entry fee up front, exactly like network.ts createRoom()
@@ -212,6 +222,7 @@ export async function handleCreateRoom(env: Env, req: Request): Promise<Response
       requireKillToEnterHome: body.requireKillToEnterHome === true,
       oneCoinOutside: body.oneCoinOutside === true,
       snakeRollAfterSix: body.snakeRollAfterSix === true,
+      botDifficulty,
     },
   );
   const now = Date.now();
@@ -702,6 +713,19 @@ export async function handlePatchRoom(env: Env, req: Request, roomId: string): P
         return err('winner/winReason require finishing the room', 400);
       }
       (newState as unknown as Record<string, unknown>)[key] = value;
+      continue;
+    }
+    if (key === 'botDifficulty') {
+      // v1.4.5: host-only, waiting rooms only. Finished rooms already
+      // 409 above (unless this is a reset, which never carries this key);
+      // playing rooms 409 here. Rewards/EXP/streak are untouched —
+      // difficulty never changes payouts.
+      if (!oldState.players[myColor]?.isHost) return err('only the host can change the bot difficulty', 403);
+      if (oldState.status !== 'waiting') return err('bot difficulty may only change before the game starts', 409);
+      if (typeof value !== 'string' || !(BOT_DIFFICULTIES as string[]).includes(value)) {
+        return err("botDifficulty must be 'easy', 'normal' or 'hard'", 400);
+      }
+      newState.botDifficulty = value as BotDifficulty;
       continue;
     }
     if (key === 'inviteCode') {
