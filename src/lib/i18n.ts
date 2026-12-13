@@ -617,6 +617,7 @@ export interface Translations {
   game_ludoManagedDesc: string;
   game_ludoMultiplayer: string;
   game_mainLobby: string;
+  game_roomLobby: string;
   game_makeHostTitle: string;
   game_matchEntryFee: string;
   game_matchReset: string;
@@ -2293,6 +2294,7 @@ export const translations: {
     game_ludoManagedDesc: "Ludo is managed dynamically through the main Board view. Enjoy double-token blocks, safe cells, rolling for home, and 4-player split battle zones!",
     game_ludoMultiplayer: "Ludo Multiplayer",
     game_mainLobby: "Main Lobby",
+    game_roomLobby: "Room Lobby",
     game_makeHostTitle: "Make {name} the Host",
     game_matchEntryFee: "Match Entry Fee",
     game_matchReset: "Match reset! Pass and Play rematch has officially begun.",
@@ -4103,6 +4105,7 @@ export const translations: {
     game_ludoManagedDesc: "Ludoはメインのボード画面で動的に管理されます。ダブルトークンブロック、セーフセル、ホームへのロール、4人用スプリットバトルゾーンをお楽しみください！",
     game_ludoMultiplayer: "Ludo マルチプレイヤー",
     game_mainLobby: "メインロビー",
+    game_roomLobby: "ルームロビー",
     game_makeHostTitle: "{name}さんをホストにする",
     game_matchEntryFee: "参加費",
     game_matchReset: "試合をリセットしました！ローカル対戦の再戦が始まりました。",

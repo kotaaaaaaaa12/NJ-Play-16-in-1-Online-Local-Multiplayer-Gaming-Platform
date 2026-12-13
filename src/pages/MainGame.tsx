@@ -156,7 +156,6 @@ import {
   Coins,
   Gamepad2,
   Medal,
-  Eye,
   Home,
   Minus,
   Siren,
@@ -759,6 +758,7 @@ export default function MainGame() {
     handleDeclineDraw,
     handleMoveToken,
     handleRestart,
+    handleBackToRoomLobby,
     handleRequestSwap,
     handleAcceptSwap,
     handleRejectSwap,
@@ -950,6 +950,15 @@ export default function MainGame() {
       </Suspense>
     );
   }
+
+  // Room Lobby button is hidden in bot (AI) matches: there is no waiting
+  // lobby to go back to when the only other seats are bots.
+  const hasBotInRoom = Boolean(
+    gameState &&
+      Object.values(gameState.players || {}).some(
+        (p: any) => p && (p.isBot || p.id?.startsWith("bot_")),
+      ),
+  );
 
   return (
     <Suspense fallback={<LoadingScreen message={t.game_loadingBoard} minDurationMs={800} />}>
@@ -2825,12 +2834,14 @@ export default function MainGame() {
                   </div>
                 )}
                 <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => setShowResultsScreen(false)}
-                    className="flex-1 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs rounded-xl border border-slate-700 cursor-pointer active:scale-95 transition-all flex items-center justify-center gap-1.5"
-                  >
-                    <Eye className="w-3.5 h-3.5" /> {t.game_spectateBoard}
-                  </button>
+                  {isHost && !gameState.isOffline && !hasBotInRoom && (
+                    <button
+                      onClick={handleBackToRoomLobby}
+                      className="flex-1 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs rounded-xl border border-slate-700 cursor-pointer active:scale-95 transition-all flex items-center justify-center gap-1.5"
+                    >
+                      <Users className="w-3.5 h-3.5" /> {t.game_roomLobby}
+                    </button>
+                  )}
                   <button
                     onClick={handleLeaveClick}
                     className="flex-1 py-2.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 font-bold text-xs rounded-xl border border-rose-500/30 cursor-pointer active:scale-95 transition-all flex items-center justify-center gap-1.5"
