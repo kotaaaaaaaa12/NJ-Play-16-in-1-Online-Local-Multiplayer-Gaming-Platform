@@ -91,6 +91,12 @@ export interface GameState {
   xoxXPlayer?: Color | null;
   chessBoard?: (string | null)[] | null;
   chessFen?: string | null;
+  /** Chess position history (FEN fields 1-4: board, turn, castling,
+      en passant) for threefold repetition. Mirrors shogiHistory:
+      chess.js cannot detect a repetition from a bare FEN (its move
+      history is empty on load), so the server must track it. Seeded
+      at start; absent on pre-existing rooms (readers backfill). */
+  chessPositionHistory?: string[] | null;
   /** Shogi SFEN string; see worker/src/games/shogi.ts. */
   shogiSfen?: string | null;
   /** Shogi position history (SFEN fields 1-3) for sennichite. */

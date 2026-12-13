@@ -30,6 +30,13 @@ export const STARTING_SHOGI_POSITION_KEY = STARTING_SHOGI_SFEN.split(' ')
   .slice(0, 3)
   .join(' ');
 
+/** Position key for chess threefold repetition: FEN fields 1-4
+    (board, turn, castling, en passant). Halfmove/fullmove clocks
+    are excluded — they do not define the position. */
+export const STARTING_CHESS_POSITION_KEY = STARTING_CHESS_FEN.split(' ')
+  .slice(0, 4)
+  .join(' ');
+
 function shuffle<T>(arr: T[]): T[] {
   const a = [...arr];
   for (let i = a.length - 1; i > 0; i--) {
@@ -358,6 +365,7 @@ export function buildStartState(prev: GameState, startingTurn: Color): GameState
     state.xoxXPlayer = startingTurn;
   } else if (gameType === 'chess') {
     state.chessFen = STARTING_CHESS_FEN;
+    state.chessPositionHistory = [STARTING_CHESS_POSITION_KEY];
   } else if (gameType === 'shogi') {
     state.shogiSfen = STARTING_SHOGI_SFEN;
     state.shogiHistory = [STARTING_SHOGI_POSITION_KEY];

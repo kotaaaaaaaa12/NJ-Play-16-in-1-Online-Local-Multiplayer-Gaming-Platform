@@ -357,6 +357,24 @@ export function useMainGameLogic() {
     () => safeStorage.getItem("diceSkinSelected") || "classic",
   );
 
+  // v1.4.13: the dice skin was the one skin with no live sync here.
+  // Board (board/border/coin) and Shogi/ChessBoard (piece presets)
+  // all re-read storage on their *Changed events, and the app theme
+  // has its listener just below — but selectedDiceSkin was only read
+  // once at mount, so a dice skin equipped in the lobby after app
+  // start stayed stale in-game (MainGame passes this state to <Dice>
+  // as the fallback whenever the turn player's record has no skin).
+  // The shop dispatches 'diceSkinChanged' on every equip/reset.
+  useEffect(() => {
+    const handleDiceSkinChanged = () => {
+      setSelectedDiceSkin(safeStorage.getItem("diceSkinSelected") || "classic");
+    };
+    window.addEventListener("diceSkinChanged", handleDiceSkinChanged);
+    return () => {
+      window.removeEventListener("diceSkinChanged", handleDiceSkinChanged);
+    };
+  }, []);
+
   const [activeReactTargetColor, setActiveReactTargetColor] =
     useState<Color | null>(null);
   const [isDiceSpinning, setIsDiceSpinning] = useState(false);

@@ -48,6 +48,13 @@ import {
 export const CHESS_START_FEN =
   'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
+/** Position key for threefold repetition: FEN fields 1-4 (board,
+    turn, castling, en passant). Halfmove/fullmove clocks are
+    excluded — they do not define the position. */
+export function chessPositionKey(fen: string): string {
+  return fen.split(' ').slice(0, 4).join(' ');
+}
+
 const SQUARE_RE = /^[a-h][1-8]$/;
 const PROMOTIONS = new Set(['q', 'r', 'b', 'n']);
 
@@ -118,11 +125,26 @@ export function validateChess(state: any, payload: any, color: Color): ValidateR
   const next = cloneState(state);
   next.chessFen = chess.fen();
 
+  // Threefold repetition: chess.js tracks repetitions in its own
+  // move history, which is empty when constructed from a bare FEN,
+  // so `chess.isThreefoldRepetition()` can never fire here. Count
+  // from the server-side history instead (seeded at start; rooms
+  // created before v1.4.13 backfill with the pre-move position).
+  const history: string[] = Array.isArray(state.chessPositionHistory)
+    ? [...state.chessPositionHistory]
+    : [chessPositionKey(fen)];
+  const newKey = chessPositionKey(chess.fen());
+  history.push(newKey);
+  next.chessPositionHistory = history;
+  const threefold =
+    history.filter((k) => k === newKey).length >= 3 ||
+    chess.isThreefoldRepetition();
+
   const endReason = chess.isCheckmate()
     ? 'Checkmate'
     : chess.isStalemate()
       ? 'Stalemate'
-      : chess.isThreefoldRepetition()
+      : threefold
         ? 'Threefold Repetition'
         : chess.isInsufficientMaterial()
           ? 'Insufficient Material'

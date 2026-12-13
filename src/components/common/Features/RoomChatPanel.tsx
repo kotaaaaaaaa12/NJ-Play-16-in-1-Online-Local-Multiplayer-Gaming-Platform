@@ -114,9 +114,12 @@ export function RoomChatPanel({ roomId, myName, myColor, players, open, onClose,
     }
   };
 
+  // v1.4.13: lobby-scope on the root div so the room-chat panel
+  // follows the active app theme in the game screen too (game root
+  // has no lobby-scope).
   return (
     <div
-      className={`fixed inset-y-0 right-0 w-full sm:w-[380px] z-[600] bg-slate-950/95 backdrop-blur-xl border-l border-slate-800 shadow-2xl flex flex-col transition-transform duration-300 ${
+      className={`lobby-scope fixed inset-y-0 right-0 w-full sm:w-[380px] z-[600] bg-slate-950/95 backdrop-blur-xl border-l border-slate-800 shadow-2xl flex flex-col transition-transform duration-300 ${
         open ? 'translate-x-0' : 'translate-x-full pointer-events-none'
       }`}
       aria-hidden={!open}

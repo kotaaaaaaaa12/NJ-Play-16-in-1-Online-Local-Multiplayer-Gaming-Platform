@@ -90,6 +90,11 @@
    use slate as functional game colors (Ludo light cells,
    Gomoku white stones, token skins), so the game keeps its
    original palette and stays readable.
+   v1.4.13: the game screen's NON-board subtrees now carry
+   .lobby-scope themselves (header, waiting room, dice panels,
+   corner badges, and every fixed/absolute overlay incl. the
+   Settings modal) — same theme as the lobby, board untouched.
+   Do NOT put .lobby-scope on any ancestor of <Board>.
    ========================================================= */
 
 /* ---------- Frosted Teal (default — the reference look) ---------- */
@@ -866,6 +871,35 @@ html[data-theme="glass-ui"] .lobby-scope [class*="from-indigo-500"] {
   background-image: linear-gradient(135deg, color-mix(in srgb, var(--color-indigo-600) 78%, transparent), color-mix(in srgb, var(--color-indigo-500) 78%, transparent)) !important;
   backdrop-filter: blur(18px) saturate(1.4) !important;
   -webkit-backdrop-filter: blur(18px) saturate(1.4) !important;
+}
+
+/* ---------- .badge-solid: opt out of glass translucency (v1.4.12) ----------
+   Waiting-room header badges (game badge, game-switch button, selected
+   difficulty button) stay solid under glass themes. The 62%/78%
+   translucency + blur above washed the white text out on phones, and
+   the v1.4.6 size bump alone did not fix readability. Specificity
+   (0,4,1) beats the translucency rules (0,3,1) / (0,2,1). Non-glass
+   themes are already solid, so no rule is needed there. */
+html[data-theme="liquid-glass"] .lobby-scope .badge-solid[class~="bg-indigo-600"],
+html[data-theme="liquid-glass"] .lobby-scope .badge-solid.btn-accent {
+  background-color: var(--btn-accent) !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html[data-theme="glass"] .lobby-scope .badge-solid[class~="bg-indigo-600"],
+html[data-theme="glass-ui"] .lobby-scope .badge-solid[class~="bg-indigo-600"] {
+  background-color: var(--color-indigo-600) !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html[data-theme="glass"] .lobby-scope .badge-solid.btn-accent,
+html[data-theme="glass-ui"] .lobby-scope .badge-solid.btn-accent {
+  background-color: var(--btn-accent) !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 /* ---------- Tint (meaning-color) buttons: glass blur ----------

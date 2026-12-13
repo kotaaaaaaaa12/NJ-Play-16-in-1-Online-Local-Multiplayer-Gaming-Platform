@@ -516,8 +516,12 @@ export function ProfileModal({
     }
   };
 
+  // v1.4.13: lobby-scope on the root div — same reason as Settings:
+  // this modal is also opened from the game screen, whose root has no
+  // lobby-scope, so it rendered dark slate there while frosted in the
+  // lobby.
   return (
-    <div className="fixed inset-0 z-[50000] flex items-center justify-center p-2 sm:p-6 bg-slate-950/90 backdrop-blur-2xl overflow-y-auto">
+    <div className="lobby-scope fixed inset-0 z-[50000] flex items-center justify-center p-2 sm:p-6 bg-slate-950/90 backdrop-blur-2xl overflow-y-auto">
       {/* Background click to dismiss */}
       <div 
         onClick={() => setShowProfileModal(false)}

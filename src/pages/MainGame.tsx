@@ -488,10 +488,10 @@ export default function MainGame() {
             {/* Bot Tag & Host Removal Control */}
             {(p.isBot || p.id?.startsWith('bot_')) && (
               <div className="absolute top-1 right-1 z-30 flex items-center gap-1">
-                <span className="bg-purple-600/90 text-white font-black text-[8px] px-1.5 py-0.5 rounded shadow border border-purple-400 uppercase tracking-widest">
+                <span className="bg-purple-600/90 text-white font-black text-[10px] px-1.5 py-0.5 rounded shadow border border-purple-400 uppercase tracking-widest">
                   {t.game_botBadge}
                 </span>
-                <span className="bg-slate-900/90 text-purple-200 font-black text-[8px] px-1.5 py-0.5 rounded shadow border border-purple-500/40 tracking-wider">
+                <span className="bg-slate-900/90 text-purple-200 font-black text-[10px] px-1.5 py-0.5 rounded shadow border border-purple-500/40 tracking-wider">
                   {botDifficultyLabel(gameState?.botDifficulty)}
                 </span>
                 {gameState.status === 'waiting' && isHost && (
@@ -969,6 +969,19 @@ export default function MainGame() {
       ),
   );
 
+  // v1.4.13: the game branch root deliberately has NO lobby-scope
+  // (see index.css): the board subtree uses slate as functional game
+  // colors (Ludo light cells, Gomoku stones), and the theme palette
+  // remap would break it. Instead, every game-screen subtree that
+  // contains NO board carries lobby-scope itself — header, waiting
+  // room, dice panels, corner badges, and all fixed/absolute overlays
+  // (leave warning, connection loss, error banner, draw popup, podium,
+  // pause/reconnect covers, and the Settings/Profile/GameInfo/
+  // QuickChat/RoomChat/Admin modals, whose own roots carry it) — so
+  // they render in the active theme exactly like the lobby, while the
+  // board keeps its original palette. Because the rules are pure CSS
+  // keyed off html[data-theme], a theme switch reflects here instantly
+  // with no re-render.
   return (
     <Suspense fallback={<LoadingScreen message={t.game_loadingBoard} minDurationMs={800} />}>
       <div className="min-h-screen bg-transparent text-slate-100 flex flex-col justify-start pt-2 sm:pt-4 items-center gap-4 sm:gap-6 p-2 sm:p-6 lg:p-8 select-none font-sans relative overflow-x-hidden">
@@ -981,7 +994,7 @@ export default function MainGame() {
             initial={{ scale: 0.9, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0.9, opacity: 0 }}
-            className="fixed z-[17000] inset-0 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md"
+            className="lobby-scope fixed z-[17000] inset-0 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md"
           >
             <div className="w-full max-w-sm bg-slate-900 rounded-3xl border border-red-500/35 p-6 text-center shadow-2xl relative select-none">
               <div className="w-12 h-12 rounded-full bg-red-500/10 text-red-400 flex items-center justify-center mx-auto mb-3">
@@ -1018,7 +1031,7 @@ export default function MainGame() {
 
       {/* Header Top Bar for Play and Lobby states */}
       {gameState && (
-        <header className="w-full max-w-[1750px] mx-auto px-2 sm:px-6 mb-2 select-none relative z-[300] animate-fade-in animate-duration-300">
+        <header className="lobby-scope w-full max-w-[1750px] mx-auto px-2 sm:px-6 mb-2 select-none relative z-[300] animate-fade-in animate-duration-300">
           <div className="flex flex-row gap-1.5 sm:gap-2 w-full justify-between items-center bg-transparent py-1">
             {/* Room info (left side on mobile/all, or desktop near right side) */}
             {!gameState.isOffline && (
@@ -1142,7 +1155,7 @@ export default function MainGame() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[10000] bg-slate-950/85 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center"
+            className="lobby-scope fixed inset-0 z-[10000] bg-slate-950/85 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center"
           >
             <motion.div
               initial={{ scale: 0.9, y: 15 }}
@@ -1181,7 +1194,7 @@ export default function MainGame() {
             initial={{ opacity: 0, y: -50, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -20, scale: 0.95 }}
-            className="fixed top-4 md:top-6 left-1/2 -translate-x-1/2 z-[9999] flex justify-center pointer-events-none px-4 w-full max-w-xl"
+            className="lobby-scope fixed top-4 md:top-6 left-1/2 -translate-x-1/2 z-[9999] flex justify-center pointer-events-none px-4 w-full max-w-xl"
           >
             <div className="bg-slate-950/95 backdrop-blur-md border border-rose-500/60 p-4 rounded-2xl shadow-2xl flex items-start gap-3 w-full pointer-events-auto justify-between animate-in slide-in-from-top-4 duration-300">
               <div className="flex items-start gap-3">
@@ -1219,7 +1232,7 @@ export default function MainGame() {
 
           if (isToMe) {
             return (
-              <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="lobby-scope fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
                 <div className="bg-slate-900 border-2 border-indigo-500 rounded-3xl p-6 shadow-2xl max-w-sm w-full animate-in fade-in zoom-in-95 duration-200">
                   <div className="flex items-center gap-3 mb-4">
                     <div className="p-3 bg-indigo-500/10 rounded-2xl border border-indigo-500/20 text-indigo-400">
@@ -1261,7 +1274,7 @@ export default function MainGame() {
 
           if (isFromMe) {
             return (
-              <div className="fixed inset-x-4 top-4 md:top-6 z-50 flex justify-center pointer-events-none">
+              <div className="lobby-scope fixed inset-x-4 top-4 md:top-6 z-50 flex justify-center pointer-events-none">
                 <div className="bg-slate-900/95 backdrop-blur-md border border-indigo-500/50 p-4 rounded-2xl shadow-2xl flex items-center gap-4 max-w-md w-full pointer-events-auto justify-between animate-in slide-in-from-top-4 duration-300">
                   <div className="flex items-center gap-3">
                     <div className="w-2.5 h-2.5 rounded-full bg-indigo-500 animate-ping" />
@@ -1284,23 +1297,35 @@ export default function MainGame() {
         })()}
 
       {/* 3-COLUMN DESKTOP WORKSPACE WRAPPER */}
+      {/* v1.4.13: NO lobby-scope on this wrapper — the middle section
+          (with <Board>) is a child of it, and the board subtree must
+          keep its original slate palette (see index.css). Only the two
+          waiting-room columns below carry lobby-scope: Board is never
+          mounted while status === 'waiting', so they can follow the
+          lobby theme. This also finally activates the v1.4.12
+          .badge-solid rules here: they require a .lobby-scope
+          ancestor, which the game branch never had. */}
       <div className="w-full max-w-[1600px] mx-auto flex flex-col lg:flex-row items-center lg:items-stretch justify-center gap-6 xl:gap-8 mt-2 px-1 sm:px-4">
         {/* LEFT COLUMN: GAME ROOM INFO (Only display during waiting lobby state) */}
+        {/* v1.4.13: lobby-scope — no board is mounted while waiting, so
+            this column follows the lobby theme (and activates the
+            v1.4.12 .badge-solid rules for the game badge / game-switch
+            button inside it). */}
         {gameState.status === "waiting" && (
-          <div className="w-full lg:flex-1 max-w-lg flex flex-col gap-4 animate-fade-in h-full">
+          <div className="lobby-scope w-full lg:flex-1 max-w-lg flex flex-col gap-4 animate-fade-in h-full">
             {/* Holographic Game Code & Stake Intel */}
             <div className="bg-slate-950/90 backdrop-blur-2xl border border-slate-800/90 rounded-[32px] p-6 sm:p-7 shadow-[0_20px_50px_rgba(0,0,0,0.7)] flex flex-col gap-5 h-full flex-1 relative overflow-hidden">
               <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-500/10 blur-[100px] rounded-full pointer-events-none" />
               <div className="absolute bottom-0 left-0 w-64 h-64 bg-amber-500/10 blur-[100px] rounded-full pointer-events-none" />
 
               <div className="flex items-center justify-between relative z-10">
-                <span className="text-sm text-white font-black uppercase tracking-wider flex items-center gap-1.5 bg-indigo-600 border border-indigo-500/40 px-3.5 py-1.5 rounded-xl shadow-sm">
+                <span className="badge-solid text-sm text-white font-black uppercase tracking-wider flex items-center gap-1.5 bg-indigo-600 border border-indigo-500/40 px-3.5 py-1.5 rounded-xl shadow-sm">
                   <Hash className="w-4 h-4 text-white" /> {gameState.gameType ? gameState.gameType.toUpperCase() : "LUDO"} {t.game_arenaSuffix}
                 </span>
                 {isHost && (
                   <button
                     onClick={() => { playMenuClickSound(); setShowChangeGamePanel(prev => !prev); }}
-                    className="text-xs btn-accent hover:scale-105 border border-white/20 font-black px-3.5 py-2 rounded-xl transition-all duration-200 flex items-center gap-1.5 cursor-pointer shadow-md"
+                    className="badge-solid text-sm btn-accent hover:scale-105 border border-white/20 font-black px-3.5 py-2 rounded-xl transition-all duration-200 flex items-center gap-1.5 cursor-pointer shadow-md"
                   >
                     <SettingsIcon className="w-4 h-4" />
                     <span>{t.game_switchGame}</span>
@@ -1652,7 +1677,7 @@ export default function MainGame() {
 
               {/* Draw Request Popup */}
               {gameState?.drawOffer && gameState.drawOffer !== myColor && myColor && (
-                <div className="fixed inset-0 z-[18000] flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4 animate-fade-in">
+                <div className="lobby-scope fixed inset-0 z-[18000] flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4 animate-fade-in">
                   <div className="bg-slate-900 border border-slate-700 rounded-3xl p-6 md:p-8 max-w-sm w-full shadow-2xl flex flex-col items-center text-center">
                     <div className="w-16 h-16 rounded-full bg-indigo-500/10 text-indigo-400 flex items-center justify-center mb-4 border border-indigo-500/20">
                       <Handshake className="w-8 h-8" />
@@ -1682,7 +1707,7 @@ export default function MainGame() {
                 >
                 
               {(gameState?.adminPaused || (myColor && gameState?.players?.[myColor]?.adminPaused)) && (
-                <div className="absolute inset-0 bg-slate-950/75 backdrop-blur-sm rounded-3xl z-[150] flex flex-col items-center justify-center gap-4 p-6 text-center select-none animate-fade-in">
+                <div className="lobby-scope absolute inset-0 bg-slate-950/75 backdrop-blur-sm rounded-3xl z-[150] flex flex-col items-center justify-center gap-4 p-6 text-center select-none animate-fade-in">
                   <motion.div
                     initial={{ scale: 0.9, opacity: 0 }}
                     animate={{ scale: 1, opacity: 1 }}
@@ -1702,7 +1727,7 @@ export default function MainGame() {
                 (Object.values(gameState?.players || {}) as (Player | null)[]).filter(p => p !== null).length === 2 &&
                 (Object.values(gameState?.players || {}) as (Player | null)[]).some(p => p && p.isLeft && !p.forfeited)
               )) && !gameState?.winner && (
-                <div className="absolute inset-0 bg-slate-950/90 backdrop-blur-md rounded-3xl z-[160] flex flex-col items-center justify-center gap-4 p-6 text-center select-none animate-fade-in border-2 border-amber-500/40 shadow-[0_0_50px_rgba(245,158,11,0.3)]">
+                <div className="lobby-scope absolute inset-0 bg-slate-950/90 backdrop-blur-md rounded-3xl z-[160] flex flex-col items-center justify-center gap-4 p-6 text-center select-none animate-fade-in border-2 border-amber-500/40 shadow-[0_0_50px_rgba(245,158,11,0.3)]">
                   {(() => {
                     const disconnectedPlayer = (Object.values(gameState?.players || {}) as (Player | null)[]).find(p => p && p.isLeft && !p.forfeited);
                     const remainingSec = disconnectedPlayer?.leftAt ? Math.max(0, 60 - Math.floor((nowTime - disconnectedPlayer.leftAt) / 1000)) : 60;
@@ -1767,22 +1792,22 @@ export default function MainGame() {
                     {/* Top Left */}
                     {renderCornerBadge(
                       seatingMap.topLeft,
-                      "absolute -top-24 sm:-top-28 2xl:top-6 -left-2 sm:-left-4 2xl:-left-28",
+                      "lobby-scope absolute -top-24 sm:-top-28 2xl:top-6 -left-2 sm:-left-4 2xl:-left-28",
                     )}
                     {/* Top Right */}
                     {renderCornerBadge(
                       seatingMap.topRight,
-                      "absolute -top-24 sm:-top-28 2xl:top-6 -right-2 sm:-right-4 2xl:-right-28",
+                      "lobby-scope absolute -top-24 sm:-top-28 2xl:top-6 -right-2 sm:-right-4 2xl:-right-28",
                     )}
                     {/* Bottom Left */}
                     {renderCornerBadge(
                       seatingMap.bottomLeft,
-                      "absolute -bottom-24 sm:-bottom-28 2xl:bottom-6 -left-2 sm:-left-4 2xl:-left-28",
+                      "lobby-scope absolute -bottom-24 sm:-bottom-28 2xl:bottom-6 -left-2 sm:-left-4 2xl:-left-28",
                     )}
                     {/* Bottom Right */}
                     {renderCornerBadge(
                       seatingMap.bottomRight,
-                      "absolute -bottom-24 sm:-bottom-28 2xl:bottom-6 -right-2 sm:-right-4 2xl:-right-28",
+                      "lobby-scope absolute -bottom-24 sm:-bottom-28 2xl:bottom-6 -right-2 sm:-right-4 2xl:-right-28",
                     )}
                   </>
                 )}
@@ -1912,8 +1937,11 @@ export default function MainGame() {
               </div>
 
               {/* RIGHT side: Dice panel (Desktop only) */}
+              {/* v1.4.13: lobby-scope — sibling of the board container,
+                  never an ancestor of <Board>, so the panel follows the
+                  active theme without touching board colors. */}
               {gameState.status === "playing" && (
-                <div className="hidden lg:flex flex-col items-center justify-center py-2 lg:py-8 gap-6 min-w-[260px] animate-fade-in animate-duration-300">
+                <div className="lobby-scope hidden lg:flex flex-col items-center justify-center py-2 lg:py-8 gap-6 min-w-[260px] animate-fade-in animate-duration-300">
                   {!gameState.isOffline && (
                     <div className="flex flex-col items-center justify-center bg-slate-900/65 p-6 xl:p-8 rounded-3xl border border-slate-755 shadow-2xl backdrop-blur-md select-none w-full animate-fade-in animate-duration-300">
                       <div className="flex flex-row items-center justify-center gap-6 w-full">
@@ -2200,8 +2228,11 @@ export default function MainGame() {
         )}
 
         {/* RIGHT/END NAVIGATION BLOCK (Invite Friends - Only display during waiting lobby state) */}
+        {/* v1.4.13: lobby-scope — same as the left waiting column; also
+            activates the v1.4.12 .badge-solid rules for the bot
+            difficulty buttons inside it. */}
         {gameState.status === "waiting" && (
-          <div className="w-full lg:flex-1 max-w-lg flex flex-col gap-4 animate-fade-in h-full">
+          <div className="lobby-scope w-full lg:flex-1 max-w-lg flex flex-col gap-4 animate-fade-in h-full">
             <div className="bg-slate-900/80 backdrop-blur-md border border-slate-700/60 rounded-[32px] p-6 shadow-2xl flex flex-col gap-4 h-full flex-1 relative overflow-hidden">
               <h3 className="text-xs text-slate-400 font-semibold uppercase tracking-wider flex items-center gap-1.5">
                 <UserPlus className="w-3.5 h-3.5 text-indigo-400" /> {t.game_inviteFriends}
@@ -2313,7 +2344,7 @@ export default function MainGame() {
                             key={d}
                             type="button"
                             onClick={() => handleChangeBotDifficulty(d)}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer active:scale-95 ${
+                            className={`badge-solid px-3 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer active:scale-95 ${
                               (gameState.botDifficulty ?? 'easy') === d
                                 ? 'btn-accent shadow-md'
                                 : 'bg-slate-800 text-slate-200 hover:text-white border border-slate-600'
@@ -2338,7 +2369,7 @@ export default function MainGame() {
       {gameState.status === "playing" && !gameState.isOffline && gameState.gameType !== "find" && (
         <div
           id="bottom-online-actions-container"
-          className="w-full max-w-[280px] xs:max-w-[320px] mx-auto mt-2 mb-6 -translate-y-2.5 select-none lg:hidden animate-fade-in"
+          className="lobby-scope w-full max-w-[280px] xs:max-w-[320px] mx-auto mt-2 mb-6 -translate-y-2.5 select-none lg:hidden animate-fade-in"
         >
           {/* Main Dice Container Card */}
           <div
@@ -2577,7 +2608,7 @@ export default function MainGame() {
             initial={{ scale: 0.9, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0.9, opacity: 0 }}
-            className="absolute z-50 inset-0 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md"
+            className="lobby-scope absolute z-50 inset-0 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md"
           >
             <div className="w-full max-w-sm bg-slate-800 rounded-3xl border border-slate-700 p-6 text-center shadow-2xl relative select-none animate-fade-in">
               {(() => {

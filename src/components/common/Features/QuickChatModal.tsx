@@ -66,8 +66,11 @@ export const QuickChatModal: React.FC<QuickChatModalProps> = ({
   const CHAT_CATEGORIES = getChatCategories(t);
   if (!isOpen) return null;
 
+  // v1.4.13: lobby-scope on the root div so the modal follows the
+  // active app theme in the game screen too (game root has no
+  // lobby-scope).
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
+    <div className="lobby-scope fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
       <motion.div
         initial={{ opacity: 0, scale: 0.9, y: 15 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}

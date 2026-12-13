@@ -34,9 +34,12 @@ export function AdminControlsModal({
 
   const activeColors = (['red', 'green', 'yellow', 'blue'] as Color[]).filter(c => gameState.players[c] !== null);
 
+  // v1.4.13: lobby-scope on the root div so the admin modal follows
+  // the active app theme in the game screen too (game root has no
+  // lobby-scope).
   return (
     <div 
-      className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-[15000] flex items-center justify-center p-4"
+      className="lobby-scope fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-[15000] flex items-center justify-center p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           onClose();

@@ -380,7 +380,9 @@ export const GameInfoModal: React.FC<GameInfoModalProps> = ({ gameType, onClose 
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-[160] flex items-center justify-center p-4">
+      {/* v1.4.13: lobby-scope so the rules modal follows the active app
+          theme in the game screen too (game root has no lobby-scope). */}
+      <div className="lobby-scope fixed inset-0 z-[160] flex items-center justify-center p-4">
         {/* Backdrop */}
         <motion.div
           initial={{ opacity: 0 }}

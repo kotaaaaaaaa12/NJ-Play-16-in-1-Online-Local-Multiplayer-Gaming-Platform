@@ -99,8 +99,12 @@ export function Settings({
 
   if (!showSettings) return null;
 
+  // v1.4.13: lobby-scope on the root div so the modal follows the
+  // active app theme in the game screen too (the game branch root has
+  // no lobby-scope, so without this the panel stayed dark slate while
+  // the lobby showed the same modal frosted/light). No board inside.
   return (
-    <div className="fixed inset-0 z-[50000] flex items-center justify-center p-2 sm:p-6 bg-slate-950/90 backdrop-blur-2xl overflow-y-auto">
+    <div className="lobby-scope fixed inset-0 z-[50000] flex items-center justify-center p-2 sm:p-6 bg-slate-950/90 backdrop-blur-2xl overflow-y-auto">
       {/* Background click to dismiss */}
       <div onClick={onClose} className="fixed inset-0 pointer-events-auto" />
 

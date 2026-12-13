@@ -765,6 +765,31 @@ export async function handlePatchRoom(env: Env, req: Request, roomId: string): P
     return err(`key "${key}" may not change via /patch`, 400);
   }
 
+  // v1.4.13: a draw offer in a room whose only other active players
+  // are bots can never be answered — bots have no session and never
+  // accept or decline, so the offer would hang forever (the
+  // chess/checkers Draw button vs a bot). Auto-accept it as a
+  // mutual-agreement draw, exactly as handleAcceptDraw would on the
+  // client. Rooms with a human opponent are untouched: the offer
+  // stays open for them to accept or decline. A drawOffer left over
+  // from before this fix is healed the same way on the next patch.
+  if (newState.status === 'playing' && typeof newState.drawOffer === 'string') {
+    const offerer = newState.drawOffer as Color;
+    const bots = botColors(newState);
+    const otherHumans = activeColors(newState).filter(
+      (c) => c !== offerer && !bots.includes(c),
+    );
+    if (bots.length > 0 && otherHumans.length === 0) {
+      newState.status = 'finished';
+      newState.winner = null;
+      newState.winners = [];
+      newState.isDraw = true;
+      newState.drawReason = 'Mutual Agreement';
+      newState.drawOffer = null;
+      newState.lastAction = 'Draw agreed.';
+    }
+  }
+
   // Room reset from a finished game (Play Again): clear the rewards
   // flag so the rematch pays out when it finishes. Bot-only rooms
   // (the host is the only seated human, every other seat is a bot or
