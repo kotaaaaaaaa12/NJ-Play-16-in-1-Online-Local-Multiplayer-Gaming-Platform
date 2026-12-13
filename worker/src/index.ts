@@ -50,6 +50,7 @@ import {
   handleUpdateMyProfile,
 } from './social';
 import {
+  handleBotMove,
   handleCreateRoom,
   handleDice,
   handleGetRoom,
@@ -172,6 +173,7 @@ function routeApi(req: Request, env: Env, url: URL): Promise<Response> | Respons
     if (action === 'join') return handleJoinRoom(env, req, roomId);
     if (action === 'start') return handleStartRoom(env, req, roomId);
     if (action === 'move') return handleMove(env, req, roomId);
+    if (action === 'bot-move') return handleBotMove(env, req, roomId);
     if (action === 'sync') return handleSync(env, req, roomId);
     if (action === 'patch') return handlePatchRoom(env, req, roomId);
     if (action === 'leave') return handleLeaveRoom(env, req, roomId);

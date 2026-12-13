@@ -27,7 +27,7 @@
 //   counters (vcGamesPlayed/vcWins/...), daily-quest fields, win streaks,
 //   totalMatches/totalWins, and the rooms_histories match log.
 
-import type { Color, Env, GameState } from './types';
+import type { Color, Env, GameState, Player } from './types';
 
 export function getVictoryChaseRewards(
   totalPlayersCount: number,
@@ -125,18 +125,39 @@ export function computeRankings(state: GameState): RankedPlayer[] {
 }
 
 /**
+ * True when at least one seat in the room is a bot. Same criterion as
+ * computeRankings' skip rule: the `isBot` flag or a `bot_` id/uid prefix.
+ * Bot rooms pay EXP only (see collectRewardStatements) — the bot-move fix
+ * and this guard must ship in the same version (plan §2.2/§3.2), or a human
+ * beating a bot in a fee room would mint coins from an empty pool.
+ */
+export function roomHasBot(state: GameState): boolean {
+  if (!state.players) return false;
+  return (Object.values(state.players) as (Player | null)[]).some(
+    (p) =>
+      p !== null &&
+      (p.isBot === true ||
+        (p.id || '').startsWith('bot_') ||
+        (p.uid || '').startsWith('bot_')),
+  );
+}
+
+/**
  * Build the per-user UPDATE statements for a finished match. Reads current
  * user rows first (coins/exp/games/wins/losses), then returns statements the
  * caller must execute in the SAME D1 batch() as the room UPDATE + moves
  * INSERT, so rewards can never be paid without the room update (and the
  * caller gates on rewards_processed=1 for idempotency).
  * Returns [] when there is nothing to pay (e.g. no ranked users).
+ * Bot rooms (roomHasBot): human rows get EXP only, at the same PvP amounts
+ * from computeRankings — coins, games_played, wins and losses are untouched.
  */
 export async function collectRewardStatements(
   env: Env,
   state: GameState,
 ): Promise<D1PreparedStatement[]> {
   const rankings = computeRankings(state);
+  const hasBot = roomHasBot(state);
   const statements: D1PreparedStatement[] = [];
   for (const r of rankings) {
     const row = await env.DB.prepare(
@@ -151,6 +172,17 @@ export async function collectRewardStatements(
     const newCoins = Math.max(0, (row.coins ?? 5000) + r.coins);
     const newExp = (row.exp ?? 0) + r.exp;
     const newLevel = getPlayerLevel(newExp).level;
+    if (hasBot) {
+      // Bot room: EXP only, same PvP amount; coins and record untouched.
+      statements.push(
+        env.DB.prepare('UPDATE users SET exp = ?, level = ? WHERE uid = ?').bind(
+          newExp,
+          newLevel,
+          r.uid,
+        ),
+      );
+      continue;
+    }
     statements.push(
       env.DB.prepare(
         'UPDATE users SET coins = ?, exp = ?, level = ?, games_played = ?, wins = ?, losses = ? WHERE uid = ?',

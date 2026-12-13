@@ -12,6 +12,7 @@ import { err, getSessionUser, json, parseJsonBody } from './auth';
 import { collectRewardStatements } from './rewards';
 import { buildInitialState, buildStartState, activeColors } from './state';
 import { hasValidator, TURNLESS_GAMES, validate } from './games/index';
+import { botColors, randomBotMove, rollDiceForBot } from './games/bot';
 import type { Color, Env, GameState, GameType, RoomRow, UserRow } from './types';
 import { COLORS, GAME_TYPES } from './types';
 
@@ -322,6 +323,14 @@ export async function handleStartRoom(env: Env, req: Request, roomId: string): P
   const me = state.players[color];
   if (!me?.isHost) return err('only the host can start the game', 403);
   if (state.status !== 'waiting') return err('game has already started', 409);
+  // Economy guard (v1.4.0 bot games): bots never pay the entry fee, so
+  // a fee-charging room with a bot would pay winnings out of thin air.
+  // Bot add is already refused for fee rooms (handlePatchRoom); this is
+  // the last line of defence at start time.
+  const hasBot = botColors(state).length > 0;
+  if ((room.entry_fee || 0) > 0 && hasBot) {
+    return err('rooms with bots cannot start with an entry fee', 400);
+  }
   // First active color in canonical order starts (task spec). network.ts
   // randomised this for non-chess/checkers games — see report.
   const startingTurn = activeColors(state)[0] ?? 'red';
@@ -370,6 +379,100 @@ export async function handleMove(env: Env, req: Request, roomId: string): Promis
     { ...room, status: newState.status, turn: newState.turn, version: room.version + 1, updated_at: newState.updatedAt, winner_uid: winnerUidOf(newState), rewards_processed: newState.status === 'finished' ? 1 : room.rewards_processed },
     newState,
   ));
+}
+
+// --- POST /api/rooms/:id/bot-move ---
+//
+// Server-generated bot move (v1.4.0 Phase 0). Any participant may call
+// it; the server checks that it really is a bot's turn, generates the
+// move with `randomBotMove`, runs it through the same `validate()` +
+// `persistMove()` path as a human `/move` (so game-end and rewards
+// flow exactly as usual), and returns the same `roomDetail` shape.
+//
+// Turn-based games: the current turn's color must be a bot, otherwise
+// 403. Turnless race games (word / find): no turn check — one bot
+// claim per call, as the first bot seat. Dice games (ludo / snakes):
+// the dice is rolled server-side first (same RNG as `/dice`) and the
+// token move follows in the same version step.
+// After applying a move, while it is still a bot's turn (extra turn
+// on a 6 / capture / home, or a box-completing dots move, or a
+// matching memory pair), the loop keeps applying bot moves, up to 10
+// total. A generation/validation failure before anything was applied
+// is an error with nothing written; after some moves were applied,
+// the already-applied state is returned instead.
+
+export async function handleBotMove(env: Env, req: Request, roomId: string): Promise<Response> {
+  const loaded = await loadRoomForAction(env, req, roomId);
+  if (!loaded.ok) return loaded.res;
+  const { room, state } = loaded.data;
+  const parsed = await parseJsonBody(req);
+  if (!parsed.ok) return parsed.res;
+  const version = parsed.body.version;
+  if (typeof version !== 'number' || version !== room.version) {
+    return err('version mismatch', 409);
+  }
+  if (state.status !== 'playing') return err('game is not in progress', 409);
+  const gameType = (state.gameType ?? room.game_type) as GameType;
+  const bots = botColors(state);
+  if (bots.length === 0) return err('no bot in this room', 400);
+  const isTurnless = TURNLESS_GAMES.has(gameType);
+  if (!isTurnless && !bots.includes(state.turn)) return err('not bot turn', 403);
+
+  let curRoom = room;
+  let curState = state;
+  let applied = 0;
+  for (let attempt = 0; attempt < 10; attempt++) {
+    // Whose bot move is this? Turnless: always the first bot seat.
+    // Turn-based: the current turn — stop once it is a human's turn.
+    const botColor: Color = isTurnless ? bots[0] : curState.turn;
+    if (!isTurnless && !bots.includes(botColor)) break;
+    if (curState.status !== 'playing') break;
+
+    // Work on a clone: a failed validation must not write anything.
+    const working = JSON.parse(JSON.stringify(curState)) as GameState;
+    if ((gameType === 'ludo' || gameType === 'snakes') && !working.hasRolled) {
+      rollDiceForBot(working);
+    }
+    const payload = randomBotMove(gameType, working, botColor);
+    if (payload === null) {
+      if (applied === 0) return err('bot has no legal move', 400);
+      break;
+    }
+    const result = await validate(gameType, working, payload, botColor);
+    if ('error' in result) {
+      if (applied === 0) return err(result.error, 400);
+      break; // keep the moves already applied
+    }
+    const newState = result.state;
+    if (result.status) newState.status = result.status;
+    if (result.isDraw !== undefined) newState.isDraw = result.isDraw;
+    const botUid = curState.players[botColor]?.id
+      || curState.players[botColor]?.uid
+      || 'bot';
+    const ok = await persistMove(env, curRoom, newState, botUid, payload ?? null);
+    if (!ok) {
+      if (applied === 0) return err('version conflict, retry', 409);
+      break;
+    }
+    applied++;
+    curRoom = {
+      ...curRoom,
+      status: newState.status,
+      turn: newState.turn,
+      version: curRoom.version + 1,
+      updated_at: newState.updatedAt,
+      winner_uid: winnerUidOf(newState),
+      rewards_processed: newState.status === 'finished' ? 1 : curRoom.rewards_processed,
+    };
+    curState = newState;
+    if (newState.status === 'finished') break;
+    // Turnless race games: exactly one bot claim per call.
+    if (isTurnless) break;
+    // Turn-based: loop again only while a bot is still to move
+    // (extra turns); the top of the loop re-checks the turn.
+  }
+  if (applied === 0) return err('bot has no legal move', 400);
+  return json(roomDetail(curRoom, curState));
 }
 
 // --- POST /api/rooms/:id/sync ---
@@ -519,7 +622,14 @@ export async function handlePatchRoom(env: Env, req: Request, roomId: string): P
         }
         const oldIsBot = !!oldId?.startsWith('bot_');
         const newIsBot = !!newId?.startsWith('bot_');
-        if (oldId === null && newIsBot && oldState.gameType === 'shogi') return err('bots are not available for shogi', 400);
+        // Economy guard (v1.4.0 bot games): bots never pay the entry
+        // fee, so a bot may not join a fee-charging room at all —
+        // otherwise a human beating the bot would be paid out of
+        // thin air. (room.entry_fee is the canonical fee; state
+        // mirrors it as entryFee.)
+        if (oldId === null && newIsBot && (room.entry_fee || 0) > 0) {
+          return err('bots cannot join rooms with an entry fee', 400);
+        }
         if (oldId === null && newIsBot) continue; // bot added
         if (oldIsBot && newId === null) continue; // bot removed
         if ((oldP?.isLeft || oldP?.forfeited) && newId === null) continue; // left player removed

@@ -55,6 +55,8 @@ import {
   GameInviteNotification,
   getFriendlyErrorMessage,
   acceptFriendRequest,
+  playBotMove,
+  fetchRoom,
 } from "../services/d1Client";
 
 function getQuoridorAutoMoves(gameState: any, color: any): number[] {
@@ -560,6 +562,15 @@ export function useMainGameLogic() {
   }, [userId, activeRoomId]);
 
   const prevGameStateRef = useRef<GameState | null>(null);
+
+  // v1.4.0: latest state for the turnless bot ticker below. The
+  // ticker's setTimeout chain must survive the 1.5s room polls, so it
+  // reads the state from this ref instead of closing over a snapshot
+  // that goes stale (and would keep resetting a 3-8s word delay).
+  const latestGameStateRef = useRef<GameState | null>(null);
+  useEffect(() => {
+    latestGameStateRef.current = gameState;
+  });
 
   // State-driven sound effects trigger for all players on the board
   useEffect(() => {
@@ -2485,6 +2496,28 @@ export function useMainGameLogic() {
 
     if (!isMyBusyTurn && !isDesignatedHandler) return;
 
+    // v1.4.0: online bot moves are generated server-side via
+    // POST /rooms/:id/bot-move — the client only triggers it. The
+    // Worker picks and validates the move, so a handler can never rig
+    // the bot's play. 403 (no longer the bot's turn) / 409 (version
+    // moved on) are benign: the 1.5s poller refreshes the state, so
+    // they are swallowed here. A busy human's turn still uses the old
+    // client-side auto-play below; offline games are untouched above.
+    if (isBot) {
+      const roomId = gameState.roomId;
+      const timer = setTimeout(() => {
+        void (async () => {
+          try {
+            const { version } = await fetchRoom(roomId);
+            await playBotMove(roomId, version);
+          } catch {
+            // Ignored — see above.
+          }
+        })();
+      }, 1200);
+      return () => clearTimeout(timer);
+    }
+
     const timer = setTimeout(() => {
       if (gameState.gameType === 'ludo' || gameState.gameType === 'snakes') {
         if (!gameState.hasRolled) {
@@ -2510,6 +2543,66 @@ export function useMainGameLogic() {
     gameState?.gameType,
     isHost,
     myColor
+  ]);
+
+  // v1.4.0: turnless games (word / find) have no bot turn for the Bot
+  // effect above to drive, so the designated handler (host, or the
+  // first connected human — same rule as the Bot effect) ticks
+  // /bot-move on an interval instead: word 3-8s random, find 1.2s
+  // fixed. Only when a bot is actually in the room, and only online —
+  // offline games keep their existing local auto-play. The chain reads
+  // the latest state from latestGameStateRef so the 1.5s room polls
+  // don't keep resetting the word delay; cleanup stops the chain on
+  // unmount, game end, or room change.
+  useEffect(() => {
+    if (!gameState || gameState.isOffline || gameState.status !== 'playing' || gameState.winner || !gameState.roomId) return;
+    if (gameState.gameType !== 'word' && gameState.gameType !== 'find') return;
+    const roomId = gameState.roomId;
+    const gameType = gameState.gameType;
+    const colorsOrder: Color[] = ['red', 'green', 'yellow', 'blue'];
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const tick = () => {
+      if (stopped) return;
+      const delay = gameType === 'word' ? 3000 + Math.random() * 5000 : 1200;
+      timer = setTimeout(async () => {
+        if (stopped) return;
+        const s = latestGameStateRef.current;
+        if (s && !s.isOffline && s.status === 'playing' && !s.winner && s.roomId === roomId) {
+          const players = s.players;
+          const hasBot = colorsOrder.some(c => players[c] && (players[c]?.isBot || players[c]?.id?.startsWith('bot_')));
+          const activeConnected = colorsOrder.filter(
+            c => players[c] && !players[c]?.isLeft && !players[c]?.forfeited && !players[c]?.isBot && !players[c]?.id?.startsWith('bot_')
+          );
+          const isDesignatedHandler = Boolean(
+            isHost || (activeConnected.length > 0 && activeConnected[0] === myColor)
+          );
+          if (hasBot && isDesignatedHandler) {
+            try {
+              const { version } = await fetchRoom(roomId);
+              if (!stopped) await playBotMove(roomId, version);
+            } catch {
+              // Bot has nothing to claim, or the version moved on —
+              // the 1.5s poller refreshes the state. Ignored.
+            }
+          }
+        }
+        tick();
+      }, delay);
+    };
+    tick();
+    return () => {
+      stopped = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [
+    gameState?.status,
+    gameState?.winner,
+    gameState?.gameType,
+    gameState?.roomId,
+    gameState?.isOffline,
+    isHost,
+    myColor,
   ]);
 
   const handleAddBot = async (targetColor?: Color) => {

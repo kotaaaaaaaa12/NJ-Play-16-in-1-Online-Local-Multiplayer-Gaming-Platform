@@ -33,6 +33,7 @@ import {
   Copy,
   LayoutDashboard,
   Bell,
+  Bot,
   Gift,
   ArrowLeftRight,
   Gamepad2,
@@ -142,6 +143,7 @@ import {
   MatchHistoryRecord
 } from "../../../services/d1Client";
 import { safeStorage } from "../../../services/storage";
+import { createRoom, addBotToRoom, startGame } from "../../../services/network";
 import { detectCountry, getLevelStyle, formatCoins } from "../../../utils/gameUtils";
 import { COUNTRIES_LIST } from "../../../utils/countries";
 import { BadgeSvg } from "../Core/BadgeSvg";
@@ -551,6 +553,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
   const [pendingMode, setPendingMode] = useState<'create' | 'join'>('create');
   const [joiningGameType, setJoiningGameType] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [soloLoading, setSoloLoading] = useState(false);
   const [checkingRoom, setCheckingRoom] = useState(false);
   const [roomHostName, setRoomHostName] = useState<string>('');
   const [roomEntryFee, setRoomEntryFee] = useState<number>(0);
@@ -2110,6 +2113,67 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     setOccupiedColors([]); // fresh room creation means none occupied
     setSelectedColor('red');
     setShowColorSelection(true);
+  };
+
+  // v1.4.0: solo quick play — game already picked on the grid, so a
+  // free (entry fee 0) room is created, every empty seat is filled
+  // with a bot, and the game starts immediately. Bots never pay an
+  // entry fee, so a solo room is always free and pays EXP only (§3.2).
+  // The normal "create a room and add bots" flow above is untouched
+  // (multiplayer + bot fill). Any step failing surfaces through the
+  // same localError banner as the join flow.
+  const handlePlaySolo = async () => {
+    const actualUserName = isGuest ? (userName || '').trim() : (userProfile?.username || userName || '').trim();
+    if (!actualUserName || soloLoading) return;
+    setLocalError(null);
+    setSoloLoading(true);
+    try {
+      const roomId = await createRoom(
+        actualUserName,
+        'red',
+        formatStr(t.room_tableName, { name: actualUserName }),
+        0,
+        requireSixToOpen,
+        doubleTokenSafeBlock,
+        requireKillToEnterHome,
+        oneCoinOutside,
+        gameType,
+        snakeRollAfterSix,
+      );
+      if (!roomId) throw new Error(t.error_createRoomFailed);
+
+      // Seats to fill: the server's maxPlayers when known, else the
+      // same 2P/4P rule the join flow uses (4P games vs 2P games).
+      let botsToAdd: number | null = null;
+      try {
+        const fetched = await fetchRoom(roomId);
+        const maxPlayers = (fetched?.room?.state as any)?.maxPlayers;
+        if (typeof maxPlayers === 'number' && maxPlayers > 1) botsToAdd = maxPlayers - 1;
+      } catch {
+        // Fall through to the game-type rule below.
+      }
+      if (botsToAdd === null) {
+        botsToAdd = ['ludo', 'snakes', 'memory', 'dots', 'bingo', 'find', 'sos'].includes(gameType) ? 3 : 1;
+      }
+      for (let i = 0; i < botsToAdd; i++) {
+        const res = await addBotToRoom(roomId);
+        if (res.error) throw new Error(res.error);
+      }
+
+      await startGame(roomId);
+      // startGame swallows its own errors, so verify the room started.
+      const after = await fetchRoom(roomId).catch(() => null);
+      if (!after?.room?.state || (after.room.state as any).status !== 'playing') {
+        throw new Error(t.game_errorStartGame);
+      }
+      playLobbyJoinSound();
+      onJoinRoom(actualUserName, roomId, 'red');
+    } catch (err: any) {
+      console.error('Solo play error:', err);
+      setLocalError(getFriendlyErrorMessage(err) || t.error_soloFailed);
+    } finally {
+      setSoloLoading(false);
+    }
   };
 
   const handleJoin = async (e: React.FormEvent) => {
@@ -5114,6 +5178,17 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                         >
                           <span className="inline-flex items-center gap-2">{isLoading ? t.room_booting : (<><Zap className="w-4 h-4" /> {t.room_createTable}</>)}</span>
                         </button>
+
+                        {/* v1.4.0: solo quick play — free room, bots fill the seats, auto-start */}
+                        <button
+                          type="button"
+                          onClick={handlePlaySolo}
+                          disabled={soloLoading || isLoading || !(isGuest ? (userName || '').trim() : (userProfile?.username || userName || '').trim())}
+                          className="w-full py-4 rounded-2xl border border-indigo-500/40 bg-indigo-600/15 hover:bg-indigo-600/30 text-indigo-200 hover:text-white font-black text-sm uppercase tracking-wider transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 hover:scale-[1.01] active:scale-[0.99]"
+                        >
+                          <span className="inline-flex items-center gap-2">{soloLoading ? t.solo_starting : (<><Bot className="w-4 h-4" /> {t.solo_playAlone} · {t.solo_vsBot}</>)}</span>
+                        </button>
+                        <p className="text-center text-[10px] text-slate-500 font-bold">{t.solo_freeExpOnly}</p>
                       </form>
                     )}
 

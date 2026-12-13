@@ -797,7 +797,7 @@ export async function addBotToRoom(roomId: string, targetColor?: Color): Promise
   try {
     const { state, version: roomVersion } = await loadRoomState(roomId);
     if (state.status !== 'waiting') return { error: "Cannot add bot once game has started." };
-    if (state.gameType === 'shogi') return { error: "Shogi is 2-player only — no bot opponent." };
+    if ((state.entryFee || 0) > 0) return { error: "Cannot add bot to a room with an entry fee." };
 
     const colorsOrder: Color[] = ['red', 'green', 'yellow', 'blue'];
     const maxPlayers = state.maxPlayers || 4;

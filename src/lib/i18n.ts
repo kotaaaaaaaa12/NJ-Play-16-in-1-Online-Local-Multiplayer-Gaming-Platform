@@ -379,6 +379,7 @@ export interface Translations {
   error_claimFailed: string;
   error_connect4Full: string;
   error_createRoomFailed: string;
+  error_soloFailed: string;
   error_currentPasswordRequired: string;
   error_currentPasswordWrong: string;
   error_deleteRoomsPrefix: string;
@@ -1353,6 +1354,10 @@ export interface Translations {
   room_codeLabel: string;
   room_confirmPlay: string;
   room_createTable: string;
+  solo_playAlone: string;
+  solo_vsBot: string;
+  solo_freeExpOnly: string;
+  solo_starting: string;
   room_customBet: string;
   room_doubleToken: string;
   room_doubleTokenDesc: string;
@@ -2096,6 +2101,7 @@ export const translations: {
     error_cancelFriendFailed: "Failed to cancel friend request.",
     error_challengeFailed: "Failed to send challenge.",
     error_createRoomFailed: "Failed to create game room.",
+    error_soloFailed: "Could not start a solo match. Please try again.",
     error_currentPasswordRequired: "Enter your current password to change it.",
     error_deleteRoomsPrefix: "Failed to delete game rooms: ",
     error_deleteUserFailed: "Failed to delete user profile.",
@@ -3024,6 +3030,10 @@ export const translations: {
     room_codeLabel: "6-digit Room Code",
     room_confirmPlay: "Confirm & Play",
     room_createTable: "Create Battle Table & Choose Color",
+    solo_playAlone: "Play Solo",
+    solo_vsBot: "Play vs Bot",
+    solo_freeExpOnly: "Free entry · EXP rewards only",
+    solo_starting: "Setting up your bot match…",
     room_customBet: "Custom Bet Amount",
     room_doubleToken: "Double Token Blockade",
     room_doubleTokenDesc: "2 matching tokens shield against capture",
@@ -3901,6 +3911,7 @@ export const translations: {
     error_cancelFriendFailed: "フレンド申請のキャンセルに失敗しました。",
     error_challengeFailed: "挑戦の送信に失敗しました。",
     error_createRoomFailed: "ゲームルームの作成に失敗しました。",
+    error_soloFailed: "ソロ対戦を開始できませんでした。もう一度お試しください。",
     error_currentPasswordRequired: "変更するには現在のパスワードを入力してください。",
     error_deleteRoomsPrefix: "ゲームルームの削除に失敗しました：",
     error_deleteUserFailed: "ユーザープロフィールの削除に失敗しました。",
@@ -4829,6 +4840,10 @@ export const translations: {
     room_codeLabel: "6桁のルームコード",
     room_confirmPlay: "確定してプレイ",
     room_createTable: "バトルテーブルを作成して色を選ぶ",
+    solo_playAlone: "1人で遊ぶ",
+    solo_vsBot: "Botと対戦",
+    solo_freeExpOnly: "参加費0・報酬はEXPのみ",
+    solo_starting: "Bot対戦の準備中…",
     room_customBet: "カスタムベット額",
     room_doubleToken: "ダブルトークンブロック",
     room_doubleTokenDesc: "同じトークン2つでキャプチャを防ぐ",

@@ -497,6 +497,25 @@ export async function sendMove(
   return { room: (data?.room || data) as D1Room, version: data?.version ?? data?.room?.version ?? version };
 }
 
+/**
+ * v1.4.0: ask the Worker to generate + validate the bot's move
+ * (POST /api/rooms/:id/bot-move). The server picks the move, so a
+ * client can never rig the bot's play. Same {room, version} shape as
+ * sendMove. 403 (not the bot's turn any more) / 409 (version moved on)
+ * are benign for the polling callers — the 1.5s room poller refreshes
+ * the state, so they are swallowed at the call site.
+ */
+export async function playBotMove(
+  roomId: string,
+  version: number
+): Promise<{ room: D1Room; version: number }> {
+  const data = await api(`/rooms/${encodeURIComponent(roomId)}/bot-move`, {
+    method: "POST",
+    body: JSON.stringify({ version }),
+  });
+  return { room: (data?.room || data) as D1Room, version: data?.version ?? data?.room?.version ?? version };
+}
+
 /** Generic sync for unvalidated games: sends the whole GameState. */
 export async function syncRoom(
   roomId: string,
