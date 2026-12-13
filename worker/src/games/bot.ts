@@ -1,11 +1,14 @@
-// Server-side random bot moves for all 17 NJ Play games (v1.4.0 Phase 0).
+// Server-side bot moves for all 17 NJ Play games (v1.4.0 Phase 0,
+// heuristics added in v1.4.2).
 //
-// `randomBotMove(gameType, state, color)` picks one legal move uniformly
-// at random from the moves the corresponding validator in this directory
-// would accept, and returns it in exactly the payload shape that
-// `/move` takes for that game — so `POST /api/rooms/:id/bot-move`
-// (rooms.ts `handleBotMove`) can feed it straight into `validate()`
-// and `persistMove()`. The bot never invents state: dice come from
+// `randomBotMove(gameType, state, color)` picks one legal move —
+// first from the heuristic chooser for that game (see
+// `bot-heuristics-line.ts`, `bot-heuristics-capture.ts`,
+// `bot-heuristics-misc.ts`), falling back to a uniformly random legal
+// move when the chooser returns null — and returns it in exactly the
+// payload shape that `/move` takes for that game, so
+// `POST /api/rooms/:id/bot-move` (rooms.ts `handleBotMove`) can feed
+// it straight into `validate()` and `persistMove()`. The bot never invents state: dice come from
 // `rollDiceForBot` (same crypto RNG as `/dice`), words/numbers come
 // from the current targets in the state.
 //
@@ -36,6 +39,26 @@ import {
 } from './quoridor';
 import { shogiSideOf } from './shogi';
 import { TURNLESS_GAMES } from './index';
+import {
+  chooseConnect4Move,
+  chooseDotsMove,
+  chooseGomokuMove,
+  chooseSosMove,
+  chooseXoxMove,
+} from './bot-heuristics-line';
+import {
+  chooseCheckersMove,
+  chooseChessMove,
+  chooseGoMove,
+  chooseReversiMove,
+  chooseShogiMove,
+} from './bot-heuristics-capture';
+import {
+  chooseBingoNumber,
+  chooseQuoridorAction,
+  chooseTokenMove,
+  chooseWordMove,
+} from './bot-heuristics-misc';
 
 // --- small random helpers (crypto RNG, no Math.random) ---
 
@@ -211,7 +234,7 @@ function shogiIsCheckmate(shogi: Shogi, color: ShogiColor): boolean {
  * remains the final authority — this only avoids generating a move
  * it would reject.
  */
-function shogiLegalMoves(state: GameState, color: Color): unknown[] {
+export function shogiLegalMoves(state: GameState, color: Color): unknown[] {
   const sfen = state.shogiSfen;
   if (typeof sfen !== 'string' || sfen.length === 0) return [];
   let shogi: Shogi;
@@ -276,27 +299,42 @@ function shogiLegalMoves(state: GameState, color: Color): unknown[] {
 
 // --- per-game generators (each returns a /move payload or null) ---
 
-function botXox(state: GameState): unknown | null {
+function botXox(state: GameState, color: Color): unknown | null {
   const board = state.xoxBoard;
   if (!Array.isArray(board) || board.length !== 9) return null;
+  const opp = opponentColor(state, color);
+  if (opp) {
+    const h = chooseXoxMove(board as (string | null)[], color, opp);
+    if (h) return h;
+  }
   const empty: number[] = [];
   for (let i = 0; i < 9; i++) if (board[i] === null) empty.push(i);
   const idx = pick(empty);
   return idx === undefined ? null : { idx };
 }
 
-function botConnect4(state: GameState): unknown | null {
+function botConnect4(state: GameState, color: Color): unknown | null {
   const board = state.connect4Board;
   if (!Array.isArray(board) || board.length !== 42) return null;
+  const opp = opponentColor(state, color);
+  if (opp) {
+    const h = chooseConnect4Move(board as (string | null)[], color, opp);
+    if (h) return h;
+  }
   const cols: number[] = [];
   for (let c = 0; c < 7; c++) if (board[c] === null) cols.push(c); // top row empty => column not full
   const col = pick(cols);
   return col === undefined ? null : { col };
 }
 
-function botGomoku(state: GameState): unknown | null {
+function botGomoku(state: GameState, color: Color): unknown | null {
   const board = state.gomokuBoard;
   if (!Array.isArray(board) || board.length !== 225) return null;
+  const opp = opponentColor(state, color);
+  if (opp) {
+    const h = chooseGomokuMove(board as (string | null)[], color, opp);
+    if (h) return h;
+  }
   const empty: number[] = [];
   for (let i = 0; i < 225; i++) if (board[i] === null) empty.push(i);
   const idx = pick(empty);
@@ -308,6 +346,8 @@ function botReversi(state: GameState, color: Color): unknown | null {
   if (!Array.isArray(board) || board.length !== 64) return null;
   const opponent = opponentColor(state, color);
   if (!opponent) return null;
+  const h = chooseReversiMove(board as (string | null)[], color, opponent);
+  if (h) return h;
   const moves = reversiLegalMoves(board, color, opponent);
   if (moves.length === 0) return { pass: true };
   return { idx: pick(moves) };
@@ -316,6 +356,8 @@ function botReversi(state: GameState, color: Color): unknown | null {
 function botGo(state: GameState, color: Color): unknown | null {
   const board = state.goBoard;
   if (!Array.isArray(board) || board.length !== 81) return null;
+  const h = chooseGoMove(board as (string | null)[], color);
+  if (h) return h;
   const legal: number[] = [];
   for (let i = 0; i < 81; i++) {
     if (board[i] === null && !checkGoMove(board, i, color).isSuicide) legal.push(i);
@@ -327,6 +369,8 @@ function botGo(state: GameState, color: Color): unknown | null {
 function botChess(state: GameState): unknown | null {
   const fen = state.chessFen;
   if (typeof fen !== 'string' || fen.length === 0) return null;
+  const h = chooseChessMove(fen);
+  if (h) return h;
   let chess: Chess;
   try {
     chess = new Chess(fen);
@@ -347,6 +391,8 @@ function botCheckers(state: GameState, color: Color): unknown | null {
   const board = state.checkersBoard;
   if (!Array.isArray(board) || board.length !== 64) return null;
   const bottom = bottomColor(state);
+  const h = chooseCheckersMove(board as (string | null)[], color, bottom);
+  if (h) return h;
   const moves: { from: number; to: number }[] = [];
   for (let i = 0; i < 64; i++) {
     const piece = board[i] as string | null;
@@ -356,9 +402,14 @@ function botCheckers(state: GameState, color: Color): unknown | null {
   return pick(moves) ?? null;
 }
 
-function botSos(state: GameState): unknown | null {
+function botSos(state: GameState, color: Color): unknown | null {
   const board = state.sosBoard;
   if (!Array.isArray(board) || board.length !== 100) return null;
+  const opp = opponentColor(state, color);
+  // me / opp are unused by the chooser (cells hold S/O letters), but
+  // the call shape is shared; pass the bot's colour and the opponent's.
+  const h = chooseSosMove(board as (string | null)[], color, opp ?? color);
+  if (h) return h;
   const empty: number[] = [];
   for (let i = 0; i < 100; i++) if (board[i] === null) empty.push(i);
   const idx = pick(empty);
@@ -366,10 +417,17 @@ function botSos(state: GameState): unknown | null {
   return { idx, letter: pick(['S', 'O'] as const) };
 }
 
-function botDots(state: GameState): unknown | null {
+function botDots(state: GameState, color: Color): unknown | null {
   const h = state.dotsHorizontal;
   const v = state.dotsVertical;
   if (!Array.isArray(h) || h.length !== 30 || !Array.isArray(v) || v.length !== 30) return null;
+  const opp = opponentColor(state, color);
+  // The chooser takes booleans (drawn or not); the state holds the
+  // colour that drew each edge (or null when undrawn).
+  const hb: boolean[] = h.map((e) => e !== null);
+  const vb: boolean[] = v.map((e) => e !== null);
+  const heur = chooseDotsMove(hb, vb, color, opp ?? color);
+  if (heur) return heur;
   const edges: { isHorizontal: boolean; idx: number }[] = [];
   for (let i = 0; i < 30; i++) {
     if (!h[i]) edges.push({ isHorizontal: true, idx: i });
@@ -384,6 +442,8 @@ function botBingo(state: GameState, color: Color): unknown | null {
   const myCard = (cards as Record<string, number[]>)[color];
   if (!Array.isArray(myCard) || myCard.length !== 25) return null;
   const drawn: number[] = Array.isArray(state.bingoDrawn) ? state.bingoDrawn : [];
+  const h = chooseBingoNumber(myCard, drawn);
+  if (h) return h;
   const undrawn = myCard.filter((n) => !drawn.includes(n));
   const num = pick(undrawn);
   return num === undefined ? null : { num };
@@ -420,6 +480,14 @@ function botQuoridor(state: GameState, color: Color): unknown | null {
   const active = activeColors(state);
   const myPos = (pawns as Record<string, number>)[color] ?? -1;
   if (myPos < 0 || myPos > 80) return null;
+  const h = chooseQuoridorAction(
+    pawns as Record<string, number>,
+    walls,
+    wallsLeft,
+    active,
+    color,
+  );
+  if (h) return h;
   const pawnMoves = getValidMoves(myPos, walls, pawns as Record<string, number>, active);
 
   // Mostly walk; occasionally (1 in 6) try a wall when walls remain.
@@ -446,6 +514,10 @@ function botWord(state: GameState): unknown | null {
   if (!Array.isArray(grid) || grid.length !== 100) return null;
   if (typeof word !== 'string' || word.length === 0) return null;
   if ((state.wordFound as Record<string, Color> | undefined)?.[word]) return null;
+  // Single candidate (the current target word): the chooser reduces
+  // to the old behaviour — that word, when found on the grid.
+  const h = chooseWordMove(grid as string[], [word]);
+  if (h) return h;
   const cells = findWordCells(grid as string[], word);
   if (!cells) return null;
   return { word, cells };
@@ -510,6 +582,19 @@ function botTokenMove(
     // legal.
     return { pass: true };
   }
+  const h = chooseTokenMove(
+    gameType,
+    (state.tokens ?? {}) as Record<string, number[]>,
+    color,
+    dice,
+    movable,
+    {
+      requireSixToOpen: !!state.requireSixToOpen,
+      requireKillToEnterHome: !!state.requireKillToEnterHome,
+      hasKilled: gameType === 'ludo' ? effectiveHasKilled(state, color) : false,
+    },
+  );
+  if (h) return h;
   return { tokenId: pick(movable) };
 }
 
@@ -531,11 +616,11 @@ export function randomBotMove(
   if (!botColor) return null;
   switch (gameType) {
     case 'xox':
-      return botXox(state);
+      return botXox(state, botColor);
     case 'connect4':
-      return botConnect4(state);
+      return botConnect4(state, botColor);
     case 'gomoku':
-      return botGomoku(state);
+      return botGomoku(state, botColor);
     case 'reversi':
       return botReversi(state, botColor);
     case 'go':
@@ -545,9 +630,9 @@ export function randomBotMove(
     case 'checkers':
       return botCheckers(state, botColor);
     case 'sos':
-      return botSos(state);
+      return botSos(state, botColor);
     case 'dots':
-      return botDots(state);
+      return botDots(state, botColor);
     case 'bingo':
       return botBingo(state, botColor);
     case 'memory':
@@ -562,8 +647,19 @@ export function randomBotMove(
       return botTokenMove(state, botColor, 'ludo');
     case 'snakes':
       return botTokenMove(state, botColor, 'snakes');
-    case 'shogi':
-      return pick(shogiLegalMoves(state, botColor)) ?? null;
+    case 'shogi': {
+      const sfen = state.shogiSfen;
+      const moves = shogiLegalMoves(state, botColor);
+      if (typeof sfen === 'string' && sfen.length > 0 && moves.length > 0) {
+        // The chooser returns the best legal move even when nothing
+        // captures, checks, or promotes (score 0), so it only falls
+        // through to random when the position disagrees with the list.
+        const side = shogiSideOf(state, botColor) === ShogiColor.Black ? 'black' : 'white';
+        const h = chooseShogiMove(sfen, moves, side);
+        if (h) return h;
+      }
+      return pick(moves) ?? null;
+    }
     default:
       return null;
   }

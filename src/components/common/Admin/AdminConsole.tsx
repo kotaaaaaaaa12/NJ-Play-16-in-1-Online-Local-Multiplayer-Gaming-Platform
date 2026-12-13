@@ -305,7 +305,7 @@ export function AdminConsole() {
         
         <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-rose-600 via-purple-600 to-indigo-600 border-2 border-rose-400 p-0.5 flex items-center justify-center shadow-lg shadow-rose-950/50 shrink-0">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-600 to-purple-700 border border-indigo-400/50 flex items-center justify-center shadow-lg shadow-indigo-950/40 shrink-0">
               <Shield className="w-7 h-7 text-white" />
             </div>
             <div>

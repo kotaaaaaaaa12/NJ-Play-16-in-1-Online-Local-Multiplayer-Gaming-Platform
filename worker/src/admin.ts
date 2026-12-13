@@ -7,7 +7,7 @@
 
 import { err, getSessionUser, json, parseJsonBody } from './auth';
 import { getPlayerLevel } from './rewards';
-import type { Env, UserRow } from './types';
+import type { Env, GameState, UserRow } from './types';
 
 const USERNAME_RE = /^[a-z0-9_]{2,15}$/;
 
@@ -160,13 +160,42 @@ export async function handleAdminForceLogoutAll(env: Env, req: Request): Promise
   return json({ ok: true });
 }
 
+function parseAdminRoomState(v: unknown): GameState | null {
+  if (typeof v !== 'string') return null;
+  try {
+    return JSON.parse(v) as GameState;
+  } catch {
+    return null;
+  }
+}
+
 export async function handleAdminListRooms(env: Env, req: Request): Promise<Response> {
   const admin = await requireAdmin(env, req);
   if (!admin) return err('admin required', 403);
+  // The admin rooms table reads camelCase fields (gameType, entryFee,
+  // players, inviteCode) but the raw rooms rows are snake_case, so map
+  // them here — otherwise every row fell back to game 'ludo', no room
+  // code, 0/4 players and 0 fee (v1.4.2). Finished rooms are excluded:
+  // this tab is LIVE MATCH ROOMS, and finished rooms are never deleted,
+  // so without the filter they piled up forever.
   const { results } = await env.DB.prepare(
-    'SELECT id, game_type, status, host_uid, turn, entry_fee, version, updated_at FROM rooms ORDER BY updated_at DESC LIMIT 200',
+    "SELECT id, game_type, status, host_uid, turn, entry_fee, version, updated_at, state_json FROM rooms WHERE status IN ('waiting', 'playing') ORDER BY updated_at DESC LIMIT 200",
   ).all<Record<string, unknown>>();
-  return json({ rooms: results ?? [] });
+  const rooms = (results ?? []).map((r) => {
+    const state = parseAdminRoomState(r.state_json);
+    return {
+      id: r.id,
+      roomId: r.id,
+      name: state?.roomName ?? r.id,
+      inviteCode: r.id,
+      gameType: r.game_type,
+      status: r.status,
+      entryFee: r.entry_fee,
+      players: state?.players ?? {},
+      updated_at: r.updated_at,
+    };
+  });
+  return json({ rooms });
 }
 
 export async function handleAdminDeleteRoom(env: Env, req: Request, roomId: string): Promise<Response> {
