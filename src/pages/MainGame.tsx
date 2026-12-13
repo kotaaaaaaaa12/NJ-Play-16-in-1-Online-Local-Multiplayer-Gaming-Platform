@@ -2525,18 +2525,6 @@ export default function MainGame() {
         </div>
       )}
 
-      {/* Spectate floating trigger */}
-       {gameState && gameState.status === "finished" && !showResultsScreen && (
-         <div className="fixed top-20 left-1/2 -translate-x-1/2 z-40 animate-bounce">
-           <button
-             onClick={() => setShowResultsScreen(true)}
-             className="px-5 py-2.5 btn-accent font-extrabold rounded-full shadow-lg border border-white/20 hover:brightness-110 active:scale-95 transition-all flex items-center gap-2 cursor-pointer text-xs uppercase tracking-wider font-sans"
-           >
-             <Trophy className="w-4 h-4" /> {t.game_showResults}
-           </button>
-         </div>
-       )}
-
       {/* Victory Screen Modal layout if winner is declared */}
       <AnimatePresence>
         {showResultsScreen && gameState && (

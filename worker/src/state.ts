@@ -335,6 +335,10 @@ export function buildStartState(prev: GameState, startingTurn: Color): GameState
     tokens: initialTokens(gameType, prev.oneCoinOutside ?? false, active),
     winners: [],
     winner: null,
+    isDraw: false,
+    winReason: undefined,
+    drawReason: undefined,
+    drawOffer: null,
     lastAction: `The ${GAME_LABELS[gameType]} game has started!`,
     updatedAt: Date.now(),
     players: Object.fromEntries(

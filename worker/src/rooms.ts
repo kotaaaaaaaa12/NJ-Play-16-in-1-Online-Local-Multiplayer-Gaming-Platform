@@ -13,7 +13,7 @@ import { collectRewardStatements } from './rewards';
 import { buildInitialState, buildStartState, activeColors } from './state';
 import { hasValidator, TURNLESS_GAMES, validate } from './games/index';
 import { botColors, randomBotMove, rollDiceForBot } from './games/bot';
-import type { Color, Env, GameState, GameType, RoomRow, UserRow } from './types';
+import type { Color, Env, GameState, GameType, Player, RoomRow, UserRow } from './types';
 import { COLORS, GAME_TYPES } from './types';
 
 const ROOM_CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no I/L/O/0/1
@@ -129,12 +129,19 @@ async function persistMove(
   newState: GameState,
   uid: string,
   payload: unknown,
+  opts?: { resetRewards?: boolean },
 ): Promise<boolean> {
   const now = Date.now();
   const finished = newState.status === 'finished';
   const winnerUid = finished ? winnerUidOf(newState) : room.winner_uid;
   const newVersion = room.version + 1;
   newState.updatedAt = now;
+  // resetRewards: a room reset (Play Again) clears the flag so the
+  // rematch can pay rewards when it finishes. Without this the flag
+  // stays 1 from the previous match and `finished &&
+  // room.rewards_processed !== 1` is false for the rematch.
+  const rewardsProcessed = opts?.resetRewards ? 0
+    : finished ? 1 : room.rewards_processed;
   const stmts: D1PreparedStatement[] = [
     env.DB.prepare(
       'UPDATE rooms SET state_json = ?, turn = ?, status = ?, winner_uid = ?, rewards_processed = ?, version = ?, updated_at = ? WHERE id = ? AND version = ?',
@@ -143,7 +150,7 @@ async function persistMove(
       newState.turn,
       newState.status,
       winnerUid,
-      finished ? 1 : room.rewards_processed,
+      rewardsProcessed,
       newVersion,
       now,
       room.id,
@@ -557,7 +564,6 @@ export async function handlePatchRoom(env: Env, req: Request, roomId: string): P
   const loaded = await loadRoomForAction(env, req, roomId);
   if (!loaded.ok) return loaded.res;
   const { user, room, state: oldState, color: myColor } = loaded.data;
-  if (oldState.status === 'finished') return err('game has already finished', 409);
   const parsed = await parseJsonBody(req);
   if (!parsed.ok) return parsed.res;
   const version = parsed.body.version;
@@ -569,7 +575,14 @@ export async function handlePatchRoom(env: Env, req: Request, roomId: string): P
     return err('updates must be an object', 400);
   }
   const updates = updatesRaw as Record<string, unknown>;
-  const newState = JSON.parse(JSON.stringify(oldState)) as GameState;
+  // Finished rooms reject every PATCH except a host reset
+  // (status -> 'waiting', i.e. Play Again). The reset itself is
+  // enforced below (host-only); everything else still 409s here.
+  const isReset = updates.status === 'waiting';
+  if (oldState.status === 'finished' && !isReset) {
+    return err('game has already finished', 409);
+  }
+  let newState = JSON.parse(JSON.stringify(oldState)) as GameState;
 
   // --- Context pre-pass: a few turn/status changes are only legal as part
   // of a disconnect, a color swap, or a pause of the player whose turn it is.
@@ -728,10 +741,36 @@ export async function handlePatchRoom(env: Env, req: Request, roomId: string): P
     return err(`key "${key}" may not change via /patch`, 400);
   }
 
-  const ok = await persistMove(env, room, newState, user.uid, { patch: true });
+  // Room reset from a finished game (Play Again): clear the rewards
+  // flag so the rematch pays out when it finishes. Bot-only rooms
+  // (the host is the only seated human, every other seat is a bot or
+  // empty) auto-start the next match so Play Again actually starts a
+  // game; PvP rooms stay in 'waiting' for the host to START.
+  let resetRewards = false;
+  if (oldState.status === 'finished' && newState.status === 'waiting') {
+    resetRewards = true;
+    const seated = COLORS.map((c) => newState.players[c]).filter((p): p is Player => p !== null);
+    const isBotSeat = (p: Player) =>
+      p.isBot === true || (typeof p.id === 'string' && p.id.startsWith('bot_'));
+    const humans = seated.filter((p) => !isBotSeat(p));
+    const bots = seated.filter((p) => isBotSeat(p));
+    const onlyHumanIsHost = humans.length === 1
+      && newState.players[myColor]?.isHost === true
+      && (humans[0].id === user.uid || (humans[0] as { uid?: string }).uid === user.uid);
+    // Same start-time guard as handleStartRoom: a fee-charging room
+    // with a bot must never start (bots never pay the fee). Bot rooms
+    // are fee 0, so this is defence in depth — on failure the room
+    // just stays in 'waiting' instead of auto-starting.
+    if (onlyHumanIsHost && bots.length >= 1 && (room.entry_fee || 0) === 0) {
+      const startingTurn = activeColors(newState)[0] ?? 'red';
+      newState = buildStartState(newState, startingTurn);
+    }
+  }
+
+  const ok = await persistMove(env, room, newState, user.uid, { patch: true }, { resetRewards });
   if (!ok) return err('version conflict, retry', 409);
   return json(roomDetail(
-    { ...room, status: newState.status, turn: newState.turn, version: room.version + 1, updated_at: newState.updatedAt, winner_uid: winnerUidOf(newState), rewards_processed: newState.status === 'finished' ? 1 : room.rewards_processed },
+    { ...room, status: newState.status, turn: newState.turn, version: room.version + 1, updated_at: newState.updatedAt, winner_uid: winnerUidOf(newState), rewards_processed: resetRewards ? 0 : newState.status === 'finished' ? 1 : room.rewards_processed },
     newState,
   ));
 }

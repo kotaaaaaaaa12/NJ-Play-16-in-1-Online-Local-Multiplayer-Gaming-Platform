@@ -527,6 +527,9 @@ export async function resetGame(roomId: string): Promise<void> {
     });
 
     // Room reset: /patch (host only). The invite code stays the room id.
+    // The Worker may reject the reset (e.g. a version race); the error
+    // must reach the caller (handleRestart -> setError) instead of
+    // being swallowed here, or PLAY AGAIN silently does nothing.
     await patchRoom(roomId, {
       status: 'waiting',
       players,
@@ -535,6 +538,7 @@ export async function resetGame(roomId: string): Promise<void> {
     });
   } catch (error) {
     logRoomError(error, `rooms/${roomId}`);
+    throw error;
   }
 }
 
