@@ -21,6 +21,7 @@ export interface SessionUser {
   photoURL?: string;
   countryFlag?: string;
   countryName?: string;
+  streak?: number;
 }
 
 export interface UserProfile {
@@ -220,6 +221,7 @@ function toSessionUser(data: any): SessionUser {
     photoURL: u.photoURL ?? '',
     countryFlag: u.countryFlag ?? '',
     countryName: u.countryName ?? '',
+    streak: u.streak ?? 0,
   };
 }
 
@@ -327,6 +329,7 @@ export async function getUserProfile(uid: string): Promise<UserProfile | null> {
     losses: u.losses ?? 0, is_admin: u.is_admin === true,
     photoURL: u.photoURL ?? '',
     countryName: u.countryName ?? '', countryFlag: u.countryFlag ?? '',
+    streak: u.streak ?? 0,
     diceSkin: u.diceSkin, coinSkin: u.coinSkin, boardSkin: u.boardSkin,
     borderSkin: u.borderSkin, themeTemplate: u.themeTemplate,
     shogiPieceSet: u.shogiPieceSet,

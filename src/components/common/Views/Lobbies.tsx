@@ -1568,6 +1568,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
             gamesPlayed: me.gamesPlayed ?? 0,
             wins: me.wins ?? 0,
             losses: me.losses ?? 0,
+            streak: me.streak ?? 0,
             photoURL: me.photoURL ?? '',
           } as UserProfile;
           getUserProfile(me.uid)
@@ -4580,7 +4581,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                     <div className="bg-slate-950/70 border border-amber-500/25 rounded-2xl p-3 sm:p-4 relative overflow-hidden">
                       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-3">
                         <div className="flex items-center gap-2.5">
-                          <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-amber-500 to-rose-500 flex items-center justify-center shadow-md shadow-amber-500/20 animate-bounce">
+                          <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-amber-500 to-rose-500 flex items-center justify-center shadow-md shadow-amber-500/20">
                             <Flame className="w-4 h-4 text-white" />
                           </div>
                           <div>

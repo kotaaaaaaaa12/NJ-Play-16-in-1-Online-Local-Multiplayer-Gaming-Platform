@@ -14,6 +14,7 @@
 import { err, getSessionUser, json, parseJsonBody } from './auth';
 import { avatarUrlFor } from './types';
 import { getPlayerLevel } from './rewards';
+import { effectiveStreak } from './streak';
 import type { Env, UserRow } from './types';
 
 type Skins = Record<string, unknown>;
@@ -45,6 +46,13 @@ function publicProfile(u: Record<string, unknown>): Record<string, unknown> {
     gamesPlayed: u.games_played,
     wins: u.wins,
     losses: u.losses,
+    // DAILY VICTORY STREAK (v1.4.1): the effective (expiry-aware) streak,
+    // computed server-side from the stored streak + last win day. Never
+    // computed on the client — publicProfile is the only writer here.
+    streak: effectiveStreak(
+      typeof u.streak === 'number' ? u.streak : 0,
+      typeof u.streak_last_win_day === 'string' ? u.streak_last_win_day : '',
+    ),
     is_admin: u.is_admin === 1,
     createdAt: u.created_at,
     photoURL: avatarUrlFor(u as { uid: string; avatar_updated_at?: number }),

@@ -25,7 +25,10 @@ const SCHEMA_STATEMENTS: string[] = [
     skins_json TEXT NOT NULL DEFAULT '{}',
     is_admin INTEGER NOT NULL DEFAULT 0,
     created_at INTEGER NOT NULL,
-    avatar_updated_at INTEGER NOT NULL DEFAULT 0
+    avatar_updated_at INTEGER NOT NULL DEFAULT 0,
+    streak INTEGER NOT NULL DEFAULT 0,
+    streak_last_win_day TEXT NOT NULL DEFAULT '',
+    streak_milestone_day INTEGER NOT NULL DEFAULT 0
   )`,
   `CREATE TABLE IF NOT EXISTS rooms (
     id TEXT PRIMARY KEY,
@@ -111,6 +114,10 @@ async function ensureUserColumns(env: Env): Promise<void> {
     ['playing_game', "TEXT NOT NULL DEFAULT ''"],
     ['last_spin_at', 'INTEGER NOT NULL DEFAULT 0'],
     ['avatar_updated_at', 'INTEGER NOT NULL DEFAULT 0'],
+    // v1.4.1: daily victory streak (JST calendar days, PvP wins only).
+    ['streak', 'INTEGER NOT NULL DEFAULT 0'],
+    ['streak_last_win_day', "TEXT NOT NULL DEFAULT ''"],
+    ['streak_milestone_day', 'INTEGER NOT NULL DEFAULT 0'],
   ] as const) {
     if (!have.has(col)) {
       await env.DB.prepare(`ALTER TABLE users ADD COLUMN ${col} ${def}`).run();

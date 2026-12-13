@@ -132,7 +132,6 @@ import {
   HelpCircle,
   Info,
   Clock,
-  Sparkles,
   WifiOff,
   Wifi,
   Swords,
@@ -2578,8 +2577,7 @@ export default function MainGame() {
                   return (
                     <div className="animate-fade-in flex flex-col items-center">
                       <div className="relative mb-2">
-                        <Trophy className="w-12 h-12 sm:w-16 sm:h-16 text-yellow-400 mx-auto filter drop-shadow-[0_0_25px_rgba(250,204,21,0.8)] animate-bounce" />
-                        <Sparkles className="w-5 h-5 text-amber-300 absolute -top-1 -right-1 animate-spin" style={{ animationDuration: '4s' }} />
+                        <Trophy className="w-12 h-12 sm:w-16 sm:h-16 text-yellow-400 mx-auto filter drop-shadow-[0_0_25px_rgba(250,204,21,0.8)]" />
                       </div>
                       <h2 className="text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-yellow-300 via-amber-400 to-yellow-500 uppercase tracking-widest font-sans drop-shadow">
                         {isResignation ? t.game_resignationTitle : isCheckmate ? t.game_checkmateTitle : t.game_victoryPodium}
