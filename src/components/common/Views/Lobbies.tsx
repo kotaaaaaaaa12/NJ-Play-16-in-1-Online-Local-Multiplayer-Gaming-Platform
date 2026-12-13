@@ -3213,7 +3213,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
             <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }} className="w-full relative z-10 p-3 sm:p-6 bg-slate-900/60 rounded-2xl sm:rounded-[2rem] border border-slate-700/50 backdrop-blur-xl shadow-2xl overflow-hidden">
               <div className="flex flex-col sm:flex-row items-center justify-between mb-4 sm:mb-8 pb-4 sm:pb-6 border-b border-slate-800/50">
                 <div className="flex items-center gap-3 sm:gap-4">
-                  <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-cyan-400 to-indigo-600 flex items-center justify-center shadow-lg ring-2 ring-cyan-500/50 shrink-0">
+                  <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-indigo-600 to-purple-700 flex items-center justify-center shadow-lg ring-2 ring-indigo-500/50 shrink-0">
                     <Medal className="w-6 h-6 sm:w-8 sm:h-8 text-white" />
                   </div>
                   <div>
@@ -3461,11 +3461,11 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
               {/* Header section with Badges info */}
               <div className="flex flex-col md:flex-row items-center justify-between gap-4 mb-6 pb-4 border-b border-slate-800/60">
                 <div className="flex items-center gap-4">
-                  <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-500 via-purple-600 to-pink-600 flex items-center justify-center shadow-lg shadow-purple-500/20 ring-2 ring-purple-500/40">
+                  <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-600 to-purple-700 flex items-center justify-center shadow-lg ring-2 ring-indigo-500/50">
                     <Shield className="w-8 h-8 text-white" />
                   </div>
                   <div>
-                    <h2 className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-indigo-300 via-slate-200 to-indigo-300 uppercase tracking-tight">{t.lobby_badgesRanks}</h2>
+                    <h2 className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-slate-100 via-slate-200 to-indigo-300 uppercase tracking-tight">{t.lobby_badgesRanks}</h2>
                     <p className="text-slate-400 mt-1 font-medium text-sm">{t.lobby_badgesDesc}</p>
                   </div>
                 </div>
@@ -3640,12 +3640,12 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
           {currentTab === 'friends' && (
             <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }} className="w-full max-w-6xl mx-auto relative z-10 select-none px-2 sm:px-4 space-y-6">
               {/* HERO BANNER */}
-              <div className="friends-command-card bg-gradient-to-r from-indigo-950/80 via-slate-900/90 to-purple-950/80 border border-indigo-500/30 rounded-3xl p-6 sm:p-8 backdrop-blur-2xl shadow-2xl flex flex-col md:flex-row items-center justify-between gap-6">
+              <div className="friends-command-card bg-gradient-to-br from-slate-950/95 via-slate-900/90 to-indigo-950/60 border border-slate-800/90 rounded-3xl p-6 sm:p-8 backdrop-blur-2xl shadow-2xl flex flex-col md:flex-row items-center justify-between gap-6">
                 <div className="space-y-1.5 text-center md:text-left">
                   <div className="inline-flex items-center gap-2 bg-indigo-500/10 border border-indigo-500/30 px-3.5 py-1 rounded-full text-indigo-400 text-[10px] font-black tracking-widest uppercase">
                     <Users className="w-3.5 h-3.5" /> {t.friend_socialArena}
                   </div>
-                  <h2 className="text-2xl sm:text-3xl font-black text-white uppercase tracking-tight font-display">
+                  <h2 className="text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-slate-100 via-slate-200 to-indigo-300 uppercase tracking-tight font-display">
                     {t.friend_commandCenter}
                   </h2>
                   <p className="text-xs text-slate-400 font-medium">
@@ -4451,9 +4451,9 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                 <div className="flex flex-col lg:flex-row items-center justify-between gap-6 relative z-10">
                   {/* Left Hero Heading */}
                   <div className="space-y-1.5 text-center lg:text-left">
-                    <div className="inline-flex items-center gap-2 bg-gradient-to-r from-amber-500/20 to-rose-500/20 border border-amber-500/30 px-3.5 py-1 rounded-full text-amber-300 text-[10px] font-black tracking-widest uppercase shadow-sm">
-                      <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
-                      <Zap className="w-3.5 h-3.5 text-amber-300 shrink-0" /> {t.lobby_heroBadge}
+                    <div className="inline-flex items-center gap-2 bg-indigo-500/10 border border-indigo-500/30 px-3.5 py-1 rounded-full text-indigo-400 text-[10px] font-black tracking-widest uppercase shadow-sm">
+                      <span className="w-2 h-2 rounded-full bg-indigo-400 animate-ping" />
+                      <Zap className="w-3.5 h-3.5 text-indigo-400 shrink-0" /> {t.lobby_heroBadge}
                     </div>
                     <h1 className="text-2xl sm:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-slate-100 via-slate-200 to-indigo-300 uppercase tracking-tight font-display drop-shadow-md">
                       {actionType === 'create' ? gameName(t, gameType) : t.lobby_heroTitle}

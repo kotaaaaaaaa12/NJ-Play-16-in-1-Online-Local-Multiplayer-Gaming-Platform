@@ -52,9 +52,9 @@ export async function handleAdminUpdateUser(env: Env, req: Request, uid: string)
   const parsed = await parseJsonBody(req);
   if (!parsed.ok) return parsed.res;
   const body = parsed.body;
-  const user = await env.DB.prepare('SELECT uid, username, is_admin FROM users WHERE uid = ?')
+  const user = await env.DB.prepare('SELECT uid, username, is_admin, games_played, wins, losses FROM users WHERE uid = ?')
     .bind(uid)
-    .first<{ uid: string; username: string; is_admin: number }>();
+    .first<{ uid: string; username: string; is_admin: number; games_played: number; wins: number; losses: number }>();
   if (!user) return err('user not found', 404);
 
   const updates: string[] = [];
@@ -77,6 +77,25 @@ export async function handleAdminUpdateUser(env: Env, req: Request, uid: string)
       if (n === null || n < 0) return err(`${field} must be a non-negative integer`, 400);
       updates.push(`${col} = ?`);
       binds.push(n);
+    }
+  }
+  // v1.3.14: wins/losses edits keep gamesPlayed in step. The admin UI
+  // never sends gamesPlayed (it has no field for it), so without this
+  // the game count froze while wins/losses moved. games_played =
+  // wins + losses + draws, and draws are not stored, so carry the
+  // existing draw gap forward: shift games by the same delta as
+  // wins+losses, floored at wins+losses (which also repairs rows left
+  // inconsistent by earlier edits). An explicit gamesPlayed still wins.
+  if ((body.wins !== undefined || body.losses !== undefined) && body.gamesPlayed === undefined) {
+    const newWins = body.wins !== undefined ? asInt(body.wins) : user.wins;
+    const newLosses = body.losses !== undefined ? asInt(body.losses) : user.losses;
+    if (newWins !== null && newLosses !== null) {
+      const newGames = Math.max(
+        user.games_played + (newWins - user.wins) + (newLosses - user.losses),
+        newWins + newLosses,
+      );
+      updates.push('games_played = ?');
+      binds.push(newGames);
     }
   }
   // Level follows exp (same sqrt formula as rewards.ts).

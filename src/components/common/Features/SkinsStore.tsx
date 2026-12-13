@@ -372,12 +372,12 @@ export function SkinsStore({
     <div className="bg-slate-950/75 backdrop-blur-xl rounded-3xl border border-slate-900 overflow-hidden shadow-2xl p-4 sm:p-6 lg:p-8 select-none w-full max-w-[1750px] mx-auto space-y-8 animate-fade-in font-sans">
       
       {/* Premium Header Banner */}
-      <div className="relative p-6 text-center select-none bg-gradient-to-tr from-slate-950 via-slate-950 to-slate-900 border border-slate-900 rounded-2xl overflow-hidden shadow-inner">
-        <div className="absolute top-0 inset-x-0 h-[3px] bg-gradient-to-r from-indigo-500 via-rose-500 to-emerald-500" />
-        <span className="text-[9px] font-black uppercase tracking-widest text-amber-400 bg-amber-950/40 border border-amber-900/60 px-4 py-1.5 rounded-full mb-3 inline-block">
+      <div className="relative p-6 text-center select-none bg-gradient-to-br from-slate-950/95 via-slate-900/90 to-indigo-950/60 border border-slate-800/90 rounded-2xl overflow-hidden shadow-inner">
+        <div className="absolute top-0 inset-x-0 h-[3px] bg-gradient-to-r from-indigo-500 via-indigo-400 to-indigo-500" />
+        <span className="text-[9px] font-black uppercase tracking-widest text-indigo-300 bg-indigo-500/10 border border-indigo-500/30 px-4 py-1.5 rounded-full mb-3 inline-block">
           NJLUDO PREMIUM SKIN SHOP
         </span>
-        <h2 className="text-xl sm:text-2xl font-black text-white uppercase tracking-widest flex items-center justify-center gap-1.5 font-display">
+        <h2 className="text-xl sm:text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-slate-100 via-slate-200 to-indigo-300 uppercase tracking-widest flex items-center justify-center gap-1.5 font-display">
           {t.shop_customizeTitle}
         </h2>
         <p className="text-xs text-slate-400 mt-1 max-w-xl mx-auto leading-relaxed">
