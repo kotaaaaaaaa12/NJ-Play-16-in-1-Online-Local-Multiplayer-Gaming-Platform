@@ -53,6 +53,8 @@ import { BORDER_SKINS_LIST } from '../../../store/borderThemes';
 import { TEMPLATE_THEMES_LIST } from '../../../store/templateThemes';
 import { SHOGI_PRESETS_LIST } from '../../../store/shogiPresets';
 import { CHESS_PRESETS_LIST } from '../../../store/chessPresets';
+import { SHOGI_BOARD_PRESETS_LIST } from '../../../store/shogiBoardPresets';
+import { CHESS_BOARD_PRESETS_LIST } from '../../../store/chessBoardPresets';
 import { useLanguage, formatStr, type Translations } from '../../../lib/i18n';
 
 // v1.2.6: skin price editor. Keys are `${type}_${skinKey}` — the same format
@@ -73,6 +75,8 @@ export function AdminConsole() {
     { label: t.admin_skinThemes, type: 'theme', items: TEMPLATE_THEMES_LIST as { key: string; name: string; nameKey: keyof Translations; price: number }[] },
     { label: t.admin_skinShogi, type: 'shogi', items: SHOGI_PRESETS_LIST as { key: string; name: string; nameKey: keyof Translations; price: number }[] },
     { label: t.admin_skinChess, type: 'chess', items: CHESS_PRESETS_LIST as { key: string; name: string; nameKey: keyof Translations; price: number }[] },
+    { label: t.admin_skinShogiBoard, type: 'shogiboard', items: SHOGI_BOARD_PRESETS_LIST as { key: string; name: string; nameKey: keyof Translations; price: number }[] },
+    { label: t.admin_skinChessBoard, type: 'chessboard', items: CHESS_BOARD_PRESETS_LIST as { key: string; name: string; nameKey: keyof Translations; price: number }[] },
   ];
   const [adminUsersList, setAdminUsersList] = useState<AdminUserRecord[]>([]);
   const [adminUsersLoading, setAdminUsersLoading] = useState(false);

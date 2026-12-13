@@ -51,6 +51,8 @@ export interface UserProfile {
   themeTemplate?: string;
   shogiPieceSet?: string;
   chessPieceSet?: string;
+  shogiBoardPreset?: string;
+  chessBoardPreset?: string;
   ownedDiceSkins?: string[];
   ownedCoinSkins?: string[];
   ownedBoardSkins?: string[];
@@ -58,6 +60,8 @@ export interface UserProfile {
   ownedThemeTemplates?: string[];
   ownedShogiPresets?: string[];
   ownedChessPresets?: string[];
+  ownedShogiBoardPresets?: string[];
+  ownedChessBoardPresets?: string[];
   unlockedAchievements?: string[];
   claimedAchievements?: string[];
   badges?: string[];
@@ -335,6 +339,8 @@ export async function getUserProfile(uid: string): Promise<UserProfile | null> {
     borderSkin: u.borderSkin, themeTemplate: u.themeTemplate,
     shogiPieceSet: u.shogiPieceSet,
     chessPieceSet: u.chessPieceSet,
+    shogiBoardPreset: u.shogiBoardPreset,
+    chessBoardPreset: u.chessBoardPreset,
     selectedBadgeKey: u.selectedBadgeKey, bio: u.bio, gender: u.gender,
     titleSelected: u.titleSelected,
     ownedDiceSkins: u.ownedDiceSkins, ownedCoinSkins: u.ownedCoinSkins,
@@ -342,6 +348,8 @@ export async function getUserProfile(uid: string): Promise<UserProfile | null> {
     ownedThemeTemplates: u.ownedThemeTemplates,
     ownedShogiPresets: u.ownedShogiPresets,
     ownedChessPresets: u.ownedChessPresets,
+    ownedShogiBoardPresets: u.ownedShogiBoardPresets,
+    ownedChessBoardPresets: u.ownedChessBoardPresets,
     unlockedAchievements: u.unlockedAchievements,
     favoriteFriends: u.favoriteFriends,
     lastClaimedLevel: u.lastClaimedLevel,

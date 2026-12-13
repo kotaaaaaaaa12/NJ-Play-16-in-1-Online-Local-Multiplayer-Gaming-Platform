@@ -139,11 +139,13 @@ export interface Translations {
   admin_skinBoard: string;
   admin_skinBorder: string;
   admin_skinChess: string;
+  admin_skinChessBoard: string;
   admin_skinCoin: string;
   admin_skinDice: string;
   admin_skinPrices: string;
   admin_skinPricesDesc: string;
   admin_skinShogi: string;
+  admin_skinShogiBoard: string;
   admin_skinThemes: string;
   admin_startingCoins: string;
   admin_statCoins: string;
@@ -1449,14 +1451,18 @@ export interface Translations {
   shop_catBoard: string;
   shop_catBoarder: string;
   shop_catChess: string;
+  shop_catChessBoard: string;
   shop_catDice: string;
   shop_catShogi: string;
+  shop_catShogiBoard: string;
   shop_catTitleBoard: string;
   shop_catTitleBoarder: string;
   shop_catTitleChess: string;
+  shop_catTitleChessBoard: string;
   shop_catTitleCoin: string;
   shop_catTitleDice: string;
   shop_catTitleShogi: string;
+  shop_catTitleShogiBoard: string;
   shop_catTitleTheme: string;
   shop_catToken: string;
   shop_customColorAria: string;
@@ -1467,18 +1473,22 @@ export interface Translations {
   shop_hintBoard: string;
   shop_hintBoarder: string;
   shop_hintChess: string;
+  shop_hintChessBoard: string;
   shop_hintCoin: string;
   shop_hintDice: string;
   shop_hintShogi: string;
+  shop_hintShogiBoard: string;
   shop_hintTheme: string;
   shop_localOnly: string;
   shop_localOnlyNote: string;
   shop_resetAll: string;
   shop_shortBoard: string;
   shop_shortChess: string;
+  shop_shortChessBoard: string;
   shop_shortDice: string;
   shop_shortFrame: string;
   shop_shortShogi: string;
+  shop_shortShogiBoard: string;
   shop_shortTheme: string;
   shop_shortToken: string;
   shop_unlock: string;
@@ -1622,6 +1632,33 @@ export interface Translations {
   product_chess_shapes: string;
   product_chess_letter: string;
   product_chess_disguised: string;
+  product_chessboard_default: string;
+  product_chessboard_blue_marble: string;
+  product_chessboard_blue: string;
+  product_chessboard_blue2: string;
+  product_chessboard_blue3: string;
+  product_chessboard_brown: string;
+  product_chessboard_canvas2: string;
+  product_chessboard_green_plastic: string;
+  product_chessboard_green: string;
+  product_chessboard_grey: string;
+  product_chessboard_horsey: string;
+  product_chessboard_ic: string;
+  product_chessboard_leather: string;
+  product_chessboard_maple: string;
+  product_chessboard_maple2: string;
+  product_chessboard_marble: string;
+  product_chessboard_metal: string;
+  product_chessboard_olive: string;
+  product_chessboard_pink_pyramid: string;
+  product_chessboard_purple_diag: string;
+  product_chessboard_purple: string;
+  product_chessboard_wood: string;
+  product_chessboard_wood2: string;
+  product_chessboard_wood3: string;
+  product_chessboard_wood4: string;
+  product_chessboard_chessboart: string;
+  product_chessboard_newspaper: string;
   product_shogi_default: string;
   product_shogi_1kanji_3d: string;
   product_shogi_2kanji_3d: string;
@@ -1666,6 +1703,20 @@ export interface Translations {
   product_shogi_vald_opt: string;
   product_shogi_valdivia: string;
   product_shogi_western: string;
+  product_shogiboard_default: string;
+  product_shogiboard_kaya1: string;
+  product_shogiboard_kaya2: string;
+  product_shogiboard_kinkaku: string;
+  product_shogiboard_oak: string;
+  product_shogiboard_painting1: string;
+  product_shogiboard_painting2: string;
+  product_shogiboard_space: string;
+  product_shogiboard_wood: string;
+  product_shogiboard_wood1: string;
+  product_shogiboard_blue: string;
+  product_shogiboard_gray: string;
+  product_shogiboard_natural: string;
+  product_shogiboard_orange: string;
   game_name_ludo: string;
   game_name_snakes: string;
   game_name_bingo: string;
@@ -1903,11 +1954,13 @@ export const translations: {
     admin_skinBoard: "Board Skins",
     admin_skinBorder: "Border Skins",
     admin_skinChess: "Chess Piece Sets",
+    admin_skinChessBoard: "Chess Boards",
     admin_skinCoin: "Coin Skins",
     admin_skinDice: "Dice Skins",
     admin_skinPrices: "Skin Prices",
     admin_skinPricesDesc: "Override a skin's price in coins. Leave blank to use the default price.",
     admin_skinShogi: "Shogi Piece Sets",
+    admin_skinShogiBoard: "Shogi Boards",
     admin_skinThemes: "Themes",
     admin_startingCoins: "Starting Coins for New Players",
     admin_statCoins: "Total Coins in Play",
@@ -3147,14 +3200,18 @@ export const translations: {
     shop_catBoard: "Board Themes",
     shop_catBoarder: "Border Themes",
     shop_catChess: "Chess Piece Sets",
+    shop_catChessBoard: "Chess Boards",
     shop_catDice: "Dice Themes",
     shop_catShogi: "Shogi Piece Sets",
+    shop_catShogiBoard: "Shogi Boards",
     shop_catTitleBoard: "Board Themes",
     shop_catTitleBoarder: "Border Themes",
     shop_catTitleChess: "Chess Piece Presets",
+    shop_catTitleChessBoard: "Chess Board Presets",
     shop_catTitleCoin: "Token Themes",
     shop_catTitleDice: "Dice Themes",
     shop_catTitleShogi: "Shogi Piece Presets",
+    shop_catTitleShogiBoard: "Shogi Board Presets",
     shop_catTitleTheme: "App Themes",
     shop_catToken: "Token Themes",
     shop_customColorAria: "Pick a custom wallpaper colour",
@@ -3165,18 +3222,22 @@ export const translations: {
     shop_hintBoard: "Customize the board visual aesthetics",
     shop_hintBoarder: "Wooden borders and golden frames",
     shop_hintChess: "Collectible chess piece art — equip a set to change every piece on your board",
+    shop_hintChessBoard: "Board art from lichess — equip one to change your chess board",
     shop_hintCoin: "Equip exclusive tokens to show off in your games",
     shop_hintDice: "Unlock 3D dice animations",
     shop_hintShogi: "Collectible shogi piece art — equip a set to change every piece on your board",
+    shop_hintShogiBoard: "Board art from lishogi — equip one to change your shogi board",
     shop_hintTheme: "Equip gorgeous overlays that restyle the entire app",
     shop_localOnly: "Local-Only View",
     shop_localOnlyNote: "Board and border themes are only visible to you.",
     shop_resetAll: "Reset All to Default",
     shop_shortBoard: "Board",
     shop_shortChess: "Chess",
+    shop_shortChessBoard: "Chess Board",
     shop_shortDice: "Dice",
     shop_shortFrame: "Frame",
     shop_shortShogi: "Shogi",
+    shop_shortShogiBoard: "Shogi Board",
     shop_shortTheme: "Theme",
     shop_shortToken: "Token",
     shop_unlock: "Unlock",
@@ -3320,6 +3381,33 @@ export const translations: {
     product_chess_shapes: "Shapes",
     product_chess_letter: "Letter",
     product_chess_disguised: "Disguised",
+    product_chessboard_default: "Classic Green",
+    product_chessboard_blue_marble: "Blue Marble",
+    product_chessboard_blue: "Blue",
+    product_chessboard_blue2: "Blue 2",
+    product_chessboard_blue3: "Blue 3",
+    product_chessboard_brown: "Brown",
+    product_chessboard_canvas2: "Canvas",
+    product_chessboard_green_plastic: "Green Plastic",
+    product_chessboard_green: "Green",
+    product_chessboard_grey: "Grey",
+    product_chessboard_horsey: "Horsey",
+    product_chessboard_ic: "IC",
+    product_chessboard_leather: "Leather",
+    product_chessboard_maple: "Maple",
+    product_chessboard_maple2: "Maple 2",
+    product_chessboard_marble: "Marble",
+    product_chessboard_metal: "Metal",
+    product_chessboard_olive: "Olive",
+    product_chessboard_pink_pyramid: "Pink",
+    product_chessboard_purple_diag: "Purple Diagonal",
+    product_chessboard_purple: "Purple",
+    product_chessboard_wood: "Wood",
+    product_chessboard_wood2: "Wood 2",
+    product_chessboard_wood3: "Wood 3",
+    product_chessboard_wood4: "Wood 4",
+    product_chessboard_chessboart: "Chessboart",
+    product_chessboard_newspaper: "Newspaper",
     product_shogi_default: "Classic Wood",
     product_shogi_1kanji_3d: "Kanji 3D",
     product_shogi_2kanji_3d: "2-Kanji 3D",
@@ -3364,6 +3452,20 @@ export const translations: {
     product_shogi_vald_opt: "Valdivia 2",
     product_shogi_valdivia: "Valdivia",
     product_shogi_western: "Western",
+    product_shogiboard_default: "Classic Wood",
+    product_shogiboard_kaya1: "Kaya Wood",
+    product_shogiboard_kaya2: "Kaya Wood 2",
+    product_shogiboard_kinkaku: "Kinkaku-ji",
+    product_shogiboard_oak: "Oak",
+    product_shogiboard_painting1: "Painting 1",
+    product_shogiboard_painting2: "Painting 2",
+    product_shogiboard_space: "Space",
+    product_shogiboard_wood: "Wood",
+    product_shogiboard_wood1: "Wood Alternative",
+    product_shogiboard_blue: "Blue",
+    product_shogiboard_gray: "Gray",
+    product_shogiboard_natural: "Natural",
+    product_shogiboard_orange: "Orange",
     game_name_ludo: "Ludo",
     game_name_snakes: "Snakes & Ladders",
     game_name_bingo: "Bingo",
@@ -3735,11 +3837,13 @@ export const translations: {
     admin_skinBoard: "ボードスキン",
     admin_skinBorder: "ボーダースキン",
     admin_skinChess: "チェスの駒セット",
+    admin_skinChessBoard: "チェス盤",
     admin_skinCoin: "コインスキン",
     admin_skinDice: "サイコロスキン",
     admin_skinPrices: "スキン価格",
     admin_skinPricesDesc: "スキンの価格をコインで上書きします。空欄の場合はデフォルト価格を使います。",
     admin_skinShogi: "将棋の駒セット",
+    admin_skinShogiBoard: "将棋盤",
     admin_skinThemes: "テーマ",
     admin_startingCoins: "新規プレイヤーの初期コイン",
     admin_statCoins: "流通中の総コイン",
@@ -4979,14 +5083,18 @@ export const translations: {
     shop_catBoard: "ボードテーマ",
     shop_catBoarder: "フレームテーマ",
     shop_catChess: "チェスの駒セット",
+    shop_catChessBoard: "チェス盤",
     shop_catDice: "サイコロテーマ",
     shop_catShogi: "将棋の駒セット",
+    shop_catShogiBoard: "将棋盤",
     shop_catTitleBoard: "ボードテーマ",
     shop_catTitleBoarder: "ボーダーテーマ",
     shop_catTitleChess: "チェスの駒プリセット",
+    shop_catTitleChessBoard: "チェス盤プリセット",
     shop_catTitleCoin: "トークンテーマ",
     shop_catTitleDice: "サイコロテーマ",
     shop_catTitleShogi: "将棋の駒プリセット",
+    shop_catTitleShogiBoard: "将棋盤プリセット",
     shop_catTitleTheme: "アプリテーマ",
     shop_catToken: "トークンテーマ",
     shop_customColorAria: "カスタムの壁紙の色を選ぶ",
@@ -4997,18 +5105,22 @@ export const translations: {
     shop_hintBoard: "ボードの見た目をカスタマイズ",
     shop_hintBoarder: "木製のボーダーと金のフレーム",
     shop_hintChess: "集められるチェスの駒デザイン——装備すると盤上の駒がすべて変わる",
+    shop_hintChessBoard: "lichessの盤面デザイン——装備するとチェス盤が変わる",
     shop_hintCoin: "限定トークンを装備してアピールしよう",
     shop_hintDice: "3Dサイコロのアニメーションをアンロック",
     shop_hintShogi: "集められる将棋の駒デザイン——装備すると盤上の駒がすべて変わる",
+    shop_hintShogiBoard: "lishogiの盤面デザイン——装備すると将棋盤が変わる",
     shop_hintTheme: "アプリ全体をおしゃれに変えるオーバーレイを装備",
     shop_localOnly: "ローカルのみ表示",
     shop_localOnlyNote: "ボード＆ボーダーテーマはあなただけに表示されます。",
     shop_resetAll: "すべてデフォルトに戻す",
     shop_shortBoard: "ボード",
     shop_shortChess: "チェス",
+    shop_shortChessBoard: "チェス盤",
     shop_shortDice: "サイコロ",
     shop_shortFrame: "フレーム",
     shop_shortShogi: "将棋",
+    shop_shortShogiBoard: "将棋盤",
     shop_shortTheme: "テーマ",
     shop_shortToken: "トークン",
     shop_unlock: "アンロック",
@@ -5152,6 +5264,33 @@ export const translations: {
     product_chess_shapes: "シェイプス",
     product_chess_letter: "レター",
     product_chess_disguised: "ディスガイズド",
+    product_chessboard_default: "クラシックグリーン",
+    product_chessboard_blue_marble: "ブルーマーブル",
+    product_chessboard_blue: "ブルー",
+    product_chessboard_blue2: "ブルー2",
+    product_chessboard_blue3: "ブルー3",
+    product_chessboard_brown: "ブラウン",
+    product_chessboard_canvas2: "キャンバス",
+    product_chessboard_green_plastic: "グリーンプラスチック",
+    product_chessboard_green: "グリーン",
+    product_chessboard_grey: "グレー",
+    product_chessboard_horsey: "ホーシー",
+    product_chessboard_ic: "IC",
+    product_chessboard_leather: "レザー",
+    product_chessboard_maple: "メープル",
+    product_chessboard_maple2: "メープル2",
+    product_chessboard_marble: "マーブル",
+    product_chessboard_metal: "メタル",
+    product_chessboard_olive: "オリーブ",
+    product_chessboard_pink_pyramid: "ピンク",
+    product_chessboard_purple_diag: "パープルダイアゴナル",
+    product_chessboard_purple: "パープル",
+    product_chessboard_wood: "ウッド",
+    product_chessboard_wood2: "ウッド2",
+    product_chessboard_wood3: "ウッド3",
+    product_chessboard_wood4: "ウッド4",
+    product_chessboard_chessboart: "チェスボアート",
+    product_chessboard_newspaper: "ニュースペーパー",
     product_shogi_default: "クラシックウッド",
     product_shogi_1kanji_3d: "カンジ3D",
     product_shogi_2kanji_3d: "2カンジ3D",
@@ -5196,6 +5335,20 @@ export const translations: {
     product_shogi_vald_opt: "バルディビア2",
     product_shogi_valdivia: "バルディビア",
     product_shogi_western: "ウェスタン",
+    product_shogiboard_default: "クラシックウッド",
+    product_shogiboard_kaya1: "榧",
+    product_shogiboard_kaya2: "榧2",
+    product_shogiboard_kinkaku: "金閣寺",
+    product_shogiboard_oak: "オーク",
+    product_shogiboard_painting1: "絵画1",
+    product_shogiboard_painting2: "絵画2",
+    product_shogiboard_space: "宇宙",
+    product_shogiboard_wood: "ウッド",
+    product_shogiboard_wood1: "ウッド別版",
+    product_shogiboard_blue: "ブルー",
+    product_shogiboard_gray: "グレー",
+    product_shogiboard_natural: "ナチュラル",
+    product_shogiboard_orange: "オレンジ",
     game_name_ludo: "ルドー",
     game_name_snakes: "すごろく",
     game_name_bingo: "ビンゴ",

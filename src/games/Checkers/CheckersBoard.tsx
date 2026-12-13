@@ -3,15 +3,20 @@ import { Color, GameState } from '../../types';
 import { getCheckersValidMoves } from './CheckersLogic';
 import { playCheckersMoveSound, playChessCaptureSound } from "../../services/audio";
 import { Crown } from 'lucide-react';
+import { CHECKERS_SQUARE_COLORS } from '../../store/boardThemes';
 
 interface CheckersProps {
   gameState: GameState;
   playingColor: Color | null;
   onCheckersMove?: (fromIndex: number, toIndex: number) => void;
   canMove: boolean;
+  // v1.4.14: equipped board skin key (from Board.tsx). Square colours
+  // follow it, like chess.
+  boardTheme?: string;
 }
 
-export function CheckersBoardComponent({ gameState, playingColor, onCheckersMove, canMove }: CheckersProps) {
+export function CheckersBoardComponent({ gameState, playingColor, onCheckersMove, canMove, boardTheme }: CheckersProps) {
+  const squareColors = CHECKERS_SQUARE_COLORS[boardTheme || 'classic'] || CHECKERS_SQUARE_COLORS.classic;
   const [selectedCheckersIndex, setSelectedCheckersIndex] = useState<number | null>(null);
 
   const checkersBoard = gameState.checkersBoard || Array(64).fill(null);
@@ -88,10 +93,12 @@ export function CheckersBoardComponent({ gameState, playingColor, onCheckersMove
             <div
               key={`checkers-cell-${idx}`}
               className={`w-full h-full flex items-center justify-center relative transition-colors cursor-pointer ${
-                isLight ? 'bg-[#d2b48c]' : 'bg-[#3a2012]'
-              } ${
-                isSelected ? 'bg-amber-400/50 ring-4 ring-yellow-400 z-20' : ''
+                isSelected ? 'ring-4 ring-yellow-400 z-20' : ''
               }`}
+              style={{
+                backgroundColor: isLight ? squareColors.light : squareColors.dark,
+                boxShadow: isSelected ? 'inset 0 0 0 100px rgba(251,191,36,0.5)' : undefined,
+              }}
               onClick={() => handleCheckersCellClick(idx)}
             >
               {/* Valid move target dots */}

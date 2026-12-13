@@ -8,7 +8,22 @@ interface GomokuProps {
   myColor: Color | null;
   onGomokuMove?: (idx: number) => void;
   timeLeft?: number;
+  // v1.4.15: equipped board skin key (from Board.tsx, which tracks
+  // boardThemeSelected with live sync). Board colours follow it.
+  boardTheme?: string;
 }
+
+// v1.4.15: board colours per board skin. Classic keeps the original
+// wood palette exactly; stones are never recoloured.
+const GOMOKU_BOARD_COLORS: Record<string, { board: string; border: string; line: string; hover: string }> = {
+  classic:   { board: '#d9b88c', border: '#5c3a21', line: 'rgba(92,58,33,0.3)', hover: 'rgba(0,0,0,0.1)' },
+  marble:    { board: '#f5efe3', border: '#c2a36b', line: 'rgba(169,138,82,0.45)', hover: 'rgba(138,109,59,0.12)' },
+  cyberpunk: { board: '#0e1626', border: '#164e63', line: 'rgba(34,211,238,0.35)', hover: 'rgba(34,211,238,0.12)' },
+  cosmic:    { board: '#2e2157', border: '#5b4b8a', line: 'rgba(196,181,253,0.35)', hover: 'rgba(196,181,253,0.14)' },
+  diamond:   { board: '#eaf6fa', border: '#8fc3d9', line: 'rgba(111,168,191,0.5)', hover: 'rgba(74,124,148,0.12)' },
+  crimson:   { board: '#2a0810', border: '#8a2432', line: 'rgba(251,113,133,0.3)', hover: 'rgba(251,113,133,0.12)' },
+  emerald:   { board: '#d1fae5', border: '#047857', line: 'rgba(4,120,87,0.4)', hover: 'rgba(4,120,87,0.12)' },
+};
 
 export function getGomokuWinningPattern(board: (Color | null)[], color: Color): number[] {
   for (let r = 0; r < 15; r++) {
@@ -41,9 +56,10 @@ export function getGomokuWinningPattern(board: (Color | null)[], color: Color): 
   return [];
 }
 
-export default function GomokuGame({ gameState, myColor, onGomokuMove, timeLeft }: GomokuProps) {
+export default function GomokuGame({ gameState, myColor, onGomokuMove, timeLeft, boardTheme }: GomokuProps) {
   const board = gameState.gomokuBoard || Array(225).fill(null);
   const isTurn = gameState.turn === myColor && !gameState.winner && gameState.status === 'playing';
+  const colors = GOMOKU_BOARD_COLORS[boardTheme || 'classic'] || GOMOKU_BOARD_COLORS.classic;
   
   let winningPattern: number[] = [];
   if (gameState.winner) {
@@ -51,7 +67,15 @@ export default function GomokuGame({ gameState, myColor, onGomokuMove, timeLeft 
   }
 
   return (
-    <div className="relative w-full h-full aspect-square border-4 border-[#5c3a21] bg-[#d9b88c] shadow-2xl rounded-2xl p-1 select-none overflow-hidden flex items-center justify-center">
+    <div
+      className="relative w-full h-full aspect-square border-4 border-[var(--gm-border)] bg-[var(--gm-board)] shadow-2xl rounded-2xl p-1 select-none overflow-hidden flex items-center justify-center"
+      style={{
+        '--gm-board': colors.board,
+        '--gm-border': colors.border,
+        '--gm-line': colors.line,
+        '--gm-hover': colors.hover,
+      } as React.CSSProperties}
+    >
       {/* Playable squares */}
       <div className="w-full h-full grid grid-cols-15 grid-rows-15 rounded-xl overflow-hidden" style={{ gridTemplateColumns: 'repeat(15, 1fr)', gridTemplateRows: 'repeat(15, 1fr)' }}>
         {board.map((cell, idx) => {
@@ -66,7 +90,7 @@ export default function GomokuGame({ gameState, myColor, onGomokuMove, timeLeft 
               type="button"
               onClick={() => isClickable && onGomokuMove?.(idx)}
               disabled={!isClickable}
-              className={`w-full h-full relative flex items-center justify-center z-10 border border-[#5c3a21]/30 ${isClickable ? 'hover:bg-black/10 cursor-pointer' : ''}`}
+              className={`w-full h-full relative flex items-center justify-center z-10 border border-[var(--gm-line)] ${isClickable ? 'hover:bg-[var(--gm-hover)] cursor-pointer' : ''}`}
             >
               <AnimatePresence>
                 {cell && (

@@ -67,3 +67,28 @@ export const BOARD_SKINS_LIST: BoardSkin[] = [
     previewClass: 'bg-emerald-950 border-emerald-400 text-emerald-300 shadow-[0_0_20px_rgba(16,185,129,0.5)]',
   }
 ];
+
+// v1.4.14: checkers square colours per board skin. Board.tsx passes
+// the equipped skin key down as a prop; before this the squares were
+// hard-coded in CheckersBoard and never changed with the skin (only
+// the border around the board did). Classic keeps the original
+// colours. Chess/shogi boards are handled separately with board
+// images (lichess/lishogi), not skin colours.
+export interface SquareColors {
+  light: string;
+  dark: string;
+}
+
+const THEMED_SQUARE_COLORS: Record<string, SquareColors> = {
+  marble: { light: '#F5EFE3', dark: '#C2A36B' },
+  cyberpunk: { light: '#164E63', dark: '#0A0F1E' },
+  cosmic: { light: '#5B4B8A', dark: '#2E2157' },
+  diamond: { light: '#F4FAFC', dark: '#8FC3D9' },
+  crimson: { light: '#8A2432', dark: '#20060B' },
+  emerald: { light: '#D1FAE5', dark: '#047857' },
+};
+
+export const CHECKERS_SQUARE_COLORS: Record<string, SquareColors> = {
+  classic: { light: '#d2b48c', dark: '#3a2012' },
+  ...THEMED_SQUARE_COLORS,
+};

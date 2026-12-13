@@ -21,6 +21,7 @@ import { Award, Sparkles, Flame, Crown, Clock } from 'lucide-react';
 import { useLanguage } from '../../lib/i18n';
 import { safeStorage } from '../../services/storage';
 import { chessPresetPieceSrc, CHESS_PRESET_DEFAULT } from '../../store/chessPresets';
+import { chessBoardPresetSrc, CHESS_BOARD_PRESET_DEFAULT } from '../../store/chessBoardPresets';
 
 interface ChessProps {
   gameState: GameState;
@@ -56,6 +57,22 @@ export function ChessBoardComponent({ gameState, playingColor, onChessMove, canM
       window.removeEventListener('chessPieceSetChanged', syncPreset);
     };
   }, []);
+
+  // v1.4.16: chess board-image preset (lichess/lila art). Same
+  // localStorage + event sync as the piece preset; 'default' keeps the
+  // flat green/cream squares rendered in code.
+  const [boardPreset, setBoardPreset] = useState(() => safeStorage.getItem('chessBoardPresetSelected') || CHESS_BOARD_PRESET_DEFAULT);
+  useEffect(() => {
+    const syncBoard = () => setBoardPreset(safeStorage.getItem('chessBoardPresetSelected') || CHESS_BOARD_PRESET_DEFAULT);
+    syncBoard();
+    window.addEventListener('storage', syncBoard);
+    window.addEventListener('chessBoardPresetChanged', syncBoard);
+    return () => {
+      window.removeEventListener('storage', syncBoard);
+      window.removeEventListener('chessBoardPresetChanged', syncBoard);
+    };
+  }, []);
+  const boardImage = chessBoardPresetSrc(boardPreset);
 
   const fen = gameState.chessFen || 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
   const chessBoard = getChessBoardFromFen(fen);
@@ -211,7 +228,20 @@ export function ChessBoardComponent({ gameState, playingColor, onChessMove, canM
         </AnimatePresence>
 
         {/* 64 CHESS CELLS */}
-        <div className="grid grid-cols-8 grid-rows-8 w-full h-full" style={{ transform: isBlackPlayer ? 'rotate(180deg)' : undefined }}>
+        <div
+          className="grid grid-cols-8 grid-rows-8 w-full h-full"
+          style={{
+            transform: isBlackPlayer ? 'rotate(180deg)' : undefined,
+            // v1.4.16: board image sits on the grid itself so it rotates
+            // with the cells for the black player; cells go transparent.
+            ...(boardImage ? {
+              backgroundImage: `url(${boardImage})`,
+              backgroundSize: '100% 100%',
+              backgroundPosition: 'center',
+              backgroundRepeat: 'no-repeat',
+            } : {}),
+          }}
+        >
           {chessBoard.map((piece, idx) => {
             const row = Math.floor(idx / 8);
             const col = idx % 8;
@@ -230,32 +260,32 @@ export function ChessBoardComponent({ gameState, playingColor, onChessMove, canM
                 key={`chess-sq-${idx}`}
                 onClick={() => handleChessCellClick(idx)}
                 className={`w-full h-full flex items-center justify-center relative cursor-pointer select-none transition-colors duration-150 ${
-                  isLight ? 'bg-[#EEEED2]' : 'bg-[#769656]'
+                  boardImage ? 'bg-transparent' : (isLight ? 'bg-[#EEEED2]' : 'bg-[#769656]')
                 } ${
-                  isSelected ? 'bg-[#F7EC74] ring-4 ring-yellow-400/90 z-20' : ''
+                  isSelected ? `${boardImage ? 'bg-[#F7EC74]/70' : 'bg-[#F7EC74]'} ring-4 ring-yellow-400/90 z-20` : ''
                 } ${
-                  isLastMove && !isSelected ? 'bg-[#CED767]/80' : ''
+                  isLastMove && !isSelected ? (boardImage ? 'bg-[#CED767]/55' : 'bg-[#CED767]/80') : ''
                 } ${
-                  isKingCheckSquare ? 'bg-rose-600/80 shadow-[inset_0_0_20px_rgba(225,29,72,1)] animate-pulse z-20' : ''
+                  isKingCheckSquare ? `${boardImage ? 'bg-rose-600/70' : 'bg-rose-600/80'} shadow-[inset_0_0_20px_rgba(225,29,72,1)] animate-pulse z-20` : ''
                 }`}
               >
                 {/* RANK & FILE LABELS */}
                 {col === 0 && (
-                  <span 
+                  <span
                     className={`absolute top-0.5 left-1 text-[8px] sm:text-[9px] font-mono font-black ${
                       isLight ? 'text-[#769656]' : 'text-[#EEEED2]'
                     }`}
-                    style={{ transform: isBlackPlayer ? 'rotate(180deg)' : undefined }}
+                    style={{ transform: isBlackPlayer ? 'rotate(180deg)' : undefined, textShadow: boardImage ? '0 0 3px rgba(0,0,0,0.7), 0 0 3px rgba(255,255,255,0.45)' : undefined }}
                   >
                     {8 - row}
                   </span>
                 )}
                 {row === 7 && (
-                  <span 
+                  <span
                     className={`absolute bottom-0.5 right-1 text-[8px] sm:text-[9px] font-mono font-black ${
                       isLight ? 'text-[#769656]' : 'text-[#EEEED2]'
                     }`}
-                    style={{ transform: isBlackPlayer ? 'rotate(180deg)' : undefined }}
+                    style={{ transform: isBlackPlayer ? 'rotate(180deg)' : undefined, textShadow: boardImage ? '0 0 3px rgba(0,0,0,0.7), 0 0 3px rgba(255,255,255,0.45)' : undefined }}
                   >
                     {files[col]}
                   </span>

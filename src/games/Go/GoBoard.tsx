@@ -10,9 +10,25 @@ interface GoBoardProps {
   onGoMove?: (idx: number) => void;
   onGoPass?: () => void;
   timeLeft?: number;
+  // v1.4.15: equipped board skin key (from Board.tsx, which tracks
+  // boardThemeSelected with live sync). Board colours follow it.
+  boardTheme?: string;
 }
 
-export default function GoBoard({ gameState, myColor, onGoMove, onGoPass, timeLeft }: GoBoardProps) {
+// v1.4.15: board colours per board skin. Classic keeps the original
+// wood palette exactly; stones are never recoloured.
+const GO_BOARD_COLORS: Record<string, { board: string; border: string; grain: string; line: string; hoshi: string; hover: string }> = {
+  classic:   { board: '#e8be89', border: '#734a22', grain: '#deb179', line: 'rgba(102,62,24,0.45)', hoshi: '#4a2e12', hover: 'rgba(74,46,18,0.15)' },
+  marble:    { board: '#f5efe3', border: '#c2a36b', grain: '#e7dcc3', line: 'rgba(169,138,82,0.55)', hoshi: '#8a6d3b', hover: 'rgba(138,109,59,0.15)' },
+  cyberpunk: { board: '#0a0f1e', border: '#164e63', grain: '#0f2e3d', line: 'rgba(34,211,238,0.4)', hoshi: '#22d3ee', hover: 'rgba(34,211,238,0.15)' },
+  cosmic:    { board: '#2e2157', border: '#5b4b8a', grain: '#453373', line: 'rgba(196,181,253,0.4)', hoshi: '#c4b5fd', hover: 'rgba(196,181,253,0.18)' },
+  diamond:   { board: '#eaf6fa', border: '#8fc3d9', grain: '#d9eef5', line: 'rgba(111,168,191,0.55)', hoshi: '#4a7c94', hover: 'rgba(74,124,148,0.15)' },
+  crimson:   { board: '#2a0810', border: '#8a2432', grain: '#3a0a12', line: 'rgba(251,113,133,0.35)', hoshi: '#fb7185', hover: 'rgba(251,113,133,0.15)' },
+  emerald:   { board: '#d1fae5', border: '#047857', grain: '#a7f3d0', line: 'rgba(4,120,87,0.45)', hoshi: '#065f46', hover: 'rgba(4,120,87,0.15)' },
+};
+
+export default function GoBoard({ gameState, myColor, onGoMove, onGoPass, timeLeft, boardTheme }: GoBoardProps) {
+  const colors = GO_BOARD_COLORS[boardTheme || 'classic'] || GO_BOARD_COLORS.classic;
   const board = gameState.goBoard || Array(81).fill(null);
   const captures = gameState.goCaptures || { red: 0, green: 0, yellow: 0, blue: 0 };
   const isTurn = (gameState.isOffline || gameState.turn === myColor) && !gameState.winner && gameState.status === 'playing';
@@ -37,20 +53,30 @@ export default function GoBoard({ gameState, myColor, onGoMove, onGoPass, timeLe
   };
 
   return (
-    <div className="relative w-full h-full aspect-square bg-[#e8be89] rounded-2xl border-4 border-[#734a22] shadow-[0_15px_30px_rgba(0,0,0,0.5)] p-4 flex items-center justify-center overflow-hidden select-none">
+    <div
+      className="relative w-full h-full aspect-square bg-[var(--go-board)] rounded-2xl border-4 border-[var(--go-border)] shadow-[0_15px_30px_rgba(0,0,0,0.5)] p-4 flex items-center justify-center overflow-hidden select-none"
+      style={{
+        '--go-board': colors.board,
+        '--go-border': colors.border,
+        '--go-grain': colors.grain,
+        '--go-line': colors.line,
+        '--go-hoshi': colors.hoshi,
+        '--go-hover': colors.hover,
+      } as React.CSSProperties}
+    >
       
       {/* Draw Wood Grain Ring & Grid */}
-      <div className="absolute inset-0 bg-[#deb179] opacity-40 mix-blend-overlay pointer-events-none" />
+      <div className="absolute inset-0 bg-[var(--go-grain)] opacity-40 mix-blend-overlay pointer-events-none" />
       
       {/* Background Grid Lines */}
       <div className="absolute inset-4 flex flex-col justify-between pointer-events-none z-0">
         {Array(9).fill(null).map((_, r) => (
-          <div key={`row-line-${r}`} className="w-full h-[1.5px] bg-[#663e18]/45" />
+          <div key={`row-line-${r}`} className="w-full h-[1.5px] bg-[var(--go-line)]" />
         ))}
       </div>
       <div className="absolute inset-4 flex justify-between pointer-events-none z-0">
         {Array(9).fill(null).map((_, c) => (
-          <div key={`col-line-${c}`} className="w-[1.5px] h-full bg-[#663e18]/45" />
+          <div key={`col-line-${c}`} className="w-[1.5px] h-full bg-[var(--go-line)]" />
         ))}
       </div>
 
@@ -62,7 +88,7 @@ export default function GoBoard({ gameState, myColor, onGoMove, onGoPass, timeLe
           return (
             <div 
               key={`hoshi-${idx}`}
-              className="absolute w-2 h-2 -ml-1 -mt-1 bg-[#4a2e12] rounded-full"
+              className="absolute w-2 h-2 -ml-1 -mt-1 bg-[var(--go-hoshi)] rounded-full"
               style={{
                 top: `${(r / 8) * 100}%`,
                 left: `${(c / 8) * 100}%`
@@ -90,7 +116,7 @@ export default function GoBoard({ gameState, myColor, onGoMove, onGoPass, timeLe
                 disabled={!isClickable}
                 className={`absolute w-full h-full rounded-full flex items-center justify-center transition-all ${
                   isClickable 
-                    ? 'hover:bg-[#4a2e12]/15 cursor-pointer group active:scale-90 z-20' 
+                    ? 'hover:bg-[var(--go-hover)] cursor-pointer group active:scale-90 z-20' 
                     : 'cursor-default'
                 }`}
               >

@@ -4,6 +4,11 @@ import {
   SHOGI_PRESET_DEFAULT,
   shogiPresetPieceSrc,
 } from '../../store/shogiPresets';
+import {
+  SHOGI_BOARD_PRESET_DEFAULT,
+  shogiBoardPresetByKey,
+  shogiBoardPresetSrc,
+} from '../../store/shogiBoardPresets';
 import { Color, GameState } from '../../types';
 import {
   SHOGI_INITIAL_SFEN,
@@ -95,6 +100,24 @@ export function ShogiBoardComponent({ gameState, playingColor, onShogiMove, canM
       window.removeEventListener('shogiPieceSetChanged', syncPreset);
     };
   }, []);
+
+  // v1.4.16: shogi board preset (lishogi board art / colour boards).
+  // Same localStorage + event sync as the piece preset; 'default' keeps
+  // the code-rendered wood board.
+  const [boardPreset, setBoardPreset] = useState(() => safeStorage.getItem('shogiBoardPresetSelected') || SHOGI_BOARD_PRESET_DEFAULT);
+  useEffect(() => {
+    const syncBoard = () => setBoardPreset(safeStorage.getItem('shogiBoardPresetSelected') || SHOGI_BOARD_PRESET_DEFAULT);
+    syncBoard();
+    window.addEventListener('storage', syncBoard);
+    window.addEventListener('shogiBoardPresetChanged', syncBoard);
+    return () => {
+      window.removeEventListener('storage', syncBoard);
+      window.removeEventListener('shogiBoardPresetChanged', syncBoard);
+    };
+  }, []);
+  const boardPresetInfo = shogiBoardPresetByKey(boardPreset);
+  const boardImage = shogiBoardPresetSrc(boardPreset);
+  const isDefaultBoard = boardPresetInfo.key === SHOGI_BOARD_PRESET_DEFAULT;
 
   // GameState gains `shogiSfen` from the server side; fall back to the start position.
   const sfen =
@@ -340,7 +363,10 @@ export function ShogiBoardComponent({ gameState, playingColor, onShogiMove, canM
       </div>
 
       {/* SHOGI BOARD WRAPPER */}
-      <div className="w-full aspect-square relative rounded-2xl overflow-hidden border-[4px] border-amber-950/90 shadow-[0_20px_50px_rgba(0,0,0,0.9)] bg-[#7c4a21]">
+      <div
+        className="w-full aspect-square relative rounded-2xl overflow-hidden border-[4px] border-amber-950/90 shadow-[0_20px_50px_rgba(0,0,0,0.9)] bg-[#7c4a21]"
+        style={!isDefaultBoard && !boardImage && boardPresetInfo.lineColor ? { backgroundColor: boardPresetInfo.lineColor } : undefined}
+      >
 
         {/* CHECK & CHECKMATE ALERT BANNER */}
         <AnimatePresence>
@@ -388,7 +414,21 @@ export function ShogiBoardComponent({ gameState, playingColor, onShogiMove, canM
         </AnimatePresence>
 
         {/* 81 SHOGI CELLS */}
-        <div className="grid grid-cols-9 grid-rows-9 w-full h-full gap-px" style={{ transform: isGotePlayer ? 'rotate(180deg)' : undefined }}>
+        <div
+          className={`grid grid-cols-9 grid-rows-9 w-full h-full ${boardPresetInfo.checkered ? 'gap-0' : 'gap-px'}`}
+          style={{
+            transform: isGotePlayer ? 'rotate(180deg)' : undefined,
+            // v1.4.16: board image sits on the grid itself so it rotates
+            // with the cells for the gote player; cells go transparent
+            // and draw their own grid lines (see cell boxShadow below).
+            ...(boardImage ? {
+              backgroundImage: `url(${boardImage})`,
+              backgroundSize: '100% 100%',
+              backgroundPosition: 'center',
+              backgroundRepeat: 'no-repeat',
+            } : {}),
+          }}
+        >
           {shogiBoard.map((piece, idx) => {
             const row = Math.floor(idx / 9);
             const col = idx % 9;
@@ -403,19 +443,36 @@ export function ShogiBoardComponent({ gameState, playingColor, onShogiMove, canM
               <div
                 key={`shogi-sq-${idx}`}
                 onClick={() => handleShogiCellClick(idx)}
-                className={`w-full h-full flex items-center justify-center relative cursor-pointer select-none transition-colors duration-150 bg-[#f0d9a0] ${
-                  isSelected ? 'bg-[#F7EC74] z-20' : ''
+                className={`w-full h-full flex items-center justify-center relative cursor-pointer select-none transition-colors duration-150 ${
+                  isDefaultBoard ? 'bg-[#f0d9a0]' : ''
                 } ${
-                  isLastMove && !isSelected ? 'bg-[#e3c878]' : ''
+                  isSelected ? `${isDefaultBoard ? 'bg-[#F7EC74]' : ''} z-20` : ''
                 } ${
-                  isKingCheckSquare ? 'bg-rose-500/80 shadow-[inset_0_0_20px_rgba(225,29,72,1)] animate-pulse z-20' : ''
+                  isLastMove && !isSelected && isDefaultBoard ? 'bg-[#e3c878]' : ''
+                } ${
+                  isKingCheckSquare ? `${isDefaultBoard ? 'bg-rose-500/80' : 'bg-rose-500/70'} shadow-[inset_0_0_20px_rgba(225,29,72,1)] animate-pulse z-20` : ''
                 }`}
+                style={isDefaultBoard ? undefined : {
+                  // Colour boards paint the cell; image boards stay
+                  // transparent over the grid background. Highlights are
+                  // inset overlays so the board art/colour shows through.
+                  backgroundColor: isKingCheckSquare ? undefined : (boardImage ? 'transparent' : (boardPresetInfo.checkered && (row + col) % 2 === 0 ? boardPresetInfo.boardColorAlt : boardPresetInfo.boardColor)),
+                  boxShadow: [
+                    boardImage ? `inset 0 0 0 1px ${boardPresetInfo.gridLineColor ?? 'rgba(0,0,0,0.55)'}` : '',
+                    isSelected ? 'inset 0 0 0 100px rgba(247,236,116,0.65)' : '',
+                    isLastMove && !isSelected ? 'inset 0 0 0 100px rgba(227,200,120,0.55)' : '',
+                    isKingCheckSquare ? 'inset 0 0 20px rgba(225,29,72,1)' : '',
+                  ].filter(Boolean).join(', ') || undefined,
+                }}
               >
                 {/* FILE & RANK LABELS */}
                 {row === 0 && (
                   <span
                     className="absolute top-0 left-0 right-0 text-center text-[8px] sm:text-[9px] font-mono font-black text-[#8a6a35] pointer-events-none"
-                    style={{ transform: isGotePlayer ? 'rotate(180deg)' : undefined }}
+                    style={{
+                      transform: isGotePlayer ? 'rotate(180deg)' : undefined,
+                      ...(isDefaultBoard ? {} : { color: boardPresetInfo.labelColor, textShadow: '0 0 3px rgba(255,255,255,0.55), 0 0 3px rgba(0,0,0,0.45)' }),
+                    }}
                   >
                     {9 - col}
                   </span>
@@ -423,7 +480,10 @@ export function ShogiBoardComponent({ gameState, playingColor, onShogiMove, canM
                 {col === 8 && (
                   <span
                     className="absolute right-0.5 top-1/2 -translate-y-1/2 text-[8px] sm:text-[9px] font-serif font-black text-[#8a6a35] pointer-events-none"
-                    style={{ transform: isGotePlayer ? 'rotate(180deg)' : undefined }}
+                    style={{
+                      transform: isGotePlayer ? 'rotate(180deg)' : undefined,
+                      ...(isDefaultBoard ? {} : { color: boardPresetInfo.labelColor, textShadow: '0 0 3px rgba(255,255,255,0.55), 0 0 3px rgba(0,0,0,0.45)' }),
+                    }}
                   >
                     {RANK_KANJI[row]}
                   </span>

@@ -1226,6 +1226,67 @@ export function Board({
 
   // Render Snakes & Ladders Board
   if (gameState.gameType === 'snakes') {
+    // v1.4.15: cell colours follow the equipped board skin. Classic
+    // (and unknown keys) keep the original hard-coded classes below
+    // untouched; themed skins use CSS vars + inline border/text.
+    // Start/finish cells and the snake/ladder artwork never change.
+    const SNAKES_SKIN_CELLS: Record<string, { cells: { bg: string; hover: string; border: string; text: string }[]; number: string; container: string }> = {
+      marble: {
+        cells: [
+          { bg: 'rgba(245,239,227,0.85)', hover: 'rgba(255,252,245,0.95)', border: '#c2a36b', text: '#6b5320' },
+          { bg: 'rgba(231,220,195,0.85)', hover: 'rgba(245,239,227,0.95)', border: '#b08d4f', text: '#6b5320' },
+          { bg: 'rgba(239,230,210,0.85)', hover: 'rgba(250,245,233,0.95)', border: '#c2a36b', text: '#6b5320' },
+          { bg: 'rgba(222,205,170,0.85)', hover: 'rgba(236,224,196,0.95)', border: '#a98a52', text: '#5d4718' },
+        ],
+        number: '#8a6d3b', container: 'rgba(231,220,195,0.35)',
+      },
+      cyberpunk: {
+        cells: [
+          { bg: 'rgba(10,15,30,0.85)', hover: 'rgba(18,28,52,0.95)', border: '#164e63', text: '#a5f3fc' },
+          { bg: 'rgba(15,46,61,0.85)', hover: 'rgba(22,78,99,0.95)', border: '#155e75', text: '#a5f3fc' },
+          { bg: 'rgba(8,30,45,0.85)', hover: 'rgba(14,52,74,0.95)', border: '#164e63', text: '#a5f3fc' },
+          { bg: 'rgba(5,20,35,0.85)', hover: 'rgba(10,38,58,0.95)', border: '#0e3a4d', text: '#a5f3fc' },
+        ],
+        number: '#67e8f9', container: 'rgba(5,8,15,0.5)',
+      },
+      cosmic: {
+        cells: [
+          { bg: 'rgba(46,33,87,0.85)', hover: 'rgba(62,46,112,0.95)', border: '#5b4b8a', text: '#ddd6fe' },
+          { bg: 'rgba(69,51,115,0.85)', hover: 'rgba(91,75,138,0.95)', border: '#6d5ba8', text: '#ddd6fe' },
+          { bg: 'rgba(36,26,70,0.85)', hover: 'rgba(50,38,92,0.95)', border: '#4a3a75', text: '#ddd6fe' },
+          { bg: 'rgba(91,75,138,0.7)', hover: 'rgba(110,92,160,0.9)', border: '#7a68b5', text: '#ede9fe' },
+        ],
+        number: '#c4b5fd', container: 'rgba(23,15,51,0.5)',
+      },
+      diamond: {
+        cells: [
+          { bg: 'rgba(234,246,250,0.9)', hover: 'rgba(255,255,255,0.98)', border: '#8fc3d9', text: '#2c5a70' },
+          { bg: 'rgba(217,238,245,0.9)', hover: 'rgba(240,250,253,0.98)', border: '#7ab3cc', text: '#2c5a70' },
+          { bg: 'rgba(200,230,242,0.9)', hover: 'rgba(226,243,250,0.98)', border: '#8fc3d9', text: '#2c5a70' },
+          { bg: 'rgba(240,250,253,0.9)', hover: 'rgba(255,255,255,0.98)', border: '#a8d4e6', text: '#2c5a70' },
+        ],
+        number: '#4a7c94', container: 'rgba(217,238,245,0.35)',
+      },
+      crimson: {
+        cells: [
+          { bg: 'rgba(42,8,16,0.85)', hover: 'rgba(62,12,24,0.95)', border: '#8a2432', text: '#fecdd3' },
+          { bg: 'rgba(58,10,18,0.85)', hover: 'rgba(80,16,28,0.95)', border: '#9c2b3c', text: '#fecdd3' },
+          { bg: 'rgba(32,6,11,0.85)', hover: 'rgba(48,10,18,0.95)', border: '#701c29', text: '#fecdd3' },
+          { bg: 'rgba(80,18,30,0.8)', hover: 'rgba(105,26,40,0.92)', border: '#a83244', text: '#ffe4e6' },
+        ],
+        number: '#fda4af', container: 'rgba(23,4,9,0.5)',
+      },
+      emerald: {
+        cells: [
+          { bg: 'rgba(209,250,229,0.9)', hover: 'rgba(236,253,245,0.98)', border: '#047857', text: '#065f46' },
+          { bg: 'rgba(167,243,208,0.85)', hover: 'rgba(209,250,229,0.95)', border: '#059669', text: '#065f46' },
+          { bg: 'rgba(187,247,214,0.9)', hover: 'rgba(220,252,231,0.98)', border: '#047857', text: '#065f46' },
+          { bg: 'rgba(110,231,183,0.55)', hover: 'rgba(167,243,208,0.8)', border: '#10b981', text: '#064e3b' },
+        ],
+        number: '#047857', container: 'rgba(209,250,229,0.3)',
+      },
+    };
+    const snakesSkin = SNAKES_SKIN_CELLS[theme] || null;
     const cells = [];
     for (let N = 100; N >= 1; N--) {
       const rowFromBottom = Math.floor((N - 1) / 10);
@@ -1238,7 +1299,21 @@ export function Board({
       const diagonalIndex = (row + col) % 4;
 
       let cellStyleClass = '';
-      if (diagonalIndex === 0) {
+      let cellStyle: React.CSSProperties = {
+        gridRowStart: row + 1,
+        gridColumnStart: col + 1,
+      };
+      if (snakesSkin) {
+        const c = snakesSkin.cells[diagonalIndex];
+        cellStyleClass = 'bg-[var(--sn-bg)] hover:bg-[var(--sn-hover)]';
+        cellStyle = {
+          ...cellStyle,
+          '--sn-bg': c.bg,
+          '--sn-hover': c.hover,
+          borderColor: c.border,
+          color: c.text,
+        } as React.CSSProperties;
+      } else if (diagonalIndex === 0) {
         cellStyleClass = 'bg-[#181124]/75 border-[#2f1f44] text-purple-200 hover:bg-[#201730]/90';
       } else if (diagonalIndex === 1) {
         cellStyleClass = 'bg-[#0b1b20]/75 border-[#15343f] text-teal-200 hover:bg-[#10272e]/90';
@@ -1250,21 +1325,23 @@ export function Board({
 
       if (isStart) {
         cellStyleClass = 'bg-gradient-to-br from-emerald-950/90 to-teal-900/60 border-2 border-emerald-400 text-emerald-200 font-black shadow-[inset_0_0_12px_rgba(16,185,129,0.3)]';
+        cellStyle = { gridRowStart: row + 1, gridColumnStart: col + 1 };
       }
       if (isEnd) {
         cellStyleClass = 'bg-gradient-to-br from-indigo-950/90 to-purple-900/60 border-2 border-indigo-400 text-indigo-200 font-black shadow-[inset_0_0_12px_rgba(99,102,241,0.3)]';
+        cellStyle = { gridRowStart: row + 1, gridColumnStart: col + 1 };
       }
 
       cells.push(
         <div
           key={`snakes-cell-${N}`}
           className={`flex flex-col items-center justify-between p-1 relative transition-all duration-300 border ${cellStyleClass}`}
-          style={{
-            gridRowStart: row + 1,
-            gridColumnStart: col + 1,
-          }}
+          style={cellStyle}
         >
-          <span className="text-[10px] font-extrabold text-slate-400/90 select-none self-start leading-none">{N}</span>
+          <span
+            className={`text-[10px] font-extrabold select-none self-start leading-none ${snakesSkin && !isStart && !isEnd ? '' : 'text-slate-400/90'}`}
+            style={snakesSkin && !isStart && !isEnd ? { color: snakesSkin.number } : undefined}
+          >{N}</span>
           {isStart && <span className="text-[8px] font-black text-emerald-400 uppercase tracking-widest leading-none mt-0.5">{tr.game_snakesStart}</span>}
           {isEnd && <span className="text-[8px] font-black text-indigo-400 uppercase tracking-widest leading-none mt-0.5 animate-pulse">{tr.game_snakesFinish}</span>}
         </div>
@@ -1312,7 +1389,10 @@ export function Board({
     ];
 
     return wrapWithBorder(
-      <div className="w-full h-full relative select-none bg-slate-950/40 rounded-2xl p-4 overflow-hidden">
+      <div
+        className={`w-full h-full relative select-none rounded-2xl p-4 overflow-hidden ${snakesSkin ? '' : 'bg-slate-950/40'}`}
+        style={snakesSkin ? { backgroundColor: snakesSkin.container } : undefined}
+      >
         {/* Board grid area takes 100% of vertical space */}
         <div className="relative w-full h-full">
           <div 
@@ -1600,7 +1680,7 @@ export function Board({
   // server side; the cast keeps this compiling until then.)
   if (gameState.gameType === 'shogi') { return wrapWithBorder(<React.Suspense fallback={<div className="flex-1 flex items-center justify-center text-white text-xl animate-pulse">{tr.game_loadingGame}</div>}><ShogiBoardComponent gameState={gameState} playingColor={playingColor} onShogiMove={onShogiMove} canMove={canMove} /></React.Suspense>); }
   // Render Checkers Board
-  if (gameState.gameType === 'checkers') { return wrapWithBorder(<React.Suspense fallback={<div className="flex-1 flex items-center justify-center text-white text-xl animate-pulse">{tr.game_loadingGame}</div>}><CheckersBoardComponent gameState={gameState} playingColor={playingColor} onCheckersMove={onCheckersMove} canMove={canMove} /></React.Suspense>); }
+  if (gameState.gameType === 'checkers') { return wrapWithBorder(<React.Suspense fallback={<div className="flex-1 flex items-center justify-center text-white text-xl animate-pulse">{tr.game_loadingGame}</div>}><CheckersBoardComponent gameState={gameState} playingColor={playingColor} onCheckersMove={onCheckersMove} canMove={canMove} boardTheme={theme} /></React.Suspense>); }
   // Render Reversi Board
   if (gameState.gameType === 'reversi') {
     return wrapWithBorder(
@@ -1609,6 +1689,7 @@ export function Board({
         myColor={myColor}
         onReversiMove={onReversiMove}
         timeLeft={timeLeft}
+        boardTheme={theme}
       />
     );
   }
@@ -1621,6 +1702,7 @@ export function Board({
         myColor={myColor}
         onGomokuMove={onGomokuMove}
         timeLeft={timeLeft}
+        boardTheme={theme}
       />
     );
   }
@@ -1744,6 +1826,7 @@ export function Board({
         onGoMove={onGoMove}
         onGoPass={onGoPass}
         timeLeft={timeLeft}
+        boardTheme={theme}
       />
     );
   }

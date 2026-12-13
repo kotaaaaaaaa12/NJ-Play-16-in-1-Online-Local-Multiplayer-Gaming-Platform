@@ -66,6 +66,8 @@ function publicProfile(u: Record<string, unknown>): Record<string, unknown> {
     themeTemplate: skins.themeTemplate ?? 'default',
     shogiPieceSet: skins.shogiPieceSet ?? 'default',
     chessPieceSet: skins.chessPieceSet ?? 'default',
+    shogiBoardPreset: skins.shogiBoardPreset ?? 'default',
+    chessBoardPreset: skins.chessBoardPreset ?? 'default',
     selectedBadgeKey: skins.selectedBadgeKey ?? '',
     bio: skins.bio ?? '',
     gender: skins.gender ?? '',
@@ -79,6 +81,8 @@ function publicProfile(u: Record<string, unknown>): Record<string, unknown> {
     ownedThemeTemplates: strArr(skins.ownedThemeTemplates),
     ownedShogiPresets: strArr(skins.ownedShogiPresets),
     ownedChessPresets: strArr(skins.ownedChessPresets),
+    ownedShogiBoardPresets: strArr(skins.ownedShogiBoardPresets),
+    ownedChessBoardPresets: strArr(skins.ownedChessBoardPresets),
     unlockedAchievements: strArr(skins.unlockedAchievements),
     favoriteFriends: strArr(skins.favoriteFriends),
     lastClaimedLevel: typeof skins.lastClaimedLevel === 'number' ? skins.lastClaimedLevel : 0,
@@ -440,6 +444,8 @@ const SKIN_FIELDS = new Set([
   'diceSkin', 'coinSkin', 'boardSkin', 'borderSkin', 'themeTemplate',
   'shogiPieceSet',
   'chessPieceSet',
+  'shogiBoardPreset',
+  'chessBoardPreset',
   'selectedBadgeKey', 'gender', 'bio', 'titleSelected',
   // v1.2.8: country was sent by the client but dropped here, so the
   // country select never stuck. Stored in skins_json like the rest.
@@ -717,7 +723,8 @@ export async function handleClaimAchievement(env: Env, req: Request): Promise<Re
       const total = strArr(skins.ownedDiceSkins).length + strArr(skins.ownedCoinSkins).length
         + strArr(skins.ownedBoardSkins).length + strArr(skins.ownedBorderSkins).length
         + strArr(skins.ownedThemeTemplates).length + strArr(skins.ownedShogiPresets).length
-        + strArr(skins.ownedChessPresets).length;
+        + strArr(skins.ownedChessPresets).length + strArr(skins.ownedShogiBoardPresets).length
+        + strArr(skins.ownedChessBoardPresets).length;
       ok = total >= 20;
       break;
     }
@@ -836,11 +843,27 @@ const STORE_PRICES: Record<string, number> = {
   'chess:totoy': 5000, 'chess:chessboart': 5000, 'chess:horsey': 5000,
   'chess:anarcandy': 5000, 'chess:xkcd': 5000, 'chess:shapes': 5000,
   'chess:letter': 5000, 'chess:disguised': 5000,
+  // v1.4.16: chess board-image presets (lichess lila art,
+  // public/chess/boards/) and shogi board presets (lishogi art,
+  // public/shogi/boards/). 'default' is free; every board is 5000.
+  'chessboard:default': 0, 'chessboard:blue-marble': 5000, 'chessboard:blue': 5000, 'chessboard:blue2': 5000,
+  'chessboard:blue3': 5000, 'chessboard:brown': 5000, 'chessboard:canvas2': 5000,
+  'chessboard:green-plastic': 5000, 'chessboard:green': 5000, 'chessboard:grey': 5000,
+  'chessboard:horsey': 5000, 'chessboard:ic': 5000, 'chessboard:leather': 5000, 'chessboard:maple': 5000,
+  'chessboard:maple2': 5000, 'chessboard:marble': 5000, 'chessboard:metal': 5000, 'chessboard:olive': 5000,
+  'chessboard:pink-pyramid': 5000, 'chessboard:purple-diag': 5000, 'chessboard:purple': 5000,
+  'chessboard:wood': 5000, 'chessboard:wood2': 5000, 'chessboard:wood3': 5000, 'chessboard:wood4': 5000,
+  'chessboard:chessboart': 5000, 'chessboard:newspaper': 5000,
+  'shogiboard:default': 0, 'shogiboard:kaya1': 5000, 'shogiboard:kaya2': 5000,
+  'shogiboard:kinkaku': 5000, 'shogiboard:oak': 5000, 'shogiboard:painting1': 5000,
+  'shogiboard:painting2': 5000, 'shogiboard:space': 5000, 'shogiboard:wood': 5000, 'shogiboard:wood1': 5000,
+  'shogiboard:blue': 5000, 'shogiboard:gray': 5000, 'shogiboard:natural': 5000, 'shogiboard:orange': 5000,
 };
 const STORE_OWNED_FIELD: Record<string, string> = {
   dice: 'ownedDiceSkins', coin: 'ownedCoinSkins', board: 'ownedBoardSkins',
   boarder: 'ownedBorderSkins', theme: 'ownedThemeTemplates', shogi: 'ownedShogiPresets',
-  chess: 'ownedChessPresets',
+  chess: 'ownedChessPresets', shogiboard: 'ownedShogiBoardPresets',
+  chessboard: 'ownedChessBoardPresets',
 };
 
 export async function handleStorePurchase(env: Env, req: Request): Promise<Response> {
