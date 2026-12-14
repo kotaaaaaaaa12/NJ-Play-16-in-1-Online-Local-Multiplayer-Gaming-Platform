@@ -1,9 +1,10 @@
 import { Check, Dices, Coins, Palette, TreePine, Sparkles, RotateCcw, type LucideIcon } from 'lucide-react';
-import { Crown, Castle, Grid2x2, Grid3x3 } from 'lucide-react';
+import { Castle, Grid2x2, Grid3x3 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { UserProfile } from "../../../services/d1Client";
 import { formatCoins } from '../../../utils/gameUtils';
 import { NjMoneyIcon } from '../Core/NjMoneyIcon';
+import { ShogiPieceIcon } from '../ShogiPieceIcon';
 import { DICE_SKINS_LIST } from '../../../store/diceThemes';
 import { COIN_SKINS_LIST } from '../../../store/coinThemes';
 import { BOARD_SKINS_LIST } from '../../../store/boardThemes';
@@ -424,7 +425,7 @@ export function SkinsStore({
       case 'theme':
         return { title: t.shop_catTitleTheme, icon: Sparkles as LucideIcon, color: 'fuchsia' };
       case 'shogi':
-        return { title: t.shop_catTitleShogi, icon: Crown as LucideIcon, color: 'orange' };
+        return { title: t.shop_catTitleShogi, icon: ShogiPieceIcon, color: 'orange' };
       case 'chess':
         return { title: t.shop_catTitleChess, icon: Castle as LucideIcon, color: 'sky' };
       case 'shogiboard':
@@ -545,7 +546,7 @@ export function SkinsStore({
                 : 'bg-slate-900/60 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
             }`}
           >
-            <span className="flex items-center gap-1.5"><Crown className="w-4 h-4" /> {t.shop_catShogi}</span>
+            <span className="flex items-center gap-1.5"><ShogiPieceIcon className="w-4 h-4" /> {t.shop_catShogi}</span>
           </button>
 
           <button
@@ -739,7 +740,7 @@ export function SkinsStore({
                 : 'bg-transparent border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
-            <Crown className="w-3.5 h-3.5 inline-block align-[-2px] mr-1" /> {t.shop_shortShogi}
+            <ShogiPieceIcon className="w-3.5 h-3.5 inline-block align-[-2px] mr-1" /> {t.shop_shortShogi}
           </button>
 
           <button

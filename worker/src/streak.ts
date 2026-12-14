@@ -60,12 +60,13 @@ export function nextStreak(
 }
 
 /** Milestone coins for streak days 1-7. Caps at day 7. */
-export const MILESTONE_COINS = [500, 1000, 2500, 5000, 10000, 25000, 50000];
+export const MILESTONE_COINS = [50, 100, 250, 500, 1000, 2500, 5000];
 
 /**
  * Total milestone coins earned when the streak advances from `fromDay`
  * to `toDay` (days already paid out are in fromDay). Days are capped at
- * 7, so a full 1-7 run pays 94,000 coins and day 8+ pays nothing extra.
+ * 7, so a full 1-7 run pays 9,400 coins (cut to 1/10 in v1.4.17 —
+ * Kotaro: 「連勝streakの貰える量がやばい」) and day 8+ pays nothing extra.
  */
 export function milestoneCoins(fromDay: number, toDay: number): number {
   const to = Math.min(toDay, MILESTONE_COINS.length);

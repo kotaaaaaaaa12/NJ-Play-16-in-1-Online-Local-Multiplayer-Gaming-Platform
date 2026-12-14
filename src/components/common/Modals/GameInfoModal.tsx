@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { X, BookOpen, Star, HelpCircle, Trophy, Lightbulb, Dices, Worm, Crown, Flag, Circle, Layers, Pencil, Hash, Map, Type, BrickWall, LifeBuoy, Gamepad2, type LucideIcon } from "lucide-react";
 import { playMenuClickSound } from "../../../services/audio";
 import { useLanguage, gameName, type Translations } from '../../../lib/i18n';
+import { ShogiPieceIcon } from '../ShogiPieceIcon';
 
 interface GameInfoModalProps {
   gameType: string | null;
@@ -109,7 +110,7 @@ export const getGameDetails = (t: Translations): Record<string, GameDetail> => (
   },
   shogi: {
     title: gameName(t, 'shogi'),
-    icon: Crown,
+    icon: ShogiPieceIcon,
     accent: "border-orange-500 text-orange-400 bg-orange-500/10",
     overview: t.gameinfo_shogi_overview,
     howToPlay: [

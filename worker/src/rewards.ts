@@ -27,7 +27,7 @@
 //   counters (vcGamesPlayed/vcWins/...), daily-quest fields,
 //   totalMatches/totalWins, and the rooms_histories match log.
 // Win streaks ARE implemented (v1.4.1, see streak.ts): PvP rank-0 wins
-//   extend the JST-day streak, pay milestone coins (94,000 total for a
+//   extend the JST-day streak, pay milestone coins (9,400 total for a
 //   full 1-7 day run) and boost match EXP by 1 + 0.15 * streak. Bot rooms
 //   never touch the streak.
 
@@ -159,7 +159,7 @@ export function roomHasBot(state: GameState): boolean {
  * Kotaro wants the play count to grow even in AI matches). Coins, wins
  * and losses are still untouched, and the streak is never touched either.
  * PvP rooms: a rank-0 win extends the JST-day streak (streak.ts), pays
- * milestone coins for newly reached days (94,000 total for days 1-7), and
+ * milestone coins for newly reached days (9,400 total for days 1-7), and
  * match EXP is boosted by 1 + 0.15 * streak — the winner's new streak,
  * everyone else's live streak.
  */

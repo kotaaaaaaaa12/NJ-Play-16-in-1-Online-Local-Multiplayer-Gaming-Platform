@@ -72,6 +72,7 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { FlagIcon } from '../FlagIcon';
+import { ShogiPieceIcon } from '../ShogiPieceIcon';
 import { Color, type BotDifficulty } from '../../../types';
 import { AnimatedBackground } from '../Layout/AnimatedBackground';
 import { LoadingScreen } from '../Layout/LoadingScreen';
@@ -243,7 +244,7 @@ function gameTypeIcon(gameType: string | null | undefined): LucideIcon {
     case 'ludo': return Dices;
     case 'snakes': return Worm;
     case 'chess': return Crown;
-    case 'shogi': return Crown;
+    case 'shogi': return ShogiPieceIcon;
     case 'checkers': return Flag;
     case 'connect4': return Circle;
     case 'quoridor': return BrickWall;
@@ -4713,13 +4714,13 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                       {/* 7 Day Milestones Grid */}
                       <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
                         {[
-                          { day: 1, reward: '500', icon: Coins, label: formatStr(t.streak_day, { day: 1 }) },
-                          { day: 2, reward: '1K', icon: Coins, label: formatStr(t.streak_day, { day: 2 }) },
-                          { day: 3, reward: '2.5K', icon: Gift, label: formatStr(t.streak_day, { day: 3 }) },
-                          { day: 4, reward: '5K', icon: Coins, label: formatStr(t.streak_day, { day: 4 }) },
-                          { day: 5, reward: '10K', icon: Gem, label: formatStr(t.streak_day, { day: 5 }) },
-                          { day: 6, reward: '25K', icon: Zap, label: formatStr(t.streak_day, { day: 6 }) },
-                          { day: 7, reward: '50K', icon: Crown, label: t.streak_day7vip },
+                          { day: 1, reward: '50', icon: Coins, label: formatStr(t.streak_day, { day: 1 }) },
+                          { day: 2, reward: '100', icon: Coins, label: formatStr(t.streak_day, { day: 2 }) },
+                          { day: 3, reward: '250', icon: Gift, label: formatStr(t.streak_day, { day: 3 }) },
+                          { day: 4, reward: '500', icon: Coins, label: formatStr(t.streak_day, { day: 4 }) },
+                          { day: 5, reward: '1K', icon: Gem, label: formatStr(t.streak_day, { day: 5 }) },
+                          { day: 6, reward: '2.5K', icon: Zap, label: formatStr(t.streak_day, { day: 6 }) },
+                          { day: 7, reward: '5K', icon: Crown, label: t.streak_day7vip },
                         ].map((m) => {
                           const MilestoneIcon = m.icon;
                           const currentStreak = Math.max(1, userProfile?.streak || userProfile?.currentWinStreak || 1);
@@ -4876,7 +4877,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
                       // --- STRATEGY & DUO ---
                       { id: 'chess', label: gameName(t, 'chess'), icon: Crown, category: 'strategy', players: '2P', tag: t.game_tagStrategy, desc: t.game_descChess },
-                      { id: 'shogi', label: gameName(t, 'shogi'), icon: Crown, category: 'strategy', players: '2P', tag: t.game_tagStrategy, desc: t.game_descShogi },
+                      { id: 'shogi', label: gameName(t, 'shogi'), icon: ShogiPieceIcon, category: 'strategy', players: '2P', tag: t.game_tagStrategy, desc: t.game_descShogi },
                       { id: 'checkers', label: gameName(t, 'checkers'), icon: Flag, category: 'strategy', players: '2P', tag: t.game_tagTactics, desc: t.game_descCheckers },
                       { id: 'quoridor', label: gameName(t, 'quoridor'), icon: BrickWall, category: 'strategy', players: '2P', tag: t.game_tagMaze, desc: t.game_descQuoridor },
                       { id: 'go', label: gameName(t, 'go'), icon: Circle, category: 'strategy', players: '2P', tag: t.game_tagMaster, desc: t.game_descGo },
@@ -4976,8 +4977,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                           </div>
                         </div>
                         <div>
-                          <span className="text-[9px] font-black uppercase tracking-widest text-indigo-400 bg-indigo-950/80 border border-indigo-900/80 px-3 py-0.5 rounded-full inline-block">
-                            {formatStr(t.room_arenaSetup, { game: gameType.replace('_', ' ').toUpperCase() })}
+                          <span className="badge-solid text-[11px] font-black tracking-wider text-white bg-indigo-600 border border-indigo-500 px-3 py-1 rounded-full inline-block">
+                            {formatStr(t.room_arenaSetup, { game: gameName(t, gameType) })}
                           </span>
                           <h2 className="text-xl sm:text-2xl font-black text-white uppercase tracking-wider font-display mt-1">
                             {t.room_setupTitle}
@@ -6424,7 +6425,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                 {[
                   { id: 'xox', label: gameName(t, 'xox'), icon: X, desc: t.game_descXoxAlt },
                   { id: 'chess', label: gameName(t, 'chess'), icon: Crown, desc: t.game_descChess },
-                  { id: 'shogi', label: gameName(t, 'shogi'), icon: Crown, desc: t.game_descShogi },
+                  { id: 'shogi', label: gameName(t, 'shogi'), icon: ShogiPieceIcon, desc: t.game_descShogi },
                   { id: 'checkers', label: gameName(t, 'checkers'), icon: Flag, desc: t.game_descCheckersAlt },
                   { id: 'reversi', label: gameName(t, 'reversi'), icon: Circle, desc: t.game_descReversiAlt },
                   { id: 'dots', label: gameName(t, 'dots'), icon: Grid2x2, desc: t.game_descDots },
