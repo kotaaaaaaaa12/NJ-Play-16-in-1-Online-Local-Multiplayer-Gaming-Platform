@@ -113,23 +113,7 @@ function Tile({
             : {}),
       }}
     >
-      {faceDown ? (
-        // back.svg artwork is red, which clashed with the green
-        // tile body — draw a plain orange-yellow (bamboo) back
-        // with an inset line instead of the image.
-        <span
-          className="absolute"
-          style={{
-            left: '10%',
-            top: '8%',
-            width: '80%',
-            height: '72%',
-            borderRadius: `${widthCqw * 0.07}cqw`,
-            border: '1px solid rgba(120,64,0,0.45)',
-            background: 'rgba(255,255,255,0.14)',
-          }}
-        />
-      ) : (
+      {faceDown ? null : (
         imgStage < 2 && (
           <img
             src={tileImgSrc(pai) + (imgStage === 1 ? '?r=1' : '')}
@@ -147,19 +131,6 @@ function Tile({
             }}
           />
         )
-      )}
-      {ghost && (
-        <span
-          className="absolute inset-0 flex items-center justify-center font-black text-amber-600"
-          style={{
-            fontSize: `${widthCqw * 0.72}cqw`,
-            lineHeight: 1,
-            textShadow: '0 1px 2px rgba(255,255,255,0.9)',
-          }}
-          aria-hidden="true"
-        >
-          ?
-        </span>
       )}
     </span>
   );
