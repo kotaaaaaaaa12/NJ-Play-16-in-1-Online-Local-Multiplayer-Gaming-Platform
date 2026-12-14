@@ -289,6 +289,22 @@ export interface MahjongYakuHint {
       copies use the same visible-count basis as ukeire. Absent /
       empty when the yaku is already confirmed (distance 0). */
   neededTiles?: MahjongUkeireTile[];
+  /** Concrete target combination for the selected hint, as groups
+      of tile slots. have=true slots are already in hand/melds;
+      have=false slots are the missing tiles (ghost display), each
+      with remaining copies on the same visible-count basis. */
+  targetGroups?: MahjongTargetGroup[];
+}
+
+export interface MahjongTargetSlot {
+  pai: string;
+  have: boolean;
+  /** Ghost slots only: copies not visible to the viewer. */
+  remaining?: number;
+}
+
+export interface MahjongTargetGroup {
+  tiles: MahjongTargetSlot[];
 }
 
 export interface MahjongWaitHint {

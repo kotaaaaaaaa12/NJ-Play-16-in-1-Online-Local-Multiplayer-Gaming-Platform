@@ -47,6 +47,7 @@ function Tile({
   dim = false,
   highlight = false,
   lifted = false,
+  ghost = false,
   onClick,
   disabled = false,
   hoverLift = true,
@@ -59,6 +60,8 @@ function Tile({
   dim?: boolean;
   highlight?: boolean;
   lifted?: boolean;
+  /** Missing tile in a target combination: dashed, faded, '?'. */
+  ghost?: boolean;
   onClick?: () => void;
   disabled?: boolean;
   hoverLift?: boolean;
@@ -88,10 +91,14 @@ function Tile({
         height: `${widthCqw * 1.333}cqw`,
         boxSizing: 'border-box',
         borderRadius: `${widthCqw * 0.1}cqw`,
-        border: '1px solid rgba(60,45,20,0.55)',
-        background: faceDown
-          ? 'linear-gradient(to bottom, #1d7a4f 0%, #166534 88%, #0d4d2a 88%, #0d4d2a 100%)'
-          : 'linear-gradient(to bottom, #fdf6d8 0%, #f1dfae 88%, #2e7d52 88%, #256b45 100%)',
+        border: ghost
+          ? '1px dashed rgba(217,119,6,0.95)'
+          : '1px solid rgba(60,45,20,0.55)',
+        background: ghost
+          ? 'linear-gradient(to bottom, rgba(253,246,216,0.45) 0%, rgba(241,223,174,0.45) 88%, rgba(232,163,61,0.55) 88%, rgba(201,127,31,0.55) 100%)'
+          : faceDown
+          ? 'linear-gradient(to bottom, #f2b04a 0%, #e09a2e 88%, #b96f14 88%, #a86410 100%)'
+          : 'linear-gradient(to bottom, #fdf6d8 0%, #f1dfae 88%, #e8a33d 88%, #c97f1f 100%)',
         boxShadow:
           'inset 0 1px 0 rgba(255,255,255,0.9), inset 0 -1px 2px rgba(90,70,30,0.25), 0 1px 2px rgba(0,0,0,0.45)',
         ...(sideways
@@ -108,8 +115,8 @@ function Tile({
     >
       {faceDown ? (
         // back.svg artwork is red, which clashed with the green
-        // tile body (Kotaro, 2026-12-14) — draw a plain green
-        // back with an inset line instead of the image.
+        // tile body — draw a plain orange-yellow (bamboo) back
+        // with an inset line instead of the image.
         <span
           className="absolute"
           style={{
@@ -118,8 +125,8 @@ function Tile({
             width: '80%',
             height: '72%',
             borderRadius: `${widthCqw * 0.07}cqw`,
-            border: '1px solid rgba(255,255,255,0.35)',
-            background: 'rgba(255,255,255,0.06)',
+            border: '1px solid rgba(120,64,0,0.45)',
+            background: 'rgba(255,255,255,0.14)',
           }}
         />
       ) : (
@@ -136,9 +143,23 @@ function Tile({
               width: '90%',
               height: '85%',
               objectFit: 'contain',
+              ...(ghost ? { opacity: 0.35, filter: 'grayscale(0.4)' } : {}),
             }}
           />
         )
+      )}
+      {ghost && (
+        <span
+          className="absolute inset-0 flex items-center justify-center font-black text-amber-600"
+          style={{
+            fontSize: `${widthCqw * 0.72}cqw`,
+            lineHeight: 1,
+            textShadow: '0 1px 2px rgba(255,255,255,0.9)',
+          }}
+          aria-hidden="true"
+        >
+          ?
+        </span>
       )}
     </span>
   );
@@ -683,7 +704,8 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
                     const id = `${h.key}-${i}`;
                     const selectable = (h.tileIndices?.length ?? 0) > 0
                       || (h.meldIndices?.length ?? 0) > 0
-                      || (h.neededTiles?.length ?? 0) > 0;
+                      || (h.neededTiles?.length ?? 0) > 0
+                      || (h.targetGroups?.length ?? 0) > 0;
                     const selected = selectedHint === id;
                     return (
                       <button
@@ -749,24 +771,38 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
               </div>
             )}
             {showHints && selectedYakuHint
-              && (selectedYakuHint.neededTiles?.length ?? 0) > 0 && (
+              && (selectedYakuHint.targetGroups?.length ?? 0) > 0 && (
               <div className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap py-0.5">
                 <span className={`shrink-0 text-[10px] font-black ${skin ? 'text-[var(--skin-text)]' : 'text-amber-200'}`}>
                   {selectedYakuHint.name}
                   <span className="opacity-80">
-                    {` ${formatStr(t.mj_neededTiles, { n: selectedYakuHint.distance })}`}
+                    {` ${t.mj_targetCombination}`}
+                    {selectedYakuHint.distance > 0
+                      ? ` · ${formatStr(t.mj_neededTiles, { n: selectedYakuHint.distance })}`
+                      : ''}
                   </span>
                 </span>
-                {selectedYakuHint.neededTiles!.map((u) => (
+                {selectedYakuHint.targetGroups!.map((group, gi) => (
                   <span
-                    key={u.pai}
-                    title={formatStr(t.mj_remaining, { n: u.remaining })}
-                    className={`inline-flex items-center gap-0.5 shrink-0 ${u.remaining === 0 ? 'opacity-40' : ''}`}
+                    key={gi}
+                    className="inline-flex items-center gap-[1px] shrink-0 rounded-md bg-black/25 px-0.5 py-[1px]"
                   >
-                    <Tile pai={u.pai} widthCqw={3.4} highlight />
-                    <span className={`text-[10px] font-black ${skin ? 'text-[var(--skin-text)]' : 'text-slate-100'}`}>
-                      ×{u.remaining}
-                    </span>
+                    {group.tiles.map((slot, si) => (
+                      <span
+                        key={si}
+                        title={slot.have
+                          ? undefined
+                          : formatStr(t.mj_remaining, { n: slot.remaining ?? 0 })}
+                        className={`inline-flex items-center gap-0.5 shrink-0 ${!slot.have && slot.remaining === 0 ? 'opacity-50' : ''}`}
+                      >
+                        <Tile pai={slot.pai} widthCqw={3.2} ghost={!slot.have} />
+                        {!slot.have && (
+                          <span className={`text-[10px] font-black ${skin ? 'text-[var(--skin-text)]' : 'text-amber-100'}`}>
+                            ×{slot.remaining ?? 0}
+                          </span>
+                        )}
+                      </span>
+                    ))}
                   </span>
                 ))}
               </div>

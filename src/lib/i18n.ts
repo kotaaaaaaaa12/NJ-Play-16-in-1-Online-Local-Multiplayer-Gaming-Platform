@@ -1804,6 +1804,7 @@ export interface Translations {
   mj_ukeireDiscard: string;
   mj_remaining: string;
   mj_neededTiles: string;
+  mj_targetCombination: string;
   game_arcade_snakes_classic: string;
   game_arcade_xox_multi: string;
   game_arcade_xox_glow: string;
@@ -3623,6 +3624,7 @@ export const translations: {
     mj_ukeireDiscard: "Discard",
     mj_remaining: "{n} left",
     mj_neededTiles: "Needed ({n} to go)",
+    mj_targetCombination: "Target combination",
     game_arcade_snakes_classic: "Snakes & Ladders Classic",
     game_arcade_xox_multi: "XOX / Tic-Tac-Toe Multi",
     game_arcade_xox_glow: "Tic-Tac-Toe Glow",
@@ -5576,6 +5578,7 @@ export const translations: {
     mj_ukeireDiscard: "切る",
     mj_remaining: "残り{n}枚",
     mj_neededTiles: "必要な牌（あと{n}枚）",
+    mj_targetCombination: "目標の組み合わせ",
     game_arcade_snakes_classic: "すごろくクラシック",
     game_arcade_xox_multi: "〇×ゲーム マルチ",
     game_arcade_xox_glow: "〇×ゲーム グロー",

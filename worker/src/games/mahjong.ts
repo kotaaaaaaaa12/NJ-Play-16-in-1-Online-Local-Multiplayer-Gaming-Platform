@@ -41,6 +41,8 @@ import type {
   MahjongRoundResult,
   MahjongState,
   MahjongWinnerResult,
+  MahjongTargetGroup,
+  MahjongTargetSlot,
   MahjongUkeire,
   MahjongYakuHint,
   MahjongYakuHints,
@@ -1277,6 +1279,310 @@ export function mahjongYakuHints(
       if (h.distance > 0 && needed && needed.length > 0) {
         h.neededTiles = needed.map((t) => ({ ...t }));
       }
+    }
+
+    // --- target combination per hint (what exactly is missing) ---
+    // Kotaro: 「どれが足りてないのか具体的に分かるようにして」
+    // Each hint also carries its goal shape as groups of slots:
+    // have=true slots are already in hand/melds, have=false slots
+    // are ghost tiles showing the missing piece in place (with
+    // remaining copies). Pattern yaku (sanshoku, yakuhai, chiitoi…)
+    // have an exact goal; category yaku (honitsu, tanyao…) show the
+    // fitting tiles already held plus one concrete example fill for
+    // the missing slots, chosen from neededTiles (types already in
+    // hand first, then most remaining copies).
+    const remainingOf = (t: number) =>
+      Math.max(0, 4 - (visible[ALL_TILES[t]] ?? 0));
+    const tSlot = (t: number, have: boolean): MahjongTargetSlot => ({
+      pai: ALL_TILES[t],
+      have,
+      ...(!have ? { remaining: remainingOf(t) } : {}),
+    });
+    const allocator = (counts: number[]) => {
+      const left = [...counts];
+      return (t: number) => {
+        if (left[t] > 0) { left[t]--; return true; }
+        return false;
+      };
+    };
+    const groupOf = (
+      types: number[], take: (t: number) => boolean,
+    ): MahjongTargetGroup => ({ tiles: types.map((t) => tSlot(t, take(t))) });
+    const seqTypes = (suit: number, start: number) =>
+      [0, 1, 2].map((i) => suit * 9 + start + i);
+    const repeatGroup = (
+      t: number, need: number, take: (t: number) => boolean,
+    ): MahjongTargetGroup => groupOf(new Array(need).fill(t), take);
+    /** Triplet/pair slot groups: largest counts fill the biggest
+        slots first (same ordering as slotSel / slotDeficit). Slots
+        with no existing type become ghost groups of a fallback type
+        (a needed tile if possible, else most remaining copies). */
+    const slotGroups = (
+      rankCounts: number[], needs: number[], haveCounts: number[],
+      fallbackTypes: number[],
+    ): MahjongTargetGroup[] => {
+      const order = rankCounts
+        .map((c, t) => [c, t] as const)
+        .filter(([c]) => c > 0)
+        .sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+      const take = allocator(haveCounts);
+      const used = new Set(order.map(([, t]) => t));
+      return needs.map((need, i) => {
+        const e = order[i];
+        if (e) return repeatGroup(e[1], need, take);
+        const cand = [...fallbackTypes]
+          .filter((t) => !used.has(t))
+          .sort((a, b) => remainingOf(b) - remainingOf(a) || a - b)[0]
+          ?? ALL_TILES.map((_, t) => t)
+            .filter((t) => !used.has(t))
+            .sort((a, b) => remainingOf(b) - remainingOf(a) || a - b)[0];
+        used.add(cand);
+        return repeatGroup(cand, need, () => false);
+      });
+    };
+    const neededTypesOf = (h: MahjongYakuHint): number[] =>
+      (h.neededTiles ?? []).map((u) => ALL_TILES.indexOf(u.pai));
+    /** Category yaku: fitting tiles held (grouped by suit, melds as
+        their own groups) + example ghost fill for the distance. */
+    const categoryGroups = (h: MahjongYakuHint): MahjongTargetGroup[] => {
+      const groups: MahjongTargetGroup[] = [];
+      const bySuit = new Map<number, number[]>();
+      for (const i of h.tileIndices ?? []) {
+        const t = concealedTypes[i];
+        const suit = t >= 27 ? 3 : Math.floor(t / 9);
+        bySuit.set(suit, [...(bySuit.get(suit) ?? []), t]);
+      }
+      for (const suit of [...bySuit.keys()].sort((a, b) => a - b)) {
+        const types = bySuit.get(suit)!.sort((a, b) => a - b);
+        groups.push({ tiles: types.map((t) => tSlot(t, true)) });
+      }
+      for (const mi of h.meldIndices ?? []) {
+        const m = melds[mi];
+        groups.push({
+          tiles: m.ranks.map((r) => tSlot(typeIdx(m.suit, r), true)),
+        });
+      }
+      if (h.distance > 0) {
+        const heldTypes = new Set(
+          (h.tileIndices ?? []).map((i) => concealedTypes[i]));
+        const cands = [...(h.neededTiles ?? [])].sort((a, b) =>
+          Number(heldTypes.has(ALL_TILES.indexOf(b.pai)))
+            - Number(heldTypes.has(ALL_TILES.indexOf(a.pai)))
+          || b.remaining - a.remaining
+          || a.pai.localeCompare(b.pai));
+        const ghosts: MahjongTargetSlot[] = [];
+        const assigned = new Map<string, number>();
+        for (let n = 0; n < h.distance && cands.length > 0; n++) {
+          const pick = cands.find(
+            (u) => (assigned.get(u.pai) ?? 0) < u.remaining) ?? cands[0];
+          assigned.set(pick.pai, (assigned.get(pick.pai) ?? 0) + 1);
+          ghosts.push({
+            pai: pick.pai, have: false, remaining: pick.remaining,
+          });
+        }
+        if (ghosts.length > 0) groups.push({ tiles: ghosts });
+      }
+      return groups;
+    };
+    const pinfuGroups = (h: MahjongYakuHint): MahjongTargetGroup[] => {
+      const maxSeq = 4 - melds.length;
+      const pairCands: (number | null)[] = [null];
+      concealed.forEach((c, t) => {
+        if (c >= 2 && !yakuhaiTypeSet.has(t)) pairCands.push(t);
+      });
+      let best: { pair: number | null; starts: [number, number][] } | null = null;
+      let bestScore = -1;
+      for (const pair of pairCands) {
+        const c = [...concealed];
+        let score = 0;
+        if (pair !== null) { c[pair] -= 2; score += 2; }
+        const starts: [number, number][] = [];
+        for (let suit = 0; suit < 3 && starts.length < maxSeq; suit++) {
+          for (let r = 0; r < 7 && starts.length < maxSeq; r++) {
+            const base = suit * 9 + r;
+            const k = Math.min(
+              c[base], c[base + 1], c[base + 2], maxSeq - starts.length);
+            for (let j = 0; j < k; j++) {
+              for (let i = 0; i < 3; i++) c[base + i]--;
+              starts.push([suit, r]);
+              score += 3;
+            }
+          }
+        }
+        if (score > bestScore) { bestScore = score; best = { pair, starts }; }
+      }
+      const left = [...concealed];
+      const take = (t: number) => {
+        if (left[t] > 0) { left[t]--; return true; }
+        return false;
+      };
+      const groups: MahjongTargetGroup[] = [];
+      if (best?.pair !== null && best?.pair !== undefined) {
+        groups.push(repeatGroup(best.pair, 2, take));
+      } else {
+        const single = concealed
+          .map((c, t) => [c, t] as const)
+          .filter(([c, t]) => c === 1 && !yakuhaiTypeSet.has(t))
+          .sort((a, b) => remainingOf(b[1]) - remainingOf(a[1]))[0];
+        if (single) {
+          groups.push(repeatGroup(single[1], 2, take));
+        } else {
+          const cand = neededTypesOf(h)
+            .filter((t) => !yakuhaiTypeSet.has(t))
+            .sort((a, b) => remainingOf(b) - remainingOf(a))[0] ?? typeIdx('m', 2);
+          groups.push(repeatGroup(cand, 2, () => false));
+        }
+      }
+      const starts = [...(best?.starts ?? [])];
+      for (const [suit, start] of starts) {
+        groups.push(groupOf(seqTypes(suit, start), take));
+      }
+      while (starts.length < maxSeq) {
+        let bestStart: [number, number] = [0, 0];
+        let bestCover = -1;
+        for (let suit = 0; suit < 3; suit++) {
+          for (let r = 0; r < 7; r++) {
+            const cover = seqTypes(suit, r)
+              .filter((t) => left[t] > 0).length;
+            if (cover > bestCover) { bestCover = cover; bestStart = [suit, r]; }
+          }
+        }
+        starts.push(bestStart);
+        groups.push(groupOf(seqTypes(bestStart[0], bestStart[1]), take));
+      }
+      return groups;
+    };
+    const targetGroupsFor = (
+      h: MahjongYakuHint,
+    ): MahjongTargetGroup[] | undefined => {
+      const key = h.key;
+      if (key.startsWith('yakuhai')) {
+        const t = typeIdx('z', +key.slice('yakuhai'.length));
+        return [repeatGroup(t, 3, allocator(all))];
+      }
+      if (key === 'sanshoku') {
+        let best = -1;
+        let bestStart = 0;
+        for (let start = 0; start < 7; start++) {
+          if (!melds.every((m) => !m.isSeq || m.ranks[0] === start + 1)) {
+            continue;
+          }
+          let score = 0;
+          for (let suit = 0; suit < 3; suit++) {
+            for (const t of seqTypes(suit, start)) if (all[t] > 0) score++;
+          }
+          if (score > best) { best = score; bestStart = start; }
+        }
+        const take = allocator(all);
+        return [0, 1, 2].map((suit) => groupOf(seqTypes(suit, bestStart), take));
+      }
+      if (key === 'ikkitsuukan') {
+        let best = -1;
+        let bestSuit = 0;
+        for (let suit = 0; suit < 3; suit++) {
+          let distinct = 0;
+          for (let n = 0; n < 9; n++) if (all[suit * 9 + n] > 0) distinct++;
+          if (distinct > best) { best = distinct; bestSuit = suit; }
+        }
+        const take = allocator(all);
+        return [0, 3, 6].map((start) => groupOf(seqTypes(bestSuit, start), take));
+      }
+      if (key === 'iipeikou' || key === 'ryanpeikou') {
+        const ds = doubleSeqOf(concealed);
+        const take = allocator(concealed);
+        const groups = [
+          groupOf(seqTypes(ds[0].suit, ds[0].start), take),
+          groupOf(seqTypes(ds[0].suit, ds[0].start), take),
+        ];
+        if (key === 'ryanpeikou') {
+          const second = ds.find(
+            (x) => x.suit !== ds[0].suit
+              || Math.abs(x.start - ds[0].start) >= 3) ?? ds[1] ?? ds[0];
+          groups.push(groupOf(seqTypes(second.suit, second.start), take));
+          groups.push(groupOf(seqTypes(second.suit, second.start), take));
+        }
+        return groups;
+      }
+      if (key === 'chiitoitsu') {
+        const types = baseC
+          .map((c, t) => [c, t] as const)
+          .filter(([c]) => c > 0)
+          .sort((a, b) => b[0] - a[0] || a[1] - b[1])
+          .slice(0, 7)
+          .map(([, t]) => t);
+        const take = allocator(baseC);
+        const groups = types.map((t) => repeatGroup(t, 2, take));
+        const used = new Set(types);
+        while (groups.length < 7) {
+          const cand = neededTypesOf(h)
+            .filter((t) => !used.has(t))
+            .sort((a, b) => remainingOf(b) - remainingOf(a) || a - b)[0]
+            ?? ALL_TILES.map((_, t) => t)
+              .filter((t) => !used.has(t))
+              .sort((a, b) => remainingOf(b) - remainingOf(a) || a - b)[0];
+          used.add(cand);
+          groups.push(repeatGroup(cand, 2, () => false));
+        }
+        return groups;
+      }
+      if (key === 'kokushi') {
+        const types = ALL_TILES.map((_, t) => t).filter(isYaochuType);
+        const pairType = types
+          .filter((t) => baseC[t] >= 2)
+          .sort((a, b) => baseC[b] - baseC[a] || a - b)[0]
+          ?? types
+            .filter((t) => baseC[t] >= 1)
+            .sort((a, b) => remainingOf(b) - remainingOf(a) || a - b)[0]
+          ?? types[0];
+        return types.map((t) => ({
+          tiles: [
+            tSlot(t, baseC[t] >= 1),
+            ...(t === pairType ? [tSlot(t, baseC[t] >= 2)] : []),
+          ],
+        }));
+      }
+      if (key === 'toitoi') {
+        return slotGroups(
+          all.map((c) => Math.min(c, 3)), [3, 3, 3, 2, 2], all,
+          neededTypesOf(h));
+      }
+      if (key === 'sanankou' || key === 'suuankou') {
+        const rankCounts = [...concealed];
+        const haveCounts = [...concealed];
+        for (const m of melds) {
+          if (!m.open && m.isKan) {
+            const t = typeIdx(m.suit, m.ranks[0]);
+            rankCounts[t] = 3;
+            haveCounts[t] += 3;
+          }
+        }
+        return slotGroups(
+          rankCounts, key === 'sanankou' ? [3, 3, 2] : [3, 3, 3, 2],
+          haveCounts, neededTypesOf(h));
+      }
+      if (key === 'shousangen' || key === 'daisangen') {
+        const dragons = [5, 6, 7].map((rank) => {
+          const t = typeIdx('z', rank);
+          const meldTrip = melds.some(
+            (m) => m.suit === 'z' && !m.isSeq && m.ranks[0] === rank);
+          return { t, count: meldTrip ? 3 : concealed[t] };
+        }).sort((a, b) => b.count - a.count || a.t - b.t);
+        const needs = key === 'daisangen' ? [3, 3, 3] : [3, 3, 2];
+        const take = allocator(all);
+        return dragons.map((d, i) => repeatGroup(d.t, needs[i], take));
+      }
+      if (key === 'pinfu') return pinfuGroups(h);
+      if ([
+        'tanyao', 'chanta', 'junchan', 'honitsu', 'chinitsu',
+        'honroutou', 'tsuuiisou', 'chinroutou',
+      ].includes(key)) {
+        return categoryGroups(h);
+      }
+      return undefined;
+    };
+    for (const h of topHints) {
+      const groups = targetGroupsFor(h);
+      if (groups && groups.length > 0) h.targetGroups = groups;
     }
   }
 
