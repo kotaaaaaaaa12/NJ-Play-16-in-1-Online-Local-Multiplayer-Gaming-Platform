@@ -6,7 +6,7 @@
 import React from 'react';
 import type { LucideIcon } from 'lucide-react';
 
-function ShogiPieceSvg({ className, ...props }: React.SVGProps<SVGSVGElement>) {
+function ShogiPieceSvg({ className, fill: _fill, ...props }: React.SVGProps<SVGSVGElement>) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"

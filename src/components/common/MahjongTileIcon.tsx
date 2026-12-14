@@ -1,25 +1,31 @@
+// MahjongTileIcon — mahjong's own game icon. Drawn in lucide style
+// (24x24, stroke currentColor, no fill, no colour of its own) like
+// ShogiPieceIcon, so it drops into every LucideIcon slot and takes
+// the surrounding text colour: a tile outline with the 中 strokes
+// inside. Kotaro asked for black-only / colourless, same as usual.
 import React from 'react';
 import type { LucideIcon } from 'lucide-react';
 
-// Mahjong tile icon (chun tile) for game lists, in the same spirit as
-// ShogiPieceIcon: a self-drawn SVG so it drops into every LucideIcon
-// slot without loading the full tile artwork.
-function MahjongTileSvg({ className }: React.SVGProps<SVGSVGElement>) {
+function MahjongTileSvg({ className, fill: _fill, ...props }: React.SVGProps<SVGSVGElement>) {
   return (
-    <svg viewBox="0 0 300 400" className={className} aria-hidden="true">
-      <rect x="18" y="14" width="264" height="372" rx="36" fill="#f8f5ec" stroke="#94a3b8" strokeWidth="10" />
-      <rect x="18" y="326" width="264" height="60" rx="30" fill="#0f766e" />
-      <text
-        x="150"
-        y="248"
-        fontFamily="serif"
-        fontSize="190"
-        fontWeight="700"
-        fill="#b91c1c"
-        textAnchor="middle"
-      >
-        中
-      </text>
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      {...props}
+    >
+      {/* tile outline */}
+      <rect x="6" y="3" width="12" height="18" rx="2" />
+      {/* 中 strokes: box with a vertical through it */}
+      <path d="M12 6.5 V17.5" strokeWidth="1.8" />
+      <path d="M8.8 10 H15.2 V14 H8.8 Z" strokeWidth="1.8" />
     </svg>
   );
 }

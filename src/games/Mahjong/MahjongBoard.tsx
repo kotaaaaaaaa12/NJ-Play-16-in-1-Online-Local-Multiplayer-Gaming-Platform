@@ -14,11 +14,20 @@ import { safeStorage } from '../../services/storage';
 
 // Mahjong hanchan board. The server masks state per viewer
 // (state.mahjong.mySeat / myOptions); this component only renders
-// what it is given and sends move payloads up. Layout is built for a
-// portrait phone inside the square board wrapper: opponents on
-// top/left/right (no rotation, readability first), own river, action
-// bar and hand at the bottom. Tile sizes use container-query units
-// (cqw) so everything scales with the board width.
+// what it is given and sends move payloads up.
+//
+// Layout is a normal four-wind table (Kotaro: 「普通の配置の
+// 東南西北」): a square table with self at the bottom, shimocha
+// right, toimen top, kamicha left. Each seat's river / hand backs /
+// melds are drawn in a bottom-seat frame inside a full-table layer
+// rotated to that seat, so discard tiles face their owner (riichi
+// tile sideways) and melds land in the seat's right-hand corner.
+// Rivers are pinwheel-offset toward kamicha so neighbouring rivers
+// never collide at readable tile sizes. Name/wind/score plates stay
+// upright at fixed spots near each seat. Own hand, action bar and
+// the yaku-hints panel sit below the table. All sizes are
+// container-query units (cqw) of the centred column, so the table
+// is exactly 100cqw square and everything scales with it.
 
 interface MahjongBoardProps {
   gameState: GameState;
@@ -38,6 +47,7 @@ function Tile({
   highlight = false,
   onClick,
   disabled = false,
+  hoverLift = true,
   title,
 }: {
   key?: React.Key;
@@ -48,6 +58,7 @@ function Tile({
   highlight?: boolean;
   onClick?: () => void;
   disabled?: boolean;
+  hoverLift?: boolean;
   title?: string;
 }) {
   const img = (
@@ -86,7 +97,7 @@ function Tile({
       title={title}
       disabled={disabled}
       onClick={onClick}
-      className={`shrink-0 leading-none transition-transform ${disabled ? 'opacity-45 cursor-not-allowed' : 'cursor-pointer hover:-translate-y-1 active:translate-y-0'}`}
+      className={`shrink-0 leading-none transition-transform ${disabled ? 'opacity-45 cursor-not-allowed' : hoverLift ? 'cursor-pointer hover:-translate-y-1 active:translate-y-0' : 'cursor-default'}`}
     >
       {inner}
     </button>
@@ -115,6 +126,10 @@ function MeldView({ meld, widthCqw }: { key?: React.Key; meld: ParsedMeld; width
   );
 }
 
+// River: 6 discards per row, up to 4 rows, in the seat's own frame
+// (the caller rotates the whole seat layer). Cells are tile-width
+// wide, so a sideways riichi tile slightly overlaps its neighbours
+// like on a real table instead of inflating the whole river.
 function RiverView({
   river,
   widthCqw,
@@ -126,11 +141,14 @@ function RiverView({
 }) {
   return (
     <div
-      className="grid gap-[1px] w-fit"
-      style={{ gridTemplateColumns: `repeat(6, ${widthCqw * 1.34}cqw)` }}
+      className="grid w-fit"
+      style={{
+        gridTemplateColumns: `repeat(6, ${widthCqw * 1.052}cqw)`,
+        gridAutoRows: `${widthCqw * 1.396}cqw`,
+      }}
     >
       {river.map((d, i) => (
-        <span key={i} className="flex items-center justify-center" style={{ height: `${widthCqw * 1.34}cqw` }}>
+        <span key={i} className="relative flex items-center justify-center" style={d.riichi ? { zIndex: 1 } : undefined}>
           <Tile
             pai={d.pai}
             widthCqw={widthCqw}
@@ -198,7 +216,7 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
 
   if (!mj) {
     return (
-      <div className={`w-full h-full flex items-center justify-center text-sm font-bold rounded-3xl ${skin ? '' : 'bg-emerald-950 text-white'}`} style={skin ? { backgroundColor: skin.surface, color: skin.text } : undefined}>
+      <div className={`w-full aspect-square max-w-[600px] mx-auto flex items-center justify-center text-sm font-bold rounded-3xl ${skin ? '' : 'bg-emerald-950 text-white'}`} style={skin ? { backgroundColor: skin.surface, color: skin.text } : undefined}>
         {t.game_loadingGame}
       </div>
     );
@@ -244,24 +262,47 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
     </button>
   );
 
-  const playerHeader = (seat: number, align: 'left' | 'center' | 'right') => {
+  // Upright name / wind / score / riichi plate near each seat.
+  // Positions (cqw of the square table) are pinwheel-aware: each
+  // plate sits in the free corner area of its seat without covering
+  // rivers, hand backs or melds in the common cases.
+  const PLATE_POS = [
+    { left: '8.5cqw', top: '87cqw', maxWidth: '24cqw' }, // self, bottom
+    { left: '64cqw', top: '77cqw', maxWidth: '26.5cqw' }, // shimocha, right
+    { left: '8.5cqw', top: '9.5cqw', maxWidth: '26cqw' }, // toimen, top
+    { left: '1.5cqw', top: '56cqw', maxWidth: '22cqw' }, // kamicha, left
+  ] as const;
+
+  const seatPlate = (rel: number) => {
+    const seat = seatAt(rel);
     const p = playerOf(seat);
     const isTurn = mj.phase === 'discard' && mj.turn === seat;
     return (
       <div
-        className={`flex items-center gap-1.5 ${skin ? '' : 'text-white'} ${align === 'center' ? 'justify-center' : align === 'right' ? 'justify-end' : 'justify-start'}`}
-        style={skin ? { color: skin.text } : undefined}
+        key={`plate-${rel}`}
+        className={`absolute z-10 flex items-center gap-1 rounded-full pl-1 pr-2 py-0.5 shadow-md ${skin ? 'bg-[var(--skin-alt)]' : 'bg-slate-950/60'} ${isTurn ? 'ring-2 ring-amber-300' : ''}`}
+        style={{ ...PLATE_POS[rel], color: skin ? skin.text : '#fff' }}
       >
         <span
-          className={`inline-flex items-center justify-center w-5 h-5 rounded-md text-[11px] font-black shrink-0 ${seat === mj.dealer ? 'bg-amber-400 text-slate-900' : skin ? 'bg-[var(--skin-alt)] text-[var(--skin-text)]' : 'bg-slate-800 text-slate-200'}`}
+          className={`inline-flex items-center justify-center rounded-md font-black shrink-0 ${seat === mj.dealer ? 'bg-amber-400 text-slate-900' : skin ? 'bg-[var(--skin-deep)] text-[var(--skin-text)]' : 'bg-slate-800 text-slate-200'}`}
+          style={{
+            width: 'clamp(16px, 5.5cqw, 24px)',
+            height: 'clamp(16px, 5.5cqw, 24px)',
+            fontSize: 'clamp(10px, 3.6cqw, 14px)',
+          }}
           title={seat === mj.dealer ? t.mj_dealer : undefined}
         >
           {winds[seatWind(seat, mj.dealer)]}
         </span>
-        <span className={`text-[11px] sm:text-xs font-bold truncate max-w-[24cqw] ${isTurn ? (skin?.isLight ? 'text-amber-700' : 'text-amber-300') : ''}`}>
+        <span
+          className={`font-bold truncate ${isTurn ? (skin?.isLight ? 'text-amber-700' : 'text-amber-300') : ''}`}
+          style={{ fontSize: 'clamp(10px, 3.6cqw, 14px)' }}
+        >
           {p?.name || `P${seat + 1}`}
         </span>
-        <span className="text-[11px] sm:text-xs font-black font-mono">{mj.scores[seat].toLocaleString()}</span>
+        <span className="font-black font-mono shrink-0" style={{ fontSize: 'clamp(10px, 3.6cqw, 14px)' }}>
+          {mj.scores[seat].toLocaleString()}
+        </span>
         {mj.riichi[seat] > 0 && (
           <span className="inline-block w-6 h-[5px] rounded-full bg-slate-100 relative shrink-0" title={t.mj_riichi}>
             <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[3px] h-[3px] rounded-full bg-red-500" />
@@ -271,27 +312,56 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
     );
   };
 
-  const opponentBlock = (seat: number, align: 'left' | 'center' | 'right') => {
+  // One seat's tiles, drawn in the bottom-seat frame and rotated to
+  // the seat: self 0deg, shimocha (right) -90deg, toimen (top)
+  // 180deg, kamicha (left) 90deg. In the frame: river pinwheel-
+  // offset to the left (x 24-54.3, y 60-86.8), hand backs along the
+  // bottom-left edge, melds in the bottom-right corner.
+  const SEAT_ROT = [0, -90, 180, 90] as const;
+  const seatLayer = (rel: number) => {
+    const seat = seatAt(rel);
     const hand = parsedHands[seat];
+    const showBacks = rel !== 0;
+    const hasDrawn = mj.phase === 'discard' && mj.turn === seat && hand.concealed.length % 3 === 2;
     return (
-      <div className={`flex flex-col gap-1 ${align === 'center' ? 'items-center' : align === 'right' ? 'items-end' : 'items-start'}`}>
-        {playerHeader(seat, align)}
-        <div className={`flex items-end flex-wrap ${align === 'center' ? 'justify-center' : align === 'right' ? 'justify-end' : 'justify-start'}`}>
-          {hand.masked
-            ? hand.concealed.map((_, i) => <Tile key={i} pai="_" widthCqw={3.2} />)
-            : hand.concealed.map((pai, i) => <Tile key={i} pai={pai} widthCqw={3.6} />)}
-          {hand.melds.map((m, i) => <MeldView key={i} meld={m} widthCqw={3.6} />)}
+      <div
+        key={`seat-${rel}`}
+        className="absolute inset-0 pointer-events-none"
+        style={{ transform: `rotate(${SEAT_ROT[rel]}deg)` }}
+      >
+        <div className="absolute" style={{ left: '24cqw', top: '60cqw' }}>
+          <RiverView
+            river={mj.rivers[seat]}
+            widthCqw={4.8}
+            highlightLast={mj.phase !== 'roundEnd' && mj.lastDiscard?.seat === seat}
+          />
         </div>
-        <RiverView
-          river={mj.rivers[seat]}
-          widthCqw={4.4}
-          highlightLast={mj.phase !== 'roundEnd' && mj.lastDiscard?.seat === seat}
-        />
+        {showBacks && (
+          <div className="absolute flex items-end" style={{ left: '10cqw', bottom: '2.5cqw' }}>
+            {hand.concealed.map((pai, i) => (
+              <span
+                key={i}
+                className="inline-block leading-none"
+                style={hasDrawn && i === hand.concealed.length - 1 ? { marginLeft: '1.2cqw' } : undefined}
+              >
+                <Tile pai={hand.masked ? '_' : pai} widthCqw={hand.masked ? 3.3 : 3.5} />
+              </span>
+            ))}
+          </div>
+        )}
+        {hand.melds.length > 0 && (
+          <div className="absolute flex items-end" style={{ right: '2.5cqw', bottom: '2.3cqw' }}>
+            {hand.melds.map((m, i) => <MeldView key={i} meld={m} widthCqw={3.5} />)}
+          </div>
+        )}
       </div>
     );
   };
 
-  const handTileW = 97 / (myHand.concealed.length + (myHand.drawn ? 1.25 : 0) || 14);
+  const handTileW = Math.min(
+    7.4,
+    97 / (myHand.concealed.length + (myHand.drawn ? 1.25 : 0) || 14),
+  );
 
   const claimAction = (action: 'ron' | 'pon' | 'chi' | 'kan', mianzi?: string[]) => {
     if (action === 'ron') {
@@ -305,74 +375,60 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
 
   return (
     <div
-      className="w-full h-full relative flex flex-col gap-1 p-1.5 sm:p-2.5 rounded-3xl overflow-hidden select-none"
+      className="w-full relative flex justify-center p-1.5 sm:p-2.5 rounded-3xl overflow-hidden select-none"
       style={{
-        containerType: 'inline-size',
-        background: skin
-          ? `radial-gradient(ellipse at center, ${skin.surfaceAlt} 0%, ${skin.surface} 55%, ${skin.deep} 100%)`
-          : 'radial-gradient(ellipse at center, #177a4c 0%, #0e5c38 55%, #083d24 100%)',
+        background: skin ? skin.deep : '#052e1b',
         ...(skin ? {
-          '--skin-alt': skin.surfaceAlt, '--skin-text': skin.text, '--skin-muted': skin.textMuted,
+          '--skin-alt': skin.surfaceAlt, '--skin-deep': skin.deep,
+          '--skin-text': skin.text, '--skin-muted': skin.textMuted,
         } as React.CSSProperties : {}),
       }}
     >
-      {/* Top opponent */}
-      <div className="shrink-0">{opponentBlock(seatAt(2), 'center')}</div>
+      {/* Centred column: table is exactly 100cqw square; capped so
+          wide screens do not stretch the table. */}
+      <div
+        className="w-full max-w-[600px] flex flex-col gap-1"
+        style={{ containerType: 'inline-size' }}
+      >
+        {/* Square table: self bottom, shimocha right, toimen top,
+            kamicha left. */}
+        <div
+          className="relative w-full aspect-square rounded-[5cqw] overflow-hidden shadow-inner"
+          style={{
+            background: skin
+              ? `radial-gradient(ellipse at center, ${skin.surfaceAlt} 0%, ${skin.surface} 55%, ${skin.deep} 100%)`
+              : 'radial-gradient(ellipse at center, #177a4c 0%, #0e5c38 55%, #083d24 100%)',
+          }}
+        >
+          {[0, 1, 2, 3].map((rel) => seatLayer(rel))}
+          {[0, 1, 2, 3].map((rel) => seatPlate(rel))}
 
-      {/* Middle: left / center info / right */}
-      <div className="flex-1 min-h-0 flex items-start justify-between gap-1">
-        <div className="w-[31%] shrink-0">{opponentBlock(seatAt(3), 'left')}</div>
-        <div className={`flex-1 flex flex-col items-center gap-1 pt-1 ${skin ? 'text-[var(--skin-text)]' : 'text-white'}`}>
-          <div className={`rounded-2xl px-2.5 py-1.5 flex flex-col items-center gap-0.5 shadow-inner ${skin ? 'bg-[var(--skin-alt)]' : 'bg-slate-950/55'}`}>
-            <span className="text-sm sm:text-lg font-black tracking-wider leading-none">
+          {/* Centre: round / honba / sticks / wall / dora */}
+          <div
+            className={`absolute z-10 left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-2xl px-1 py-1 flex flex-col items-center gap-0.5 shadow-inner text-center ${skin ? 'bg-[var(--skin-alt)] text-[var(--skin-text)]' : 'bg-slate-950/55 text-white'}`}
+            style={{ width: '22.5cqw' }}
+          >
+            <span className="font-black tracking-wider leading-none" style={{ fontSize: 'clamp(13px, 4.8cqw, 22px)' }}>
               {formatStr(t.mj_round, { wind: winds[mj.bakaze], kyoku: mj.kyoku })}
             </span>
-            <span className={`text-[10px] sm:text-[11px] font-bold leading-none ${skin ? 'text-[var(--skin-muted)]' : 'text-slate-300'}`}>
+            <span className={`font-bold leading-tight ${skin ? 'text-[var(--skin-muted)]' : 'text-slate-300'}`} style={{ fontSize: 'clamp(8px, 2.7cqw, 12px)' }}>
               {formatStr(t.mj_honba, { n: mj.honba })} · {formatStr(t.mj_sticks, { n: mj.riichiSticks })}
             </span>
-            <span className={`text-[10px] sm:text-[11px] font-bold leading-none ${skin ? 'text-[var(--skin-muted)]' : 'text-slate-300'}`}>
+            <span className={`font-bold leading-tight ${skin ? 'text-[var(--skin-muted)]' : 'text-slate-300'}`} style={{ fontSize: 'clamp(8px, 2.7cqw, 12px)' }}>
               {formatStr(t.mj_wall, { n: mj.wallCount ?? 0 })}
             </span>
-          </div>
-          <div className="flex items-center gap-1">
-            <span className={`text-[10px] font-black ${skin?.isLight ? 'text-amber-700' : 'text-amber-300'}`}>{t.mj_dora}</span>
-            {mj.doraIndicators.map((pai, i) => <Tile key={i} pai={pai} widthCqw={5} />)}
-          </div>
-          {result?.uraIndicators && result.uraIndicators.length > 0 && (
             <div className="flex items-center gap-1">
-              <span className="text-[10px] font-black text-sky-300">{t.mj_ura}</span>
-              {result.uraIndicators.map((pai, i) => <Tile key={i} pai={pai} widthCqw={5} />)}
+              <span className={`font-black ${skin?.isLight ? 'text-amber-700' : 'text-amber-300'}`} style={{ fontSize: 'clamp(8px, 2.7cqw, 12px)' }}>{t.mj_dora}</span>
+              {mj.doraIndicators.map((pai, i) => <Tile key={i} pai={pai} widthCqw={3.1} />)}
             </div>
-          )}
-          {mj.phase === 'discard' && mj.turn === mySeat && !result && (
-            <span className={`text-[10px] sm:text-[11px] font-black rounded-full px-2 py-0.5 ${skin ? `bg-[var(--skin-alt)] ${skin.isLight ? 'text-amber-700' : 'text-amber-300'}` : 'text-amber-300 bg-slate-950/50'}`}>
-              {riichiMode ? t.mj_riichiMode : t.mj_yourTurn}
-              {typeof timeLeft === 'number' && timeLeft >= 0 ? ` (${timeLeft})` : ''}
-            </span>
-          )}
-          {mj.phase === 'claim' && !claimOpts && (
-            <span className={`text-[10px] sm:text-[11px] font-bold rounded-full px-2 py-0.5 ${skin ? 'bg-[var(--skin-alt)] text-[var(--skin-text)]' : 'text-slate-200 bg-slate-950/50'}`}>
-              {t.mj_waitingOthers}
-            </span>
-          )}
-        </div>
-        <div className="w-[31%] shrink-0">{opponentBlock(seatAt(1), 'right')}</div>
-      </div>
-
-      {/* Own river + melds + header */}
-      <div className="shrink-0 flex items-end justify-between gap-2 px-0.5">
-        <RiverView
-          river={mj.rivers[mySeat]}
-          widthCqw={4.8}
-          highlightLast={mj.phase !== 'roundEnd' && mj.lastDiscard?.seat === mySeat}
-        />
-        <div className="flex flex-col items-end gap-1">
-          {playerHeader(mySeat, 'right')}
-          <div className="flex items-end flex-wrap justify-end">
-            {myHand.melds.map((m, i) => <MeldView key={i} meld={m} widthCqw={5} />)}
+            {result?.uraIndicators && result.uraIndicators.length > 0 && (
+              <div className="flex items-center gap-1">
+                <span className="font-black text-sky-300" style={{ fontSize: 'clamp(8px, 2.7cqw, 12px)' }}>{t.mj_ura}</span>
+                {result.uraIndicators.map((pai, i) => <Tile key={i} pai={pai} widthCqw={3.1} />)}
+              </div>
+            )}
           </div>
         </div>
-      </div>
 
       {/* Action bar */}
       <div className="shrink-0 min-h-[42px] flex items-center justify-center gap-1.5 flex-wrap px-1">
@@ -420,6 +476,12 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
           </>
         ) : mj.phase === 'discard' && mj.turn === mySeat ? (
           <>
+            {!result && (
+              <span className={`text-[10px] sm:text-[11px] font-black rounded-full px-2 py-0.5 ${skin ? `bg-[var(--skin-alt)] ${skin.isLight ? 'text-amber-700' : 'text-amber-300'}` : 'text-amber-300 bg-slate-950/50'}`}>
+                {riichiMode ? t.mj_riichiMode : t.mj_yourTurn}
+                {typeof timeLeft === 'number' && timeLeft >= 0 ? ` (${timeLeft})` : ''}
+              </span>
+            )}
             {opts?.tsumo && actionBtn(t.mj_tsumo, () => send({ type: 'tsumo' }), 'bg-red-600 hover:bg-red-500')}
             {riichiDiscards.length > 0 && mj.riichi[mySeat] === 0 &&
               actionBtn(
@@ -436,6 +498,10 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
             {opts?.kyuushu &&
               actionBtn(t.mj_kyuushu, () => send({ type: 'kyuushu' }), 'bg-slate-700 hover:bg-slate-600')}
           </>
+        ) : mj.phase === 'claim' && !claimOpts ? (
+          <span className={`text-[10px] sm:text-[11px] font-bold rounded-full px-2 py-0.5 ${skin ? 'bg-[var(--skin-alt)] text-[var(--skin-text)]' : 'text-slate-200 bg-slate-950/50'}`}>
+            {t.mj_waitingOthers}
+          </span>
         ) : null}
       </div>
 
@@ -513,31 +579,33 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
         </div>
       )}
 
-      {/* Own hand */}
+      {/* Own hand, below the table. Tiles stay full-brightness
+          when it is not your turn (readability); discardTile
+          itself guards non-playable taps. */}
       <div className="shrink-0 flex items-end justify-center px-0.5 pb-0.5">
-        <div className="flex items-end flex-1 max-w-full">
+        <div className="flex items-end justify-center max-w-full" style={{ gap: '0.3cqw' }}>
           {myHand.concealed.map((pai, i) => {
-            const playable = riichiMode ? riichiDiscards.includes(pai) : discards.includes(pai);
+            const playable = mj.phase === 'discard' && mj.turn === mySeat
+              && (riichiMode ? riichiDiscards.includes(pai) : discards.includes(pai));
             return (
-              <span key={i} className="flex-1 min-w-0">
-                <Tile
-                  pai={pai}
-                  widthCqw={handTileW}
-                  disabled={mj.phase !== 'discard' || mj.turn !== mySeat || !playable}
-                  highlight={riichiMode && playable}
-                  onClick={() => discardTile(pai, false)}
-                />
-              </span>
+              <Tile
+                key={i}
+                pai={pai}
+                widthCqw={handTileW}
+                hoverLift={playable}
+                highlight={riichiMode && playable}
+                onClick={() => discardTile(pai, false)}
+              />
             );
           })}
           {myHand.drawn && (
-            <span className="flex-1 min-w-0 ml-[1.2cqw]">
+            <span className="inline-block leading-none" style={{ marginLeft: '1.2cqw' }}>
               <Tile
                 pai={myHand.drawn}
                 widthCqw={handTileW}
-                disabled={
-                  mj.phase !== 'discard' || mj.turn !== mySeat
-                  || !(riichiMode ? riichiDiscards : discards).includes(myHand.drawn)
+                hoverLift={
+                  mj.phase === 'discard' && mj.turn === mySeat
+                  && (riichiMode ? riichiDiscards : discards).includes(myHand.drawn)
                 }
                 highlight={riichiMode && riichiDiscards.includes(myHand.drawn)}
                 onClick={() => discardTile(myHand.drawn as string, true)}
@@ -545,6 +613,7 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
             </span>
           )}
         </div>
+      </div>
       </div>
 
       {/* Round result overlay */}

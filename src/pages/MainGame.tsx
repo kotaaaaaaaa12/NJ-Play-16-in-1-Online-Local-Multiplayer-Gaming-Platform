@@ -1369,7 +1369,7 @@ export default function MainGame() {
                       { id: 'word', name: gameName(t, 'word'), icon: Type, iconClassName: 'text-emerald-400' },
                       { id: 'quoridor', name: gameName(t, 'quoridor'), icon: BrickWall, iconClassName: 'text-orange-400' },
                       { id: 'sos', name: gameName(t, 'sos'), icon: Siren, iconClassName: 'text-red-500' },
-                      { id: 'mahjong', name: gameName(t, 'mahjong'), icon: MahjongTileIcon, iconClassName: 'text-red-400' },
+                      { id: 'mahjong', name: gameName(t, 'mahjong'), icon: MahjongTileIcon, iconClassName: 'text-slate-100' },
                     ] as { id: string; name: string; icon: LucideIcon; iconClassName: string; fill?: string }[]).map((g) => (
                       <button
                         key={g.id}
@@ -1713,7 +1713,7 @@ export default function MainGame() {
                 {/* 20 Seconds Turn Timing Header removed to be placed on player profile */}
 
                 <div
-                  className="w-full aspect-square flex flex-col items-center justify-center relative flex-shrink-0"
+                  className={`w-full ${gameState?.gameType === 'mahjong' ? '' : 'aspect-square'} flex flex-col items-center justify-center relative flex-shrink-0`}
                 >
                 
               {(gameState?.adminPaused || (myColor && gameState?.players?.[myColor]?.adminPaused)) && (

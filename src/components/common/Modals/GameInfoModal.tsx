@@ -1,6 +1,6 @@
 import React from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { X, BookOpen, Star, HelpCircle, Trophy, Lightbulb, Dices, Worm, Crown, Flag, Circle, Layers, Pencil, Hash, Map, Type, BrickWall, LifeBuoy, Gamepad2, type LucideIcon } from "lucide-react";
+import { X, BookOpen, Star, HelpCircle, Lightbulb, Dices, Worm, Crown, Flag, Circle, Layers, Pencil, Hash, Map, Type, BrickWall, LifeBuoy, Gamepad2, type LucideIcon } from "lucide-react";
 import { playMenuClickSound } from "../../../services/audio";
 import { useLanguage, gameName, type Translations } from '../../../lib/i18n';
 import { ShogiPieceIcon } from '../ShogiPieceIcon';
@@ -367,7 +367,7 @@ export const getGameDetails = (t: Translations): Record<string, GameDetail> => (
   mahjong: {
     title: gameName(t, 'mahjong'),
     icon: MahjongTileIcon,
-    accent: "border-emerald-500 text-emerald-400 bg-emerald-500/10",
+    accent: "border-slate-400 text-slate-100 bg-slate-400/10",
     overview: t.gameinfo_mahjong_overview,
     howToPlay: [
       t.gameinfo_mahjong_how1,
@@ -520,7 +520,6 @@ export const GameInfoModal: React.FC<GameInfoModalProps> = ({ gameType, onClose 
               }}
               className="w-full sm:w-auto px-6 py-2.5 rounded-xl btn-accent font-black uppercase text-xs tracking-wider transition-all cursor-pointer active:scale-95 flex items-center justify-center gap-2 shadow-lg"
             >
-              <Trophy className="w-4 h-4 text-white" />
               <span>{t.gameinfo_gotIt}</span>
             </button>
           </div>

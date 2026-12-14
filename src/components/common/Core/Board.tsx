@@ -578,11 +578,14 @@ export function Board({
   const [borderTheme, setBorderTheme] = useState(() => safeStorage.getItem('borderThemeSelected') || 'classic');
   const [localCoinSkin, setLocalCoinSkin] = useState(() => safeStorage.getItem('coinSkinSelected') || 'classic');
 
-  const wrapWithBorder = (content: React.ReactNode) => {
+  // `square=false` for mahjong: its square table plus hand/action
+  // area below is taller than the board width, so the wrapper must
+  // not force the usual square board box.
+  const wrapWithBorder = (content: React.ReactNode, square = true) => {
     const borderObj = BORDER_THEME_MAP[borderTheme as keyof typeof BORDER_THEME_MAP] || BORDER_THEME_MAP.classic;
     return (
-      <div 
-        className={`w-full h-full aspect-square relative select-none transition-all duration-300 game-board-wrapper ${borderObj.wrapper}`}
+      <div
+        className={`w-full ${square ? 'h-full aspect-square' : ''} relative select-none transition-all duration-300 game-board-wrapper ${borderObj.wrapper}`}
         data-border-theme={borderTheme}
       >
         {content}
@@ -1919,7 +1922,8 @@ export function Board({
           timeLeft={timeLeft}
           boardTheme={theme}
         />
-      </React.Suspense>
+      </React.Suspense>,
+      false,
     );
   }
 

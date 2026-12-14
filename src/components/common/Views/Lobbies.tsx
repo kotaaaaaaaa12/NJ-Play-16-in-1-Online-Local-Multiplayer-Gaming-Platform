@@ -268,7 +268,6 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
   const [gameSearchQuery, setGameSearchQuery] = useState('');
   // v1.4.20: tap the coin capsule to toggle exact balance (vs 12.3k style)
   const [showExactCoins, setShowExactCoins] = useState(false);
-  const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<'all' | 'board' | 'strategy' | 'speed'>('all');
 
   const handleLobbyModeChange = (mode: 'host' | 'join') => {
     resumeAudioContext();
@@ -4624,7 +4623,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   {/* Left Hero Heading */}
                   <div className="space-y-1.5 text-center lg:text-left">
                     <div className="inline-flex items-center gap-2 bg-indigo-500/10 border border-indigo-500/30 px-3.5 py-1 rounded-full text-indigo-400 text-[10px] font-black tracking-widest uppercase shadow-sm">
-                      <Zap className="w-3.5 h-3.5 text-indigo-400 shrink-0" /> {t.lobby_heroBadge}
+                      {t.lobby_heroBadge}
                     </div>
                     <h1 className="text-2xl sm:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-slate-100 via-slate-200 to-indigo-300 uppercase tracking-tight font-display drop-shadow-md">
                       {actionType === 'create' ? gameName(t, gameType) : t.lobby_heroTitle}
@@ -4634,50 +4633,21 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                     </p>
                   </div>
 
-                  {/* Right Actions: Host / Join Switcher */}
+                  {/* Right Actions: Join by code (toggles back to the game grid) */}
                   <div className="flex flex-col sm:flex-row items-center gap-3 w-full lg:w-auto shrink-0">
                     <div className={`${actionType === 'create' ? 'hidden' : 'flex'} bg-slate-950/90 p-1.5 border border-slate-800 rounded-2xl gap-1.5 w-full sm:w-auto shadow-inner`}>
                       <button
                         type="button"
-                        onClick={() => handleLobbyModeChange('host')}
-                        className={`flex-1 sm:flex-none px-6 py-3 text-xs font-black uppercase tracking-wider rounded-xl transition flex items-center justify-center gap-2 cursor-pointer ${
-                          lobbyMode === 'host'
-                            ? 'btn-accent shadow-lg border border-white/20'
-                            : 'text-slate-400 hover:text-white hover:bg-slate-900/60'
-                        }`}
-                      >
-                        <Sparkles className="w-4 h-4 text-white" /> {t.lobby_hostMatch}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleLobbyModeChange('join')}
+                        onClick={() => handleLobbyModeChange(lobbyMode === 'join' ? 'host' : 'join')}
                         className={`flex-1 sm:flex-none px-6 py-3 text-xs font-black uppercase tracking-wider rounded-xl transition flex items-center justify-center gap-2 cursor-pointer ${
                           lobbyMode === 'join'
                             ? 'btn-accent shadow-lg border border-white/20'
                             : 'text-slate-400 hover:text-white hover:bg-slate-900/60'
                         }`}
                       >
-                        <UserPlus className="w-4 h-4 text-indigo-300" /> {t.lobby_joinCode}
+                        {t.lobby_joinCode}
                       </button>
                     </div>
-
-                    {lobbyMode === 'host' && actionType === 'menu' && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const games = ['ludo', 'snakes', 'chess', 'checkers', 'connect4', 'quoridor', 'reversi', 'gomoku', 'bingo', 'dots', 'find', 'go', 'word', 'memory', 'xox', 'sos', 'shogi', 'mahjong'];
-                          const randomG = games[Math.floor(Math.random() * games.length)];
-                          resumeAudioContext();
-                          playMenuClickSound();
-                          setGameType(randomG as any);
-                          setActionType('create');
-                        }}
-                        className="w-full sm:w-auto px-4 py-3 bg-indigo-600/20 hover:bg-indigo-600/40 text-indigo-300 hover:text-white border border-indigo-500/30 hover:border-indigo-400 text-xs font-black uppercase tracking-wider rounded-2xl transition-all cursor-pointer flex items-center justify-center gap-2 shadow-sm hover:scale-105 active:scale-95"
-                        title={t.lobby_pickRandomGame}
-                      >
-                        <span className="inline-flex items-center gap-1.5"><Dices className="w-4 h-4" /> {t.lobby_quickRandom}</span>
-                      </button>
-                    )}
                   </div>
                 </div>
 
@@ -4759,41 +4729,9 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   </div>
                 )}
 
-                {/* Filter and Search Bar (Only shown when browsing game grid in host mode) */}
+                {/* Search Bar (Only shown when browsing game grid in host mode) */}
                 {lobbyMode === 'host' && actionType === 'menu' && (
-                  <div className="mt-4 pt-4 border-t border-slate-800/80 flex flex-col md:flex-row items-center justify-between gap-4">
-                    {/* Category Filter Pills */}
-                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 w-full md:w-auto">
-                      {[
-                        { id: 'all', label: t.game_filterAll, icon: Gamepad2 },
-                        { id: 'board', label: t.game_filterClassic, icon: Dices },
-                        { id: 'strategy', label: t.game_filterStrategy, icon: Brain },
-                        { id: 'speed', label: t.game_filterSpeed, icon: Zap },
-                      ].map((cat) => {
-                        const CatIcon = cat.icon;
-                        const isCatActive = selectedCategoryFilter === cat.id;
-                        return (
-                          <button
-                            key={cat.id}
-                            type="button"
-                            onClick={() => {
-                              resumeAudioContext();
-                              playMenuClickSound();
-                              setSelectedCategoryFilter(cat.id as any);
-                            }}
-                            className={`px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xl text-[11px] sm:text-xs font-black uppercase tracking-wider transition-all duration-200 cursor-pointer flex items-center gap-1.5 ${
-                              isCatActive
-                                ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-400/40'
-                                : 'bg-slate-900/60 hover:bg-slate-800/80 text-slate-400 hover:text-white border border-slate-800'
-                            }`}
-                          >
-                            <CatIcon className="w-3.5 h-3.5 shrink-0" />
-                            <span>{cat.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-
+                  <div className="mt-4 pt-4 border-t border-slate-800/80 flex flex-col md:flex-row items-center justify-end gap-4">
                     {/* Live Search Input */}
                     <div className="relative w-full md:w-72">
                       <Search className="absolute left-3.5 top-2.5 w-4 h-4 text-slate-500" />
@@ -4877,32 +4815,28 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   {/* Grid of Games */}
                   <div className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-3 sm:gap-4 lg:gap-5 w-full">
                     {[
-                      // --- CLASSIC BOARD ---
-                      { id: 'ludo', label: gameName(t, 'ludo'), icon: Dices, category: 'board', players: '1-4P', tag: t.game_tagClassic, desc: t.game_descLudo },
-                      { id: 'snakes', label: gameName(t, 'snakes'), icon: Worm, category: 'board', players: '1-4P', tag: t.game_tagClassic, desc: t.game_descSnakes },
-                      { id: 'bingo', label: gameName(t, 'bingo'), icon: CircleDot, category: 'board', players: '1-4P', tag: t.game_tagParty, desc: t.game_descBingo },
+                      { id: 'ludo', label: gameName(t, 'ludo'), icon: Dices, players: '1-4P', tag: t.game_tagClassic, desc: t.game_descLudo },
+                      { id: 'snakes', label: gameName(t, 'snakes'), icon: Worm, players: '1-4P', tag: t.game_tagClassic, desc: t.game_descSnakes },
+                      { id: 'bingo', label: gameName(t, 'bingo'), icon: CircleDot, players: '1-4P', tag: t.game_tagParty, desc: t.game_descBingo },
 
-                      // --- STRATEGY & DUO ---
-                      { id: 'chess', label: gameName(t, 'chess'), icon: Crown, category: 'strategy', players: '1-2P', tag: t.game_tagStrategy, desc: t.game_descChess },
-                      { id: 'shogi', label: gameName(t, 'shogi'), icon: ShogiPieceIcon, category: 'strategy', players: '1-2P', tag: t.game_tagStrategy, desc: t.game_descShogi },
-                      { id: 'mahjong', label: gameName(t, 'mahjong'), icon: MahjongTileIcon, category: 'strategy', players: '1-4P', tag: t.game_tagStrategy, desc: t.game_descMahjong },
-                      { id: 'checkers', label: gameName(t, 'checkers'), icon: Flag, category: 'strategy', players: '1-2P', tag: t.game_tagTactics, desc: t.game_descCheckers },
-                      { id: 'quoridor', label: gameName(t, 'quoridor'), icon: BrickWall, category: 'strategy', players: '1-2P', tag: t.game_tagMaze, desc: t.game_descQuoridor },
-                      { id: 'go', label: gameName(t, 'go'), icon: Circle, category: 'strategy', players: '1-2P', tag: t.game_tagMaster, desc: t.game_descGo },
-                      { id: 'reversi', label: gameName(t, 'reversi'), icon: Circle, category: 'strategy', players: '1-2P', tag: t.game_tagTactics, desc: t.game_descReversi },
-                      { id: 'gomoku', label: gameName(t, 'gomoku'), icon: Circle, category: 'strategy', players: '1-2P', tag: t.game_tagFive, desc: t.game_descGomoku },
-                      { id: 'connect4', label: gameName(t, 'connect4'), icon: Circle, category: 'strategy', players: '1-2P', tag: t.game_tagDrop, desc: t.game_descConnect4 },
-                      { id: 'xox', label: gameName(t, 'xox'), icon: X, category: 'strategy', players: '1-2P', tag: t.game_tagQuick, desc: t.game_descXox },
+                      { id: 'chess', label: gameName(t, 'chess'), icon: Crown, players: '1-2P', tag: t.game_tagStrategy, desc: t.game_descChess },
+                      { id: 'shogi', label: gameName(t, 'shogi'), icon: ShogiPieceIcon, players: '1-2P', tag: t.game_tagStrategy, desc: t.game_descShogi },
+                      { id: 'mahjong', label: gameName(t, 'mahjong'), icon: MahjongTileIcon, players: '1-4P', tag: t.game_tagStrategy, desc: t.game_descMahjong },
+                      { id: 'checkers', label: gameName(t, 'checkers'), icon: Flag, players: '1-2P', tag: t.game_tagTactics, desc: t.game_descCheckers },
+                      { id: 'quoridor', label: gameName(t, 'quoridor'), icon: BrickWall, players: '1-2P', tag: t.game_tagMaze, desc: t.game_descQuoridor },
+                      { id: 'go', label: gameName(t, 'go'), icon: Circle, players: '1-2P', tag: t.game_tagMaster, desc: t.game_descGo },
+                      { id: 'reversi', label: gameName(t, 'reversi'), icon: Circle, players: '1-2P', tag: t.game_tagTactics, desc: t.game_descReversi },
+                      { id: 'gomoku', label: gameName(t, 'gomoku'), icon: Circle, players: '1-2P', tag: t.game_tagFive, desc: t.game_descGomoku },
+                      { id: 'connect4', label: gameName(t, 'connect4'), icon: Circle, players: '1-2P', tag: t.game_tagDrop, desc: t.game_descConnect4 },
+                      { id: 'xox', label: gameName(t, 'xox'), icon: X, players: '1-2P', tag: t.game_tagQuick, desc: t.game_descXox },
 
-                      // --- SPEED & FUN ---
-                      { id: 'find', label: gameName(t, 'find'), icon: Search, category: 'speed', players: '1-4P', tag: t.game_tagSpeed, desc: t.game_descFind },
-                      { id: 'word', label: gameName(t, 'word'), icon: Type, category: 'speed', players: '1-4P', tag: t.game_tagWord, desc: t.game_descWord },
-                      { id: 'memory', label: gameName(t, 'memory'), icon: Brain, category: 'speed', players: '1-4P', tag: t.game_tagBrain, desc: t.game_descMemory },
-                      { id: 'dots', label: gameName(t, 'dots'), icon: Grid2x2, category: 'speed', players: '1-4P', tag: t.game_tagLogic, desc: t.game_descDots },
-                      { id: 'sos', label: gameName(t, 'sos'), icon: Type, category: 'speed', players: '1-4P', tag: t.game_tagPattern, desc: t.game_descSos },
+                      { id: 'find', label: gameName(t, 'find'), icon: Search, players: '1-4P', tag: t.game_tagSpeed, desc: t.game_descFind },
+                      { id: 'word', label: gameName(t, 'word'), icon: Type, players: '1-4P', tag: t.game_tagWord, desc: t.game_descWord },
+                      { id: 'memory', label: gameName(t, 'memory'), icon: Brain, players: '1-4P', tag: t.game_tagBrain, desc: t.game_descMemory },
+                      { id: 'dots', label: gameName(t, 'dots'), icon: Grid2x2, players: '1-4P', tag: t.game_tagLogic, desc: t.game_descDots },
+                      { id: 'sos', label: gameName(t, 'sos'), icon: Type, players: '1-4P', tag: t.game_tagPattern, desc: t.game_descSos },
                     ]
                       .filter((b) => {
-                        if (selectedCategoryFilter !== 'all' && b.category !== selectedCategoryFilter) return false;
                         if (gameSearchQuery.trim()) {
                           const q = gameSearchQuery.toLowerCase();
                           return b.label.toLowerCase().includes(q) || b.desc.toLowerCase().includes(q);
