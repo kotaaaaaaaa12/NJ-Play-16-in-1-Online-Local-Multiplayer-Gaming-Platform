@@ -93,19 +93,38 @@ function Tile({
           : {}),
       }}
     >
-      <img
-        src={tileImgSrc(pai)}
-        alt={pai}
-        draggable={false}
-        className="absolute select-none"
-        style={{
-          left: '5%',
-          top: '2%',
-          width: '90%',
-          height: '85%',
-          objectFit: 'contain',
-        }}
-      />
+      {faceDown ? (
+        // back.svg artwork is red, which clashed with the green
+        // tile body (Kotaro, 2026-12-14) — draw a plain green
+        // back with an inset line instead of the image.
+        <span
+          className="absolute"
+          style={{
+            left: '9%',
+            top: '6%',
+            width: '82%',
+            height: '76%',
+            borderRadius: `${widthCqw * 0.07}cqw`,
+            border: '1px solid rgba(255,255,255,0.35)',
+            background:
+              'linear-gradient(135deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0) 55%)',
+          }}
+        />
+      ) : (
+        <img
+          src={tileImgSrc(pai)}
+          alt={pai}
+          draggable={false}
+          className="absolute select-none"
+          style={{
+            left: '5%',
+            top: '2%',
+            width: '90%',
+            height: '85%',
+            objectFit: 'contain',
+          }}
+        />
+      )}
     </span>
   );
   const inner = sideways ? (
@@ -576,7 +595,7 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
                       {w.yakuman
                         ? t.mj_yakuman
                         : w.yaku.length > 0
-                          ? `${w.yaku.map((y) => y.name).join('・')} ${formatStr(t.mj_hanOnly, { han: w.han ?? 0 })}`
+                          ? `${w.yaku.map((y) => y.name).join('・')} ${formatStr(t.mj_hanOnly, { n: w.han ?? 0 })}`
                           : t.mj_yakuless}
                     </span>
                   ))}
@@ -593,7 +612,7 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
                     >
                       {h.name}
                       <span className="opacity-80">
-                        {h.han >= 13 ? t.mj_yakuman : formatStr(t.mj_hanOnly, { han: h.han })}
+                        {h.han >= 13 ? t.mj_yakuman : formatStr(t.mj_hanOnly, { n: h.han })}
                       </span>
                       <span className="opacity-80">
                         {formatStr(t.mj_yakuDistance, { n: h.distance })}
