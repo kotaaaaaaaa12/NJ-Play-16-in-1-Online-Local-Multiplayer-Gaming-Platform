@@ -41,6 +41,9 @@ import type {
   MahjongRoundResult,
   MahjongState,
   MahjongWinnerResult,
+  MahjongYakuHint,
+  MahjongYakuHints,
+  MahjongWaitHint,
 } from '../types';
 import { COLORS } from '../types';
 import { cloneState, finishGame, rankGroupsFromScores, touch } from './common';
@@ -240,6 +243,387 @@ export function mahjongOptionsFor(
     tsumo: canTsumo(mj, seat),
     kan: kanCandidates(mj, seat),
     kyuushu: canKyuushu(mj, seat),
+  };
+}
+
+// --- yaku hints (assist) ---------------------------------------------------
+//
+// "Yaku you could aim for" for the viewer's own hand, attached to
+// delivered state next to myOptions. Distance is a heuristic pattern
+// distance: roughly how many tiles must be exchanged for the hand to
+// fit the yaku's shape (melds are fixed and can make a yaku
+// impossible). It deliberately ignores set completion except for the
+// shape yaku (chiitoitsu/kokushi use their real shanten; toitoi /
+// sanankou / suuankou / sangen use triplet-slot deficits), and the
+// panel shows the real shanten alongside. Only the viewer's hand is
+// read — no hidden information from other seats or the wall.
+
+interface ParsedMeld {
+  suit: string;
+  /** Normalized ranks (red five = 5). */
+  ranks: number[];
+  isSeq: boolean;
+  isKan: boolean;
+  /** Open meld (pon/chi/daiminkan/kakan); ankan is closed. */
+  open: boolean;
+}
+
+function parseMelds(sp: ShoupaiT): ParsedMeld[] {
+  return sp._fulou.map((m) => {
+    const ranks = (m.match(/\d/g) ?? []).map((d) => (+d === 0 ? 5 : +d));
+    const sorted = [...ranks].sort((a, b) => a - b);
+    const isSeq = ranks.length === 3
+      && sorted[1] === sorted[0] + 1 && sorted[2] === sorted[0] + 2;
+    return {
+      suit: m[0],
+      ranks,
+      isSeq,
+      isKan: ranks.length === 4,
+      open: /[-+=]/.test(m),
+    };
+  });
+}
+
+/** Tile type index 0-33 (m1-9, p1-9, s1-9, z1-7). */
+function typeIdx(suit: string, rank: number): number {
+  return suit === 'z' ? 27 + rank - 1 : 'mps'.indexOf(suit) * 9 + rank - 1;
+}
+function isYaochuType(t: number): boolean {
+  return t >= 27 || t % 9 === 0 || t % 9 === 8;
+}
+
+/** Sum of deficits of the top counts against the needed slots. */
+function slotDeficit(counts: number[], needs: number[]): number {
+  const sorted = [...counts].sort((a, b) => b - a);
+  let d = 0;
+  needs.forEach((need, i) => { d += Math.max(0, need - (sorted[i] ?? 0)); });
+  return d;
+}
+
+export function mahjongYakuHints(
+  mj: MahjongState,
+  seat: number,
+): MahjongYakuHints {
+  const sp = hand(mj, seat);
+  const melds = parseMelds(sp);
+  const menzen = sp.menqian;
+  const open = melds.some((m) => m.open);
+  const shanten = Util.xiangting(sp);
+
+  // Concealed counts per type; meld tiles counted separately.
+  const concealed = new Array(34).fill(0);
+  let concealedTiles = 0;
+  let redFives = 0;
+  for (const s of ['m', 'p', 's', 'z']) {
+    const b = sp._bingpai[s as 'm' | 'p' | 's' | 'z'];
+    redFives += b[0];
+    const max = s === 'z' ? 7 : 9;
+    for (let n = 1; n <= max; n++) {
+      concealed[typeIdx(s, n)] = b[n];
+      concealedTiles += b[n];
+    }
+  }
+  const meldCounts = new Array(34).fill(0);
+  for (const m of melds) {
+    for (const r of m.ranks) meldCounts[typeIdx(m.suit, r)]++;
+    redFives += (sp._fulou[melds.indexOf(m)].match(/0/g) ?? []).length;
+  }
+  const all = concealed.map((c, i) => c + meldCounts[i]);
+  const totalTiles = concealedTiles + melds.length * 3;
+
+  const doraSet = doraTiles(mj);
+  let dora = redFives;
+  for (let t = 0; t < 34; t++) {
+    const pai = t >= 27 ? 'z' + (t - 26) : 'mps'[Math.floor(t / 9)] + (t % 9 + 1);
+    if (doraSet.has(pai)) dora += all[t];
+  }
+
+  const hints: MahjongYakuHint[] = [];
+  const add = (
+    key: string, name: string, han: number, distance: number,
+    maxDistance = 3, note?: string,
+  ) => {
+    if (distance <= maxDistance) {
+      hints.push({ key, name, han, distance, ...(note ? { note } : {}) });
+    }
+  };
+  const countWhere = (counts: number[], pred: (t: number) => boolean) =>
+    counts.reduce((sum, c, t) => sum + (pred(t) ? c : 0), 0);
+  const meldHas = (pred: (m: ParsedMeld) => boolean) => melds.some(pred);
+  const meldYaochu = meldHas((m) => m.ranks.some(
+    (r) => m.suit === 'z' || r === 1 || r === 9));
+  const kuisagari = (han: number) => (open ? han - 1 : han);
+
+  // Winning shape already: report the actual yaku instead.
+  if (shanten === -1) {
+    const param = Util.hule_param({
+      rule: RULE,
+      zhuangfeng: mj.bakaze,
+      menfeng: relSeat(mj, seat),
+      lizhi: mj.riichi[seat],
+      yifa: mj.ippatsu[seat],
+      baopai: mj.doraIndicators,
+      fubaopai: null,
+      changbang: 0,
+      lizhibang: 0,
+    });
+    const hule = Util.hule(sp, null, param);
+    if (hule.defen > 0 && hule.hupai) {
+      return {
+        shanten,
+        dora,
+        hints: hule.hupai.map((h) => ({
+          key: 'win',
+          name: h.name,
+          han: typeof h.fanshu === 'number' ? h.fanshu : 13,
+          distance: 0,
+        })),
+      };
+    }
+  }
+
+  // Tanyao: exchange every terminal/honor in hand.
+  if (!meldYaochu) {
+    add('tanyao', '断么九', 1, countWhere(concealed, isYaochuType));
+  }
+
+  // Yakuhai: pon/kan meld is confirmed (0), a pair is one tile away.
+  const windNames = ['東', '南', '西', '北'];
+  const yakuhaiTypes: { rank: number; label: string; han: number }[] = [];
+  const bakazeRank = mj.bakaze + 1;
+  const jikazeRank = relSeat(mj, seat) + 1;
+  if (bakazeRank === jikazeRank) {
+    yakuhaiTypes.push({ rank: bakazeRank, label: windNames[mj.bakaze], han: 2 });
+  } else {
+    yakuhaiTypes.push({ rank: bakazeRank, label: windNames[mj.bakaze], han: 1 });
+    yakuhaiTypes.push({ rank: jikazeRank, label: windNames[relSeat(mj, seat)], han: 1 });
+  }
+  yakuhaiTypes.push(
+    { rank: 5, label: '白', han: 1 },
+    { rank: 6, label: '發', han: 1 },
+    { rank: 7, label: '中', han: 1 },
+  );
+  for (const y of yakuhaiTypes) {
+    const t = typeIdx('z', y.rank);
+    const meldTrip = melds.some(
+      (m) => m.suit === 'z' && !m.isSeq && m.ranks[0] === y.rank);
+    if (meldTrip) {
+      add('yakuhai' + y.rank, `役牌（${y.label}）`, y.han, 0, 3,
+        y.han === 2 ? '連風' : undefined);
+    } else if (concealed[t] >= 3) {
+      add('yakuhai' + y.rank, `役牌（${y.label}）`, y.han, 0, 3,
+        y.han === 2 ? '連風' : undefined);
+    } else if (concealed[t] === 2) {
+      add('yakuhai' + y.rank, `役牌（${y.label}）`, y.han, 1, 3,
+        y.han === 2 ? '連風' : undefined);
+    }
+  }
+
+  // Sequence-shape yaku (menzen): pinfu / iipeikou / ryanpeikou.
+  if (menzen) {
+    const trips = concealed.filter((c) => c >= 3).length;
+    const pairs = concealed.filter((c) => c === 2).length;
+    const honorTiles = countWhere(concealed, (t) => t >= 27);
+    const yakuhaiPair = yakuhaiTypes.some(
+      (y) => concealed[typeIdx('z', y.rank)] === 2);
+    if (!meldHas((m) => m.isKan) && shanten <= 3) {
+      const d = trips + Math.max(0, pairs - 1)
+        + (yakuhaiPair ? 1 : 0) + Math.max(0, honorTiles - 2);
+      add('pinfu', '平和', 1, d, 2);
+    }
+    // Tiles already forming two identical sequences, per start.
+    const doubleSeq: { suit: number; start: number; tiles: number }[] = [];
+    for (let suit = 0; suit < 3; suit++) {
+      for (let start = 0; start < 7; start++) {
+        let tiles = 0;
+        for (let i = 0; i < 3; i++) {
+          tiles += Math.min(concealed[suit * 9 + start + i], 2);
+        }
+        doubleSeq.push({ suit, start, tiles });
+      }
+    }
+    doubleSeq.sort((a, b) => b.tiles - a.tiles);
+    if (shanten <= 4) add('iipeikou', '一盃口', 1, 6 - (doubleSeq[0]?.tiles ?? 0), 2);
+    if (melds.length === 0 && doubleSeq.length > 1) {
+      const first = doubleSeq[0];
+      const second = doubleSeq.find(
+        (x) => x.suit !== first.suit || Math.abs(x.start - first.start) >= 3);
+      if (second) {
+        add('ryanpeikou', '二盃口', 3, 12 - first.tiles - second.tiles, 2);
+      }
+    }
+    if (melds.length === 0) {
+      add('chiitoitsu', '七対子', 2, Util.xiangting_qidui(sp));
+      const kokushi = Util.xiangting_guoshi(sp);
+      const distinctYaochu = concealed.filter(
+        (c, t) => c > 0 && isYaochuType(t)).length;
+      add('kokushi', '国士無双', 13, kokushi, distinctYaochu >= 9 ? 4 : 3, '役満');
+    }
+  }
+
+  // Sanshoku doujun: same sequence in all three suits.
+  {
+    let best = 0;
+    for (let start = 0; start < 7; start++) {
+      // An open sequence meld must be part of the pattern.
+      const meldOk = melds.every(
+        (m) => !m.isSeq || m.ranks[0] === start + 1);
+      if (!meldOk) continue;
+      let score = 0;
+      for (let suit = 0; suit < 3; suit++) {
+        for (let i = 0; i < 3; i++) {
+          if (all[suit * 9 + start + i] > 0) score++;
+        }
+      }
+      best = Math.max(best, score);
+    }
+    add('sanshoku', '三色同順', kuisagari(2), 9 - best);
+  }
+
+  // Ikkitsuukan: 123456789 in one suit.
+  {
+    let best = 0;
+    for (let suit = 0; suit < 3; suit++) {
+      let distinct = 0;
+      for (let n = 0; n < 9; n++) if (all[suit * 9 + n] > 0) distinct++;
+      best = Math.max(best, distinct);
+    }
+    add('ikkitsuukan', '一気通貫', kuisagari(2), 9 - best);
+  }
+
+  // Chanta / junchan: every set touches a terminal (junchan: no honors).
+  const middle46 = countWhere(
+    concealed, (t) => t < 27 && t % 9 >= 3 && t % 9 <= 5);
+  const seqMeldNoTerminal = meldHas(
+    (m) => m.isSeq && !m.ranks.includes(1) && !m.ranks.includes(9));
+  const middleMeldTrip = meldHas(
+    (m) => !m.isSeq && m.suit !== 'z' && m.ranks[0] >= 2 && m.ranks[0] <= 8);
+  const yaochuTiles = countWhere(all, isYaochuType);
+  const terminalTiles = countWhere(
+    all, (t) => t < 27 && (t % 9 === 0 || t % 9 === 8));
+  let junchanD = Infinity;
+  if (!seqMeldNoTerminal && !middleMeldTrip && !meldHas((m) => m.suit === 'z')) {
+    junchanD = middle46 + countWhere(concealed, (t) => t >= 27);
+    if (terminalTiles >= 6) {
+      add('junchan', '純全帯么九', kuisagari(3), junchanD);
+    }
+  }
+  if (!seqMeldNoTerminal && !middleMeldTrip && yaochuTiles >= 7
+    && middle46 < junchanD) {
+    add('chanta', '混全帯么九', kuisagari(2), middle46);
+  }
+
+  // Honitsu / chinitsu per suit (melds must fit the suit).
+  {
+    let honitsuD = Infinity;
+    let chinitsuD = Infinity;
+    for (let suit = 0; suit < 3; suit++) {
+      const suitChar = 'mps'[suit];
+      if (!meldHas((m) => m.suit !== suitChar && m.suit !== 'z')) {
+        const bad = countWhere(
+          concealed, (t) => t < 27 && Math.floor(t / 9) !== suit);
+        honitsuD = Math.min(honitsuD, bad);
+      }
+      if (!meldHas((m) => m.suit !== suitChar)) {
+        const bad = countWhere(
+          concealed, (t) => t >= 27 || Math.floor(t / 9) !== suit);
+        chinitsuD = Math.min(chinitsuD, bad);
+      }
+    }
+    if (chinitsuD < honitsuD) {
+      add('chinitsu', '清一色', kuisagari(6), chinitsuD);
+    } else {
+      add('honitsu', '混一色', kuisagari(3), honitsuD);
+      if (chinitsuD > honitsuD) {
+        add('chinitsu', '清一色', kuisagari(6), chinitsuD);
+      }
+    }
+  }
+
+  // Triplet-shape yaku via slot deficits.
+  if (!meldHas((m) => m.isSeq)) {
+    const counts = all.map((c) => Math.min(c, 3));
+    add('toitoi', '対々和', 2, slotDeficit(counts, [3, 3, 3, 2, 2]));
+  }
+  {
+    // Concealed triplets/pairs; ankan counts as a concealed triplet.
+    const counts = [...concealed];
+    for (const m of melds) {
+      if (!m.open && m.isKan) counts[typeIdx(m.suit, m.ranks[0])] = 3;
+    }
+    const trips = counts.filter((c) => c >= 3).length;
+    if (trips >= 1) {
+      add('sanankou', '三暗刻', 2, slotDeficit(counts, [3, 3, 2]), 2);
+    }
+    if (menzen && trips >= 2) {
+      add('suuankou', '四暗刻', 13, slotDeficit(counts, [3, 3, 3, 2]), 3, '役満');
+    }
+  }
+
+  // Sangen: dragon triplet slots (meld triplet counts as 3).
+  {
+    const dragonCounts = [5, 6, 7].map((rank) => {
+      const t = typeIdx('z', rank);
+      const meldTrip = melds.some(
+        (m) => m.suit === 'z' && !m.isSeq && m.ranks[0] === rank);
+      return meldTrip ? 3 : concealed[t];
+    });
+    const dragonTiles = dragonCounts.reduce((a, b) => a + b, 0);
+    if (dragonTiles >= 4) {
+      const d = slotDeficit(dragonCounts, [3, 3, 2]);
+      add('daisangen', '大三元', 13, d, 3, '役満');
+      add('shousangen', '小三元', 2, d, 3);
+    }
+  }
+
+  // All-terminal/honor shapes.
+  if (!meldHas((m) => m.isSeq || (m.suit !== 'z' && m.ranks[0] >= 2 && m.ranks[0] <= 8))) {
+    add('honroutou', '混老頭', 2,
+      countWhere(concealed, (t) => t < 27 && t % 9 >= 1 && t % 9 <= 7));
+  }
+  if (!meldHas((m) => m.suit !== 'z')) {
+    add('tsuuiisou', '字一色', 13,
+      countWhere(concealed, (t) => t < 27), 3, '役満');
+  }
+  if (!meldHas((m) => m.suit === 'z' || m.isSeq
+    || (m.ranks[0] !== 1 && m.ranks[0] !== 9))) {
+    add('chinroutou', '清老頭', 13,
+      countWhere(concealed, (t) => !isYaochuType(t) || t >= 27), 3, '役満');
+  }
+
+  hints.sort((a, b) => a.distance - b.distance || b.han - a.han);
+
+  // Tenpai: waits with the yaku a ron on each would carry.
+  let waits: MahjongWaitHint[] | undefined;
+  if (totalTiles === 13 && shanten === 0) {
+    waits = Util.tingpai(sp).map((pai) => {
+      const param = Util.hule_param({
+        rule: RULE,
+        zhuangfeng: mj.bakaze,
+        menfeng: relSeat(mj, seat),
+        lizhi: mj.riichi[seat],
+        yifa: mj.ippatsu[seat],
+        baopai: mj.doraIndicators,
+        fubaopai: null,
+        changbang: 0,
+        lizhibang: 0,
+      });
+      const hule = Util.hule(sp, pai + '-', param);
+      return {
+        pai,
+        yaku: (hule.hupai ?? []).map((h) => ({ name: h.name, han: h.fanshu })),
+        ...(hule.fanshu ? { han: hule.fanshu } : {}),
+        ...(hule.damanguan ? { yakuman: hule.damanguan } : {}),
+      };
+    });
+  }
+
+  return {
+    shanten,
+    dora,
+    ...(waits ? { waits } : {}),
+    ...(mj.furiten[seat] ? { furiten: true } : {}),
+    hints: hints.slice(0, 6),
   };
 }
 
@@ -907,6 +1291,10 @@ export function maskMahjongState(
   const mySeat = viewer ? COLORS.indexOf(viewer) : null;
   // Options first: they read the real wall count / own hand.
   const myOptions = mySeat !== null ? mahjongOptionsFor(out, mj, mySeat) : null;
+  const yakuHints = mySeat !== null && out.status === 'playing'
+    && mj.phase !== 'roundEnd'
+    ? mahjongYakuHints(mj, mySeat)
+    : null;
   mj.wallCount = wallCount(mj);
   mj.wall = [];
   const revealedUra = mj.roundResult?.uraIndicators;
@@ -927,6 +1315,7 @@ export function maskMahjongState(
   if (mySeat !== mj.turn) mj.drawnTile = null;
   mj.mySeat = mySeat;
   mj.myOptions = myOptions;
+  mj.yakuHints = yakuHints;
   return out;
 }
 

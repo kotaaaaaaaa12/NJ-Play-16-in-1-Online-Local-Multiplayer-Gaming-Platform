@@ -1785,6 +1785,15 @@ export interface Translations {
   mj_needFour: string;
   mj_chooseMeld: string;
   mj_from: string;
+  mj_yakuHints: string;
+  mj_yakuDistance: string;
+  mj_hanOnly: string;
+  mj_waits: string;
+  mj_shanten: string;
+  mj_yakuless: string;
+  mj_furiten: string;
+  mj_showHints: string;
+  mj_hideHints: string;
   game_arcade_snakes_classic: string;
   game_arcade_xox_multi: string;
   game_arcade_xox_glow: string;
@@ -3585,6 +3594,15 @@ export const translations: {
     mj_needFour: "Mahjong needs 4 players to start (fill empty seats with bots).",
     mj_chooseMeld: "Choose a meld",
     mj_from: "from {name}",
+    mj_yakuHints: "Yaku hints",
+    mj_yakuDistance: "{n} away",
+    mj_hanOnly: "{n} han",
+    mj_waits: "Waits",
+    mj_shanten: "{n}-shanten",
+    mj_yakuless: "No yaku",
+    mj_furiten: "Furiten",
+    mj_showHints: "Show yaku hints",
+    mj_hideHints: "Hide yaku hints",
     game_arcade_snakes_classic: "Snakes & Ladders Classic",
     game_arcade_xox_multi: "XOX / Tic-Tac-Toe Multi",
     game_arcade_xox_glow: "Tic-Tac-Toe Glow",
@@ -5519,6 +5537,15 @@ export const translations: {
     mj_needFour: "麻雀は4人揃わないと開始できません（空席はBotで埋められます）。",
     mj_chooseMeld: "鳴き方を選んでください",
     mj_from: "{name}から",
+    mj_yakuHints: "狙える役",
+    mj_yakuDistance: "あと{n}枚",
+    mj_hanOnly: "{n}翻",
+    mj_waits: "待ち",
+    mj_shanten: "{n}シャンテン",
+    mj_yakuless: "役なし",
+    mj_furiten: "フリテン",
+    mj_showHints: "狙える役を表示",
+    mj_hideHints: "狙える役を隠す",
     game_arcade_snakes_classic: "すごろくクラシック",
     game_arcade_xox_multi: "〇×ゲーム マルチ",
     game_arcade_xox_glow: "〇×ゲーム グロー",

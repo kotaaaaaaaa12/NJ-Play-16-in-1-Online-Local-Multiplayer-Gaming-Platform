@@ -96,6 +96,9 @@ declare module '@kobalab/majiang-core' {
 
   export const Util: {
     xiangting(shoupai: Shoupai): number;
+    xiangting_qidui(shoupai: Shoupai): number;
+    xiangting_guoshi(shoupai: Shoupai): number;
+    xiangting_yiban(shoupai: Shoupai): number;
     tingpai(shoupai: Shoupai): string[];
     hule(shoupai: Shoupai, rongpai: string | null, param: HuleParam): HuleResult;
     hule_param(param?: Record<string, unknown>): HuleParam;

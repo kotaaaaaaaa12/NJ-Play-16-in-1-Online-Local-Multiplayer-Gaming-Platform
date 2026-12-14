@@ -10,6 +10,7 @@ import {
   tileImgSrc,
 } from './MahjongLogic';
 import { themedSkinTokens } from '../../store/boardThemes';
+import { safeStorage } from '../../services/storage';
 
 // Mahjong hanchan board. The server masks state per viewer
 // (state.mahjong.mySeat / myOptions); this component only renders
@@ -150,6 +151,8 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
   const [riichiMode, setRiichiMode] = useState(false);
   const [meldChoice, setMeldChoice] = useState<{ action: 'pon' | 'chi' | 'kan'; mianzi: string[]; claim: boolean } | null>(null);
   const [claimLeft, setClaimLeft] = useState(CLAIM_SECONDS);
+  const [showHints, setShowHints] = useState(
+    () => safeStorage.getItem('mjYakuHints') !== '0');
   const claimSentRef = useRef<string>('');
 
   const mySeat = mj?.mySeat ?? (myColor ? SEAT_COLORS.indexOf(myColor as typeof SEAT_COLORS[number]) : 0);
@@ -435,6 +438,80 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
           </>
         ) : null}
       </div>
+
+      {/* Yaku hints assist (server-computed from own hand only) */}
+      {mj.yakuHints && !result && (
+        <div className="shrink-0 px-0.5">
+          <div className={`flex items-center gap-1.5 rounded-xl px-2 py-1 ${skin ? 'bg-[var(--skin-alt)]' : 'bg-slate-950/45'}`}>
+            <button
+              type="button"
+              title={showHints ? t.mj_hideHints : t.mj_showHints}
+              aria-label={showHints ? t.mj_hideHints : t.mj_showHints}
+              onClick={() => {
+                const next = !showHints;
+                setShowHints(next);
+                safeStorage.setItem('mjYakuHints', next ? '1' : '0');
+              }}
+              className={`shrink-0 text-[11px] font-black cursor-pointer flex items-center gap-1 ${skin ? 'text-[var(--skin-text)]' : 'text-amber-200'}`}
+            >
+              <svg viewBox="0 0 24 24" className={`w-3 h-3 transition-transform ${showHints ? 'rotate-90' : ''}`} fill="currentColor" aria-hidden="true">
+                <path d="M8 5l8 7-8 7z" />
+              </svg>
+              {t.mj_yakuHints}
+            </button>
+            {showHints && (
+              <>
+                <span className={`shrink-0 text-[10px] font-bold ${skin ? 'text-[var(--skin-muted)]' : 'text-slate-300'}`}>
+                  {mj.yakuHints.waits
+                    ? `${t.mj_tenpai} · ${t.mj_waits}`
+                    : mj.yakuHints.shanten === 0
+                      ? t.mj_tenpai
+                      : mj.yakuHints.shanten > 0
+                        ? formatStr(t.mj_shanten, { n: mj.yakuHints.shanten })
+                        : ''}
+                  {mj.yakuHints.dora > 0 ? ` · ${t.mj_dora}${mj.yakuHints.dora}` : ''}
+                  {mj.yakuHints.furiten ? ` · ${t.mj_furiten}` : ''}
+                </span>
+                <span className="flex items-center gap-1 overflow-x-auto whitespace-nowrap py-0.5">
+                  {mj.yakuHints.waits?.map((w) => (
+                    <span
+                      key={w.pai}
+                      className="inline-flex items-center gap-1 rounded-full bg-amber-400/90 text-slate-900 px-1.5 py-0.5 text-[10px] font-black shrink-0"
+                    >
+                      <Tile pai={w.pai} widthCqw={3.4} />
+                      {w.yakuman
+                        ? t.mj_yakuman
+                        : w.yaku.length > 0
+                          ? `${w.yaku.map((y) => y.name).join('・')} ${formatStr(t.mj_hanOnly, { han: w.han ?? 0 })}`
+                          : t.mj_yakuless}
+                    </span>
+                  ))}
+                  {mj.yakuHints.hints.map((h, i) => (
+                    <span
+                      key={`${h.key}-${i}`}
+                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold shrink-0 border ${
+                        h.distance === 0
+                          ? 'bg-emerald-500/85 border-emerald-300 text-white'
+                          : skin
+                            ? 'bg-[var(--skin-alt)] border-[var(--skin-muted)] text-[var(--skin-text)]'
+                            : 'bg-slate-800/85 border-slate-600 text-slate-100'
+                      }`}
+                    >
+                      {h.name}
+                      <span className="opacity-80">
+                        {h.han >= 13 ? t.mj_yakuman : formatStr(t.mj_hanOnly, { han: h.han })}
+                      </span>
+                      <span className="opacity-80">
+                        {formatStr(t.mj_yakuDistance, { n: h.distance })}
+                      </span>
+                    </span>
+                  ))}
+                </span>
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Own hand */}
       <div className="shrink-0 flex items-end justify-center px-0.5 pb-0.5">

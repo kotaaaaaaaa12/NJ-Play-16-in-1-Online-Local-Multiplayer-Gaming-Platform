@@ -261,6 +261,37 @@ export interface MahjongOptions {
   nextRound?: boolean;
 }
 
+export interface MahjongYakuHint {
+  key: string;
+  /** Japanese yaku name (shown as-is in every UI language). */
+  name: string;
+  /** Han under the current menzen/open condition (13 = yakuman). */
+  han: number;
+  /** Heuristic pattern distance: tiles to exchange to fit the yaku. */
+  distance: number;
+  note?: string;
+}
+
+export interface MahjongWaitHint {
+  pai: string;
+  /** Yaku a ron on this tile would have (empty = yakuless). */
+  yaku: { name: string; han: number | string }[];
+  han?: number;
+  yakuman?: number;
+}
+
+/** "Yaku you could aim for" assist, computed server-side from the
+    viewer's own hand only and attached to delivered state. */
+export interface MahjongYakuHints {
+  shanten: number;
+  /** Dora + red fives currently in hand (incl. melds). */
+  dora: number;
+  /** Present when the hand is tenpai (13 tiles): waits + ron yaku. */
+  waits?: MahjongWaitHint[];
+  furiten?: boolean;
+  hints: MahjongYakuHint[];
+}
+
 export interface MahjongState {
   phase: 'discard' | 'claim' | 'roundEnd';
   bakaze: number; // 0=East 1=South 2=West 3=North (extension)
@@ -302,4 +333,5 @@ export interface MahjongState {
   wallCount?: number;
   mySeat?: number | null;
   myOptions?: MahjongOptions | null;
+  yakuHints?: MahjongYakuHints | null;
 }
