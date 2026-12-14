@@ -3,6 +3,7 @@ import { playMemoryMoveSound, playMoveSound } from "../../services/audio";
 import { motion, AnimatePresence } from 'motion/react';
 import { GameState, Color } from '../../types';
 import { useLanguage } from '../../lib/i18n';
+import { themedSkinTokens } from '../../store/boardThemes';
 import {
   Brain, Eye,
   Apple, Banana, Cherry, Citrus, Grape, Pizza, IceCreamCone, Candy,
@@ -16,6 +17,7 @@ interface MemoryProps {
   onMemoryMove?: (idx: number) => void;
   timeLeft?: number;
   showMemoryHints?: boolean;
+  boardTheme?: string;
 }
 
 const CARD_ICONS = [
@@ -24,7 +26,8 @@ const CARD_ICONS = [
   IceCreamBowl, Leaf, Smile, Star, Heart, Music, Trophy, Gamepad2, Coffee,
 ];
 
-export default function MemoryGame({ gameState, myColor, onMemoryMove, timeLeft, showMemoryHints }: MemoryProps) {
+export default function MemoryGame({ gameState, myColor, onMemoryMove, timeLeft, showMemoryHints, boardTheme }: MemoryProps) {
+  const skin = themedSkinTokens(boardTheme);
   const { t } = useLanguage();
   const cards = gameState.memoryCards || [];
   const revealed = gameState.memoryRevealed || [];
@@ -50,7 +53,7 @@ export default function MemoryGame({ gameState, myColor, onMemoryMove, timeLeft,
   }, [previewEndsAt]);
 
   return (
-    <div className="w-full h-full relative flex flex-col items-center justify-center p-1 sm:p-4 bg-slate-950 rounded-2xl overflow-hidden select-none">
+    <div className={`w-full h-full relative flex flex-col items-center justify-center p-1 sm:p-4 rounded-2xl overflow-hidden select-none ${skin ? '' : 'bg-slate-950'}`} style={skin ? { backgroundColor: skin.surface } : undefined}>
       
       {/* 10-SECOND MEMORIZE PREVIEW BANNER */}
       <AnimatePresence>
@@ -84,7 +87,7 @@ export default function MemoryGame({ gameState, myColor, onMemoryMove, timeLeft,
       </AnimatePresence>
 
       {/* 6x6 MEMORY BOARD */}
-      <div className="relative z-10 w-full flex-1 min-h-0 max-w-xl bg-slate-900/90 p-2 sm:p-3 rounded-2xl shadow-2xl border border-slate-800 flex items-center justify-center">
+      <div className={`relative z-10 w-full flex-1 min-h-0 max-w-xl p-2 sm:p-3 rounded-2xl shadow-2xl border flex items-center justify-center ${skin ? '' : 'bg-slate-900/90 border-slate-800'}`} style={skin ? { backgroundColor: skin.surfaceAlt, borderColor: skin.border } : undefined}>
         <div className="w-full h-full grid grid-cols-6 grid-rows-6 gap-1.5 sm:gap-2">
           {cards.map((cardVal, idx) => {
             const isRevealed = revealed[idx];
@@ -132,8 +135,11 @@ export default function MemoryGame({ gameState, myColor, onMemoryMove, timeLeft,
                   </div>
                 ) : (
                   /* HIDDEN BACK FACE */
-                  <div className="w-full h-full bg-gradient-to-br from-indigo-700 via-purple-700 to-indigo-900 rounded-lg sm:rounded-xl border border-indigo-400/40 hover:border-indigo-300 flex items-center justify-center shadow-lg">
-                    <span className="text-white/40 font-black text-sm sm:text-xl select-none font-mono">?</span>
+                  <div
+                    className={`w-full h-full rounded-lg sm:rounded-xl border flex items-center justify-center shadow-lg ${skin ? '' : 'bg-gradient-to-br from-indigo-700 via-purple-700 to-indigo-900 border-indigo-400/40 hover:border-indigo-300'}`}
+                    style={skin ? { background: `linear-gradient(135deg, ${skin.accent}, ${skin.deep})`, borderColor: skin.border } : undefined}
+                  >
+                    <span className="font-black text-sm sm:text-xl select-none font-mono" style={{ color: skin ? skin.accentText : '#ffffff', opacity: 0.4 }}>?</span>
                   </div>
                 )}
               </button>

@@ -579,21 +579,7 @@ export function Board({
   const [localCoinSkin, setLocalCoinSkin] = useState(() => safeStorage.getItem('coinSkinSelected') || 'classic');
 
   const wrapWithBorder = (content: React.ReactNode) => {
-    // Render Mahjong Board (hanchan; server-masked state)
-  if (gameState.gameType === 'mahjong') {
-    return wrapWithBorder(
-      <React.Suspense fallback={<div className="flex-1 flex items-center justify-center text-white text-xl animate-pulse">{tr.game_loadingGame}</div>}>
-        <MahjongBoard
-          gameState={gameState}
-          myColor={myColor}
-          onMahjongMove={onMahjongMove}
-          timeLeft={timeLeft}
-        />
-      </React.Suspense>
-    );
-  }
-
-  const borderObj = BORDER_THEME_MAP[borderTheme as keyof typeof BORDER_THEME_MAP] || BORDER_THEME_MAP.classic;
+    const borderObj = BORDER_THEME_MAP[borderTheme as keyof typeof BORDER_THEME_MAP] || BORDER_THEME_MAP.classic;
     return (
       <div 
         className={`w-full h-full aspect-square relative select-none transition-all duration-300 game-board-wrapper ${borderObj.wrapper}`}
@@ -1734,6 +1720,7 @@ export function Board({
         onMemoryMove={onMemoryMove}
         timeLeft={timeLeft}
         showMemoryHints={showMemoryHints}
+        boardTheme={theme}
       />
     );
   }
@@ -1748,6 +1735,7 @@ export function Board({
         onDotsMove={onDotsMove}
         timeLeft={timeLeft}
         lineMode={dotsLineMode}
+        boardTheme={theme}
       />
     );
   }
@@ -1760,6 +1748,7 @@ export function Board({
         myColor={myColor}
         onConnect4Move={onConnect4Move}
         timeLeft={timeLeft}
+        boardTheme={theme}
       />
     );
   }
@@ -1772,6 +1761,7 @@ export function Board({
         myColor={myColor}
         onXoxMove={onXoxMove}
         timeLeft={timeLeft}
+        boardTheme={theme}
       />
     );
   }
@@ -1784,6 +1774,7 @@ export function Board({
         assignedColor={myColor}
         roomId={gameState.roomId}
         onBingoMove={onBingoMove}
+        boardTheme={theme}
       />
     );
   }
@@ -1829,6 +1820,7 @@ export function Board({
             onFindMove={onFindMove}
             hideTargetDisplay={true}
             showAdminHelper={isAdmin && !!globalSettings?.findNumberAdminHelper}
+            boardTheme={theme}
           />
         )}
       </div>
@@ -1879,6 +1871,7 @@ export function Board({
             gameState={gameState}
             myColor={myColor}
             onWordFind={onWordFind}
+            boardTheme={theme}
           />
         )}
       </div>
@@ -1894,6 +1887,7 @@ export function Board({
         onQuoridorMove={onQuoridorMove}
         actionMode={quoridorActionMode}
         setActionMode={setQuoridorActionMode}
+        boardTheme={theme}
       />
     );
   }
@@ -1908,6 +1902,22 @@ export function Board({
           roomId={roomId || ''}
           onSOSMove={onSOSMove}
           selectedLetter={sosSelectedLetter}
+          boardTheme={theme}
+        />
+      </React.Suspense>
+    );
+  }
+
+  // Render Mahjong Board (hanchan; server-masked state)
+  if (gameState.gameType === 'mahjong') {
+    return wrapWithBorder(
+      <React.Suspense fallback={<div className="flex-1 flex items-center justify-center text-white text-xl animate-pulse">{tr.game_loadingGame}</div>}>
+        <MahjongBoard
+          gameState={gameState}
+          myColor={myColor}
+          onMahjongMove={onMahjongMove}
+          timeLeft={timeLeft}
+          boardTheme={theme}
         />
       </React.Suspense>
     );

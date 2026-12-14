@@ -92,3 +92,85 @@ export const CHECKERS_SQUARE_COLORS: Record<string, SquareColors> = {
   classic: { light: '#d2b48c', dark: '#3a2012' },
   ...THEMED_SQUARE_COLORS,
 };
+
+// v1.4.29: shared skin tokens for the boards that previously ignored
+// the equipped board skin entirely (memory / dots / connect4 / xox /
+// bingo / find / word / quoridor / sos / mahjong). Colours are aligned
+// with the existing per-game palettes (checkers squares, go/gomoku
+// boards, reversi felt, snakes cells). Games treat `classic` as "no
+// skin" and keep their original hard-coded classes pixel-identical;
+// only the six themed skins override via these tokens.
+export interface BoardSkinTokens {
+  /** Board background. */
+  surface: string;
+  /** Cell / inner panel background. */
+  surfaceAlt: string;
+  /** Hover background for interactive cells. */
+  surfaceHover: string;
+  /** Saturated frame / felt edge colour. */
+  deep: string;
+  border: string;
+  line: string;
+  /** Highlights: drawn cells, selection, card backs. */
+  accent: string;
+  /** Text on accent. */
+  accentText: string;
+  /** Main text on surface / surfaceAlt. */
+  text: string;
+  textMuted: string;
+  isLight: boolean;
+}
+
+export const BOARD_SKIN_TOKENS: Record<string, BoardSkinTokens> = {
+  classic: {
+    surface: '#020617', surfaceAlt: '#0f172a', surfaceHover: '#1e293b',
+    deep: '#312e81', border: '#1e293b', line: 'rgba(99,102,241,0.4)',
+    accent: '#4f46e5', accentText: '#ffffff', text: '#e2e8f0',
+    textMuted: '#94a3b8', isLight: false,
+  },
+  marble: {
+    surface: '#f5efe3', surfaceAlt: '#e7dcc3', surfaceHover: '#fffcf5',
+    deep: '#b08d4f', border: '#c2a36b', line: 'rgba(169,138,82,0.55)',
+    accent: '#8a6d3b', accentText: '#fff8ec', text: '#4a3a1a',
+    textMuted: '#8a6d3b', isLight: true,
+  },
+  cyberpunk: {
+    surface: '#0a0f1e', surfaceAlt: '#0f2e3d', surfaceHover: '#164e63',
+    deep: '#164e63', border: '#164e63', line: 'rgba(34,211,238,0.4)',
+    accent: '#0891b2', accentText: '#ecfeff', text: '#a5f3fc',
+    textMuted: '#67e8f9', isLight: false,
+  },
+  cosmic: {
+    surface: '#2e2157', surfaceAlt: '#453373', surfaceHover: '#5b4b8a',
+    deep: '#453373', border: '#5b4b8a', line: 'rgba(196,181,253,0.4)',
+    accent: '#7c3aed', accentText: '#ede9fe', text: '#ddd6fe',
+    textMuted: '#c4b5fd', isLight: false,
+  },
+  diamond: {
+    surface: '#eaf6fa', surfaceAlt: '#d9eef5', surfaceHover: '#ffffff',
+    deep: '#8fc3d9', border: '#8fc3d9', line: 'rgba(111,168,191,0.55)',
+    accent: '#4a7c94', accentText: '#f4fafc', text: '#2c5a70',
+    textMuted: '#4a7c94', isLight: true,
+  },
+  crimson: {
+    surface: '#2a0810', surfaceAlt: '#3a0a12', surfaceHover: '#8a2432',
+    deep: '#8a2432', border: '#8a2432', line: 'rgba(251,113,133,0.35)',
+    accent: '#be123c', accentText: '#fff1f2', text: '#fecdd3',
+    textMuted: '#fda4af', isLight: false,
+  },
+  emerald: {
+    surface: '#d1fae5', surfaceAlt: '#a7f3d0', surfaceHover: '#ecfdf5',
+    deep: '#065f46', border: '#047857', line: 'rgba(4,120,87,0.45)',
+    accent: '#047857', accentText: '#ecfdf5', text: '#065f46',
+    textMuted: '#047857', isLight: true,
+  },
+};
+
+/**
+ * Tokens for a themed skin, or null for classic/unknown — null means
+ * "keep the board's original hard-coded colours".
+ */
+export function themedSkinTokens(boardTheme?: string): BoardSkinTokens | null {
+  if (!boardTheme || boardTheme === 'classic') return null;
+  return BOARD_SKIN_TOKENS[boardTheme] ?? null;
+}

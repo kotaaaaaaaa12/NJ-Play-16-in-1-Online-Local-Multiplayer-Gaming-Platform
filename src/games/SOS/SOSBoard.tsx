@@ -2,6 +2,7 @@ import React from 'react';
 import { GameState, Color } from '../../types';
 import { motion } from 'motion/react';
 import { playDotsMoveSound } from "../../services/audio";
+import { themedSkinTokens } from '../../store/boardThemes';
 
 interface SOSBoardProps {
   gameState: GameState;
@@ -9,6 +10,7 @@ interface SOSBoardProps {
   roomId: string;
   onSOSMove?: (idx: number, letter: 'S' | 'O') => void;
   selectedLetter?: 'S' | 'O';
+  boardTheme?: string;
 }
 
 export const SOSBoard: React.FC<SOSBoardProps> = ({
@@ -17,7 +19,9 @@ export const SOSBoard: React.FC<SOSBoardProps> = ({
   roomId,
   onSOSMove,
   selectedLetter = 'S',
+  boardTheme,
 }) => {
+  const skin = themedSkinTokens(boardTheme);
   const isPlaying = gameState.status === 'playing';
   const myColor = assignedColor || gameState.turn;
   const isMyTurn = gameState.turn === myColor && isPlaying;
@@ -48,7 +52,14 @@ export const SOSBoard: React.FC<SOSBoardProps> = ({
   };
 
   return (
-    <div className="relative w-full h-full aspect-square bg-slate-950 rounded-2xl border border-slate-800/80 shadow-2xl p-2 md:p-3 overflow-hidden select-none" id="sos-board-container">
+    <div
+      className={`relative w-full h-full aspect-square rounded-2xl border shadow-2xl p-2 md:p-3 overflow-hidden select-none ${skin ? '' : 'bg-slate-950 border-slate-800/80'}`}
+      style={skin ? {
+        backgroundColor: skin.surface, borderColor: skin.border,
+        '--skin-alt': skin.surfaceAlt, '--skin-hover': skin.surfaceHover, '--skin-border': skin.border,
+      } as React.CSSProperties : undefined}
+      id="sos-board-container"
+    >
       {/* Subtle grid lines background overlay */}
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-indigo-500/5 via-transparent to-transparent pointer-events-none" />
 
@@ -120,18 +131,24 @@ export const SOSBoard: React.FC<SOSBoardProps> = ({
                 disabled={!isClickable}
                 onClick={() => handleCellClick(idx)}
                 className={`w-full h-full rounded flex items-center justify-center font-black text-xs sm:text-sm md:text-base transition-all duration-150 relative ${
-                  cell !== null
-                    ? 'bg-slate-900/40 border border-slate-800/60 text-white cursor-not-allowed scale-95 backdrop-blur-[1px]'
-                    : isClickable
-                    ? 'bg-slate-900/30 border border-slate-850 hover:bg-slate-800/60 hover:border-slate-700 cursor-pointer active:scale-95'
-                    : 'bg-slate-950/10 border border-slate-900/40 cursor-not-allowed'
+                  skin
+                    ? (cell !== null
+                        ? 'bg-[var(--skin-alt)] border border-[var(--skin-border)] cursor-not-allowed scale-95'
+                        : isClickable
+                        ? 'bg-[var(--skin-alt)] border border-[var(--skin-border)] hover:bg-[var(--skin-hover)] cursor-pointer active:scale-95'
+                        : 'bg-[var(--skin-alt)] border border-[var(--skin-border)] cursor-not-allowed opacity-60')
+                    : (cell !== null
+                        ? 'bg-slate-900/40 border border-slate-800/60 text-white cursor-not-allowed scale-95 backdrop-blur-[1px]'
+                        : isClickable
+                        ? 'bg-slate-900/30 border border-slate-850 hover:bg-slate-800/60 hover:border-slate-700 cursor-pointer active:scale-95'
+                        : 'bg-slate-950/10 border border-slate-900/40 cursor-not-allowed')
                 }`}
               >
                 {cell && (
                   <span className={`relative z-20 font-black text-sm sm:text-base md:text-lg select-none ${
                     cell === 'S'
-                      ? 'text-indigo-400 drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]'
-                      : 'text-amber-400 drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]'
+                      ? (skin?.isLight ? 'text-indigo-700' : 'text-indigo-400 drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]')
+                      : (skin?.isLight ? 'text-amber-700' : 'text-amber-400 drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]')
                   }`}>
                     {cell}
                   </span>

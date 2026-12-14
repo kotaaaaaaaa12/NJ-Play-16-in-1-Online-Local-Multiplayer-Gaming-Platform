@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { makeFindMove } from "../../services/network";
 import { playDotsMoveSound } from "../../services/audio";
 import { useLanguage } from '../../lib/i18n';
+import { themedSkinTokens } from '../../store/boardThemes';
 
 interface FindBoardProps {
   gameState: GameState;
@@ -12,6 +13,7 @@ interface FindBoardProps {
   onFindMove?: (num: number) => void;
   hideTargetDisplay?: boolean;
   showAdminHelper?: boolean;
+  boardTheme?: string;
 }
 
 export const FindBoard: React.FC<FindBoardProps> = ({ 
@@ -20,8 +22,10 @@ export const FindBoard: React.FC<FindBoardProps> = ({
   roomId, 
   onFindMove,
   hideTargetDisplay = false,
-  showAdminHelper = false
+  showAdminHelper = false,
+  boardTheme
 }) => {
+  const skin = themedSkinTokens(boardTheme);
   const isPlaying = gameState.status === 'playing';
   const { t } = useLanguage();
   const currentNumber = gameState.findCurrentNumber;
@@ -104,7 +108,14 @@ export const FindBoard: React.FC<FindBoardProps> = ({
       )}
 
       {/* Grid */}
-      <div className={`grid grid-cols-10 gap-0.5 sm:gap-1 bg-[#d9b88c] p-2 sm:p-4 rounded-2xl w-full aspect-square ${hideTargetDisplay ? 'h-full max-h-full' : 'max-w-md sm:max-w-2xl mx-auto'}`}>
+      <div
+        className={`grid grid-cols-10 gap-0.5 sm:gap-1 p-2 sm:p-4 rounded-2xl w-full aspect-square ${skin ? '' : 'bg-[#d9b88c]'} ${hideTargetDisplay ? 'h-full max-h-full' : 'max-w-md sm:max-w-2xl mx-auto'}`}
+        style={skin ? {
+          backgroundColor: skin.surface,
+          '--skin-alt': skin.surfaceAlt, '--skin-hover': skin.surfaceHover,
+          '--skin-text': skin.text, '--skin-muted': skin.textMuted,
+        } as React.CSSProperties : undefined}
+      >
         {board.map((num, idx) => {
           const ownerColor = claimed[num] || claimed[String(num)];
           const isClaimed = !!ownerColor;
@@ -119,10 +130,14 @@ export const FindBoard: React.FC<FindBoardProps> = ({
               // Dim cement color style: subtle grey-slate bg with elegant border and dim text, pulsing lightly
               cellStyle = "bg-slate-500/40 border-2 border-slate-400/50 text-slate-100 hover:bg-slate-500/60 cursor-pointer shadow-[0_0_15px_rgba(148,163,184,0.4)] animate-pulse";
             } else {
-              cellStyle = "bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer shadow-sm";
+              cellStyle = skin
+                ? "bg-[var(--skin-alt)] text-[var(--skin-text)] hover:bg-[var(--skin-hover)] cursor-pointer shadow-sm"
+                : "bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer shadow-sm";
             }
           } else {
-            cellStyle = "bg-slate-800 text-slate-400 cursor-default";
+            cellStyle = skin
+              ? "bg-[var(--skin-alt)] text-[var(--skin-muted)] cursor-default"
+              : "bg-slate-800 text-slate-400 cursor-default";
           }
           
           return (

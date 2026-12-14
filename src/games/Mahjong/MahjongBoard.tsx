@@ -9,6 +9,7 @@ import {
   seatWind,
   tileImgSrc,
 } from './MahjongLogic';
+import { themedSkinTokens } from '../../store/boardThemes';
 
 // Mahjong hanchan board. The server masks state per viewer
 // (state.mahjong.mySeat / myOptions); this component only renders
@@ -23,6 +24,7 @@ interface MahjongBoardProps {
   myColor: Color | null;
   onMahjongMove?: (move: MahjongMovePayload) => void;
   timeLeft?: number;
+  boardTheme?: string;
 }
 
 const CLAIM_SECONDS = 15;
@@ -141,7 +143,8 @@ function RiverView({
   );
 }
 
-export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLeft }: MahjongBoardProps) {
+export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLeft, boardTheme }: MahjongBoardProps) {
+  const skin = themedSkinTokens(boardTheme);
   const { t } = useLanguage();
   const mj = gameState.mahjong;
   const [riichiMode, setRiichiMode] = useState(false);
@@ -192,7 +195,7 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
 
   if (!mj) {
     return (
-      <div className="w-full h-full flex items-center justify-center bg-emerald-950 text-white text-sm font-bold rounded-3xl">
+      <div className={`w-full h-full flex items-center justify-center text-sm font-bold rounded-3xl ${skin ? '' : 'bg-emerald-950 text-white'}`} style={skin ? { backgroundColor: skin.surface, color: skin.text } : undefined}>
         {t.game_loadingGame}
       </div>
     );
@@ -243,15 +246,16 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
     const isTurn = mj.phase === 'discard' && mj.turn === seat;
     return (
       <div
-        className={`flex items-center gap-1.5 text-white ${align === 'center' ? 'justify-center' : align === 'right' ? 'justify-end' : 'justify-start'}`}
+        className={`flex items-center gap-1.5 ${skin ? '' : 'text-white'} ${align === 'center' ? 'justify-center' : align === 'right' ? 'justify-end' : 'justify-start'}`}
+        style={skin ? { color: skin.text } : undefined}
       >
         <span
-          className={`inline-flex items-center justify-center w-5 h-5 rounded-md text-[11px] font-black shrink-0 ${seat === mj.dealer ? 'bg-amber-400 text-slate-900' : 'bg-slate-800 text-slate-200'}`}
+          className={`inline-flex items-center justify-center w-5 h-5 rounded-md text-[11px] font-black shrink-0 ${seat === mj.dealer ? 'bg-amber-400 text-slate-900' : skin ? 'bg-[var(--skin-alt)] text-[var(--skin-text)]' : 'bg-slate-800 text-slate-200'}`}
           title={seat === mj.dealer ? t.mj_dealer : undefined}
         >
           {winds[seatWind(seat, mj.dealer)]}
         </span>
-        <span className={`text-[11px] sm:text-xs font-bold truncate max-w-[24cqw] ${isTurn ? 'text-amber-300' : ''}`}>
+        <span className={`text-[11px] sm:text-xs font-bold truncate max-w-[24cqw] ${isTurn ? (skin?.isLight ? 'text-amber-700' : 'text-amber-300') : ''}`}>
           {p?.name || `P${seat + 1}`}
         </span>
         <span className="text-[11px] sm:text-xs font-black font-mono">{mj.scores[seat].toLocaleString()}</span>
@@ -301,7 +305,12 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
       className="w-full h-full relative flex flex-col gap-1 p-1.5 sm:p-2.5 rounded-3xl overflow-hidden select-none"
       style={{
         containerType: 'inline-size',
-        background: 'radial-gradient(ellipse at center, #177a4c 0%, #0e5c38 55%, #083d24 100%)',
+        background: skin
+          ? `radial-gradient(ellipse at center, ${skin.surfaceAlt} 0%, ${skin.surface} 55%, ${skin.deep} 100%)`
+          : 'radial-gradient(ellipse at center, #177a4c 0%, #0e5c38 55%, #083d24 100%)',
+        ...(skin ? {
+          '--skin-alt': skin.surfaceAlt, '--skin-text': skin.text, '--skin-muted': skin.textMuted,
+        } as React.CSSProperties : {}),
       }}
     >
       {/* Top opponent */}
@@ -310,20 +319,20 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
       {/* Middle: left / center info / right */}
       <div className="flex-1 min-h-0 flex items-start justify-between gap-1">
         <div className="w-[31%] shrink-0">{opponentBlock(seatAt(3), 'left')}</div>
-        <div className="flex-1 flex flex-col items-center gap-1 pt-1 text-white">
-          <div className="bg-slate-950/55 rounded-2xl px-2.5 py-1.5 flex flex-col items-center gap-0.5 shadow-inner">
+        <div className={`flex-1 flex flex-col items-center gap-1 pt-1 ${skin ? 'text-[var(--skin-text)]' : 'text-white'}`}>
+          <div className={`rounded-2xl px-2.5 py-1.5 flex flex-col items-center gap-0.5 shadow-inner ${skin ? 'bg-[var(--skin-alt)]' : 'bg-slate-950/55'}`}>
             <span className="text-sm sm:text-lg font-black tracking-wider leading-none">
               {formatStr(t.mj_round, { wind: winds[mj.bakaze], kyoku: mj.kyoku })}
             </span>
-            <span className="text-[10px] sm:text-[11px] font-bold text-slate-300 leading-none">
+            <span className={`text-[10px] sm:text-[11px] font-bold leading-none ${skin ? 'text-[var(--skin-muted)]' : 'text-slate-300'}`}>
               {formatStr(t.mj_honba, { n: mj.honba })} · {formatStr(t.mj_sticks, { n: mj.riichiSticks })}
             </span>
-            <span className="text-[10px] sm:text-[11px] font-bold text-slate-300 leading-none">
+            <span className={`text-[10px] sm:text-[11px] font-bold leading-none ${skin ? 'text-[var(--skin-muted)]' : 'text-slate-300'}`}>
               {formatStr(t.mj_wall, { n: mj.wallCount ?? 0 })}
             </span>
           </div>
           <div className="flex items-center gap-1">
-            <span className="text-[10px] font-black text-amber-300">{t.mj_dora}</span>
+            <span className={`text-[10px] font-black ${skin?.isLight ? 'text-amber-700' : 'text-amber-300'}`}>{t.mj_dora}</span>
             {mj.doraIndicators.map((pai, i) => <Tile key={i} pai={pai} widthCqw={5} />)}
           </div>
           {result?.uraIndicators && result.uraIndicators.length > 0 && (
@@ -333,13 +342,13 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
             </div>
           )}
           {mj.phase === 'discard' && mj.turn === mySeat && !result && (
-            <span className="text-[10px] sm:text-[11px] font-black text-amber-300 bg-slate-950/50 rounded-full px-2 py-0.5">
+            <span className={`text-[10px] sm:text-[11px] font-black rounded-full px-2 py-0.5 ${skin ? `bg-[var(--skin-alt)] ${skin.isLight ? 'text-amber-700' : 'text-amber-300'}` : 'text-amber-300 bg-slate-950/50'}`}>
               {riichiMode ? t.mj_riichiMode : t.mj_yourTurn}
               {typeof timeLeft === 'number' && timeLeft >= 0 ? ` (${timeLeft})` : ''}
             </span>
           )}
           {mj.phase === 'claim' && !claimOpts && (
-            <span className="text-[10px] sm:text-[11px] font-bold text-slate-200 bg-slate-950/50 rounded-full px-2 py-0.5">
+            <span className={`text-[10px] sm:text-[11px] font-bold rounded-full px-2 py-0.5 ${skin ? 'bg-[var(--skin-alt)] text-[var(--skin-text)]' : 'text-slate-200 bg-slate-950/50'}`}>
               {t.mj_waitingOthers}
             </span>
           )}
@@ -366,7 +375,7 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
       <div className="shrink-0 min-h-[42px] flex items-center justify-center gap-1.5 flex-wrap px-1">
         {meldChoice ? (
           <>
-            <span className="text-[11px] font-black text-white">{t.mj_chooseMeld}</span>
+            <span className={`text-[11px] font-black ${skin ? 'text-[var(--skin-text)]' : 'text-white'}`}>{t.mj_chooseMeld}</span>
             {meldChoice.mianzi.map((mz) => (
               <button
                 key={mz}
@@ -375,7 +384,7 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
                   meldChoice.claim
                     ? send({ type: 'claim', action: meldChoice.action, mianzi: mz })
                     : send({ type: 'kan', mianzi: mz })}
-                className="bg-slate-900/80 hover:bg-slate-800 rounded-xl px-2 py-1.5 cursor-pointer active:scale-95 transition"
+                className={`rounded-xl px-2 py-1.5 cursor-pointer active:scale-95 transition ${skin ? 'bg-[var(--skin-alt)]' : 'bg-slate-900/80 hover:bg-slate-800'}`}
               >
                 <MeldView meld={parseHand(`,${mz}`).melds[0]} widthCqw={5.2} />
               </button>
@@ -385,7 +394,7 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
         ) : claimOpts && claimOpts.length > 0 ? (
           <>
             {mj.claim && <Tile pai={mj.claim.pai} widthCqw={6} highlight />}
-            <span className="text-[11px] font-black text-white">{t.mj_claimPrompt}</span>
+            <span className={`text-[11px] font-black ${skin ? 'text-[var(--skin-text)]' : 'text-white'}`}>{t.mj_claimPrompt}</span>
             {claimOpts.map((o) =>
               o.action === 'ron'
                 ? actionBtn(t.mj_ron, () => claimAction('ron'), 'bg-red-600 hover:bg-red-500', 'ron')

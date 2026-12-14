@@ -4,14 +4,17 @@ import { playGomokuMoveSound } from "../../services/audio";
 import { isValidLinePrefix, isValidWordLine } from './WordFinderLogic';
 import { PenLine } from 'lucide-react';
 import { useLanguage } from '../../lib/i18n';
+import { themedSkinTokens } from '../../store/boardThemes';
 
 interface WordFinderProps {
   gameState: GameState;
   myColor: Color | null;
   onWordFind?: (word: string, cellIndices: number[]) => void;
+  boardTheme?: string;
 }
 
-export default function WordFinderBoard({ gameState, myColor, onWordFind }: WordFinderProps) {
+export default function WordFinderBoard({ gameState, myColor, onWordFind, boardTheme }: WordFinderProps) {
+  const skin = themedSkinTokens(boardTheme);
   const { t } = useLanguage();
   const grid = gameState.wordGrid || Array(100).fill('A');
   const wordsToFind = gameState.wordList || [];
@@ -66,10 +69,18 @@ export default function WordFinderBoard({ gameState, myColor, onWordFind }: Word
   const currentSpelled = selectedIndices.map(i => grid[i]).join('').toUpperCase();
 
   return (
-    <div className="w-full h-full relative flex flex-col items-center justify-start p-1 sm:p-2 select-none bg-slate-900/20 rounded-2xl gap-1 sm:gap-2">
+    <div
+      className={`w-full h-full relative flex flex-col items-center justify-start p-1 sm:p-2 select-none rounded-2xl gap-1 sm:gap-2 ${skin ? '' : 'bg-slate-900/20'}`}
+      style={skin ? {
+        backgroundColor: skin.surface,
+        '--skin-surface': skin.surface, '--skin-alt': skin.surfaceAlt, '--skin-hover': skin.surfaceHover,
+        '--skin-border': skin.border, '--skin-accent': skin.accent,
+        '--skin-accent-text': skin.accentText, '--skin-text': skin.text, '--skin-muted': skin.textMuted,
+      } as React.CSSProperties : undefined}
+    >
       
       {/* 1. Target Word & Spelling State Card */}
-      <div className="w-full bg-slate-950/75 border border-slate-850/80 rounded-xl sm:rounded-2xl py-1 sm:py-1.5 px-2 flex flex-col items-center justify-center gap-1 shadow-inner relative overflow-hidden shrink-0">
+      <div className={`w-full border rounded-xl sm:rounded-2xl py-1 sm:py-1.5 px-2 flex flex-col items-center justify-center gap-1 shadow-inner relative overflow-hidden shrink-0 ${skin ? 'bg-[var(--skin-alt)] border-[var(--skin-border)]' : 'bg-slate-950/75 border-slate-850/80'}`}>
         {/* Subtle glass reflection & radial backglow */}
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-indigo-500/10 via-transparent to-transparent pointer-events-none" />
         <div className="absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-indigo-500/30 to-transparent" />
@@ -97,8 +108,12 @@ export default function WordFinderBoard({ gameState, myColor, onWordFind }: Word
                 key={`target-char-${index}`}
                 className={`w-5 h-5 xs:w-6 xs:h-6 sm:w-8 sm:h-8 rounded flex items-center justify-center font-black text-xs sm:text-sm md:text-base border transition-all duration-300 transform ${
                   hasSpelled
-                    ? 'bg-gradient-to-br from-indigo-500 to-violet-600 border-indigo-400 text-white shadow-[0_0_8px_rgba(99,102,241,0.5)] scale-105'
-                    : 'bg-slate-900/90 border-slate-800/80 text-slate-450 font-mono'
+                    ? (skin
+                        ? 'bg-[var(--skin-accent)] border-[var(--skin-border)] text-[var(--skin-accent-text)] scale-105'
+                        : 'bg-gradient-to-br from-indigo-500 to-violet-600 border-indigo-400 text-white shadow-[0_0_8px_rgba(99,102,241,0.5)] scale-105')
+                    : (skin
+                        ? 'bg-[var(--skin-surface)] border-[var(--skin-border)] text-[var(--skin-muted)] font-mono'
+                        : 'bg-slate-900/90 border-slate-800/80 text-slate-450 font-mono')
                 }`}
               >
                 {hasSpelled ? spelledChar : char}
@@ -109,10 +124,10 @@ export default function WordFinderBoard({ gameState, myColor, onWordFind }: Word
       </div>
 
       {/* 2. 10x10 Word Grid Container (Takes up exactly 100% of the remaining vertical space) */}
-      <div className="flex-1 w-full min-h-0 bg-slate-950 border border-slate-850 rounded-xl sm:rounded-2xl shadow-xl p-1 select-none overflow-hidden flex items-center justify-center relative shrink-0">
+      <div className={`flex-1 w-full min-h-0 border rounded-xl sm:rounded-2xl shadow-xl p-1 select-none overflow-hidden flex items-center justify-center relative shrink-0 ${skin ? 'bg-[var(--skin-surface)] border-[var(--skin-border)]' : 'bg-slate-950 border-slate-850'}`}>
         
         {/* Subtle grid background */}
-        <div className="absolute inset-0 bg-slate-950" />
+        <div className={`absolute inset-0 ${skin ? 'bg-[var(--skin-surface)]' : 'bg-slate-950'}`} />
         
         {/* Letter tiles - Absolutely positioned and exactly matching inner bounds */}
         <div className="absolute inset-1 grid grid-cols-10 grid-rows-10 gap-0.5 xs:gap-1 z-10" style={{ gridTemplateColumns: 'repeat(10, 1fr)', gridTemplateRows: 'repeat(10, 1fr)' }}>
@@ -134,7 +149,9 @@ export default function WordFinderBoard({ gameState, myColor, onWordFind }: Word
                             claimedColor === 'yellow' ? 'bg-amber-400/30 border border-amber-400/50 text-amber-300' :
                             'bg-blue-500/30 border border-blue-500/50 text-blue-300';
             } else {
-              cellBgClass = 'bg-slate-900/90 border border-slate-850/60 text-slate-300 hover:border-indigo-500/30 hover:bg-slate-850 cursor-pointer active:scale-95';
+              cellBgClass = skin
+                ? 'bg-[var(--skin-alt)] border border-[var(--skin-border)] text-[var(--skin-text)] hover:border-[var(--skin-accent)] hover:bg-[var(--skin-hover)] cursor-pointer active:scale-95'
+                : 'bg-slate-900/90 border border-slate-850/60 text-slate-300 hover:border-indigo-500/30 hover:bg-slate-850 cursor-pointer active:scale-95';
             }
             
             return (

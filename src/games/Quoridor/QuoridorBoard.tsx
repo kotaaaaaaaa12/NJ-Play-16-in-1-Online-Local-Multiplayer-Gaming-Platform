@@ -4,6 +4,7 @@ import { GameState, Color } from '../../types';
 import { playGomokuMoveSound } from "../../services/audio";
 import { Compass, BrickWall } from 'lucide-react';
 import { useLanguage } from '../../lib/i18n';
+import { themedSkinTokens } from '../../store/boardThemes';
 
 interface QuoridorProps {
   gameState: GameState;
@@ -11,9 +12,11 @@ interface QuoridorProps {
   onQuoridorMove?: (action: { type: 'move' | 'wall'; position: number; wallDir?: 'h' | 'v'; wallX?: number; wallY?: number }) => void;
   actionMode?: 'move' | 'wall_h' | 'wall_v';
   setActionMode?: (mode: 'move' | 'wall_h' | 'wall_v') => void;
+  boardTheme?: string;
 }
 
-export default function QuoridorBoard({ gameState, myColor, onQuoridorMove, actionMode: propActionMode, setActionMode: propSetActionMode }: QuoridorProps) {
+export default function QuoridorBoard({ gameState, myColor, onQuoridorMove, actionMode: propActionMode, setActionMode: propSetActionMode, boardTheme }: QuoridorProps) {
+  const skin = themedSkinTokens(boardTheme);
   const { t } = useLanguage();
   // Pawns representation: position is 0 to 80 (9x9 grid, row = floor(pos/9), col = pos%9)
   const pawns = gameState.quoridorPawns || { red: 76, blue: 4, green: 36, yellow: 44 };
@@ -269,7 +272,14 @@ export default function QuoridorBoard({ gameState, myColor, onQuoridorMove, acti
   }
 
   return (
-    <div className="w-full h-full relative flex flex-col items-center justify-center p-2 sm:p-4 bg-slate-900/60 rounded-3xl border border-slate-800/80 shadow-2xl overflow-hidden backdrop-blur-sm select-none">
+    <div
+      className={`w-full h-full relative flex flex-col items-center justify-center p-2 sm:p-4 rounded-3xl border shadow-2xl overflow-hidden backdrop-blur-sm select-none ${skin ? '' : 'bg-slate-900/60 border-slate-800/80'}`}
+      style={skin ? {
+        backgroundColor: skin.surface, borderColor: skin.border,
+        '--skin-surface': skin.surface, '--skin-alt': skin.surfaceAlt, '--skin-hover': skin.surfaceHover,
+        '--skin-border': skin.border, '--skin-accent': skin.accent, '--skin-muted': skin.textMuted,
+      } as React.CSSProperties : undefined}
+    >
       
       {/* Error notification banner for "No Trapping" violation */}
       <AnimatePresence>
@@ -287,10 +297,10 @@ export default function QuoridorBoard({ gameState, myColor, onQuoridorMove, acti
       </AnimatePresence>
       
       {/* Board Layout Outer */}
-      <div className="relative w-full max-w-md aspect-square bg-[#110d21] rounded-2xl border-4 border-[#3e3465] shadow-xl p-3 flex items-center justify-center select-none overflow-hidden">
+      <div className={`relative w-full max-w-md aspect-square rounded-2xl border-4 shadow-xl p-3 flex items-center justify-center select-none overflow-hidden ${skin ? 'bg-[var(--skin-alt)] border-[var(--skin-border)]' : 'bg-[#110d21] border-[#3e3465]'}`}>
         
         {/* Underlay glow */}
-        <div className="absolute inset-0 bg-gradient-to-tr from-indigo-950/20 via-slate-950/50 to-slate-900/10 pointer-events-none" />
+        {!skin && <div className="absolute inset-0 bg-gradient-to-tr from-indigo-950/20 via-slate-950/50 to-slate-900/10 pointer-events-none" />}
 
         {/* Dynamic Goal Target Lines & Indicators */}
         {(() => {
@@ -349,14 +359,18 @@ export default function QuoridorBoard({ gameState, myColor, onQuoridorMove, acti
                 onClick={() => handleTileClick(idx)}
                 disabled={!isClickable}
                 className={`w-full h-full rounded-md sm:rounded-lg relative flex items-center justify-center transition-all ${
-                  isClickable 
-                    ? 'bg-indigo-950/50 border-2 border-dashed border-indigo-500/80 hover:bg-indigo-900/60 hover:border-indigo-400 cursor-pointer active:scale-95 z-20 shadow-[0_0_12px_rgba(99,102,241,0.2)]'
-                    : 'bg-slate-900/80 border border-slate-800'
+                  isClickable
+                    ? (skin
+                        ? 'bg-[color-mix(in_srgb,var(--skin-accent)_18%,transparent)] border-2 border-dashed border-[var(--skin-accent)] hover:bg-[var(--skin-hover)] cursor-pointer active:scale-95 z-20'
+                        : 'bg-indigo-950/50 border-2 border-dashed border-indigo-500/80 hover:bg-indigo-900/60 hover:border-indigo-400 cursor-pointer active:scale-95 z-20 shadow-[0_0_12px_rgba(99,102,241,0.2)]')
+                    : (skin
+                        ? 'bg-[var(--skin-surface)] border border-[var(--skin-border)]'
+                        : 'bg-slate-900/80 border border-slate-800')
                 }`}
               >
                 {/* Visual coordinate guide (subtle star at absolute center 4,4) */}
                 {!pawnColor && r === 4 && c === 4 && (
-                  <Compass className="w-4 h-4 text-slate-800/40" />
+                  <Compass className={`w-4 h-4 ${skin ? 'text-[var(--skin-muted)] opacity-40' : 'text-slate-800/40'}`} />
                 )}
 
                 {/* Render active pawn token */}
@@ -405,7 +419,9 @@ export default function QuoridorBoard({ gameState, myColor, onQuoridorMove, acti
                     key={`wall-slot-h-${i}`}
                     type="button"
                     onClick={() => handleWallClick(wx, wy, 'h')}
-                    className="absolute h-3 bg-indigo-500/10 border-t border-b border-dashed border-indigo-400/30 hover:bg-indigo-500/80 hover:border-solid hover:border-indigo-300 transition-all cursor-pointer pointer-events-auto rounded-full shadow-inner"
+                    className={`absolute h-3 border-t border-b border-dashed hover:border-solid transition-all cursor-pointer pointer-events-auto rounded-full shadow-inner ${skin
+                      ? 'bg-[color-mix(in_srgb,var(--skin-accent)_12%,transparent)] border-[var(--skin-accent)] hover:bg-[var(--skin-accent)]'
+                      : 'bg-indigo-500/10 border-indigo-400/30 hover:bg-indigo-500/80 hover:border-indigo-300'}`}
                     style={{ left, top, width }}
                   />
                 );
@@ -426,7 +442,9 @@ export default function QuoridorBoard({ gameState, myColor, onQuoridorMove, acti
                     key={`wall-slot-v-${i}`}
                     type="button"
                     onClick={() => handleWallClick(wx, wy, 'v')}
-                    className="absolute w-3 bg-indigo-500/10 border-l border-r border-dashed border-indigo-400/30 hover:bg-indigo-500/80 hover:border-solid hover:border-indigo-300 transition-all cursor-pointer pointer-events-auto rounded-full shadow-inner"
+                    className={`absolute w-3 border-l border-r border-dashed hover:border-solid transition-all cursor-pointer pointer-events-auto rounded-full shadow-inner ${skin
+                      ? 'bg-[color-mix(in_srgb,var(--skin-accent)_12%,transparent)] border-[var(--skin-accent)] hover:bg-[var(--skin-accent)]'
+                      : 'bg-indigo-500/10 border-indigo-400/30 hover:bg-indigo-500/80 hover:border-indigo-300'}`}
                     style={{ left, top, height }}
                   />
                 );

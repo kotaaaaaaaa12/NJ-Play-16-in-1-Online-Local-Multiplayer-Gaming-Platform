@@ -4,15 +4,18 @@ import { motion, AnimatePresence } from 'motion/react';
 import { makeBingoMove } from "../../services/network";
 import { playDotsMoveSound } from "../../services/audio";
 import { useLanguage } from '../../lib/i18n';
+import { themedSkinTokens } from '../../store/boardThemes';
 
 interface BingoBoardProps {
   gameState: GameState;
   assignedColor: Color | null;
   roomId: string;
   onBingoMove?: (num: number) => void;
+  boardTheme?: string;
 }
 
-export const BingoBoard: React.FC<BingoBoardProps> = ({ gameState, assignedColor, roomId, onBingoMove }) => {
+export const BingoBoard: React.FC<BingoBoardProps> = ({ gameState, assignedColor, roomId, onBingoMove, boardTheme }) => {
+  const skin = themedSkinTokens(boardTheme);
   const { t } = useLanguage();
   const isMyTurn = assignedColor && gameState.turn === assignedColor && gameState.status === 'playing';
   const myCard = (assignedColor && gameState.bingoCards) ? gameState.bingoCards[assignedColor] : null;
@@ -45,7 +48,7 @@ export const BingoBoard: React.FC<BingoBoardProps> = ({ gameState, assignedColor
       
 
       {/* Grid */}
-      <div className="grid grid-cols-5 gap-1 sm:gap-2 bg-[#d9b88c] p-4 rounded-2xl w-full max-w-md mx-auto aspect-square">
+      <div className={`grid grid-cols-5 gap-1 sm:gap-2 p-4 rounded-2xl w-full max-w-md mx-auto aspect-square ${skin ? '' : 'bg-[#d9b88c]'}`} style={skin ? { backgroundColor: skin.surface } : undefined}>
         <AnimatePresence>
           {myCard.map((num, idx) => {
             const isDrawn = drawnNumbers.includes(num);
@@ -59,13 +62,24 @@ export const BingoBoard: React.FC<BingoBoardProps> = ({ gameState, assignedColor
                 transition={{ delay: (idx % 5 + Math.floor(idx / 5)) * 0.02 }}
                 onClick={() => handlePickNumber(num)}
                 disabled={!canPick && !isDrawn}
-                className={`relative w-full h-full flex items-center justify-center text-sm sm:text-2xl font-black rounded transition-all duration-300 \${
-                  isDrawn 
-                    ? 'bg-indigo-600 text-white shadow-inner scale-95' 
-                    : canPick 
-                      ? 'bg-slate-700 text-slate-200 hover:bg-slate-600 hover:scale-110 cursor-pointer shadow-md'
-                      : 'bg-slate-900 text-slate-500 cursor-default'
+                className={`relative w-full h-full flex items-center justify-center text-sm sm:text-2xl font-black rounded transition-all duration-300 ${
+                  skin
+                    ? (isDrawn
+                        ? 'bg-[var(--skin-accent)] text-[var(--skin-accent-text)] shadow-inner scale-95'
+                        : canPick
+                          ? 'bg-[var(--skin-alt)] text-[var(--skin-text)] hover:bg-[var(--skin-hover)] hover:scale-110 cursor-pointer shadow-md'
+                          : 'bg-[var(--skin-alt)] text-[var(--skin-muted)] cursor-default opacity-70')
+                    : (isDrawn
+                        ? 'bg-indigo-600 text-white shadow-inner scale-95'
+                        : canPick
+                          ? 'bg-slate-700 text-slate-200 hover:bg-slate-600 hover:scale-110 cursor-pointer shadow-md'
+                          : 'bg-slate-900 text-slate-500 cursor-default')
                 }`}
+                style={skin ? {
+                  '--skin-accent': skin.accent, '--skin-accent-text': skin.accentText,
+                  '--skin-alt': skin.surfaceAlt, '--skin-hover': skin.surfaceHover,
+                  '--skin-text': skin.text, '--skin-muted': skin.textMuted,
+                } as React.CSSProperties : undefined}
               >
                 {num}
                 {isDrawn && (

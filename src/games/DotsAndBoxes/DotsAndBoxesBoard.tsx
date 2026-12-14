@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { playDotsMoveSound } from "../../services/audio";
 import { motion, AnimatePresence } from 'motion/react';
 import { GameState, Color } from '../../types';
+import { themedSkinTokens } from '../../store/boardThemes';
 
 interface DotsProps {
   gameState: GameState;
@@ -9,9 +10,11 @@ interface DotsProps {
   onDotsMove?: (isHorizontal: boolean, idx: number) => void;
   timeLeft?: number;
   lineMode?: 'h' | 'v';
+  boardTheme?: string;
 }
 
-export default function DotsGame({ gameState, myColor, onDotsMove, timeLeft, lineMode = 'h' }: DotsProps) {
+export default function DotsGame({ gameState, myColor, onDotsMove, timeLeft, lineMode = 'h', boardTheme }: DotsProps) {
+  const skin = themedSkinTokens(boardTheme);
   const h = gameState.dotsHorizontal || Array(30).fill(null);
   const v = gameState.dotsVertical || Array(30).fill(null);
   const boxes = gameState.dotsBoxes || Array(25).fill(null);
@@ -21,7 +24,7 @@ export default function DotsGame({ gameState, myColor, onDotsMove, timeLeft, lin
   return (
     <div className="w-full h-full relative flex flex-col items-center justify-center p-2 gap-4 overflow-y-auto">
       {/* Board */}
-      <div className="relative z-10 w-full h-full aspect-square bg-[#d9b88c] p-4 rounded-2xl">
+      <div className={`relative z-10 w-full h-full aspect-square p-4 rounded-2xl ${skin ? '' : 'bg-[#d9b88c]'}`} style={skin ? { backgroundColor: skin.surface } : undefined}>
         <div className="w-full h-full relative">
           
           {/* Boxes */}
@@ -53,7 +56,7 @@ export default function DotsGame({ gameState, myColor, onDotsMove, timeLeft, lin
             {Array.from({ length: 6 }).map((_, r) => (
               <div key={`row-${r}`} className="flex justify-between items-center w-full relative h-2 sm:h-3">
                 {Array.from({ length: 6 }).map((_, c) => (
-                  <div key={`dot-${r}-${c}`} className="w-2 h-2 sm:w-3 sm:h-3 rounded-full bg-slate-600 relative" />
+                  <div key={`dot-${r}-${c}`} className={`w-2 h-2 sm:w-3 sm:h-3 rounded-full relative ${skin ? '' : 'bg-slate-600'}`} style={skin ? { backgroundColor: skin.accent } : undefined} />
                 ))}
               </div>
             ))}
@@ -71,9 +74,10 @@ export default function DotsGame({ gameState, myColor, onDotsMove, timeLeft, lin
                       key={`h-${idx}`}
                       onClick={() => isClickable && onDotsMove?.(true, idx)}
                       disabled={!isClickable && !h[idx]}
-                      className={`h-6 sm:h-8 flex-1 mx-0.5 relative group ${!h[idx] && isClickable ? 'hover:bg-slate-700/50' : ''} rounded-full transition-colors ${lineMode === 'h' ? 'pointer-events-auto' : 'pointer-events-none'}`}
+                      className={`h-6 sm:h-8 flex-1 mx-0.5 relative group ${!h[idx] && isClickable ? (skin ? 'hover:bg-[var(--skin-line)]' : 'hover:bg-slate-700/50') : ''} rounded-full transition-colors ${lineMode === 'h' ? 'pointer-events-auto' : 'pointer-events-none'}`}
+                      style={skin ? { '--skin-line': skin.line } as React.CSSProperties : undefined}
                     >
-                      {isClickable && <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-2 sm:h-3 bg-transparent group-hover:bg-slate-700/50 rounded-full" />}
+                      {isClickable && <div className={`absolute inset-x-0 top-1/2 -translate-y-1/2 h-2 sm:h-3 bg-transparent rounded-full ${skin ? 'group-hover:bg-[var(--skin-line)]' : 'group-hover:bg-slate-700/50'}`} />}
                       {h[idx] && <motion.div initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} className={`absolute inset-x-0 top-1/2 -translate-y-1/2 h-2 sm:h-3 rounded-full origin-left ${h[idx] === 'red' ? 'bg-red-500' : h[idx] === 'green' ? 'bg-emerald-500' : h[idx] === 'blue' ? 'bg-blue-500' : h[idx] === 'yellow' ? 'bg-yellow-500' : 'bg-slate-500'}`} />}
                     </button>
                   );
@@ -95,9 +99,10 @@ export default function DotsGame({ gameState, myColor, onDotsMove, timeLeft, lin
                       key={`v-${idx}`}
                       onClick={() => isClickable && onDotsMove?.(false, idx)}
                       disabled={!isClickable && !v[idx]}
-                      className={`w-6 sm:w-8 flex-1 my-0.5 relative group ${!v[idx] && isClickable ? 'hover:bg-slate-700/50' : ''} rounded-full transition-colors ${lineMode === 'v' ? 'pointer-events-auto' : 'pointer-events-none'}`}
+                      className={`w-6 sm:w-8 flex-1 my-0.5 relative group ${!v[idx] && isClickable ? (skin ? 'hover:bg-[var(--skin-line)]' : 'hover:bg-slate-700/50') : ''} rounded-full transition-colors ${lineMode === 'v' ? 'pointer-events-auto' : 'pointer-events-none'}`}
+                      style={skin ? { '--skin-line': skin.line } as React.CSSProperties : undefined}
                     >
-                      {isClickable && <div className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-2 sm:w-3 bg-transparent group-hover:bg-slate-700/50 rounded-full" />}
+                      {isClickable && <div className={`absolute inset-y-0 left-1/2 -translate-x-1/2 w-2 sm:w-3 bg-transparent rounded-full ${skin ? 'group-hover:bg-[var(--skin-line)]' : 'group-hover:bg-slate-700/50'}`} />}
                       {v[idx] && <motion.div initial={{ scaleY: 0 }} animate={{ scaleY: 1 }} className={`absolute inset-y-0 left-1/2 -translate-x-1/2 w-2 sm:w-3 rounded-full origin-top ${v[idx] === 'red' ? 'bg-red-500' : v[idx] === 'green' ? 'bg-emerald-500' : v[idx] === 'blue' ? 'bg-blue-500' : v[idx] === 'yellow' ? 'bg-yellow-500' : 'bg-slate-500'}`} />}
                     </button>
                   );
