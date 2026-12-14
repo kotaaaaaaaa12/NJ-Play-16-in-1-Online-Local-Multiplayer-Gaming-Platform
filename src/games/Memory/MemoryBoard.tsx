@@ -31,29 +31,23 @@ export default function MemoryGame({ gameState, myColor, onMemoryMove, timeLeft,
   const flipped = gameState.memoryFlipped || [];
   const isTurn = gameState.turn === myColor && !gameState.winner && gameState.status === 'playing';
 
-  // 10-Second Start-of-Game Memorization Preview Timer
-  const [previewSec, setPreviewSec] = useState<number>(10);
+  // 10-Second Start-of-Game Memorization Preview (v1.4.24: anchored to
+  // the server timestamp memoryPreviewEndsAt — reloading mid-game shows
+  // only the remaining time, never a fresh 10s).
+  const previewEndsAt = gameState.memoryPreviewEndsAt ?? 0;
+  const [previewSec, setPreviewSec] = useState<number>(() =>
+    Math.max(0, Math.ceil((previewEndsAt - Date.now()) / 1000)),
+  );
   const isPreview = previewSec > 0 && gameState.status === 'playing' && !gameState.winner;
 
   useEffect(() => {
-    if (gameState.status !== 'playing' || gameState.winner) {
-      setPreviewSec(0);
-      return;
-    }
-
-    setPreviewSec(10);
-    const timer = setInterval(() => {
-      setPreviewSec((prev) => {
-        if (prev <= 1) {
-          clearInterval(timer);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
+    const tick = () =>
+      setPreviewSec(Math.max(0, Math.ceil((previewEndsAt - Date.now()) / 1000)));
+    tick();
+    if (previewEndsAt <= Date.now()) return;
+    const timer = setInterval(tick, 250);
     return () => clearInterval(timer);
-  }, [gameState.roomId, gameState.status]);
+  }, [previewEndsAt]);
 
   return (
     <div className="w-full h-full relative flex flex-col items-center justify-center p-1 sm:p-4 bg-slate-950 rounded-2xl overflow-hidden select-none">

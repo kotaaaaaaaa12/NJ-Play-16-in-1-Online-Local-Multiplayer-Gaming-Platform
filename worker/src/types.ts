@@ -110,6 +110,7 @@ export interface GameState {
   memoryCards?: number[] | null;
   memoryRevealed?: boolean[] | null;
   memoryFlipped?: number[] | null;
+  memoryPreviewEndsAt?: number | null;
   memoryScores?: Record<Color, number> | null;
   dotsHorizontal?: (Color | null)[] | null;
   dotsVertical?: (Color | null)[] | null;

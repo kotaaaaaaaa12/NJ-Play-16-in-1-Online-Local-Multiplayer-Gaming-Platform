@@ -383,6 +383,9 @@ export function buildStartState(prev: GameState, startingTurn: Color): GameState
     state.memoryRevealed = Array(36).fill(false);
     state.memoryFlipped = [];
     state.memoryScores = zeroScores();
+    // v1.4.24: anchor the 10s memorize preview on the server clock so
+    // reloading mid-game cannot restart it (Kotaro's bug report).
+    state.memoryPreviewEndsAt = Date.now() + 10_000;
   } else if (gameType === 'dots') {
     state.dotsHorizontal = Array(30).fill(null);
     state.dotsVertical = Array(30).fill(null);

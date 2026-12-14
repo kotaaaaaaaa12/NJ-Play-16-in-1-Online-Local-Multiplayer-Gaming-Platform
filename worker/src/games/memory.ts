@@ -30,8 +30,10 @@
 //   the first player in color order wins — the client always crowns
 //   `sortedPlayers[0]` and has no draw path in `makeMemoryMove`.
 //
-// The 10-second start-of-game preview is client display only
-// (MemoryBoard.tsx `isPreview`) — no state field, not validated here.
+// The 10-second start-of-game preview is anchored server-side in
+// `memoryPreviewEndsAt` (v1.4.24): flips before it are rejected here, and
+// the client only displays the remaining time, so reloading mid-game
+// cannot restart the preview.
 
 import {
   activeColors,
@@ -93,6 +95,9 @@ export function validateMemory(state: any, payload: any, color: Color): Validate
     return { error: 'Memory move needs { idx: 0-35 } or { resolve: true }.' };
   }
   const idx = payload.idx as number;
+  if (typeof state?.memoryPreviewEndsAt === 'number' && Date.now() < state.memoryPreviewEndsAt) {
+    return { error: 'Memorize preview is still running.' };
+  }
   if (revealed[idx]) return { error: 'Memory card is already revealed.' };
   if (flipped.includes(idx)) return { error: 'Memory card is already flipped.' };
   if (flipped.length >= 2) {

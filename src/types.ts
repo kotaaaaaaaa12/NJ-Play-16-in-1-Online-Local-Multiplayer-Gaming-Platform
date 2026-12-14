@@ -95,6 +95,9 @@ export interface GameState {
   memoryCards?: number[];
   memoryRevealed?: boolean[];
   memoryFlipped?: number[];
+  // v1.4.24: server-anchored memorize-preview end (epoch ms). Reloading
+  // mid-game only shows the remaining time, never a fresh 10s.
+  memoryPreviewEndsAt?: number;
   memoryScores?: Record<Color, number>;
   dotsHorizontal?: (Color | null)[];
   dotsVertical?: (Color | null)[];

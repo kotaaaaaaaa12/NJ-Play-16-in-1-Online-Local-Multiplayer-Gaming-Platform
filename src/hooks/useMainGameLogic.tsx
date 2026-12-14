@@ -1201,6 +1201,7 @@ export function useMainGameLogic() {
       memoryRevealed: isMemory ? Array(36).fill(false) : undefined,
       memoryFlipped: isMemory ? [] : undefined,
       memoryScores: isMemory ? { red: 0, green: 0, yellow: 0, blue: 0 } : undefined,
+      memoryPreviewEndsAt: isMemory ? Date.now() + 10_000 : undefined,
             dotsHorizontal: isDots ? Array(30).fill(false) : undefined,
       dotsVertical: isDots ? Array(30).fill(false) : undefined,
       dotsBoxes: isDots ? Array(25).fill(null) : undefined,
@@ -2314,7 +2315,13 @@ export function useMainGameLogic() {
   // 1. Reset timer to 20s whenever turn, roll status, or round changes
   useEffect(() => {
     if (gameState?.status === "playing" && !gameState.winner && !isNoTimerGame) {
-      const turnKey = `${gameState.turn}_${gameState.hasRolled}_${gameState.status}_${gameState.diceValue ?? 0}`;
+      // v1.4.24: memory matches keep the turn, so include the revealed
+      // count — each matched pair resets the 20s timer (Kotaro: chains
+      // were dying to the clock).
+      const memoryKey = gameState.gameType === 'memory'
+        ? `_${(gameState.memoryRevealed || []).filter(Boolean).length}`
+        : '';
+      const turnKey = `${gameState.turn}_${gameState.hasRolled}_${gameState.status}_${gameState.diceValue ?? 0}${memoryKey}`;
       if (prevTurnKeyRef.current !== turnKey) {
         prevTurnKeyRef.current = turnKey;
         setTimeLeft(20);
@@ -2324,7 +2331,7 @@ export function useMainGameLogic() {
       setTimeLeft(20);
       hasTriggeredExpiryRef.current = false;
     }
-  }, [gameState?.turn, gameState?.hasRolled, gameState?.status, gameState?.winner, gameState?.diceValue, isNoTimerGame]);
+  }, [gameState?.turn, gameState?.hasRolled, gameState?.status, gameState?.winner, gameState?.diceValue, gameState?.memoryRevealed, isNoTimerGame]);
 
   // -------------------------------------------------------------
   // Automatic Quick Pass on No Moves (e.g. rolled non-6 with all tokens in base)
@@ -2570,6 +2577,12 @@ export function useMainGameLogic() {
     // moved on) are benign: the 1.5s poller refreshes the state, so
     // they are swallowed here. A busy human's turn still uses the old
     // client-side auto-play below; offline games are untouched above.
+    // v1.4.24: memory preview — the server rejects flips until it ends,
+    // so bot/auto moves wait it out instead of failing with no retry.
+    const previewWait = Math.max(
+      1200,
+      (gameState.memoryPreviewEndsAt ?? 0) - Date.now() + 300,
+    );
     if (isBot) {
       const roomId = gameState.roomId;
       const timer = setTimeout(() => {
@@ -2581,7 +2594,7 @@ export function useMainGameLogic() {
             // Ignored — see above.
           }
         })();
-      }, 1200);
+      }, previewWait);
       return () => clearTimeout(timer);
     }
 
@@ -2595,7 +2608,7 @@ export function useMainGameLogic() {
       } else {
         triggerAutoPassNonDiceGame();
       }
-    }, 1200);
+    }, previewWait);
 
     return () => clearTimeout(timer);
   }, [
