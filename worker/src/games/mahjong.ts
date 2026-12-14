@@ -333,6 +333,13 @@ function ukeireTiles(
 // counts, so cache on those. Bounded: cleared wholesale when full.
 const ukeireCache = new Map<string, MahjongUkeire>();
 
+// Needed-tiles per yaku hint (see mahjongYakuHints): same caching
+// rationale as ukeire — keyed by hand string, winds, hint keys and
+// visible counts, so 1s polling does not recompute exchanges.
+const neededTilesCache = new Map<
+  string, Record<string, { pai: string; remaining: number }[]>
+>();
+
 /**
  * Ukeire for the viewer's hand (Kotaro: 「なんの牌がいるか教えて
  * くれるようにして欲しい」). 13 tiles: tiles that advance shanten
@@ -1076,6 +1083,204 @@ export function mahjongYakuHints(
 
   hints.sort((a, b) => a.distance - b.distance || b.han - a.han);
 
+  // --- needed tiles per hint (tap a chip: what is still missing) ---
+  // Kotaro: 「浮くのはいいねんけどあとどれがいるかとかわかるように
+  // して欲しい」 A tile type is "needed" for a yaku when exchanging
+  // some tile in hand for it shrinks that yaku's pattern distance
+  // (the same heuristic behind the あとn枚 number). Exchange, not a
+  // plain draw: drawing a manzu does not by itself lower honitsu's
+  // count of off-suit tiles, but swapping a pinzu for it does.
+  // A 14-tile hand is normalised to 13 by removing the drawn tile
+  // (tsumogiri basis), so the answer reads as "after discarding,
+  // drawing one of these (and cutting a non-fitting tile) advances
+  // this yaku". Distance-0 hints get no needed tiles.
+  const topHints = hints.slice(0, 6);
+  {
+    const baseC = [...concealed];
+    const baseA = [...all];
+    if (totalTiles === 14 && sp._zimo && sp._zimo.length === 2) {
+      const zt = typeIdx(sp._zimo[0], +sp._zimo[1] === 0 ? 5 : +sp._zimo[1]);
+      if (baseC[zt] > 0) { baseC[zt]--; baseA[zt]--; }
+    }
+    // Pattern distance of one yaku key for arbitrary counts; mirrors
+    // the formulas that produced the hints above (melds are fixed).
+    const distanceOf = (key: string, c: number[], a: number[]): number => {
+      if (key === 'tanyao') return countWhere(c, isYaochuType);
+      if (key.startsWith('yakuhai')) {
+        const rank = +key.slice('yakuhai'.length);
+        const meldTrip = melds.some(
+          (m) => m.suit === 'z' && !m.isSeq && m.ranks[0] === rank);
+        return meldTrip ? 0 : Math.max(0, 3 - c[typeIdx('z', rank)]);
+      }
+      if (key === 'pinfu') {
+        const trips = c.filter((n) => n >= 3).length;
+        const pairs = c.filter((n) => n === 2).length;
+        const honorTiles = countWhere(c, (t) => t >= 27);
+        const yakuhaiPair = yakuhaiTypes.some(
+          (y) => c[typeIdx('z', y.rank)] === 2);
+        return trips + Math.max(0, pairs - 1)
+          + (yakuhaiPair ? 1 : 0) + Math.max(0, honorTiles - 2);
+      }
+      if (key === 'iipeikou' || key === 'ryanpeikou') {
+        const ds = doubleSeqOf(c);
+        if (key === 'iipeikou') return 6 - (ds[0]?.tiles ?? 0);
+        const first = ds[0];
+        const second = ds.find(
+          (x) => x.suit !== first.suit
+            || Math.abs(x.start - first.start) >= 3);
+        return 12 - first.tiles - (second?.tiles ?? 0);
+      }
+      if (key === 'chiitoitsu') {
+        // majiang-core xiangting_qidui, on counts.
+        let duizi = 0;
+        let guli = 0;
+        c.forEach((n) => {
+          if (n >= 2) duizi++;
+          else if (n === 1) guli++;
+        });
+        if (duizi > 7) duizi = 7;
+        if (duizi + guli > 7) guli = 7 - duizi;
+        return 13 - duizi * 2 - guli;
+      }
+      if (key === 'kokushi') {
+        // majiang-core xiangting_guoshi, on counts.
+        let kinds = 0;
+        let pair = false;
+        c.forEach((n, t) => {
+          if (!isYaochuType(t)) return;
+          if (n >= 1) kinds++;
+          if (n >= 2) pair = true;
+        });
+        return pair ? 12 - kinds : 13 - kinds;
+      }
+      if (key === 'sanshoku') {
+        let best = 0;
+        for (let start = 0; start < 7; start++) {
+          if (!melds.every((m) => !m.isSeq || m.ranks[0] === start + 1)) {
+            continue;
+          }
+          let score = 0;
+          for (let suit = 0; suit < 3; suit++) {
+            for (let i = 0; i < 3; i++) {
+              if (a[suit * 9 + start + i] > 0) score++;
+            }
+          }
+          best = Math.max(best, score);
+        }
+        return 9 - best;
+      }
+      if (key === 'ikkitsuukan') {
+        let best = 0;
+        for (let suit = 0; suit < 3; suit++) {
+          let distinct = 0;
+          for (let n = 0; n < 9; n++) if (a[suit * 9 + n] > 0) distinct++;
+          best = Math.max(best, distinct);
+        }
+        return 9 - best;
+      }
+      if (key === 'chanta' || key === 'junchan') {
+        const middle = countWhere(
+          c, (t) => t < 27 && t % 9 >= 3 && t % 9 <= 5);
+        return key === 'chanta'
+          ? middle
+          : middle + countWhere(c, (t) => t >= 27);
+      }
+      if (key === 'honitsu' || key === 'chinitsu') {
+        let best = Infinity;
+        for (let suit = 0; suit < 3; suit++) {
+          const suitChar = 'mps'[suit];
+          const meldOk = key === 'honitsu'
+            ? !meldHas((m) => m.suit !== suitChar && m.suit !== 'z')
+            : !meldHas((m) => m.suit !== suitChar);
+          if (!meldOk) continue;
+          const bad = key === 'honitsu'
+            ? countWhere(c, (t) => t < 27 && Math.floor(t / 9) !== suit)
+            : countWhere(c, (t) => t >= 27 || Math.floor(t / 9) !== suit);
+          best = Math.min(best, bad);
+        }
+        return best;
+      }
+      if (key === 'toitoi') {
+        return slotDeficit(a.map((n) => Math.min(n, 3)), [3, 3, 3, 2, 2]);
+      }
+      if (key === 'sanankou' || key === 'suuankou') {
+        const counts = [...c];
+        for (const m of melds) {
+          if (!m.open && m.isKan) counts[typeIdx(m.suit, m.ranks[0])] = 3;
+        }
+        return slotDeficit(counts, key === 'sanankou' ? [3, 3, 2] : [3, 3, 3, 2]);
+      }
+      if (key === 'shousangen' || key === 'daisangen') {
+        const dragonCounts = [5, 6, 7].map((rank) => {
+          const meldTrip = melds.some(
+            (m) => m.suit === 'z' && !m.isSeq && m.ranks[0] === rank);
+          return meldTrip ? 3 : c[typeIdx('z', rank)];
+        });
+        return slotDeficit(dragonCounts, [3, 3, 2]);
+      }
+      if (key === 'honroutou') {
+        return countWhere(c, (t) => t < 27 && t % 9 >= 1 && t % 9 <= 7);
+      }
+      if (key === 'tsuuiisou') return countWhere(c, (t) => t < 27);
+      if (key === 'chinroutou') {
+        return countWhere(c, (t) => !isYaochuType(t) || t >= 27);
+      }
+      return Infinity;
+    };
+
+    const visible = visibleCounts(mj, seat);
+    const cacheKey = mj.hands[seat] + '|' + mj.bakaze + '|' + relSeat(mj, seat)
+      + '|' + topHints.map((h) => h.key).join(',')
+      + '|' + ALL_TILES.map((t) => visible[t] ?? 0).join(',');
+    let neededByKey = neededTilesCache.get(cacheKey);
+    if (!neededByKey) {
+      neededByKey = {};
+      const targets = topHints.filter((h) => h.distance > 0);
+      if (targets.length > 0) {
+        const baseDist = new Map(
+          targets.map((h) => [h.key, distanceOf(h.key, baseC, baseA)]));
+        const found = new Map<string, Set<number>>(
+          targets.map((h) => [h.key, new Set<number>()]));
+        const discardTypes = baseC.flatMap((n, t) => (n > 0 ? [t] : []));
+        for (let cand = 0; cand < 34; cand++) {
+          if (baseA[cand] >= 4) continue; // all copies already in hand
+          // Skip candidates that cannot help any target even before
+          // choosing the discard: evaluated per discard below.
+          for (const disc of discardTypes) {
+            if (disc === cand) continue;
+            const c2 = [...baseC];
+            const a2 = [...baseA];
+            c2[disc]--; c2[cand]++;
+            a2[disc]--; a2[cand]++;
+            for (const h of targets) {
+              if (found.get(h.key)!.has(cand)) continue;
+              if (distanceOf(h.key, c2, a2) < baseDist.get(h.key)!) {
+                found.get(h.key)!.add(cand);
+              }
+            }
+          }
+        }
+        for (const h of targets) {
+          neededByKey[h.key] = [...found.get(h.key)!]
+            .sort((x, y) => x - y)
+            .map((t) => ({
+              pai: ALL_TILES[t],
+              remaining: Math.max(0, 4 - (visible[ALL_TILES[t]] ?? 0)),
+            }));
+        }
+      }
+      if (neededTilesCache.size >= 128) neededTilesCache.clear();
+      neededTilesCache.set(cacheKey, neededByKey);
+    }
+    for (const h of topHints) {
+      const needed = neededByKey[h.key];
+      if (h.distance > 0 && needed && needed.length > 0) {
+        h.neededTiles = needed.map((t) => ({ ...t }));
+      }
+    }
+  }
+
+
   // Tenpai: waits with the yaku a ron on each would carry.
   let waits: MahjongWaitHint[] | undefined;
   if (totalTiles === 13 && shanten === 0) {
@@ -1120,7 +1325,7 @@ export function mahjongYakuHints(
     ...(waits ? { waits } : {}),
     ...(ukeire ? { ukeire } : {}),
     ...(mj.furiten[seat] ? { furiten: true } : {}),
-    hints: hints.slice(0, 6),
+    hints: topHints,
   };
 }
 

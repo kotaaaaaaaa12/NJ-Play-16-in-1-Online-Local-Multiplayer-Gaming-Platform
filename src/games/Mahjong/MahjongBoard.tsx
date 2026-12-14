@@ -91,7 +91,7 @@ function Tile({
         border: '1px solid rgba(60,45,20,0.55)',
         background: faceDown
           ? 'linear-gradient(to bottom, #1d7a4f 0%, #166534 88%, #0d4d2a 88%, #0d4d2a 100%)'
-          : 'linear-gradient(to bottom, #fffdf4 0%, #f5efdc 88%, #2e7d52 88%, #256b45 100%)',
+          : 'linear-gradient(to bottom, #fdf6d8 0%, #f1dfae 88%, #2e7d52 88%, #256b45 100%)',
         boxShadow:
           'inset 0 1px 0 rgba(255,255,255,0.9), inset 0 -1px 2px rgba(90,70,30,0.25), 0 1px 2px rgba(0,0,0,0.45)',
         ...(sideways
@@ -311,12 +311,19 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
     }
     const h = mj.yakuHints.hints.find(
       (x, i) => `${x.key}-${i}` === selectedHint);
-    return h
+    // A hint with needed tiles but no contributing tiles yet (e.g.
+    // chiitoitsu with no pairs) is still selectable for the
+    // needed-tiles row; don't dim the whole hand for it.
+    return h && ((h.tileIndices?.length ?? 0) > 0
+      || (h.meldIndices?.length ?? 0) > 0)
       ? { tiles: new Set(h.tileIndices ?? []), melds: new Set(h.meldIndices ?? []) }
       : null;
   })();
   const toggleHint = (id: string) =>
     setSelectedHint((cur) => (cur === id ? null : id));
+  const selectedYakuHint = selectedHint && !selectedHint.startsWith('wait:')
+    ? mj.yakuHints?.hints.find((x, i) => `${x.key}-${i}` === selectedHint)
+    : undefined;
 
   const send = (move: MahjongMovePayload) => {
     if (move.type === 'claim') claimSentRef.current = claimKey;
@@ -484,10 +491,11 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
       {/* Centred column: table is exactly 100cqw square. Width is
           the smallest of 600px, the available width, and what the
           remaining viewport height allows: below the table sit the
-          action bar (42px), yaku hints + ukeire row (~56px), gaps and
-          the hand (0.091 x table width), plus MainGame chrome
-          (header + compact player bar + padding, ~104px) and the
-          board border frame (~32px) — 290px of fixed height with
+          action bar (42px), yaku hints + ukeire + needed-tiles rows
+          (~82px), gaps and the hand (0.091 x table width), plus
+          MainGame chrome (header + compact player bar + padding,
+          ~104px) and the board border frame (~32px) — 316px of
+          fixed height with
           slack, divided by 1.1 for the hand. dvh tracks iPad
           Safari's address bar, so the hand stays on screen in
           landscape too (Kotaro, 2026-12-14). */}
@@ -495,7 +503,7 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
         className="mx-auto flex flex-col gap-1"
         style={{
           containerType: 'inline-size',
-          width: 'min(600px, 100%, max(240px, calc((100dvh - 290px) / 1.1)))',
+          width: 'min(600px, 100%, max(240px, calc((100dvh - 316px) / 1.1)))',
         }}
       >
         {/* Square table: self bottom, shimocha right, toimen top,
@@ -674,7 +682,8 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
                   {mj.yakuHints.hints.map((h, i) => {
                     const id = `${h.key}-${i}`;
                     const selectable = (h.tileIndices?.length ?? 0) > 0
-                      || (h.meldIndices?.length ?? 0) > 0;
+                      || (h.meldIndices?.length ?? 0) > 0
+                      || (h.neededTiles?.length ?? 0) > 0;
                     const selected = selectedHint === id;
                     return (
                       <button
@@ -732,6 +741,29 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
                     className={`inline-flex items-center gap-0.5 shrink-0 ${u.remaining === 0 ? 'opacity-40' : ''}`}
                   >
                     <Tile pai={u.pai} widthCqw={3.4} />
+                    <span className={`text-[10px] font-black ${skin ? 'text-[var(--skin-text)]' : 'text-slate-100'}`}>
+                      ×{u.remaining}
+                    </span>
+                  </span>
+                ))}
+              </div>
+            )}
+            {showHints && selectedYakuHint
+              && (selectedYakuHint.neededTiles?.length ?? 0) > 0 && (
+              <div className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap py-0.5">
+                <span className={`shrink-0 text-[10px] font-black ${skin ? 'text-[var(--skin-text)]' : 'text-amber-200'}`}>
+                  {selectedYakuHint.name}
+                  <span className="opacity-80">
+                    {` ${formatStr(t.mj_neededTiles, { n: selectedYakuHint.distance })}`}
+                  </span>
+                </span>
+                {selectedYakuHint.neededTiles!.map((u) => (
+                  <span
+                    key={u.pai}
+                    title={formatStr(t.mj_remaining, { n: u.remaining })}
+                    className={`inline-flex items-center gap-0.5 shrink-0 ${u.remaining === 0 ? 'opacity-40' : ''}`}
+                  >
+                    <Tile pai={u.pai} widthCqw={3.4} highlight />
                     <span className={`text-[10px] font-black ${skin ? 'text-[var(--skin-text)]' : 'text-slate-100'}`}>
                       ×{u.remaining}
                     </span>

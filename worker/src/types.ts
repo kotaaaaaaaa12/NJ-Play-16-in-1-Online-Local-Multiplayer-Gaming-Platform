@@ -378,6 +378,11 @@ export interface MahjongYakuHint {
   tileIndices?: number[];
   /** Contributing melds, as indices into the viewer's melds. */
   meldIndices?: number[];
+  /** Tile types that bring this yaku closer: exchanging a tile in
+      hand for one of these reduces the pattern distance. Remaining
+      copies use the same visible-count basis as ukeire. Absent /
+      empty when the yaku is already confirmed (distance 0). */
+  neededTiles?: MahjongUkeireTile[];
 }
 
 export interface MahjongWaitHint {
