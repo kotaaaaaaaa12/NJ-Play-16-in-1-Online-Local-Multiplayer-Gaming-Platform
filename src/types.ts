@@ -85,7 +85,7 @@ export interface GameState {
   doubleTokenSafeBlock?: boolean;
   requireKillToEnterHome?: boolean;
   oneCoinOutside?: boolean;
-  gameType?: 'ludo' | 'snakes' | 'xox' | 'chess' | 'connect4' | 'checkers' | 'reversi' | 'gomoku' | 'memory' | 'dots' | 'bingo' | 'find' | 'go' | 'word' | 'quoridor' | 'sos' | 'shogi';
+  gameType?: GameType;
   drawOffer?: Color | null;
   winReason?: string;
   drawReason?: string;
@@ -146,9 +146,12 @@ export interface GameState {
   ludoHasKilled?: Record<Color, boolean>;
   xoxXPlayer?: Color | null;
   maxPlayers?: number;
+  /** Mahjong hanchan state, server-masked per viewer (see
+      MahjongState below). */
+  mahjong?: MahjongState | null;
 }
 
-export type GameType = 'ludo' | 'snakes' | 'xox' | 'chess' | 'connect4' | 'checkers' | 'reversi' | 'gomoku' | 'memory' | 'dots' | 'bingo' | 'find' | 'go' | 'word' | 'quoridor' | 'sos' | 'shogi';
+export type GameType = 'ludo' | 'snakes' | 'xox' | 'chess' | 'connect4' | 'checkers' | 'reversi' | 'gomoku' | 'memory' | 'dots' | 'bingo' | 'find' | 'go' | 'word' | 'quoridor' | 'sos' | 'shogi' | 'mahjong';
 
 // v1.4.5: bot difficulty. 'easy' is the v1.4.0–v1.4.2 heuristic bot as-is;
 // 'normal' / 'hard' are stronger variants (engine owns the behaviour).
@@ -156,3 +159,147 @@ export type GameType = 'ludo' | 'snakes' | 'xox' | 'chess' | 'connect4' | 'check
 export type BotDifficulty = 'easy' | 'normal' | 'hard';
 
 export const BOT_DIFFICULTIES: BotDifficulty[] = ['easy', 'normal', 'hard'];
+
+// --- Mahjong (hanchan) ---
+// Seats are color indices: 0=red, 1=green, 2=yellow, 3=blue; play
+// proceeds seat+1 (shimocha direction). Tiles use majiang-core
+// strings: 'm1'..'m9' / 'p..' / 's..' / 'z1'..'z7', red fives
+// 'm0'/'p0'/'s0'. Hands are Shoupai strings (concealed tiles, then
+// melds after commas, '*' suffix = riichi). The STORED state holds
+// every hand and the wall; the server masks other players' hands,
+// the wall and the ura indicators before delivering state to a
+// client (see games/mahjong.ts maskMahjongState), and attaches
+// wallCount / mySeat / myOptions to the delivered copy only.
+
+export interface MahjongDiscard {
+  pai: string;
+  tsumogiri: boolean;
+  /** Riichi declaration tile. */
+  riichi?: boolean;
+  /** This discard was claimed (pon/chi/kan) — shown sideways/greyed. */
+  called?: boolean;
+}
+
+export interface MahjongClaimOption {
+  action: 'ron' | 'pon' | 'kan' | 'chi';
+  /** Meld candidates for pon/kan/chi (majiang-core mianzi strings). */
+  mianzi?: string[];
+}
+
+export interface MahjongClaimResponse {
+  action: 'ron' | 'pon' | 'kan' | 'chi' | 'pass';
+  mianzi?: string;
+}
+
+export interface MahjongClaim {
+  kind: 'discard' | 'kakan';
+  fromSeat: number;
+  pai: string;
+  /** seat -> options. Stored in full; masked to the viewer's own. */
+  options: Record<string, MahjongClaimOption[]>;
+  /** seat -> response. Bot responses are pre-decided server-side. */
+  responses: Record<string, MahjongClaimResponse>;
+}
+
+export interface MahjongWinnerResult {
+  seat: number;
+  /** Revealed winning hand (Shoupai string, winning tile included). */
+  hand: string;
+  /** Discarder seat for ron; absent for tsumo. */
+  fromSeat?: number;
+  fu?: number;
+  han?: number;
+  yakuman?: number;
+  yaku: { name: string; han: number | string }[];
+  /** Hand points before honba/sticks (defen). */
+  points: number;
+}
+
+export interface MahjongRoundResult {
+  type: 'tsumo' | 'ron' | 'ryuukyoku' | 'abortive';
+  /** Ryuukyoku/abortive name, e.g. '荒牌平局' '九種九牌' '四風連打'
+      '四家立直' '四開槓' '三家和' '流し満貫'. */
+  name?: string;
+  winners: MahjongWinnerResult[];
+  scoreDelta: number[];
+  scoresAfter: number[];
+  /** Tenpai seats on exhaustive draw. */
+  tenpai?: boolean[];
+  /** Seats whose hands are revealed to everyone in roundEnd. */
+  reveal: number[];
+  /** Ura indicators, present only when a riichi hand won. */
+  uraIndicators?: string[];
+  honba: number;
+  riichiSticks: number;
+  dealerRenchan: boolean;
+  hanchanOver: boolean;
+  /** Final ranking (seats, best first) when hanchanOver. */
+  finalRanking?: number[];
+  /** Next round coordinates, applied by the nextRound move. */
+  next?: {
+    bakaze: number;
+    kyoku: number;
+    dealer: number;
+    honba: number;
+    riichiSticks: number;
+    hanchanOver: boolean;
+  };
+}
+
+export interface MahjongOptions {
+  /** Legal discards (unique tile strings) on your discard turn. */
+  discards?: string[];
+  /** Discards that may declare riichi. */
+  riichiDiscards?: string[];
+  tsumo?: boolean;
+  /** Kan meld candidates (ankan/kakan mianzi strings). */
+  kan?: string[];
+  kyuushu?: boolean;
+  /** Claim options awaiting your response. */
+  claim?: MahjongClaimOption[];
+  /** roundEnd: advance to the next round (or finish the hanchan). */
+  nextRound?: boolean;
+}
+
+export interface MahjongState {
+  phase: 'discard' | 'claim' | 'roundEnd';
+  bakaze: number; // 0=East 1=South 2=West 3=North (extension)
+  kyoku: number; // 1-4
+  honba: number;
+  riichiSticks: number;
+  dealer: number;
+  scores: number[];
+  /** Remaining wall in majiang-core Shan order. SECRET: masked out
+      of delivered state; wallCount carries the drawable count. */
+  wall: string[];
+  doraIndicators: string[];
+  /** SECRET until a riichi hand wins. */
+  uraIndicators: string[];
+  pendingKanDora: boolean;
+  /** Shoupai strings per seat. Other seats' are masked on delivery. */
+  hands: string[];
+  rivers: MahjongDiscard[][];
+  turn: number;
+  drawnTile: string | null;
+  drawnFromRinshan: boolean;
+  lastDiscard: { seat: number; pai: string } | null;
+  /** 0 = none, 1 = riichi, 2 = double riichi. */
+  riichi: number[];
+  ippatsu: boolean[];
+  furiten: boolean[];
+  kanCount: number[];
+  /** No calls yet and first go-around not finished (tenhou/double
+      riichi/kyuushu window). */
+  diyizimo: boolean;
+  firstDiscards: (string | null)[];
+  claim: MahjongClaim | null;
+  roundResult: MahjongRoundResult | null;
+  /** Last round index of the hanchan (7 = South 4); extension rules
+      compare against this. */
+  maxRoundIndex: number;
+  initialDealer: number;
+  // Delivered-copy only (never stored):
+  wallCount?: number;
+  mySeat?: number | null;
+  myOptions?: MahjongOptions | null;
+}

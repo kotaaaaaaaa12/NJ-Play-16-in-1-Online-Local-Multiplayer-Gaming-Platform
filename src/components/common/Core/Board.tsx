@@ -7,6 +7,7 @@ const CheckersBoardComponent = React.lazy(() => import('../../../games/Checkers/
 import { motion, AnimatePresence } from 'motion/react';
 import { Color, Player, GameState } from '../../../types';
 import type { ShogiMovePayload } from '../../../games/Shogi/ShogiLogic';
+import type { MahjongMovePayload } from '../../../games/Mahjong/MahjongLogic';
 import { 
   getTokenCoordinate, 
   isSafeCell, 
@@ -30,6 +31,7 @@ const GoBoard = React.lazy(() => import('../../../games/Go/GoBoard'));
 const WordFinderBoard = React.lazy(() => import('../../../games/WordFinder/WordFinderBoard'));
 const QuoridorBoard = React.lazy(() => import('../../../games/Quoridor/QuoridorBoard'));
 const SOSBoard = React.lazy(() => import('../../../games/SOS/SOSBoard').then(m => ({ default: m.SOSBoard })));
+const MahjongBoard = React.lazy(() => import('../../../games/Mahjong/MahjongBoard'));
 import { playLadderSound, playSnakeSound, playMoveSound, stopMoveSound, stopLadderSound, stopSnakeSound, stopAllSnakesSounds } from "../../../services/audio";
 
 interface BoardProps {
@@ -53,6 +55,7 @@ interface BoardProps {
   onWordFind?: (word: string, cellIndices: number[]) => void;
   onQuoridorMove?: (action: any) => void;
   onSOSMove?: (idx: number, letter: 'S' | 'O') => void;
+  onMahjongMove?: (move: MahjongMovePayload) => void;
   sosSelectedLetter?: 'S' | 'O';
   dotsLineMode?: 'h' | 'v';
   quoridorActionMode?: 'move' | 'wall_h' | 'wall_v';
@@ -554,6 +557,7 @@ export function Board({
   onWordFind,
   onQuoridorMove,
   onSOSMove,
+  onMahjongMove,
   sosSelectedLetter,
   showMemoryHints,
   canMove, 
@@ -575,7 +579,21 @@ export function Board({
   const [localCoinSkin, setLocalCoinSkin] = useState(() => safeStorage.getItem('coinSkinSelected') || 'classic');
 
   const wrapWithBorder = (content: React.ReactNode) => {
-    const borderObj = BORDER_THEME_MAP[borderTheme as keyof typeof BORDER_THEME_MAP] || BORDER_THEME_MAP.classic;
+    // Render Mahjong Board (hanchan; server-masked state)
+  if (gameState.gameType === 'mahjong') {
+    return wrapWithBorder(
+      <React.Suspense fallback={<div className="flex-1 flex items-center justify-center text-white text-xl animate-pulse">{tr.game_loadingGame}</div>}>
+        <MahjongBoard
+          gameState={gameState}
+          myColor={myColor}
+          onMahjongMove={onMahjongMove}
+          timeLeft={timeLeft}
+        />
+      </React.Suspense>
+    );
+  }
+
+  const borderObj = BORDER_THEME_MAP[borderTheme as keyof typeof BORDER_THEME_MAP] || BORDER_THEME_MAP.classic;
     return (
       <div 
         className={`w-full h-full aspect-square relative select-none transition-all duration-300 game-board-wrapper ${borderObj.wrapper}`}

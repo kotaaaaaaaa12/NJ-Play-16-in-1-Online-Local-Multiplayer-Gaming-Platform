@@ -11,6 +11,7 @@
 //   wordGrid/wordList, bingo cards for every player).
 
 import { COLORS, type BotDifficulty, type Color, type GameState, type GameType, type Player } from './types';
+import { newMahjongHanchan } from './games/mahjong';
 
 export const SNAKES_LADDERS: Record<number, number> = {
   // Ladders (bottom -> top)
@@ -203,6 +204,7 @@ export const GAME_LABELS: Record<GameType, string> = {
   dots: 'Dots & Boxes',
   sos: 'SOS',
   shogi: 'Shogi',
+  mahjong: 'Mahjong',
 };
 
 export interface CreateRoomOptions {
@@ -332,6 +334,9 @@ export function buildInitialState(
     state.shogiSfen = STARTING_SHOGI_SFEN;
     state.shogiHistory = [STARTING_SHOGI_POSITION_KEY];
     state.shogiCheckHistory = [false];
+  } else if (gameType === 'mahjong') {
+    // Dealt at startGame; nothing to show in the waiting room.
+    state.mahjong = null;
   }
   return state;
 }
@@ -446,6 +451,16 @@ export function buildStartState(prev: GameState, startingTurn: Color): GameState
     state.sosBoard = Array(100).fill(null);
     state.sosScores = zeroScores();
     state.sosLines = [];
+  } else if (gameType === 'mahjong') {
+    // Fresh hanchan, dealer = red (seat 0); all four seats must be
+    // filled (enforced in handleStartRoom).
+    state.mahjong = newMahjongHanchan();
+    state.turn = 'red';
+  }
+  if (gameType !== 'mahjong' && state.mahjong) {
+    // Switched away from mahjong / rematch of another game: never
+    // carry hidden mahjong state into a different game.
+    state.mahjong = null;
   }
   return state;
 }

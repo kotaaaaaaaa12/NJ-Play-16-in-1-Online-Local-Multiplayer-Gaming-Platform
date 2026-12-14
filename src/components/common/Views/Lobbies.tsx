@@ -73,6 +73,7 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import { FlagIcon } from '../FlagIcon';
 import { ShogiPieceIcon } from '../ShogiPieceIcon';
+import { MahjongTileIcon } from '../MahjongTileIcon';
 import { Color, type BotDifficulty } from '../../../types';
 import { AnimatedBackground } from '../Layout/AnimatedBackground';
 import { LoadingScreen } from '../Layout/LoadingScreen';
@@ -183,7 +184,7 @@ function timeAgo(ms) {
   return days + ' days ago';
 }
 
-const SVG_GAMES = ['go', 'word', 'quoridor', 'ludo', 'sos', 'shogi'];
+const SVG_GAMES = ['go', 'word', 'quoridor', 'ludo', 'sos', 'shogi', 'mahjong'];
 
 export function getGameImgSrc(id: string): string {
   if (SVG_GAMES.includes(id)) {
@@ -245,6 +246,7 @@ function gameTypeIcon(gameType: string | null | undefined): LucideIcon {
     case 'snakes': return Worm;
     case 'chess': return Crown;
     case 'shogi': return ShogiPieceIcon;
+    case 'mahjong': return MahjongTileIcon;
     case 'checkers': return Flag;
     case 'connect4': return Circle;
     case 'quoridor': return BrickWall;
@@ -258,7 +260,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
   const { t } = useLanguage();
 
   const [userName, setUserName] = useState('');
-  const [infoGameType, setInfoGameType] = useState<"ludo" | "snakes" | "xox" | "chess" | "connect4" | "checkers" | "reversi" | "gomoku" | "memory" | "dots" | "bingo" | "find" | "go" | "word" | "quoridor" | "sos" | "shogi" | null>(null);
+  const [infoGameType, setInfoGameType] = useState<"ludo" | "snakes" | "xox" | "chess" | "connect4" | "checkers" | "reversi" | "gomoku" | "memory" | "dots" | "bingo" | "find" | "go" | "word" | "quoridor" | "sos" | "shogi" | "mahjong" | null>(null);
   const [roomCode, setRoomCode] = useState('');
   const [showMobileMenu, setShowMobileMenu] = useState(false);
   const [actionType, setActionType] = useState<'menu' | 'create' | 'join'>('menu');
@@ -2202,7 +2204,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         // Fall through to the game-type rule below.
       }
       if (botsToAdd === null) {
-        botsToAdd = ['ludo', 'snakes', 'memory', 'dots', 'bingo', 'find', 'sos'].includes(gameType) ? 3 : 1;
+        botsToAdd = ['ludo', 'snakes', 'memory', 'dots', 'bingo', 'find', 'sos', 'mahjong'].includes(gameType) ? 3 : 1;
       }
       for (let i = 0; i < botsToAdd; i++) {
         const res = await addBotToRoom(roomId);
@@ -4663,7 +4665,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                       <button
                         type="button"
                         onClick={() => {
-                          const games = ['ludo', 'snakes', 'chess', 'checkers', 'connect4', 'quoridor', 'reversi', 'gomoku', 'bingo', 'dots', 'find', 'go', 'word', 'memory', 'xox', 'sos', 'shogi'];
+                          const games = ['ludo', 'snakes', 'chess', 'checkers', 'connect4', 'quoridor', 'reversi', 'gomoku', 'bingo', 'dots', 'find', 'go', 'word', 'memory', 'xox', 'sos', 'shogi', 'mahjong'];
                           const randomG = games[Math.floor(Math.random() * games.length)];
                           resumeAudioContext();
                           playMenuClickSound();
@@ -4883,6 +4885,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                       // --- STRATEGY & DUO ---
                       { id: 'chess', label: gameName(t, 'chess'), icon: Crown, category: 'strategy', players: '1-2P', tag: t.game_tagStrategy, desc: t.game_descChess },
                       { id: 'shogi', label: gameName(t, 'shogi'), icon: ShogiPieceIcon, category: 'strategy', players: '1-2P', tag: t.game_tagStrategy, desc: t.game_descShogi },
+                      { id: 'mahjong', label: gameName(t, 'mahjong'), icon: MahjongTileIcon, category: 'strategy', players: '1-4P', tag: t.game_tagStrategy, desc: t.game_descMahjong },
                       { id: 'checkers', label: gameName(t, 'checkers'), icon: Flag, category: 'strategy', players: '1-2P', tag: t.game_tagTactics, desc: t.game_descCheckers },
                       { id: 'quoridor', label: gameName(t, 'quoridor'), icon: BrickWall, category: 'strategy', players: '1-2P', tag: t.game_tagMaze, desc: t.game_descQuoridor },
                       { id: 'go', label: gameName(t, 'go'), icon: Circle, category: 'strategy', players: '1-2P', tag: t.game_tagMaster, desc: t.game_descGo },
@@ -6472,7 +6475,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   { id: 'go', label: gameName(t, 'go'), icon: Circle, desc: t.game_descGoAlt },
                   { id: 'word', label: gameName(t, 'word'), icon: Type, desc: t.game_descWord },
                   { id: 'quoridor', label: gameName(t, 'quoridor'), icon: BrickWall, desc: t.game_descQuoridor },
-                  { id: 'sos', label: gameName(t, 'sos'), icon: Type, desc: t.game_descSosAlt }
+                  { id: 'sos', label: gameName(t, 'sos'), icon: Type, desc: t.game_descSosAlt },
+                  { id: 'mahjong', label: gameName(t, 'mahjong'), icon: MahjongTileIcon, desc: t.game_descMahjongAlt }
                 ].map((item) => (
                   <button
                     key={item.id}

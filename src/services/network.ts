@@ -1663,6 +1663,24 @@ export async function changeRoomGameType(roomId: string, newGameType: import('..
 }
 
 // Make a move in SOS
+// Mahjong hanchan move (discard/tsumo/kan/kyuushu/claim/nextRound).
+// Validated server-side (worker/src/games/mahjong.ts): /move only.
+// Unlike turn-based games, claim and nextRound moves come from seats
+// other than state.turn, so no client-side turn guard here — the
+// server checks phase/seat against myOptions.
+export async function makeMahjongMove(
+  roomId: string,
+  move: import('../games/Mahjong/MahjongLogic').MahjongMovePayload,
+): Promise<void> {
+  try {
+    const { state, version } = await loadRoomState(roomId);
+    if (state.status !== 'playing') return;
+    await d1SendMove(roomId, version, move);
+  } catch (error) {
+    logRoomError(error, `rooms/${roomId}/mahjong-move`);
+  }
+}
+
 export async function makeSOSMove(roomId: string, color: Color, idx: number, letter: 'S' | 'O'): Promise<void> {
   try {
     const { state, version } = await loadRoomState(roomId);

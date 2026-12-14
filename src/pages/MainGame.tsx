@@ -70,6 +70,7 @@ import { Dice } from "../components/common/Core/Dice";
 import { FlagIcon } from "../components/common/FlagIcon";
 import { NjMoneyIcon } from "../components/common/Core/NjMoneyIcon";
 import { ShogiPieceIcon } from "../components/common/ShogiPieceIcon";
+import { MahjongTileIcon } from "../components/common/MahjongTileIcon";
 
 
 import { PermissionChecker } from "../components/common/System/PermissionChecker";
@@ -804,6 +805,7 @@ export default function MainGame() {
     handleWordMove,
     handleQuoridorMove,
     handleSOSMove,
+    handleMahjongMove,
     activeToasts,
     setActiveToasts,
     handleAcceptInvite,
@@ -1367,6 +1369,7 @@ export default function MainGame() {
                       { id: 'word', name: gameName(t, 'word'), icon: Type, iconClassName: 'text-emerald-400' },
                       { id: 'quoridor', name: gameName(t, 'quoridor'), icon: BrickWall, iconClassName: 'text-orange-400' },
                       { id: 'sos', name: gameName(t, 'sos'), icon: Siren, iconClassName: 'text-red-500' },
+                      { id: 'mahjong', name: gameName(t, 'mahjong'), icon: MahjongTileIcon, iconClassName: 'text-red-400' },
                     ] as { id: string; name: string; icon: LucideIcon; iconClassName: string; fill?: string }[]).map((g) => (
                       <button
                         key={g.id}
@@ -1640,7 +1643,7 @@ export default function MainGame() {
                   <button
                     id="btn-host-start"
                     onClick={handleStartGame}
-                    disabled={activePlayers.length < 2}
+                    disabled={activePlayers.length < (gameState.gameType === 'mahjong' ? 4 : 2)}
                     className="w-full py-4 btn-accent font-black rounded-2xl shadow-xl cursor-pointer transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 text-sm uppercase tracking-wider hover:scale-[1.01] active:scale-[0.99]"
                   >
                     <Play className="w-5 h-5 fill-current" />
@@ -1652,9 +1655,14 @@ export default function MainGame() {
                     <Hourglass className="w-3.5 h-3.5 inline mr-1.5 align-[-2px]" /> {t.game_waitingHostLaunch}
                   </div>
                 )}
-                {activePlayers.length < 2 && isHost && (
+                {activePlayers.length < 2 && isHost && gameState.gameType !== 'mahjong' && (
                   <p className="text-[10px] text-amber-400 font-bold text-center mt-2">
                     {t.game_needTwoPlayers}
+                  </p>
+                )}
+                {gameState.gameType === 'mahjong' && activePlayers.length < 4 && (
+                  <p className="text-[10px] text-amber-400 font-bold text-center mt-2">
+                    {t.mj_needFour} ({activePlayers.length}/4)
                   </p>
                 )}
               </div>
@@ -1777,6 +1785,7 @@ export default function MainGame() {
                   onWordFind={handleWordMove}
                   onQuoridorMove={handleQuoridorMove}
                   onSOSMove={handleSOSMove}
+                  onMahjongMove={handleMahjongMove}
                   sosSelectedLetter={sosSelectedLetter}
                   quoridorActionMode={quoridorActionMode}
                   setQuoridorActionMode={setQuoridorActionMode}

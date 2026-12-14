@@ -1,0 +1,1128 @@
+// Mahjong (hanchan) server engine on @kobalab/majiang-core v1.4.1
+// (MIT, pure JS). Rules are the library defaults: hanchan (2 winds),
+// red fives x3, kuitan, atozuke, ippatsu/ura/kan-dora, abortive draws,
+// nagashi mangan, tenpai renchan, tobi end, all-last dealer-top stop,
+// sudden-death extension, double ron, no kiriage mangan, 25000 start.
+//
+// Seats are color indices (0=red 1=green 2=yellow 3=blue); play
+// proceeds seat+1. The dealer rotates; menfeng relative to the dealer
+// is (seat - dealer + 4) % 4, which is what majiang-core's scoring
+// expects (menfeng 0 = dealer, fenpei indexed by relative seat).
+//
+// The flow mirrors majiang-core's Game class (reply_dapai / reply_gang
+// / hule / pingju / last) but as a pure state machine over the plain
+// JSON MahjongState stored in D1: draws are automatic at turn start,
+// discards open a claim phase only when a HUMAN has an option (bot
+// responses are pre-decided and bot-only claims resolve inside the
+// discard move), and roundEnd waits for an explicit nextRound move.
+//
+// Hidden information: the stored state contains every hand, the wall
+// and the ura indicators. maskMahjongState() is the ONLY way state
+// leaves the server for mahjong rooms — rooms.ts routes every
+// response through it. Move payloads carry only declarations
+// (discard/claim/etc.), never hidden tiles.
+//
+// Move payloads:
+//   { type: 'discard', pai: 'm5', riichi?: boolean, tsumogiri?: boolean }
+//   { type: 'tsumo' }
+//   { type: 'kan', mianzi: 'm5555' | 'p111=1' }   ankan / kakan
+//   { type: 'kyuushu' }                            nine terminals abort
+//   { type: 'claim', action: 'ron'|'pon'|'kan'|'chi'|'pass', mianzi?: string }
+//   { type: 'nextRound' }
+
+import Majiang from '@kobalab/majiang-core';
+import type {
+  BotDifficulty,
+  Color,
+  GameState,
+  MahjongClaimOption,
+  MahjongClaimResponse,
+  MahjongOptions,
+  MahjongRoundResult,
+  MahjongState,
+  MahjongWinnerResult,
+} from '../types';
+import { COLORS } from '../types';
+import { cloneState, finishGame, rankGroupsFromScores, touch } from './common';
+import { pick, randomInt } from './bot-rng';
+
+const RULE = Majiang.rule();
+const { Shoupai, Util } = Majiang;
+
+type ShoupaiT = InstanceType<typeof Shoupai>;
+
+const SEATS = [0, 1, 2, 3];
+const ALL_TILES: string[] = [];
+for (const s of ['m', 'p', 's']) for (let n = 1; n <= 9; n++) ALL_TILES.push(s + n);
+for (let n = 1; n <= 7; n++) ALL_TILES.push('z' + n);
+
+function relSeat(mj: MahjongState, seat: number): number {
+  return (seat - mj.dealer + 4) % 4;
+}
+function wallCount(mj: MahjongState): number {
+  return mj.wall.length - 14;
+}
+function hand(mj: MahjongState, seat: number): ShoupaiT {
+  return Shoupai.fromString(mj.hands[seat]);
+}
+function saveHand(mj: MahjongState, seat: number, sp: ShoupaiT): void {
+  mj.hands[seat] = sp.toString();
+}
+function isBotSeat(state: GameState, seat: number): boolean {
+  const p = state.players[COLORS[seat]];
+  return !!p && (p.isBot === true || (typeof p.id === 'string' && p.id.startsWith('bot_')));
+}
+function dirChar(fromSeat: number, seat: number): string {
+  // Direction suffix from the claimer's perspective.
+  return '_+=-'[(4 + fromSeat - seat) % 4];
+}
+function normPai(p: string): string {
+  return p[0] + (+p[1] || 5);
+}
+
+function shuffledWall(): string[] {
+  const tiles: string[] = [];
+  for (const s of ['m', 'p', 's', 'z']) {
+    const max = s === 'z' ? 7 : 9;
+    for (let n = 1; n <= max; n++) {
+      for (let i = 0; i < 4; i++) {
+        tiles.push(n === 5 && i === 0 && s !== 'z' ? s + '0' : s + n);
+      }
+    }
+  }
+  const bytes = new Uint32Array(tiles.length);
+  crypto.getRandomValues(bytes);
+  for (let i = tiles.length - 1; i > 0; i--) {
+    const j = bytes[i] % (i + 1);
+    [tiles[i], tiles[j]] = [tiles[j], tiles[i]];
+  }
+  return tiles;
+}
+
+/** Fresh hanchan state with the first round dealt (dealer = red). */
+export function newMahjongHanchan(): MahjongState {
+  const mj: MahjongState = {
+    phase: 'discard',
+    bakaze: 0,
+    kyoku: 1,
+    honba: 0,
+    riichiSticks: 0,
+    dealer: 0,
+    scores: [25000, 25000, 25000, 25000],
+    wall: [],
+    doraIndicators: [],
+    uraIndicators: [],
+    pendingKanDora: false,
+    hands: ['', '', '', ''],
+    rivers: [[], [], [], []],
+    turn: 0,
+    drawnTile: null,
+    drawnFromRinshan: false,
+    lastDiscard: null,
+    riichi: [0, 0, 0, 0],
+    ippatsu: [false, false, false, false],
+    furiten: [false, false, false, false],
+    kanCount: [0, 0, 0, 0],
+    diyizimo: true,
+    firstDiscards: [null, null, null, null],
+    claim: null,
+    roundResult: null,
+    maxRoundIndex: 7,
+    initialDealer: 0,
+  };
+  dealRound(mj);
+  return mj;
+}
+
+function dealRound(mj: MahjongState): void {
+  mj.wall = shuffledWall();
+  // Indicators live at fixed dead-wall positions, as in Shan:
+  // dora wall[4], ura wall[9]; draws pop from the end, rinshan
+  // shifts from the front, kaigang reads wall[4] / wall[9] again.
+  mj.doraIndicators = [mj.wall[4]];
+  mj.uraIndicators = [mj.wall[9]];
+  mj.pendingKanDora = false;
+  mj.rivers = [[], [], [], []];
+  mj.riichi = [0, 0, 0, 0];
+  mj.ippatsu = [false, false, false, false];
+  mj.furiten = [false, false, false, false];
+  mj.kanCount = [0, 0, 0, 0];
+  mj.diyizimo = true;
+  mj.firstDiscards = [null, null, null, null];
+  mj.claim = null;
+  mj.roundResult = null;
+  mj.lastDiscard = null;
+  mj.phase = 'discard';
+  for (const seat of SEATS) {
+    const tiles: string[] = [];
+    for (let i = 0; i < 13; i++) tiles.push(mj.wall.pop() as string);
+    mj.hands[seat] = new Shoupai(tiles).toString();
+  }
+  mj.turn = mj.dealer;
+  drawTile(mj, mj.dealer, false);
+}
+
+/** Automatic draw at turn start (rinshan after a kan). */
+function drawTile(mj: MahjongState, seat: number, rinshan: boolean): void {
+  const pai = rinshan ? (mj.wall.shift() as string) : (mj.wall.pop() as string);
+  const sp = hand(mj, seat);
+  sp.zimo(pai);
+  saveHand(mj, seat, sp);
+  mj.turn = seat;
+  mj.drawnTile = pai;
+  mj.drawnFromRinshan = rinshan;
+  mj.phase = 'discard';
+}
+
+function flipKanDora(mj: MahjongState): void {
+  if (!mj.pendingKanDora) return;
+  mj.pendingKanDora = false;
+  mj.doraIndicators.push(mj.wall[4]);
+  mj.uraIndicators.push(mj.wall[9]);
+}
+
+// --- legal options ---------------------------------------------------
+
+function legalDiscards(mj: MahjongState, seat: number): string[] {
+  const list = Majiang.Game.get_dapai(RULE, hand(mj, seat)) ?? [];
+  // get_dapai marks the drawn tile with '_'; the payload pai is plain.
+  return [...new Set(list.map((p) => p.replace(/_$/, '')))];
+}
+
+function riichiDiscards(mj: MahjongState, seat: number): string[] {
+  const rv = Majiang.Game.allow_lizhi(
+    RULE, hand(mj, seat), null, wallCount(mj), mj.scores[seat],
+  );
+  if (!Array.isArray(rv)) return [];
+  return [...new Set(rv.map((p) => p.replace(/_$/, '')))];
+}
+
+function kanCandidates(mj: MahjongState, seat: number): string[] {
+  const total = mj.kanCount.reduce((a, b) => a + b, 0);
+  return Majiang.Game.get_gang_mianzi(
+    RULE, hand(mj, seat), null, wallCount(mj), total,
+  ) ?? [];
+}
+
+function canTsumo(mj: MahjongState, seat: number): boolean {
+  const sp = hand(mj, seat);
+  const hupai = sp.lizhi || mj.drawnFromRinshan || wallCount(mj) === 0;
+  return Majiang.Game.allow_hule(
+    RULE, sp, null, mj.bakaze, relSeat(mj, seat), hupai,
+  );
+}
+
+function canKyuushu(mj: MahjongState, seat: number): boolean {
+  return mj.diyizimo
+    && mj.rivers[seat].length === 0
+    && Majiang.Game.allow_pingju(RULE, hand(mj, seat), true);
+}
+
+/** Options for the viewer, attached to delivered (masked) state. */
+export function mahjongOptionsFor(
+  state: GameState,
+  mj: MahjongState,
+  seat: number,
+): MahjongOptions {
+  if (state.status !== 'playing') return {};
+  if (mj.phase === 'roundEnd') return { nextRound: true };
+  if (mj.phase === 'claim') {
+    const opts = mj.claim?.options[String(seat)];
+    if (opts && opts.length > 0 && !mj.claim?.responses[String(seat)]) {
+      return { claim: opts };
+    }
+    return {};
+  }
+  if (mj.turn !== seat) return {};
+  return {
+    discards: legalDiscards(mj, seat),
+    riichiDiscards: riichiDiscards(mj, seat),
+    tsumo: canTsumo(mj, seat),
+    kan: kanCandidates(mj, seat),
+    kyuushu: canKyuushu(mj, seat),
+  };
+}
+
+// --- claim computation -------------------------------------------------
+
+/**
+ * Claim options for the three other seats after a discard (or a
+ * kakan, ron only). Ron requires a winning shape with a yaku and no
+ * furiten, so a ron option can never be a chombo.
+ */
+function computeClaimOptions(
+  mj: MahjongState,
+  kind: 'discard' | 'kakan',
+  fromSeat: number,
+  pai: string,
+): Record<string, MahjongClaimOption[]> {
+  const options: Record<string, MahjongClaimOption[]> = {};
+  const totalKan = mj.kanCount.reduce((a, b) => a + b, 0);
+  for (let i = 1; i < 4; i++) {
+    const seat = (fromSeat + i) % 4;
+    const sp = hand(mj, seat);
+    const opts: MahjongClaimOption[] = [];
+    const p = pai + dirChar(fromSeat, seat);
+    const hupai = sp.lizhi || kind === 'kakan' || wallCount(mj) === 0;
+    if (Majiang.Game.allow_hule(
+      RULE, sp, p, mj.bakaze, relSeat(mj, seat), hupai, !mj.furiten[seat],
+    )) {
+      opts.push({ action: 'ron' });
+    }
+    if (kind === 'discard' && wallCount(mj) > 0) {
+      const kan = Majiang.Game.get_gang_mianzi(
+        RULE, sp, p, wallCount(mj), totalKan,
+      );
+      if (kan && kan.length > 0) opts.push({ action: 'kan', mianzi: kan });
+      const pon = Majiang.Game.get_peng_mianzi(RULE, sp, p, wallCount(mj));
+      if (pon && pon.length > 0) opts.push({ action: 'pon', mianzi: pon });
+      if (i === 1) {
+        const chi = Majiang.Game.get_chi_mianzi(RULE, sp, p, wallCount(mj));
+        if (chi && chi.length > 0) opts.push({ action: 'chi', mianzi: chi });
+      }
+    }
+    if (opts.length > 0) options[String(seat)] = opts;
+  }
+  return options;
+}
+
+/** True when seat's hand + pai is a winning shape (yaku or not). */
+function isWinningShape(mj: MahjongState, seat: number, pai: string): boolean {
+  const sp = hand(mj, seat);
+  sp.zimo(pai, false);
+  return Util.xiangting(sp) === -1;
+}
+
+// --- settlement --------------------------------------------------------
+
+interface NextRoundInfo {
+  bakaze: number;
+  kyoku: number;
+  dealer: number;
+  honba: number;
+  riichiSticks: number;
+  hanchanOver: boolean;
+}
+
+/**
+ * Round progression + hanchan-end judgement, mirroring Game.last():
+ * tobi ends immediately; past the last round, someone at 30000+ ends
+ * it, otherwise sudden-death extension (west, then north, cap at
+ * round index 15); all-last dealer renchan on top with 30000+ stops.
+ * scoresAfter must already include this round's payments (but not
+ * the final riichi-stick award to first place).
+ */
+function progression(
+  mj: MahjongState,
+  dealerRenchan: boolean,
+  abortive: boolean,
+  scoresAfter: number[],
+): NextRoundInfo {
+  let { bakaze, kyoku, dealer } = mj;
+  if (!dealerRenchan) {
+    kyoku++;
+    if (kyoku > 4) { kyoku = 1; bakaze++; }
+    dealer = (dealer + 1) % 4;
+  }
+  const honba = dealerRenchan || abortive || mj.roundResult?.type === 'ryuukyoku'
+    ? mj.honba + 1
+    : 0;
+  const riichiSticks = mj.roundResult
+    && (mj.roundResult.type === 'tsumo' || mj.roundResult.type === 'ron')
+    ? 0
+    : mj.riichiSticks;
+
+  let top = -1;
+  let tobi = false;
+  for (let i = 0; i < 4; i++) {
+    const seat = (mj.initialDealer + i) % 4;
+    if (scoresAfter[seat] < 0) tobi = true;
+    if (scoresAfter[seat] >= 30000
+      && (top < 0 || scoresAfter[seat] > scoresAfter[top])) top = seat;
+  }
+  const nextIndex = bakaze * 4 + (kyoku - 1);
+  let over = false;
+  if (tobi) over = true;
+  else if (nextIndex > 15) over = true;
+  else if (nextIndex > 11) over = true; // west 4 finished
+  else if (nextIndex > mj.maxRoundIndex) {
+    if (top >= 0) over = true;
+    // else sudden-death extension: maxRoundIndex stays, so the next
+    // round end re-checks for a 30000+ player.
+  } else if (nextIndex === mj.maxRoundIndex) {
+    if (top === mj.dealer && dealerRenchan && !abortive) over = true;
+  }
+  return { bakaze, kyoku, dealer, honba, riichiSticks, hanchanOver: over };
+}
+
+function endRound(
+  mj: MahjongState,
+  result: MahjongRoundResult,
+  dealerRenchan: boolean,
+  abortive: boolean,
+): void {
+  for (const seat of SEATS) mj.scores[seat] += result.scoreDelta[seat];
+  result.scoresAfter = [...mj.scores];
+  mj.roundResult = result;
+  const next = progression(mj, dealerRenchan, abortive, mj.scores);
+  result.dealerRenchan = dealerRenchan;
+  result.hanchanOver = next.hanchanOver;
+  if (next.hanchanOver) {
+    result.finalRanking = ranking(mj, mj.scores);
+  }
+  mj.claim = null;
+  mj.phase = 'roundEnd';
+  // Sticks collected by the winner leave the table immediately
+  // (roundResult.riichiSticks keeps the pre-settlement count).
+  mj.riichiSticks = next.riichiSticks;
+  mj.drawnTile = null;
+  // Stash the next-round coordinates on the result for nextRound.
+  result.next = next;
+}
+
+function ranking(mj: MahjongState, scores: number[]): number[] {
+  const order = SEATS.map((i) => (mj.initialDealer + i) % 4);
+  return order.sort((a, b) => scores[b] - scores[a]);
+}
+
+/**
+ * Settle a win. winners are in payment order (for ron: from the
+ * discarder's shimocha around); the first winner collects honba and
+ * riichi sticks, later winners get neither (kamicha-tori), matching
+ * Game.reply_hule zeroing jicun after the first winner.
+ */
+function settleWin(
+  mj: MahjongState,
+  winnerSeats: number[],
+  fromSeat: number | null,
+  qianggang: boolean,
+): void {
+  const delta = [0, 0, 0, 0];
+  const winners: MahjongWinnerResult[] = [];
+  let ura: string[] | undefined;
+  winnerSeats.forEach((seat, idx) => {
+    const sp = hand(mj, seat);
+    const rongpai = fromSeat === null
+      ? null
+      : mj.lastDiscard!.pai + dirChar(fromSeat, seat);
+    if (mj.riichi[seat] > 0) ura = [...mj.uraIndicators];
+    const param = Util.hule_param({
+      rule: RULE,
+      zhuangfeng: mj.bakaze,
+      menfeng: relSeat(mj, seat),
+      lizhi: mj.riichi[seat],
+      yifa: mj.ippatsu[seat],
+      qianggang,
+      lingshang: fromSeat === null && mj.drawnFromRinshan,
+      haidi: wallCount(mj) > 0 || (fromSeat === null && mj.drawnFromRinshan)
+        ? 0
+        : fromSeat === null ? 1 : 2,
+      tianhu: mj.diyizimo && fromSeat === null
+        ? (seat === mj.dealer ? 1 : 2)
+        : 0,
+      baopai: mj.doraIndicators,
+      fubaopai: mj.riichi[seat] > 0 ? mj.uraIndicators : null,
+      changbang: idx === 0 ? mj.honba : 0,
+      lizhibang: idx === 0 ? mj.riichiSticks : 0,
+    });
+    const hule = Util.hule(sp, rongpai, param);
+    for (let rel = 0; rel < 4; rel++) {
+      delta[(mj.dealer + rel) % 4] += hule.fenpei[rel];
+    }
+    const winHand = sp.clone();
+    if (rongpai) winHand.zimo(rongpai, false);
+    winners.push({
+      seat,
+      hand: winHand.toString(),
+      ...(fromSeat === null ? {} : { fromSeat }),
+      ...(hule.fu ? { fu: hule.fu } : {}),
+      ...(hule.fanshu ? { han: hule.fanshu } : {}),
+      ...(hule.damanguan ? { yakuman: hule.damanguan } : {}),
+      yaku: (hule.hupai ?? []).map((h) => ({ name: h.name, han: h.fanshu })),
+      points: hule.defen,
+    });
+  });
+  const dealerRenchan = winnerSeats.includes(mj.dealer);
+  endRound(mj, {
+    type: fromSeat === null ? 'tsumo' : 'ron',
+    winners,
+    scoreDelta: delta,
+    scoresAfter: [],
+    reveal: [...winnerSeats],
+    ...(ura ? { uraIndicators: ura } : {}),
+    honba: mj.honba,
+    riichiSticks: mj.riichiSticks,
+    dealerRenchan,
+    hanchanOver: false,
+  }, dealerRenchan, false);
+}
+
+function isTenpai(mj: MahjongState, seat: number): boolean {
+  const sp = hand(mj, seat);
+  return Util.xiangting(sp) === 0 && Util.tingpai(sp).length > 0;
+}
+
+/** Exhaustive draw: nagashi mangan, tenpai payments, renchan. */
+function settleExhaustiveDraw(mj: MahjongState): void {
+  const tenpai = SEATS.map((seat) => isTenpai(mj, seat));
+  const delta = [0, 0, 0, 0];
+  let name = '荒牌平局';
+  let nagashi = false;
+  for (const seat of SEATS) {
+    const allYaochu = mj.rivers[seat].every((d) => !d.called
+      && (d.pai[0] === 'z' || d.pai[1] === '1' || d.pai[1] === '9'));
+    if (mj.rivers[seat].length > 0 && allYaochu) {
+      nagashi = true;
+      name = '流し満貫';
+      for (const i of SEATS) {
+        delta[i] += seat === mj.dealer && i === seat ? 12000
+          : seat === mj.dealer ? -4000
+          : i === seat ? 8000
+          : i === mj.dealer ? -4000
+          : -2000;
+      }
+    }
+  }
+  const nTenpai = tenpai.filter(Boolean).length;
+  if (!nagashi && nTenpai > 0 && nTenpai < 4) {
+    for (const seat of SEATS) {
+      delta[seat] = tenpai[seat] ? 3000 / nTenpai : -3000 / (4 - nTenpai);
+    }
+  }
+  const dealerRenchan = tenpai[mj.dealer];
+  endRound(mj, {
+    type: 'ryuukyoku',
+    name,
+    winners: [],
+    scoreDelta: delta,
+    scoresAfter: [],
+    tenpai,
+    reveal: SEATS.filter((seat) => tenpai[seat]),
+    honba: mj.honba,
+    riichiSticks: mj.riichiSticks,
+    dealerRenchan,
+    hanchanOver: false,
+  }, dealerRenchan, false);
+}
+
+/** Abortive draw: no payments, honba +1, dealer renchan, sticks carry. */
+function settleAbortive(
+  mj: MahjongState,
+  name: string,
+  reveal: number[],
+): void {
+  endRound(mj, {
+    type: 'abortive',
+    name,
+    winners: [],
+    scoreDelta: [0, 0, 0, 0],
+    scoresAfter: [],
+    reveal,
+    honba: mj.honba,
+    riichiSticks: mj.riichiSticks,
+    dealerRenchan: true,
+    hanchanOver: false,
+  }, true, true);
+}
+
+// --- claim resolution ----------------------------------------------------
+
+function applyCall(
+  mj: MahjongState,
+  seat: number,
+  action: 'pon' | 'kan' | 'chi',
+  mianzi: string,
+): void {
+  const sp = hand(mj, seat);
+  sp.fulou(mianzi);
+  saveHand(mj, seat, sp);
+  const river = mj.rivers[mj.lastDiscard!.seat];
+  river[river.length - 1].called = true;
+  mj.diyizimo = false;
+  mj.ippatsu = [false, false, false, false];
+  mj.claim = null;
+  mj.lastDiscard = null;
+  if (action === 'kan') {
+    mj.kanCount[seat]++;
+    mj.pendingKanDora = true;
+    drawTile(mj, seat, true);
+  } else {
+    mj.turn = seat;
+    mj.drawnTile = null;
+    mj.drawnFromRinshan = false;
+    mj.phase = 'discard';
+  }
+}
+
+/**
+ * Resolve a fully-answered claim. Priority ron > pon/kan > chi;
+ * three rons is sancha hou (abortive). Non-ron winning shapes set
+ * furiten. After a passed discard: riichi stick payment, abortive
+ * checks (suucha riichi / suufon renda / suukaikan), exhaustive
+ * draw, then calls, then the next draw — Game.reply_dapai order.
+ */
+function resolveClaim(state: GameState, mj: MahjongState): void {
+  const claim = mj.claim!;
+  const { kind, fromSeat, pai } = claim;
+  const ronSeats: number[] = [];
+  for (let i = 1; i < 4; i++) {
+    const seat = (fromSeat + i) % 4;
+    const resp = claim.responses[String(seat)];
+    if (resp?.action === 'ron') ronSeats.push(seat);
+    else if (isWinningShape(mj, seat, pai)) mj.furiten[seat] = true;
+  }
+  if (ronSeats.length === 3) {
+    settleAbortive(mj, '三家和', ronSeats);
+    return;
+  }
+  if (ronSeats.length > 0) {
+    settleWin(mj, ronSeats, fromSeat, kind === 'kakan');
+    return;
+  }
+  if (kind === 'kakan') {
+    // Chankan passed: the kan completes, rinshan draw. Ippatsu and
+    // the first-turn window end here (gangzimo), not at declaration,
+    // so a chankan ron still counts ippatsu.
+    mj.ippatsu = [false, false, false, false];
+    mj.diyizimo = false;
+    mj.claim = null;
+    mj.pendingKanDora = true;
+    drawTile(mj, fromSeat, true);
+    return;
+  }
+  // Riichi stick is paid only once the declaration discard survives.
+  const river = mj.rivers[fromSeat];
+  if (river[river.length - 1].riichi) {
+    mj.scores[fromSeat] -= 1000;
+    mj.riichiSticks++;
+    if (mj.riichi.filter((r) => r > 0).length === 4) {
+      settleAbortive(mj, '四家立直', [...SEATS]);
+      return;
+    }
+  }
+  if (mj.diyizimo && relSeat(mj, fromSeat) === 3) {
+    mj.diyizimo = false;
+    const first = mj.firstDiscards.map((p) => (p ? normPai(p) : null));
+    if (first[0] && first.every((p) => p === first[0])
+      && /^z[1234]$/.test(first[0])) {
+      settleAbortive(mj, '四風連打', []);
+      return;
+    }
+  }
+  const totalKan = mj.kanCount.reduce((a, b) => a + b, 0);
+  if (totalKan === 4 && Math.max(...mj.kanCount) < 4) {
+    settleAbortive(mj, '四開槓', []);
+    return;
+  }
+  if (wallCount(mj) === 0) {
+    settleExhaustiveDraw(mj);
+    return;
+  }
+  for (let i = 1; i < 4; i++) {
+    const seat = (fromSeat + i) % 4;
+    const resp = claim.responses[String(seat)];
+    if (resp && (resp.action === 'pon' || resp.action === 'kan')) {
+      applyCall(mj, seat, resp.action, resp.mianzi!);
+      return;
+    }
+  }
+  const chiSeat = (fromSeat + 1) % 4;
+  const chiResp = claim.responses[String(chiSeat)];
+  if (chiResp?.action === 'chi') {
+    applyCall(mj, chiSeat, 'chi', chiResp.mianzi!);
+    return;
+  }
+  mj.claim = null;
+  mj.lastDiscard = null;
+  drawTile(mj, (fromSeat + 1) % 4, false);
+}
+
+/**
+ * Open a claim after a discard/kakan. Bot responses are decided
+ * immediately; the phase only waits when a human has an option.
+ */
+function openClaim(
+  state: GameState,
+  mj: MahjongState,
+  kind: 'discard' | 'kakan',
+  fromSeat: number,
+  pai: string,
+): void {
+  const options = computeClaimOptions(mj, kind, fromSeat, pai);
+  mj.claim = { kind, fromSeat, pai, options, responses: {} };
+  mj.phase = 'claim';
+  const diff = state.botDifficulty ?? 'easy';
+  let humanWaiting = false;
+  for (const seatStr of Object.keys(options)) {
+    const seat = Number(seatStr);
+    if (isBotSeat(state, seat)) {
+      mj.claim.responses[seatStr] = botClaimResponse(mj, seat, options[seatStr], diff);
+    } else {
+      humanWaiting = true;
+    }
+  }
+  if (!humanWaiting) resolveClaim(state, mj);
+}
+
+// --- actions -------------------------------------------------------------
+
+function applyDiscard(
+  state: GameState,
+  mj: MahjongState,
+  seat: number,
+  pai: string,
+  riichiDecl: boolean,
+  tsumogiri: boolean,
+): void {
+  const sp = hand(mj, seat);
+  mj.ippatsu[seat] = false;
+  if (mj.riichi[seat] === 0) mj.furiten[seat] = false;
+  sp.dapai(pai + (riichiDecl ? '*' : ''));
+  saveHand(mj, seat, sp);
+  if (mj.rivers[seat].length === 0) mj.firstDiscards[seat] = pai;
+  mj.rivers[seat].push({
+    pai,
+    tsumogiri,
+    ...(riichiDecl ? { riichi: true } : {}),
+  });
+  if (riichiDecl) {
+    mj.riichi[seat] = mj.diyizimo ? 2 : 1;
+    mj.ippatsu[seat] = true;
+  }
+  // Sutehai furiten: tenpai with a wait in your own river.
+  const after = hand(mj, seat);
+  if (Util.xiangting(after) === 0) {
+    const riverTiles = new Set(mj.rivers[seat].map((d) => normPai(d.pai)));
+    if (Util.tingpai(after).some((p) => riverTiles.has(normPai(p)))) {
+      mj.furiten[seat] = true;
+    }
+  }
+  mj.lastDiscard = { seat, pai };
+  mj.drawnTile = null;
+  mj.drawnFromRinshan = false;
+  flipKanDora(mj);
+  openClaim(state, mj, 'discard', seat, pai);
+}
+
+function finishHanchan(
+  state: GameState,
+  mj: MahjongState,
+  leaverSeat?: number,
+): void {
+  // Remaining riichi sticks go to first place before ranking (a
+  // leaver cannot take them).
+  const scores = [...mj.scores];
+  const eligible = SEATS.filter((s) => s !== leaverSeat);
+  const topBefore = eligible.sort((a, b) => scores[b] - scores[a])[0];
+  scores[topBefore] += mj.riichiSticks * 1000;
+  mj.scores = scores;
+  mj.riichiSticks = 0;
+  const order = ranking(mj, scores)
+    .sort((a, b) => (a === leaverSeat ? 1 : b === leaverSeat ? -1 : 0));
+  if (mj.roundResult) mj.roundResult.finalRanking = order;
+  const winners = order.map((seat) => COLORS[seat]);
+  const scoreByColor: Record<string, number> = {};
+  for (const seat of SEATS) scoreByColor[COLORS[seat]] = scores[seat];
+  let groups = rankGroupsFromScores(
+    order.map((seat) => COLORS[seat]),
+    scoreByColor,
+  );
+  if (leaverSeat !== undefined) {
+    const leaverColor = COLORS[leaverSeat];
+    groups = groups
+      .map((g) => g.filter((c) => c !== leaverColor))
+      .filter((g) => g.length > 0);
+    groups.push([leaverColor]);
+  }
+  const allTied = groups.length === 1;
+  finishGame(state, allTied ? null : winners[0], winners, {
+    rankGroups: groups,
+    lastAction: 'Mahjong hanchan finished!',
+  });
+  state.isDraw = allTied;
+  state.turn = winners[0];
+}
+
+export function validateMahjong(
+  state: GameState,
+  payload: unknown,
+  color: Color,
+): { state: GameState } | { error: string } {
+  const seat = COLORS.indexOf(color);
+  if (!payload || typeof payload !== 'object') return { error: 'Missing payload.' };
+  const p = payload as Record<string, unknown>;
+  const next = cloneState(state) as GameState;
+  const mj = next.mahjong;
+  if (!mj) return { error: 'Mahjong state is missing.' };
+  const type = p.type;
+
+  if (type === 'nextRound') {
+    if (mj.phase !== 'roundEnd' || !mj.roundResult) {
+      return { error: 'No round result to advance from.' };
+    }
+    const info = mj.roundResult.next;
+    if (!info || info.hanchanOver) {
+      finishHanchan(next, mj);
+      touch(next, 'Mahjong hanchan finished!');
+      return { state: next };
+    }
+    mj.bakaze = info.bakaze;
+    mj.kyoku = info.kyoku;
+    mj.dealer = info.dealer;
+    mj.honba = info.honba;
+    mj.riichiSticks = info.riichiSticks;
+    dealRound(mj);
+    next.turn = COLORS[mj.turn];
+    touch(next, `Mahjong ${['East', 'South', 'West', 'North'][mj.bakaze]} ${mj.kyoku} started.`);
+    return { state: next };
+  }
+
+  if (type === 'claim') {
+    if (mj.phase !== 'claim' || !mj.claim) return { error: 'No claim is open.' };
+    const opts = mj.claim.options[String(seat)];
+    if (!opts || opts.length === 0) return { error: 'You have no claim option.' };
+    if (mj.claim.responses[String(seat)]) return { error: 'Already responded.' };
+    const action = p.action;
+    if (action !== 'ron' && action !== 'pon' && action !== 'kan'
+      && action !== 'chi' && action !== 'pass') {
+      return { error: 'Invalid claim action.' };
+    }
+    if (action !== 'pass') {
+      const opt = opts.find((o) => o.action === action);
+      if (!opt) return { error: `Cannot ${action} here.` };
+      if (opt.mianzi) {
+        const mianzi = typeof p.mianzi === 'string' ? p.mianzi : opt.mianzi[0];
+        if (!opt.mianzi.includes(mianzi)) return { error: 'Invalid meld.' };
+        mj.claim.responses[String(seat)] = { action, mianzi };
+      } else {
+        mj.claim.responses[String(seat)] = { action };
+      }
+    } else {
+      mj.claim.responses[String(seat)] = { action: 'pass' };
+    }
+    const waiting = Object.keys(mj.claim.options)
+      .some((s) => !mj.claim!.responses[s]);
+    if (!waiting) resolveClaim(next, mj);
+    next.turn = COLORS[mj.turn];
+    touch(next, `Mahjong claim: ${color} ${action}.`);
+    return { state: next };
+  }
+
+  // Discard-phase actions: only the turn seat.
+  if (mj.phase !== 'discard') return { error: 'Not a discard phase.' };
+  if (mj.turn !== seat) return { error: 'Not your turn.' };
+
+  if (type === 'tsumo') {
+    if (!canTsumo(mj, seat)) return { error: 'Cannot tsumo.' };
+    settleWin(mj, [seat], null, false);
+    next.turn = COLORS[mj.turn];
+    touch(next, `Mahjong tsumo by ${color}!`);
+    return { state: next };
+  }
+
+  if (type === 'kyuushu') {
+    if (!canKyuushu(mj, seat)) return { error: 'Cannot declare kyuushu.' };
+    settleAbortive(mj, '九種九牌', [seat]);
+    next.turn = COLORS[mj.turn];
+    touch(next, `Mahjong kyuushu by ${color}.`);
+    return { state: next };
+  }
+
+  if (type === 'kan') {
+    const mianzi = p.mianzi;
+    if (typeof mianzi !== 'string' || !kanCandidates(mj, seat).includes(mianzi)) {
+      return { error: 'Invalid kan.' };
+    }
+    const sp = hand(mj, seat);
+    sp.gang(mianzi);
+    saveHand(mj, seat, sp);
+    mj.kanCount[seat]++;
+    const isAnkan = /^[mpsz]\d{4}$/.test(mianzi);
+    if (isAnkan) {
+      mj.ippatsu = [false, false, false, false];
+      mj.diyizimo = false;
+      mj.pendingKanDora = true;
+      drawTile(mj, seat, true);
+      flipKanDora(mj);
+    } else {
+      // Kakan: chankan ron claim on the added tile.
+      const pai = mianzi[0] + mianzi.slice(-1);
+      mj.lastDiscard = { seat, pai };
+      mj.drawnTile = null;
+      mj.drawnFromRinshan = false;
+      openClaim(next, mj, 'kakan', seat, pai);
+    }
+    next.turn = COLORS[mj.turn];
+    touch(next, `Mahjong kan by ${color}.`);
+    return { state: next };
+  }
+
+  if (type === 'discard') {
+    const pai = p.pai;
+    if (typeof pai !== 'string' || !Shoupai.valid_pai(pai) || pai.length !== 2) {
+      return { error: 'Invalid tile.' };
+    }
+    if (!legalDiscards(mj, seat).includes(pai)) {
+      return { error: 'Cannot discard that tile.' };
+    }
+    const riichiDecl = p.riichi === true;
+    if (riichiDecl && !riichiDiscards(mj, seat).includes(pai)) {
+      return { error: 'Cannot declare riichi with that discard.' };
+    }
+    const tsumogiri = typeof p.tsumogiri === 'boolean'
+      ? p.tsumogiri
+      : mj.drawnTile !== null && normPai(pai) === normPai(mj.drawnTile)
+        && pai === mj.drawnTile;
+    applyDiscard(next, mj, seat, pai, riichiDecl, tsumogiri);
+    next.turn = COLORS[mj.turn];
+    touch(next, `Mahjong discard by ${color}: ${pai}${riichiDecl ? ' riichi' : ''}.`);
+    return { state: next };
+  }
+
+  return { error: `Unknown mahjong move type '${String(type)}'.` };
+}
+
+// --- masking ---------------------------------------------------------------
+
+function maskHand(handStr: string): string {
+  const sp = Shoupai.fromString(handStr);
+  const concealed = 13 - sp._fulou.length * 3 + (sp._zimo && sp._zimo.length === 2 ? 1 : 0);
+  const melds = sp._fulou.length > 0 ? ',' + sp._fulou.join(',') : '';
+  return '_'.repeat(concealed) + melds;
+}
+
+/**
+ * The only way mahjong state leaves the server. Other seats' hands,
+ * the wall and the ura indicators are removed (counts and public
+ * melds remain); roundEnd reveals the seats in roundResult.reveal.
+ * Attaches wallCount / mySeat / myOptions for the viewer.
+ */
+export function maskMahjongState(
+  state: GameState,
+  viewer: Color | null,
+): GameState {
+  const out = cloneState(state) as GameState;
+  const mj = out.mahjong;
+  if (!mj) return out;
+  const mySeat = viewer ? COLORS.indexOf(viewer) : null;
+  // Options first: they read the real wall count / own hand.
+  const myOptions = mySeat !== null ? mahjongOptionsFor(out, mj, mySeat) : null;
+  mj.wallCount = wallCount(mj);
+  mj.wall = [];
+  const revealedUra = mj.roundResult?.uraIndicators;
+  mj.uraIndicators = revealedUra ? [...revealedUra] : [];
+  const reveal = new Set(mj.phase === 'roundEnd' ? mj.roundResult?.reveal ?? [] : []);
+  mj.hands = mj.hands.map((h, seat) =>
+    seat === mySeat || reveal.has(seat) ? h : maskHand(h));
+  if (mj.claim) {
+    const opts = mySeat !== null ? mj.claim.options[String(mySeat)] : undefined;
+    const resp = mySeat !== null ? mj.claim.responses[String(mySeat)] : undefined;
+    mj.claim = {
+      ...mj.claim,
+      options: opts ? { [String(mySeat)]: opts } : {},
+      responses: resp ? { [String(mySeat)]: resp } : {},
+    };
+  }
+  // The tile the turn player just drew is theirs alone to know.
+  if (mySeat !== mj.turn) mj.drawnTile = null;
+  mj.mySeat = mySeat;
+  mj.myOptions = myOptions;
+  return out;
+}
+
+// --- bot AI ----------------------------------------------------------------
+
+function visibleCounts(mj: MahjongState, seat: number): Record<string, number> {
+  const counts: Record<string, number> = {};
+  const add = (p: string) => { counts[normPai(p)] = (counts[normPai(p)] ?? 0) + 1; };
+  for (const river of mj.rivers) for (const d of river) add(d.pai);
+  for (const seat2 of SEATS) {
+    for (const m of hand(mj, seat2)._fulou) {
+      for (const n of m.match(/\d/g) ?? []) add(m[0] + n);
+    }
+  }
+  for (const p of mj.doraIndicators) add(p);
+  const own = hand(mj, seat);
+  for (const s of ['m', 'p', 's', 'z']) {
+    const b = own._bingpai[s as 'm' | 'p' | 's' | 'z'];
+    for (let n = 1; n < b.length; n++) {
+      for (let i = 0; i < b[n]; i++) add(s + n);
+    }
+  }
+  return counts;
+}
+
+function doraTiles(mj: MahjongState): Set<string> {
+  return new Set(mj.doraIndicators.map((p) => Majiang.Shan.zhenbaopai(p)));
+}
+
+function isYakuhai(mj: MahjongState, seat: number, pai: string): boolean {
+  if (pai[0] !== 'z') return false;
+  const n = +pai[1];
+  return n >= 5 || n === mj.bakaze + 1 || n === relSeat(mj, seat) + 1;
+}
+
+/** Ukeire: remaining tiles that reduce shanten of a 13-tile hand. */
+function ukeire(
+  sp: ShoupaiT,
+  visible: Record<string, number>,
+): { shanten: number; count: number } {
+  const shanten = Util.xiangting(sp);
+  let count = 0;
+  for (const t of ALL_TILES) {
+    const remaining = 4 - (visible[t] ?? 0);
+    if (remaining <= 0) continue;
+    const clone = sp.clone();
+    try {
+      clone.zimo(t, false);
+    } catch {
+      continue;
+    }
+    if (Util.xiangting(clone) < shanten) count += remaining;
+  }
+  return { shanten, count };
+}
+
+function safetyScore(mj: MahjongState, pai: string): number {
+  // Against riichi opponents: genbutsu > suji > dead honors > terminals.
+  let best = 0;
+  for (const seat of SEATS) {
+    if (mj.riichi[seat] === 0) continue;
+    const river = mj.rivers[seat].map((d) => normPai(d.pai));
+    if (river.includes(normPai(pai))) return 100;
+    if (pai[0] === 'z') {
+      const seen = mj.rivers.flat().filter((d) => normPai(d.pai) === normPai(pai)).length;
+      best = Math.max(best, seen >= 2 ? 70 : 30);
+    } else {
+      const n = +pai[1] || 5;
+      const suji = [n - 3, n + 3].filter((x) => x >= 1 && x <= 9)
+        .some((x) => river.includes(pai[0] + x));
+      if (suji) best = Math.max(best, 60);
+      else if (n === 1 || n === 9) best = Math.max(best, 40);
+      else if (n === 2 || n === 8) best = Math.max(best, 20);
+    }
+  }
+  return best;
+}
+
+export function botClaimResponse(
+  mj: MahjongState,
+  seat: number,
+  options: MahjongClaimOption[],
+  diff: BotDifficulty,
+): MahjongClaimResponse {
+  const ron = options.find((o) => o.action === 'ron');
+  if (ron) return { action: 'ron' };
+  const pai = mj.claim!.pai;
+  const curShanten = Util.xiangting(hand(mj, seat));
+  const improves = (mianzi: string): boolean => {
+    const sp = hand(mj, seat);
+    sp.fulou(mianzi);
+    const discards = Majiang.Game.get_dapai(RULE, sp) ?? [];
+    let best = 99;
+    for (const d of discards) {
+      const clone = sp.clone();
+      clone.dapai(d);
+      best = Math.min(best, Util.xiangting(clone));
+    }
+    return best < curShanten;
+  };
+  const pon = options.find((o) => o.action === 'pon');
+  if (pon?.mianzi) {
+    if (isYakuhai(mj, seat, pai)) return { action: 'pon', mianzi: pon.mianzi[0] };
+    if (diff !== 'easy' || randomInt(2) === 0) {
+      const m = pon.mianzi.find((x) => improves(x));
+      if (m) return { action: 'pon', mianzi: m };
+    }
+  }
+  const chi = options.find((o) => o.action === 'chi');
+  if (chi?.mianzi && (diff !== 'easy' || randomInt(2) === 0)) {
+    const m = chi.mianzi.find((x) => improves(x));
+    if (m) return { action: 'chi', mianzi: m };
+  }
+  return { action: 'pass' };
+}
+
+export function botMahjongMove(
+  state: GameState,
+  seat: number,
+  diff: BotDifficulty,
+): unknown | null {
+  const mj = state.mahjong;
+  if (!mj || mj.phase !== 'discard' || mj.turn !== seat) return null;
+  if (canTsumo(mj, seat)) return { type: 'tsumo' };
+  if (diff !== 'easy' && canKyuushu(mj, seat)) {
+    const sp = hand(mj, seat);
+    let kinds = 0;
+    for (const s of ['m', 'p', 's', 'z']) {
+      const b = sp._bingpai[s as 'm' | 'p' | 's' | 'z'];
+      const nn = s === 'z' ? [1, 2, 3, 4, 5, 6, 7] : [1, 9];
+      for (const n of nn) if (b[n] > 0) kinds++;
+    }
+    if (kinds >= 10) return { type: 'kyuushu' };
+  }
+  // Ankan only when it keeps/raises value: tenpai stays tenpai.
+  if (diff !== 'easy') {
+    for (const m of kanCandidates(mj, seat)) {
+      if (!/^[mpsz]\d{4}$/.test(m)) continue;
+      const sp = hand(mj, seat);
+      sp.gang(m);
+      if (Util.xiangting(sp) === 0) return { type: 'kan', mianzi: m };
+    }
+  }
+  const discards = legalDiscards(mj, seat);
+  if (discards.length === 0) return null;
+  const riichiOpts = riichiDiscards(mj, seat);
+  const visible = visibleCounts(mj, seat);
+  const dora = doraTiles(mj);
+  const anyRiichi = mj.riichi.some((r, s) => r > 0 && s !== seat);
+  const scored = discards.map((pai) => {
+    const sp = hand(mj, seat);
+    sp.dapai(pai);
+    const { shanten, count } = ukeire(sp, visible);
+    let score = -shanten * 10000 + count * 10;
+    if (diff !== 'easy') {
+      // Don't throw away dora / red fives / yakuhai pairs lightly.
+      if (pai[1] === '0') score -= 300;
+      else if (dora.has(normPai(pai))) score -= 200;
+      if (isYakuhai(mj, seat, pai)) {
+        const b = hand(mj, seat)._bingpai.z;
+        if (b[+pai[1]] >= 2) score -= 150;
+      }
+      if (riichiOpts.includes(pai)) score += 500;
+    }
+    if (diff === 'hard' && anyRiichi && mj.riichi[seat] === 0) {
+      const safety = safetyScore(mj, pai);
+      if (shanten >= 2) score = safety * 100 - shanten * 100 + count;
+      else if (shanten === 1) score += safety * 30;
+    }
+    return { pai, score, shanten };
+  });
+  scored.sort((a, b) => b.score - a.score);
+  let choice = scored[0];
+  if (diff === 'easy') {
+    const bestShanten = Math.min(...scored.map((s) => s.shanten));
+    const pool = scored.filter((s) => s.shanten === bestShanten);
+    choice = (randomInt(10) === 0 ? pick(scored) : pick(pool)) ?? scored[0];
+  }
+  const declareRiichi = riichiOpts.includes(choice.pai)
+    && (diff !== 'easy' || randomInt(10) < 6);
+  return {
+    type: 'discard',
+    pai: choice.pai,
+    ...(declareRiichi ? { riichi: true } : {}),
+    tsumogiri: mj.drawnTile !== null && choice.pai === mj.drawnTile,
+  };
+}
+
+/**
+ * A player leaves mid-hanchan: the hanchan ends immediately, ranked
+ * by current scores with the leaver last. The leaver stays seated
+ * (isLeft) so rewards still rank them.
+ */
+export function finishMahjongByLeave(state: GameState, leaver: Color): void {
+  const mj = state.mahjong;
+  if (!mj) return;
+  finishHanchan(state, mj, COLORS.indexOf(leaver));
+  state.winReason = 'opponent left';
+}

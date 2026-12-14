@@ -48,6 +48,10 @@
 //   ludo     { tokenId: number }        move token 0-3 (server dice only)
 //            { pass: true }             pass (only when no possible move,
 //                                       or after three consecutive sixes)
+//   mahjong  { type: 'discard', pai, riichi?, tsumogiri? } / { type: 'tsumo' }
+//            { type: 'kan', mianzi } / { type: 'kyuushu' }
+//            { type: 'claim', action, mianzi? } / { type: 'nextRound' }
+//            (see games/mahjong.ts; state is masked per viewer)
 //   snakes   { tokenId: number }        move token 0-3 (server dice only)
 //            { pass: true }             pass (same conditions as ludo)
 //
@@ -121,6 +125,7 @@ import { validateShogi } from './shogi';
 import { validateSos } from './sos';
 import { validateWord } from './word';
 import { validateXox } from './xox';
+import { validateMahjong } from './mahjong';
 import { winnerUidOf } from './common';
 import type { Color, GameState, GameType } from '../types';
 
@@ -163,6 +168,7 @@ export const VALIDATED_GAMES: Set<string> = new Set([
   'ludo',
   'snakes',
   'shogi',
+  'mahjong',
 ]);
 
 /**
@@ -241,6 +247,8 @@ function dispatch(
       return validateSnakes(state, payload, color);
     case 'shogi':
       return validateShogi(state, payload, color);
+    case 'mahjong':
+      return validateMahjong(state, payload, color);
     default: {
       const reason = UNVALIDATED_GAMES[gameType];
       return {
@@ -278,7 +286,10 @@ export function validateMove(
   // Turnless race games (word/find): any participant may claim at any
   // time; the turn check does not apply. The `status === 'playing'`
   // check above still applies.
-  if (state.turn !== color && !TURNLESS_GAMES.has(gameType)) {
+  // Mahjong claim/nextRound moves come from non-turn seats; the
+  // validator checks the actor strictly per phase.
+  if (state.turn !== color && !TURNLESS_GAMES.has(gameType)
+    && gameType !== 'mahjong') {
     return { error: `Not ${color}'s turn.` };
   }
 

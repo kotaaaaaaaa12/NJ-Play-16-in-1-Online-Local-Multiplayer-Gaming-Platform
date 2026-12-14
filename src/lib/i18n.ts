@@ -1738,6 +1738,53 @@ export interface Translations {
   game_name_dots: string;
   game_name_sos: string;
   game_name_shogi: string;
+  game_name_mahjong: string;
+  game_descMahjong: string;
+  game_descMahjongAlt: string;
+  gameinfo_mahjong_overview: string;
+  gameinfo_mahjong_how1: string;
+  gameinfo_mahjong_how2: string;
+  gameinfo_mahjong_how3: string;
+  gameinfo_mahjong_rule1: string;
+  gameinfo_mahjong_rule2: string;
+  gameinfo_mahjong_rule3: string;
+  gameinfo_mahjong_tip1: string;
+  gameinfo_mahjong_tip2: string;
+  gameinfo_mahjong_tip3: string;
+  mj_tsumo: string;
+  mj_ron: string;
+  mj_pon: string;
+  mj_chi: string;
+  mj_kan: string;
+  mj_riichi: string;
+  mj_pass: string;
+  mj_kyuushu: string;
+  mj_nextRound: string;
+  mj_finalResult: string;
+  mj_cancel: string;
+  mj_east: string;
+  mj_south: string;
+  mj_west: string;
+  mj_north: string;
+  mj_round: string;
+  mj_honba: string;
+  mj_sticks: string;
+  mj_dora: string;
+  mj_ura: string;
+  mj_wall: string;
+  mj_points: string;
+  mj_hanFu: string;
+  mj_yakuman: string;
+  mj_tenpai: string;
+  mj_noten: string;
+  mj_yourTurn: string;
+  mj_riichiMode: string;
+  mj_claimPrompt: string;
+  mj_waitingOthers: string;
+  mj_dealer: string;
+  mj_needFour: string;
+  mj_chooseMeld: string;
+  mj_from: string;
   game_arcade_snakes_classic: string;
   game_arcade_xox_multi: string;
   game_arcade_xox_glow: string;
@@ -2222,7 +2269,7 @@ export const translations: {
     friend_challenge: "Challenge",
     friend_clickViewProfile: "Click to view profile card",
     friend_commandCenter: "Friends",
-    friend_commandCenterDesc: "Search players, see who's online, and invite friends to play any of the 17 games.",
+    friend_commandCenterDesc: "Search players, see who's online, and invite friends to play any of the 18 games.",
     friend_connected: "Already friends",
     friend_connectedFriends: "Friends ({count})",
     friend_deletePrefix: "Are you sure you want to remove ",
@@ -2346,7 +2393,7 @@ export const translations: {
     game_errorKicked: "You were kicked from the room.",
     game_errorRoomInactive: "This room is no longer available.",
     game_errorStartGame: "Could not start game.",
-    game_filterAll: "All Games (17)",
+    game_filterAll: "All Games (18)",
     game_filterClassic: "Classic Boards (3)",
     game_filterSpeed: "Speed & Fun (5)",
     game_filterStrategy: "Strategy & Duo (8)",
@@ -2674,7 +2721,7 @@ export const translations: {
     gameinfo_xox_tip1: "Starting in the center square is highly advantageous, giving you the most potential pathways.",
     gameinfo_xox_tip2: "Always block your opponent's line of two immediately to prevent them from securing a win.",
     gameinfo_xox_tip3: "Try to set up 'forks'—situations where you have two separate pathways to form three-in-a-row.",
-    info_cfNote: "All accounts, coins, skins, and 17 multiplayer arcade games run on Cloudflare Workers + D1.",
+    info_cfNote: "All accounts, coins, skins, and 18 multiplayer arcade games run on Cloudflare Workers + D1.",
     info_cfStep1: "# 1. Install Node.js dependencies",
     info_cfStep2: "# 2. Run local development server",
     info_cfStep3: "# 3. Access in any browser",
@@ -2875,7 +2922,7 @@ export const translations: {
     lobby_global: "Global",
     lobby_globalLeaderboard: "Global Leaderboard",
     lobby_globalLeaderboardDesc: "See how you stack up against the best players worldwide.",
-    lobby_heroBadge: "17 Multiplayer Games",
+    lobby_heroBadge: "18 Multiplayer Games",
     lobby_heroDesc: "Create your own tables, play friends online, or play together on one device.",
     lobby_heroTitle: "Play Games",
     lobby_hostMatch: "Host Match",
@@ -2896,7 +2943,7 @@ export const translations: {
     lobby_ranks: "Ranks",
     lobby_second: "2nd",
     lobby_signInUnlock: "Sign In to Unlock Full Access",
-    lobby_signInUnlockDesc: "Save coins, level up, equip 3D skins, complete missions, and challenge friends across all 17 games.",
+    lobby_signInUnlockDesc: "Save coins, level up, equip 3D skins, complete missions, and challenge friends across all 18 games.",
     lobby_third: "3rd",
     lobby_totalExpNeeded: "Total EXP Needed",
     lobby_unlockedRanks: "Unlocked Ranks",
@@ -3491,6 +3538,53 @@ export const translations: {
     game_name_dots: "Dots & Boxes",
     game_name_sos: "SOS",
     game_name_shogi: "Shogi",
+    game_name_mahjong: "Mahjong",
+    game_descMahjong: "Riichi mahjong hanchan for 4 players. Build a hand, declare riichi, and win big.",
+    game_descMahjongAlt: "4-player riichi mahjong, full hanchan.",
+    gameinfo_mahjong_overview: "Japanese riichi mahjong, played as a hanchan (East + South rounds) with 4 players. Everyone starts at 25,000 points; finish on top after South 4.",
+    gameinfo_mahjong_how1: "Draw a tile, then discard one. Complete 4 sets and a pair with at least one yaku to win.",
+    gameinfo_mahjong_how2: "Call pon/chi/kan on discards to speed up your hand, or stay concealed and declare riichi when tenpai.",
+    gameinfo_mahjong_how3: "Win by tsumo (self-draw) or ron (on a discard). Dora and ura-dora add bonus han.",
+    gameinfo_mahjong_rule1: "Red fives (aka-dora), open tanyao and atozuke are allowed. Double ron and triple ron are possible.",
+    gameinfo_mahjong_rule2: "You have 15 seconds to answer a call prompt; no answer counts as a pass. Discards time out into tsumogiri after 20 seconds.",
+    gameinfo_mahjong_rule3: "Busting below 0 ends the hanchan. Uma and oka apply to the final ranking.",
+    gameinfo_mahjong_tip1: "Riichi is strong: it adds a han, ura-dora chance and ippatsu. Declare it when your wait is good.",
+    gameinfo_mahjong_tip2: "Watch the rivers: discarding into someone's wait deals in. Fold with safe tiles when they riichi.",
+    gameinfo_mahjong_tip3: "Value honors (dragons, round/seat wind) make an easy yaku even with an open hand.",
+    mj_tsumo: "Tsumo",
+    mj_ron: "Ron",
+    mj_pon: "Pon",
+    mj_chi: "Chi",
+    mj_kan: "Kan",
+    mj_riichi: "Riichi",
+    mj_pass: "Pass",
+    mj_kyuushu: "Kyuushu",
+    mj_nextRound: "Next Round",
+    mj_finalResult: "Final Result",
+    mj_cancel: "Cancel",
+    mj_east: "East",
+    mj_south: "South",
+    mj_west: "West",
+    mj_north: "North",
+    mj_round: "{wind} {kyoku}",
+    mj_honba: "{n} honba",
+    mj_sticks: "Sticks {n}",
+    mj_dora: "Dora",
+    mj_ura: "Ura",
+    mj_wall: "Wall {n}",
+    mj_points: "{n} pts",
+    mj_hanFu: "{han} han {fu} fu",
+    mj_yakuman: "Yakuman",
+    mj_tenpai: "Tenpai",
+    mj_noten: "Noten",
+    mj_yourTurn: "Your turn — discard a tile",
+    mj_riichiMode: "Choose a tile to declare riichi",
+    mj_claimPrompt: "Call?",
+    mj_waitingOthers: "Waiting for other players…",
+    mj_dealer: "Dealer",
+    mj_needFour: "Mahjong needs 4 players to start (fill empty seats with bots).",
+    mj_chooseMeld: "Choose a meld",
+    mj_from: "from {name}",
     game_arcade_snakes_classic: "Snakes & Ladders Classic",
     game_arcade_xox_multi: "XOX / Tic-Tac-Toe Multi",
     game_arcade_xox_glow: "Tic-Tac-Toe Glow",
@@ -4233,7 +4327,7 @@ export const translations: {
     game_errorKicked: "ルームからキックされました。",
     game_errorRoomInactive: "このルームはもう利用できません。",
     game_errorStartGame: "ゲームを開始できませんでした。",
-    game_filterAll: "すべてのゲーム（17）",
+    game_filterAll: "すべてのゲーム（18）",
     game_filterClassic: "クラシックボード（3）",
     game_filterSpeed: "スピード＆ファン（5）",
     game_filterStrategy: "戦略＆デュオ（8）",
@@ -5378,6 +5472,53 @@ export const translations: {
     game_name_dots: "ドッツ＆ボックス",
     game_name_sos: "SOS",
     game_name_shogi: "将棋",
+    game_name_mahjong: "麻雀",
+    game_descMahjong: "4人打ちリーチ麻雀の半荘。手を作ってリーチして、大きな和了を狙おう。",
+    game_descMahjongAlt: "4人打ちリーチ麻雀・半荘戦。",
+    gameinfo_mahjong_overview: "4人打ちリーチ麻雀の半荘戦（東場＋南場）。全員25,000点持ちでスタートし、南4局終了時にトップを目指します。",
+    gameinfo_mahjong_how1: "牌をツモって1枚切ります。4面子1雀頭を揃え、役が1つ以上あれば和了できます。",
+    gameinfo_mahjong_how2: "捨て牌をポン・チー・カンして手を進めるか、門前のままテンパイでリーチを宣言しましょう。",
+    gameinfo_mahjong_how3: "ツモまたはロンで和了。ドラ・裏ドラで翻数が増えます。",
+    gameinfo_mahjong_rule1: "赤ドラあり、喰いタンあり、後付けあり。ダブロン・トリロンもありです。",
+    gameinfo_mahjong_rule2: "鳴きの応答は15秒以内。無応答はパスになります。打牌は20秒でツモ切りになります。",
+    gameinfo_mahjong_rule3: "0点未満になると半荘終了。最終順位にはウマ・オカが付きます。",
+    gameinfo_mahjong_tip1: "リーチは1翻＋裏ドラ＋一発のチャンスで強力。待ちが良いときは積極的に宣言しよう。",
+    gameinfo_mahjong_tip2: "河を見て放銃を避けよう。相手のリーチには安全牌で降りるのも大事。",
+    gameinfo_mahjong_tip3: "三元牌や場風・自風の役牌は、鳴いても役になるので便利です。",
+    mj_tsumo: "ツモ",
+    mj_ron: "ロン",
+    mj_pon: "ポン",
+    mj_chi: "チー",
+    mj_kan: "カン",
+    mj_riichi: "リーチ",
+    mj_pass: "パス",
+    mj_kyuushu: "九種九牌",
+    mj_nextRound: "次の局へ",
+    mj_finalResult: "最終結果",
+    mj_cancel: "キャンセル",
+    mj_east: "東",
+    mj_south: "南",
+    mj_west: "西",
+    mj_north: "北",
+    mj_round: "{wind}{kyoku}局",
+    mj_honba: "{n}本場",
+    mj_sticks: "供託{n}",
+    mj_dora: "ドラ",
+    mj_ura: "裏ドラ",
+    mj_wall: "残り{n}",
+    mj_points: "{n}点",
+    mj_hanFu: "{han}翻 {fu}符",
+    mj_yakuman: "役満",
+    mj_tenpai: "テンパイ",
+    mj_noten: "ノーテン",
+    mj_yourTurn: "あなたの番です。牌を切ってください",
+    mj_riichiMode: "リーチ宣言する牌を選んでください",
+    mj_claimPrompt: "鳴きますか？",
+    mj_waitingOthers: "他のプレイヤーを待っています…",
+    mj_dealer: "親",
+    mj_needFour: "麻雀は4人揃わないと開始できません（空席はBotで埋められます）。",
+    mj_chooseMeld: "鳴き方を選んでください",
+    mj_from: "{name}から",
     game_arcade_snakes_classic: "すごろくクラシック",
     game_arcade_xox_multi: "〇×ゲーム マルチ",
     game_arcade_xox_glow: "〇×ゲーム グロー",
@@ -5457,6 +5598,7 @@ export const GAME_NAME_KEYS: Record<string, keyof Translations> = {
   dots: 'game_name_dots',
   sos: 'game_name_sos',
   shogi: 'game_name_shogi',
+  mahjong: 'game_name_mahjong',
 };
 
 /** Display name of a game in the active language (falls back to the id). */

@@ -1485,12 +1485,19 @@ export function useGameMoves(
     }
   };
 
+  const handleMahjongMove = async (move: import("../games/Mahjong/MahjongLogic").MahjongMovePayload) => {
+    resumeAudioContext();
+    if (!gameState || gameState.isOffline) return;
+    const { makeMahjongMove } = await import("../services/network");
+    await makeMahjongMove(gameState.roomId, move);
+  };
+
   return {
     handleXoxMove, handleChessMove, handleShogiMove, handleConnect4Move, 
     handleReversiMove, handleReversiPass, handleGomokuMove, handleMemoryMove, 
     handleFindMove, handleBingoMove, handleDotsMove, 
     handleCheckersMove, handleOfflineMoveToken,
     handleGoMove, handleGoPass, handleWordMove, handleQuoridorMove,
-    handleSOSMove
+    handleSOSMove, handleMahjongMove
   };
 }

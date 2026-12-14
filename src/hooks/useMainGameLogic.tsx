@@ -1635,7 +1635,7 @@ export function useMainGameLogic() {
     handleFindMove, handleBingoMove, handleDotsMove,
     handleCheckersMove, handleOfflineMoveToken,
     handleGoMove, handleGoPass, handleWordMove, handleQuoridorMove,
-    handleSOSMove
+    handleSOSMove, handleMahjongMove
   } = useGameMoves(gameState, myColor, activeRoomId, setGameState, setError, setMyColor, globalSettings);
 
   const handleRollDice = async () => {
@@ -1961,6 +1961,17 @@ export function useMainGameLogic() {
   const triggerAutoPassNonDiceGame = async () => {
     if (!gameState) return;
     try {
+      if (gameState.gameType === 'mahjong') {
+        // Discard clock expired: tsumogiri if it is my discard turn.
+        // Never auto-pass another seat (the server only accepts moves
+        // from the acting seat) and never touch claim/roundEnd.
+        const mj = gameState.mahjong;
+        if (mj?.phase === 'discard' && mj.drawnTile && mj.myOptions?.discards?.includes(mj.drawnTile)) {
+          const { makeMahjongMove } = await import("../services/network");
+          await makeMahjongMove(gameState.roomId, { type: 'discard', pai: mj.drawnTile, tsumogiri: true });
+        }
+        return;
+      }
       if (gameState.gameType === 'memory') {
         const flipped = gameState.memoryFlipped || [];
         const revealed = gameState.memoryRevealed || Array(36).fill(false);
@@ -2327,7 +2338,12 @@ export function useMainGameLogic() {
       const memoryKey = gameState.gameType === 'memory'
         ? `_${(gameState.memoryRevealed || []).filter(Boolean).length}`
         : '';
-      const turnKey = `${gameState.turn}_${gameState.hasRolled}_${gameState.status}_${gameState.diceValue ?? 0}${memoryKey}`;
+      // Mahjong: the discard clock restarts on every phase/turn/river
+      // change (claim and roundEnd phases don't run it — see below).
+      const mahjongKey = gameState.gameType === 'mahjong' && gameState.mahjong
+        ? `_mj${gameState.mahjong.phase}${gameState.mahjong.turn}_${gameState.mahjong.rivers.flat().length}_${gameState.mahjong.wallCount ?? 0}`
+        : '';
+      const turnKey = `${gameState.turn}_${gameState.hasRolled}_${gameState.status}_${gameState.diceValue ?? 0}${memoryKey}${mahjongKey}`;
       if (prevTurnKeyRef.current !== turnKey) {
         prevTurnKeyRef.current = turnKey;
         setTimeLeft(20);
@@ -2337,7 +2353,7 @@ export function useMainGameLogic() {
       setTimeLeft(20);
       hasTriggeredExpiryRef.current = false;
     }
-  }, [gameState?.turn, gameState?.hasRolled, gameState?.status, gameState?.winner, gameState?.diceValue, gameState?.memoryRevealed, isNoTimerGame]);
+  }, [gameState?.turn, gameState?.hasRolled, gameState?.status, gameState?.winner, gameState?.diceValue, gameState?.memoryRevealed, gameState?.mahjong, isNoTimerGame]);
 
   // -------------------------------------------------------------
   // Automatic Quick Pass on No Moves (e.g. rolled non-6 with all tokens in base)
@@ -2391,6 +2407,12 @@ export function useMainGameLogic() {
   // 2. Active 1-Second Countdown Interval
   useEffect(() => {
     if (!gameState || gameState.status !== "playing" || gameState.winner || gameState.adminPaused || isNoTimerGame) {
+      return;
+    }
+    // Mahjong: only the discard phase runs the 20s clock. Claim
+    // responses have their own 15s timer in MahjongBoard, and
+    // roundEnd waits for a nextRound tap.
+    if (gameState.gameType === 'mahjong' && gameState.mahjong?.phase !== 'discard') {
       return;
     }
 
@@ -2627,6 +2649,9 @@ export function useMainGameLogic() {
     gameState?.isOffline,
     gameState?.roomId,
     gameState?.gameType,
+    gameState?.mahjong?.phase,
+    gameState?.mahjong?.turn,
+    gameState?.updatedAt,
     isHost,
     myColor
   ]);
@@ -2760,7 +2785,7 @@ export function useMainGameLogic() {
     lastAttemptedUpdatedAtRef, isAdmin, userId, setUserId, gameState, setGameState, myColor, setMyColor, activeRoomId, setActiveRoomId, isLoading, setIsLoading, error, setError, copiedCode, setCopiedCode, copiedLink, setCopiedLink, showResultsScreen, setShowResultsScreen, timeLeft, setTimeLeft, dotsLineMode, setDotsLineMode, showLeaveWarning, setShowLeaveWarning, confirmDialog, setConfirmDialog, friends, setFriends, sentInvites, setSentInvites, volumeLevel, setLocalVolumeLevel, muted, setLocalMuted, soundSettings, setLocalSoundSettings, updateSoundConfig, showSettings, setShowSettings, showAdminControls, setShowAdminControls, showGameRules, setShowGameRules, showForceDicePanel, setShowForceDicePanel, clickedProfile, setClickedProfile, showProfileModal, setShowProfileModal, isDrawCooldown, setIsDrawCooldown, showMemoryHints, setShowMemoryHints, isOnline, setIsOnline, selectedDiceSkin, setSelectedDiceSkin, activeReactTargetColor, setActiveReactTargetColor, isDiceSpinning, setIsDiceSpinning, lastProcessedUpdatedAtRef, pageTheme, setPageTheme, activeThemeTemplate, globalSettings, setGlobalSettings, lastDiceValues, setLastDiceValues, lastReactionTimesRef, notifications, setNotifications, showNotificationsDropdown, setShowNotificationsDropdown, prevGameStateRef, handleStartOfflineGame, handleOfflineRollDice, handleOfflinePassTurn, handleOfflineRestart, handleCreateRoom, handleJoinRoom, handleStartGame, handleChangeGameType, handleToggleBusy, handleAdminTogglePause, handleTogglePause, handleRollDice, handleDrawRequest, handleAcceptDraw, handleDeclineDraw, handleMoveToken, handleRestart, handleBackToRoomLobby, handleRequestSwap, handleAcceptSwap, handleRejectSwap, handleLeaveRoom, handleLeaveClick, handleCopyCodeOnly, handleCopyLink, handlePlayReaction, getActivePlayersList, isMyTurn, isHost, activePlayers, triggerAutoRollAndMove, triggerAutoMove, triggerAutoPassNonDiceGame, handleOfflineAutoPlay, prevTurnRef, prevRolledRef, renderAdminMemoryPeek,
     activeToasts, setActiveToasts, handleAcceptInvite, handleRejectInvite,
     handleCheckersMove, handleChessMove, handleShogiMove, handleXoxMove, handleConnect4Move, handleReversiMove, handleReversiPass, handleGomokuMove, handleMemoryMove, handleDotsMove, handleBingoMove, handleFindMove,
-    handleGoMove, handleGoPass, handleWordMove, handleQuoridorMove, handleSOSMove,
+    handleGoMove, handleGoPass, handleWordMove, handleQuoridorMove, handleSOSMove, handleMahjongMove,
     handleAddBot, handleRemoveBot, handleSendQuickChat, handleChangeBotDifficulty
   };
 }

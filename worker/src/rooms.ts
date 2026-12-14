@@ -13,6 +13,7 @@ import { collectRewardStatements } from './rewards';
 import { buildInitialState, buildStartState, activeColors, GAME_LABELS } from './state';
 import { hasValidator, TURNLESS_GAMES, validate } from './games/index';
 import { botColors, randomBotMove, rollDiceForBot } from './games/bot';
+import { finishMahjongByLeave, maskMahjongState } from './games/mahjong';
 import type { BotDifficulty, Color, Env, GameState, GameType, Player, RoomRow, UserRow } from './types';
 import { BOT_DIFFICULTIES, COLORS, GAME_TYPES } from './types';
 
@@ -36,7 +37,13 @@ function roomSummary(room: RoomRow, state: GameState) {
   };
 }
 
-function roomDetail(room: RoomRow, state: GameState) {
+function roomDetail(room: RoomRow, state: GameState, viewer?: Color | null) {
+  // Mahjong has hidden information: every delivery is masked for the
+  // viewer (null viewer = spectator, all hands hidden). Other games
+  // are perfect-information and pass through untouched.
+  const delivered = state.gameType === 'mahjong' || room.game_type === 'mahjong'
+    ? maskMahjongState(state, viewer ?? null)
+    : state;
   return {
     room: {
       id: room.id,
@@ -47,7 +54,7 @@ function roomDetail(room: RoomRow, state: GameState) {
       winner_uid: room.winner_uid,
       version: room.version,
       updated_at: room.updated_at,
-      state,
+      state: delivered,
     },
   };
 }
@@ -158,7 +165,17 @@ async function persistMove(
     ),
     env.DB.prepare(
       'INSERT INTO moves (room_id, seq, uid, payload_json, state_after_json, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-    ).bind(room.id, newVersion, uid, JSON.stringify(payload), JSON.stringify(newState), now),
+    ).bind(
+      room.id, newVersion, uid, JSON.stringify(payload),
+      // Mahjong: the moves log must not become a hidden-info leak if
+      // it is ever exposed; store the spectator-masked state.
+      JSON.stringify(
+        newState.gameType === 'mahjong'
+          ? maskMahjongState(newState, null)
+          : newState,
+      ),
+      now,
+    ),
   ];
   if (finished && room.rewards_processed !== 1) {
     stmts.push(...(await collectRewardStatements(env, newState)));
@@ -177,7 +194,7 @@ export async function handleCreateRoom(env: Env, req: Request): Promise<Response
   const body = parsed.body;
   const gameType = body.game_type as string;
   if (!gameType || !GAME_TYPES.includes(gameType as GameType)) {
-    return err('game_type must be one of the 17 games', 400);
+    return err('game_type must be one of the 18 games', 400);
   }
   const entryFeeRaw = body.entry_fee;
   const entryFee = entryFeeRaw === undefined ? 0 : entryFeeRaw;
@@ -247,7 +264,7 @@ export async function handleCreateRoom(env: Env, req: Request): Promise<Response
     );
   }
   await env.DB.batch(stmts);
-  return json({ room: { id: roomId, game_type: gameType, status: 'waiting', turn: state.turn, entry_fee: entryFee, version: 0, updated_at: now, state } }, 201);
+  return json({ room: { id: roomId, game_type: gameType, status: 'waiting', turn: state.turn, entry_fee: entryFee, version: 0, updated_at: now, state: gameType === 'mahjong' ? maskMahjongState(state, state.turn) : state } }, 201);
 }
 
 // --- POST /api/rooms/:id/join ---
@@ -276,9 +293,9 @@ export async function handleJoinRoom(env: Env, req: Request, roomId: string): Pr
       state.lastAction = `${user.username} returned to the game!`;
       const ok = await persistMove(env, room, state, user.uid, { rejoin: true });
       if (!ok) return err('version conflict, retry', 409);
-      return json({ color: existing, roomId: room.id, state });
+      return json({ color: existing, roomId: room.id, state: state.gameType === 'mahjong' ? maskMahjongState(state, existing) : state });
     }
-    return json({ color: existing, roomId: room.id, state });
+    return json({ color: existing, roomId: room.id, state: state.gameType === 'mahjong' ? maskMahjongState(state, existing) : state });
   }
   if (state.status !== 'waiting') return err('game has already started', 409);
 
@@ -353,7 +370,7 @@ export async function handleJoinRoom(env: Env, req: Request, roomId: string): Pr
   }
   const results = await env.DB.batch(stmts);
   if (!batchChanged(results)) return err('version conflict, retry', 409);
-  return json({ color: assigned, roomId: room.id, state });
+  return json({ color: assigned, roomId: room.id, state: state.gameType === 'mahjong' ? maskMahjongState(state, assigned) : state });
 }
 
 // --- POST /api/rooms/:id/start ---
@@ -372,6 +389,10 @@ export async function handleStartRoom(env: Env, req: Request, roomId: string): P
   const hasBot = botColors(state).length > 0;
   if ((room.entry_fee || 0) > 0 && hasBot) {
     return err('rooms with bots cannot start with an entry fee', 400);
+  }
+  if ((state.gameType ?? room.game_type) === 'mahjong'
+    && activeColors(state).length !== 4) {
+    return err('mahjong needs 4 players (fill empty seats with bots)', 400);
   }
   // First active color in canonical order starts (task spec). network.ts
   // randomised this for non-chess/checkers games — see report.
@@ -453,7 +474,7 @@ export async function handleStartRoom(env: Env, req: Request, roomId: string): P
   }
   const results = await env.DB.batch(stmts);
   if (!batchChanged(results)) return err('version conflict, retry', 409);
-  return json(roomDetail({ ...room, status: 'playing', turn: newState.turn, version: room.version + 1, updated_at: now }, newState));
+  return json(roomDetail({ ...room, status: 'playing', turn: newState.turn, version: room.version + 1, updated_at: now }, newState, color));
 }
 
 // --- POST /api/rooms/:id/game-type (v1.4.21: restored game switching) ---
@@ -472,7 +493,7 @@ export async function handleChangeGameType(env: Env, req: Request, roomId: strin
   if (!parsed.ok) return parsed.res;
   const gameType = parsed.body.game_type as string;
   if (!gameType || !GAME_TYPES.includes(gameType as GameType)) {
-    return err('game_type must be one of the 17 games', 400);
+    return err('game_type must be one of the 18 games', 400);
   }
   const newType = gameType as GameType;
   const fresh = buildInitialState(
@@ -515,7 +536,7 @@ export async function handleChangeGameType(env: Env, req: Request, roomId: strin
     .run();
   const changed = (result.meta as unknown as { changes?: number } | undefined)?.changes ?? 0;
   if (changed === 0) return err('version conflict, retry', 409);
-  return json(roomDetail({ ...room, game_type: newType, turn: fresh.turn, version: room.version + 1, updated_at: now }, fresh));
+  return json(roomDetail({ ...room, game_type: newType, turn: fresh.turn, version: room.version + 1, updated_at: now }, fresh, color));
 }
 
 // --- POST /api/rooms/:id/move ---
@@ -535,7 +556,8 @@ export async function handleMove(env: Env, req: Request, roomId: string): Promis
   const gameType = (state.gameType ?? room.game_type) as GameType;
   // Word Finder / Find Number are turnless race games: any participant
   // may claim at any time (TURNLESS_GAMES in games/index.ts).
-  if (state.turn !== color && !TURNLESS_GAMES.has(gameType)) return err('not your turn', 403);
+  if (state.turn !== color && !TURNLESS_GAMES.has(gameType)
+    && gameType !== 'mahjong') return err('not your turn', 403);
   const result = await validate(gameType, state, payload, color);
   if ('error' in result) {
     // No validator yet (or the validator rejected the move): 400 with the
@@ -550,6 +572,7 @@ export async function handleMove(env: Env, req: Request, roomId: string): Promis
   return json(roomDetail(
     { ...room, status: newState.status, turn: newState.turn, version: room.version + 1, updated_at: newState.updatedAt, winner_uid: winnerUidOf(newState), rewards_processed: newState.status === 'finished' ? 1 : room.rewards_processed },
     newState,
+    color,
   ));
 }
 
@@ -576,7 +599,7 @@ export async function handleMove(env: Env, req: Request, roomId: string): Promis
 export async function handleBotMove(env: Env, req: Request, roomId: string): Promise<Response> {
   const loaded = await loadRoomForAction(env, req, roomId);
   if (!loaded.ok) return loaded.res;
-  const { room, state } = loaded.data;
+  const { room, state, color: callerColor } = loaded.data;
   const parsed = await parseJsonBody(req);
   if (!parsed.ok) return parsed.res;
   const version = parsed.body.version;
@@ -585,6 +608,13 @@ export async function handleBotMove(env: Env, req: Request, roomId: string): Pro
   }
   if (state.status !== 'playing') return err('game is not in progress', 409);
   const gameType = (state.gameType ?? room.game_type) as GameType;
+  // Mahjong: bots only act on their discard turn. During a claim
+  // phase (human response pending) or roundEnd there is nothing for
+  // a bot to do — return the current state instead of an error.
+  if (gameType === 'mahjong' && state.mahjong
+    && state.mahjong.phase !== 'discard') {
+    return json(roomDetail(room, state, callerColor));
+  }
   const bots = botColors(state);
   if (bots.length === 0) return err('no bot in this room', 400);
   const isTurnless = TURNLESS_GAMES.has(gameType);
@@ -644,7 +674,7 @@ export async function handleBotMove(env: Env, req: Request, roomId: string): Pro
     // (extra turns); the top of the loop re-checks the turn.
   }
   if (applied === 0) return err('bot has no legal move', 400);
-  return json(roomDetail(curRoom, curState));
+  return json(roomDetail(curRoom, curState, callerColor));
 }
 
 // --- POST /api/rooms/:id/sync ---
@@ -744,6 +774,13 @@ export async function handlePatchRoom(env: Env, req: Request, roomId: string): P
   // (status -> 'waiting', i.e. Play Again). The reset itself is
   // enforced below (host-only); everything else still 409s here.
   const isReset = updates.status === 'waiting';
+  // Mahjong results come from the engine (scores), never from a
+  // client patch naming a winner. Leaving mid-hanchan goes through
+  // /leave, which finishes by current scores.
+  if ((oldState.gameType ?? room.game_type) === 'mahjong'
+    && updates.status === 'finished') {
+    return err('mahjong cannot be finished via /patch', 400);
+  }
   if (oldState.status === 'finished' && !isReset) {
     return err('game has already finished', 409);
   }
@@ -977,7 +1014,9 @@ export async function handlePatchRoom(env: Env, req: Request, roomId: string): P
     // with a bot must never start (bots never pay the fee). Bot rooms
     // are fee 0, so this is defence in depth — on failure the room
     // just stays in 'waiting' instead of auto-starting.
-    if (onlyHumanIsHost && bots.length >= 1 && (room.entry_fee || 0) === 0) {
+    if (onlyHumanIsHost && bots.length >= 1 && (room.entry_fee || 0) === 0
+      && ((newState.gameType ?? room.game_type) !== 'mahjong'
+        || seated.length === 4)) {
       const startingTurn = activeColors(newState)[0] ?? 'red';
       newState = buildStartState(newState, startingTurn);
       // Free room auto-start: nothing to collect.
@@ -993,6 +1032,7 @@ export async function handlePatchRoom(env: Env, req: Request, roomId: string): P
   return json(roomDetail(
     { ...room, status: newState.status, turn: newState.turn, version: room.version + 1, updated_at: newState.updatedAt, winner_uid: winnerUidOf(newState), rewards_processed: resetRewards ? 0 : newState.status === 'finished' ? 1 : room.rewards_processed },
     newState,
+    myColor,
   ));
 }
 
@@ -1009,7 +1049,9 @@ export async function handleGetRoom(env: Env, req: Request, roomId: string): Pro
       return new Response(null, { status: 304 });
     }
   }
-  return json(roomDetail(room, state));
+  const user = await getSessionUser(env, req);
+  const viewer = user ? colorOf(state, user.uid) : null;
+  return json(roomDetail(room, state, viewer));
 }
 
 // --- GET /api/rooms ---
@@ -1105,6 +1147,23 @@ export async function handleLeaveRoom(env: Env, req: Request, roomId: string): P
     if (!batchChanged(result)) return err('version conflict, retry', 409);
     return json({ ok: true, deleted: false });
   }
+  if (state.status === 'playing'
+    && (state.gameType ?? room.game_type) === 'mahjong' && state.mahjong) {
+    // Mahjong cannot continue 3-handed: end the hanchan ranked by
+    // current scores with the leaver last (kept seated for rewards).
+    if (me) {
+      state.players = { ...players, [color]: { ...me, isLeft: true, leftAt: now } };
+    }
+    state.lastAction = `${user.username} left the game.`;
+    finishMahjongByLeave(state, color);
+    const ok = await persistMove(env, room, state, user.uid, { leave: true });
+    if (!ok) return err('version conflict, retry', 409);
+    return json(roomDetail(
+      { ...room, status: 'finished', turn: state.turn, version: room.version + 1, updated_at: state.updatedAt, winner_uid: winnerUidOf(state), rewards_processed: 1 },
+      state,
+      color,
+    ));
+  }
   players[color] = null;
   state.players = players;
   state.lastAction = `${user.username} left the game.`;
@@ -1126,6 +1185,7 @@ export async function handleLeaveRoom(env: Env, req: Request, roomId: string): P
     return json(roomDetail(
       { ...room, status: 'finished', turn: state.turn, version: room.version + 1, updated_at: state.updatedAt, winner_uid: winnerUidOf(state), rewards_processed: 1 },
       state,
+      color,
     ));
   }
   const result = await env.DB.batch([

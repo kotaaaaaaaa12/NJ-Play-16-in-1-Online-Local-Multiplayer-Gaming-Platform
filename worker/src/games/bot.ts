@@ -59,6 +59,7 @@ import {
   wouldWallTrapAnyPlayer,
 } from './quoridor';
 import { shogiSideOf } from './shogi';
+import { botMahjongMove } from './mahjong';
 import { TURNLESS_GAMES } from './index';
 import {
   chooseConnect4Move,
@@ -744,6 +745,8 @@ export function randomBotMove(
       return botTokenMove(state, botColor, 'ludo', diff);
     case 'snakes':
       return botTokenMove(state, botColor, 'snakes', diff);
+    case 'mahjong':
+      return botMahjongMove(state, COLORS.indexOf(botColor), diff);
     case 'shogi': {
       const sfen = state.shogiSfen;
       const moves = shogiLegalMoves(state, botColor);

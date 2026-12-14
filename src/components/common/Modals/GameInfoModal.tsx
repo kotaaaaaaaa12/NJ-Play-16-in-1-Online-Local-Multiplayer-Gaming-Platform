@@ -4,6 +4,7 @@ import { X, BookOpen, Star, HelpCircle, Trophy, Lightbulb, Dices, Worm, Crown, F
 import { playMenuClickSound } from "../../../services/audio";
 import { useLanguage, gameName, type Translations } from '../../../lib/i18n';
 import { ShogiPieceIcon } from '../ShogiPieceIcon';
+import { MahjongTileIcon } from '../MahjongTileIcon';
 
 interface GameInfoModalProps {
   gameType: string | null;
@@ -361,6 +362,27 @@ export const getGameDetails = (t: Translations): Record<string, GameDetail> => (
       t.gameinfo_sos_tip1,
       t.gameinfo_sos_tip2,
       t.gameinfo_sos_tip3,
+    ]
+  },
+  mahjong: {
+    title: gameName(t, 'mahjong'),
+    icon: MahjongTileIcon,
+    accent: "border-emerald-500 text-emerald-400 bg-emerald-500/10",
+    overview: t.gameinfo_mahjong_overview,
+    howToPlay: [
+      t.gameinfo_mahjong_how1,
+      t.gameinfo_mahjong_how2,
+      t.gameinfo_mahjong_how3,
+    ],
+    rules: [
+      t.gameinfo_mahjong_rule1,
+      t.gameinfo_mahjong_rule2,
+      t.gameinfo_mahjong_rule3,
+    ],
+    tips: [
+      t.gameinfo_mahjong_tip1,
+      t.gameinfo_mahjong_tip2,
+      t.gameinfo_mahjong_tip3,
     ]
   },
 });
