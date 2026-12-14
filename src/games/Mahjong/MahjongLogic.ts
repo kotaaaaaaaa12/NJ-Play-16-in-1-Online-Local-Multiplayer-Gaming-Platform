@@ -104,9 +104,15 @@ export function parseHand(handStr: string, drawnTile?: string | null): ParsedHan
   return { concealed, drawn, melds, riichi, masked };
 }
 
-/** Tile id -> image path. '_' (masked) renders the tile back. */
+/** Tile id -> image path. Anything that is not a real tile id
+    ('_', '', markers, 'z0', ...) falls back to the tile back so a
+    bad value can never request a non-existent image (Kotaro saw
+    broken-image '?' tiles on iPad, 2026-12-14). */
+export function isTileId(pai: string): boolean {
+  return /^[mps][0-9]$/.test(pai) || /^z[1-7]$/.test(pai);
+}
 export function tileImgSrc(pai: string): string {
-  if (!pai || pai === '_') return '/mahjong/tiles/back.svg';
+  if (!isTileId(pai)) return '/mahjong/tiles/back.svg';
   return `/mahjong/tiles/${pai}.svg`;
 }
 

@@ -1798,6 +1798,10 @@ export interface Translations {
   mj_furiten: string;
   mj_showHints: string;
   mj_hideHints: string;
+  mj_ukeire: string;
+  mj_ukeireTotal: string;
+  mj_ukeireDiscard: string;
+  mj_remaining: string;
   game_arcade_snakes_classic: string;
   game_arcade_xox_multi: string;
   game_arcade_xox_glow: string;
@@ -3611,6 +3615,10 @@ export const translations: {
     mj_furiten: "Furiten",
     mj_showHints: "Show yaku hints",
     mj_hideHints: "Hide yaku hints",
+    mj_ukeire: "Ukeire",
+    mj_ukeireTotal: "{n} tiles",
+    mj_ukeireDiscard: "Discard",
+    mj_remaining: "{n} left",
     game_arcade_snakes_classic: "Snakes & Ladders Classic",
     game_arcade_xox_multi: "XOX / Tic-Tac-Toe Multi",
     game_arcade_xox_glow: "Tic-Tac-Toe Glow",
@@ -5558,6 +5566,10 @@ export const translations: {
     mj_furiten: "フリテン",
     mj_showHints: "狙える役を表示",
     mj_hideHints: "狙える役を隠す",
+    mj_ukeire: "受け入れ",
+    mj_ukeireTotal: "計{n}枚",
+    mj_ukeireDiscard: "切る",
+    mj_remaining: "残り{n}枚",
     game_arcade_snakes_classic: "すごろくクラシック",
     game_arcade_xox_multi: "〇×ゲーム マルチ",
     game_arcade_xox_glow: "〇×ゲーム グロー",

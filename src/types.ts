@@ -280,6 +280,25 @@ export interface MahjongWaitHint {
   yakuman?: number;
 }
 
+export interface MahjongUkeireTile {
+  pai: string;
+  /** Copies not visible to the viewer (4 - own hand - rivers -
+      melds - dora indicators). 0 = all copies accounted for. */
+  remaining: number;
+}
+
+/** Ukeire (受け入れ): tile types that advance the hand, with the
+    number of copies still unseen. For a 14-tile hand this is the
+    ukeire after the best discard(s); `discards` lists every discard
+    achieving the best (shanten, then total remaining). */
+export interface MahjongUkeire {
+  tiles: MahjongUkeireTile[];
+  /** Sum of remaining copies across all ukeire types. */
+  total: number;
+  /** 14-tile hands only: recommended discard(s). */
+  discards?: string[];
+}
+
 /** "Yaku you could aim for" assist, computed server-side from the
     viewer's own hand only and attached to delivered state. */
 export interface MahjongYakuHints {
@@ -288,6 +307,9 @@ export interface MahjongYakuHints {
   dora: number;
   /** Present when the hand is tenpai (13 tiles): waits + ron yaku. */
   waits?: MahjongWaitHint[];
+  /** Ukeire tiles; absent at tenpai (waits cover it) and on a
+      winning 14-tile hand. */
+  ukeire?: MahjongUkeire;
   furiten?: boolean;
   hints: MahjongYakuHint[];
 }

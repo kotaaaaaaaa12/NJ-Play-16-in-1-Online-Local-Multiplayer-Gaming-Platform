@@ -41,6 +41,7 @@ import type {
   MahjongRoundResult,
   MahjongState,
   MahjongWinnerResult,
+  MahjongUkeire,
   MahjongYakuHint,
   MahjongYakuHints,
   MahjongWaitHint,
@@ -298,6 +299,95 @@ function slotDeficit(counts: number[], needs: number[]): number {
   let d = 0;
   needs.forEach((need, i) => { d += Math.max(0, need - (sorted[i] ?? 0)); });
   return d;
+}
+
+/** Ukeire types of a 13-tile hand: drawing one reduces shanten.
+    Util.xiangting is the min of normal / chiitoitsu / kokushi, so
+    all three shapes count. Remaining copies come from the public
+    visible counts (own hand + rivers + melds + dora indicators). */
+function ukeireTiles(
+  sp: ShoupaiT,
+  visible: Record<string, number>,
+): { tiles: { pai: string; remaining: number }[]; total: number } {
+  const shanten = Util.xiangting(sp);
+  const tiles: { pai: string; remaining: number }[] = [];
+  let total = 0;
+  for (const t of ALL_TILES) {
+    const clone = sp.clone();
+    try {
+      clone.zimo(t, false);
+    } catch {
+      continue; // already holding all four copies
+    }
+    if (Util.xiangting(clone) < shanten) {
+      const remaining = Math.max(0, 4 - (visible[t] ?? 0));
+      tiles.push({ pai: t, remaining });
+      total += remaining;
+    }
+  }
+  return { tiles, total };
+}
+
+// Ukeire is recomputed on every masked delivery (1s polling); the
+// result only depends on the viewer's hand string and the visible
+// counts, so cache on those. Bounded: cleared wholesale when full.
+const ukeireCache = new Map<string, MahjongUkeire>();
+
+/**
+ * Ukeire for the viewer's hand (Kotaro: 「なんの牌がいるか教えて
+ * くれるようにして欲しい」). 13 tiles: tiles that advance shanten
+ * (absent at tenpai — the waits row already shows them). 14 tiles:
+ * every legal discard is tried and the ukeire of the best one(s)
+ * (lowest shanten after discarding, then most remaining copies)
+ * is reported with the recommended discard(s). Measured cost:
+ * ~0.1-0.4ms for 13 tiles, ~1-2ms trying all discards at 14.
+ */
+function computeUkeire(
+  mj: MahjongState,
+  seat: number,
+  sp: ShoupaiT,
+  totalTiles: number,
+  shanten: number,
+): MahjongUkeire | undefined {
+  if (totalTiles === 13 && shanten === 0) return undefined; // waits
+  if (totalTiles !== 13 && totalTiles !== 14) return undefined;
+  const visible = visibleCounts(mj, seat);
+  const key = mj.hands[seat] + '|'
+    + ALL_TILES.map((t) => visible[t] ?? 0).join(',');
+  const cached = ukeireCache.get(key);
+  if (cached) {
+    return { ...cached, tiles: cached.tiles.map((t) => ({ ...t })) };
+  }
+  let result: MahjongUkeire | undefined;
+  if (totalTiles === 13) {
+    result = ukeireTiles(sp, visible);
+  } else {
+    let best: {
+      shanten: number; total: number;
+      tiles: { pai: string; remaining: number }[]; discards: string[];
+    } | null = null;
+    for (const pai of legalDiscards(mj, seat)) {
+      const clone = sp.clone();
+      clone.dapai(pai);
+      const after = Util.xiangting(clone);
+      const { tiles, total } = ukeireTiles(clone, visible);
+      if (!best || after < best.shanten
+        || (after === best.shanten && total > best.total)) {
+        best = { shanten: after, total, tiles, discards: [pai] };
+      } else if (after === best.shanten && total === best.total) {
+        best.discards.push(pai);
+      }
+    }
+    if (best) {
+      result = { tiles: best.tiles, total: best.total, discards: best.discards };
+    }
+  }
+  if (result) {
+    if (ukeireCache.size >= 128) ukeireCache.clear();
+    ukeireCache.set(key, result);
+    return { ...result, tiles: result.tiles.map((t) => ({ ...t })) };
+  }
+  return undefined;
 }
 
 export function mahjongYakuHints(
@@ -618,10 +708,12 @@ export function mahjongYakuHints(
     });
   }
 
+  const ukeire = computeUkeire(mj, seat, sp, totalTiles, shanten);
   return {
     shanten,
     dora,
     ...(waits ? { waits } : {}),
+    ...(ukeire ? { ukeire } : {}),
     ...(mj.furiten[seat] ? { furiten: true } : {}),
     hints: hints.slice(0, 6),
   };

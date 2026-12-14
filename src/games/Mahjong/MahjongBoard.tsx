@@ -5,6 +5,7 @@ import {
   MahjongMovePayload,
   ParsedMeld,
   SEAT_COLORS,
+  isTileId,
   parseHand,
   seatWind,
   tileImgSrc,
@@ -68,7 +69,15 @@ function Tile({
   // like a missing image (Kotaro, 2026-12-14). Outer size is
   // exactly the old img box (widthCqw × widthCqw*4/3); the art
   // is inset inside, so layout math elsewhere is unchanged.
-  const faceDown = !pai || pai === '_';
+  // Invalid ids render as the tile back, never a broken image.
+  const faceDown = !isTileId(pai);
+  // A transient load failure (network / service-worker 503 on
+  // iPad Safari) must not leave a broken-image '?' on the tile:
+  // retry once cache-busted, then fall back to the blank ivory
+  // tile body. alt stays empty so no text shows either.
+  const [imgErr, setImgErr] = useState<{ pai: string; stage: number }>(
+    { pai: '', stage: 0 });
+  const imgStage = imgErr.pai === pai ? imgErr.stage : 0;
   const body = (
     <span
       className={`relative block select-none overflow-hidden ${dim ? 'opacity-40' : ''} ${highlight ? 'ring-2 ring-amber-300' : ''}`}
@@ -111,19 +120,22 @@ function Tile({
           }}
         />
       ) : (
-        <img
-          src={tileImgSrc(pai)}
-          alt={pai}
-          draggable={false}
-          className="absolute select-none"
-          style={{
-            left: '5%',
-            top: '2%',
-            width: '90%',
-            height: '85%',
-            objectFit: 'contain',
-          }}
-        />
+        imgStage < 2 && (
+          <img
+            src={tileImgSrc(pai) + (imgStage === 1 ? '?r=1' : '')}
+            alt=""
+            draggable={false}
+            onError={() => setImgErr({ pai, stage: imgStage + 1 })}
+            className="absolute select-none"
+            style={{
+              left: '5%',
+              top: '2%',
+              width: '90%',
+              height: '85%',
+              objectFit: 'contain',
+            }}
+          />
+        )
       )}
     </span>
   );
@@ -434,10 +446,10 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
       {/* Centred column: table is exactly 100cqw square. Width is
           the smallest of 600px, the available width, and what the
           remaining viewport height allows: below the table sit the
-          action bar (42px), yaku hints (~30px), gaps/padding and
+          action bar (42px), yaku hints + ukeire row (~56px), gaps and
           the hand (0.091 x table width), plus MainGame chrome
           (header + compact player bar + padding, ~104px) and the
-          board border frame (~32px) — 264px of fixed height with
+          board border frame (~32px) — 290px of fixed height with
           slack, divided by 1.1 for the hand. dvh tracks iPad
           Safari's address bar, so the hand stays on screen in
           landscape too (Kotaro, 2026-12-14). */}
@@ -445,7 +457,7 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
         className="mx-auto flex flex-col gap-1"
         style={{
           containerType: 'inline-size',
-          width: 'min(600px, 100%, max(240px, calc((100dvh - 264px) / 1.1)))',
+          width: 'min(600px, 100%, max(240px, calc((100dvh - 290px) / 1.1)))',
         }}
       >
         {/* Square table: self bottom, shimocha right, toimen top,
@@ -566,7 +578,8 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
       {/* Yaku hints assist (server-computed from own hand only) */}
       {mj.yakuHints && !result && (
         <div className="shrink-0 px-0.5">
-          <div className={`flex items-center gap-1.5 rounded-xl px-2 py-1 ${skin ? 'bg-[var(--skin-alt)]' : 'bg-slate-950/45'}`}>
+          <div className={`flex flex-col gap-0.5 rounded-xl px-2 py-1 ${skin ? 'bg-[var(--skin-alt)]' : 'bg-slate-950/45'}`}>
+            <div className="flex items-center gap-1.5">
             <button
               type="button"
               title={showHints ? t.mj_hideHints : t.mj_showHints}
@@ -632,6 +645,40 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
                   ))}
                 </span>
               </>
+            )}
+            </div>
+            {showHints && mj.yakuHints.ukeire && mj.yakuHints.ukeire.tiles.length > 0 && (
+              <div className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap py-0.5">
+                <span className={`shrink-0 text-[10px] font-black ${skin ? 'text-[var(--skin-text)]' : 'text-sky-200'}`}>
+                  {t.mj_ukeire}
+                  <span className="opacity-80">
+                    {` ${formatStr(t.mj_ukeireTotal, { n: mj.yakuHints.ukeire.total })}`}
+                  </span>
+                </span>
+                {mj.yakuHints.ukeire.discards && mj.yakuHints.ukeire.discards.length > 0 && (
+                  <span className="inline-flex items-center gap-0.5 shrink-0">
+                    <span className={`text-[10px] font-bold ${skin ? 'text-[var(--skin-muted)]' : 'text-slate-300'}`}>
+                      {t.mj_ukeireDiscard}
+                    </span>
+                    {mj.yakuHints.ukeire.discards.map((pai) => (
+                      <Tile key={pai} pai={pai} widthCqw={3.4} highlight />
+                    ))}
+                    <span className={`text-[10px] font-black ${skin ? 'text-[var(--skin-muted)]' : 'text-slate-300'}`}>→</span>
+                  </span>
+                )}
+                {mj.yakuHints.ukeire.tiles.map((u) => (
+                  <span
+                    key={u.pai}
+                    title={formatStr(t.mj_remaining, { n: u.remaining })}
+                    className={`inline-flex items-center gap-0.5 shrink-0 ${u.remaining === 0 ? 'opacity-40' : ''}`}
+                  >
+                    <Tile pai={u.pai} widthCqw={3.4} />
+                    <span className={`text-[10px] font-black ${skin ? 'text-[var(--skin-text)]' : 'text-slate-100'}`}>
+                      ×{u.remaining}
+                    </span>
+                  </span>
+                ))}
+              </div>
             )}
           </div>
         </div>
