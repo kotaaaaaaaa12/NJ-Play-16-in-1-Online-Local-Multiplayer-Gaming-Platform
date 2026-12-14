@@ -21,9 +21,9 @@
 //   again, so chains are possible). Otherwise the turn advances.
 // - All 25 boxes filled: the game ends. `winners` is ranked by
 //   score descending, ties broken by colour order
-//   (red -> green -> yellow -> blue); there is NO draw — the client
-//   sorts the same way (stable sort over the colour-ordered players
-//   object) and always picks `sortedPlayers[0]` as winner.
+//   (red -> green -> yellow -> blue) for display; tied-first players
+//   split the prize pool via rankGroups (v1.4.26) and everyone tied
+//   is a draw (entry fee refunded).
 
 import {
   COLOR_ORDER,
@@ -32,6 +32,7 @@ import {
   finishGame,
   isIntegerIndex,
   nextTurn,
+  rankGroupsFromScores,
   touch,
   winnerUidOf,
   type Color,
@@ -124,8 +125,13 @@ export function validateDots(state: any, payload: any, color: Color): ValidateRe
       if (byScore !== 0) return byScore;
       return COLOR_ORDER.indexOf(a) - COLOR_ORDER.indexOf(b);
     });
-    const winner = ranked[0];
-    finishGame(next, winner, ranked, { lastAction });
+    const groups = rankGroupsFromScores(actives, scores);
+    const winner = groups.length > 1 ? ranked[0] : null;
+    finishGame(next, winner, ranked, {
+      lastAction,
+      rankGroups: groups,
+      ...(winner === null ? { drawReason: 'Tied score' } : {}),
+    });
     touch(next, next.lastAction);
     return { state: next, winnerUid: winnerUidOf(next, winner), status: 'finished' };
   }

@@ -18,7 +18,8 @@
 //   KEEPS the turn (the mover plays again).
 // - No new line: the turn passes to the next player.
 // - Board full: the game ends; the highest score wins. A tie (or all
-//   scores 0) is a draw.
+//   scores 0) is a draw; a tie for first splits the prize pool
+//   (v1.4.26 rankGroups).
 
 import {
   activeColors,
@@ -26,6 +27,7 @@ import {
   finishGame,
   isIntegerIndex,
   nextTurn,
+  rankGroupsFromScores,
   touch,
   winnerUidOf,
   type Color,
@@ -132,10 +134,16 @@ export function validateSos(state: any, payload: any, color: Color): ValidateRes
     const maxScore = scores[ranked[0]] || 0;
     const topPlayers = ranked.filter((c) => (scores[c] || 0) === maxScore);
     const detail = actives.map((c) => `${c.toUpperCase()}: ${scores[c] || 0}`).join(', ');
-    if (topPlayers.length === 1 && maxScore > 0) {
-      const winner = topPlayers[0];
+    // v1.4.26: tied-first players split the pool via rankGroups;
+    // only everyone tied (incl. all-zero) is a draw.
+    const groups = rankGroupsFromScores(actives, scores);
+    if (groups.length > 1 && maxScore > 0) {
+      const winner = ranked[0];
       finishGame(next, winner, ranked, {
-        lastAction: `SOS over! ${winner.toUpperCase()} wins with ${scores[winner]} SOS! Scores: ${detail}`,
+        lastAction: topPlayers.length === 1
+          ? `SOS over! ${winner.toUpperCase()} wins with ${scores[winner]} SOS! Scores: ${detail}`
+          : `SOS over! Tie for first! Scores: ${detail}`,
+        rankGroups: groups,
       });
       touch(next, next.lastAction);
       return { state: next, winnerUid: winnerUidOf(next, winner), status: 'finished' };
@@ -143,6 +151,7 @@ export function validateSos(state: any, payload: any, color: Color): ValidateRes
     finishGame(next, null, ranked, {
       drawReason: 'Tied score',
       lastAction: `SOS over! It's a tie! Scores: ${detail}`,
+      rankGroups: groups,
     });
     touch(next, next.lastAction);
     return { state: next, winnerUid: null, status: 'finished' };

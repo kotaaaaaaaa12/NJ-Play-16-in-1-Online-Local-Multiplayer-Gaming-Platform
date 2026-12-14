@@ -29,14 +29,17 @@ const GO_BOARD_COLORS: Record<string, { board: string; border: string; grain: st
 
 export default function GoBoard({ gameState, myColor, onGoMove, onGoPass, timeLeft, boardTheme }: GoBoardProps) {
   const colors = GO_BOARD_COLORS[boardTheme || 'classic'] || GO_BOARD_COLORS.classic;
-  const board = gameState.goBoard || Array(81).fill(null);
+  const board = gameState.goBoard || Array((gameState.goBoardSize === 19 ? 19 : 9) ** 2).fill(null);
+  // v1.4.25: 9 or 19, derived from the board array length.
+  const N = Math.round(Math.sqrt(board.length)) || 9;
   const captures = gameState.goCaptures || { red: 0, green: 0, yellow: 0, blue: 0 };
   const isTurn = (gameState.isOffline || gameState.turn === myColor) && !gameState.winner && gameState.status === 'playing';
   const activeColors = Object.keys(gameState.players || {}).filter(c => gameState.players[c as Color]) as Color[];
 
-  // Hoshi (Star points) on a 9x9 board:
-  // (2,2) = 20, (2,6) = 24, (4,4) = 40, (6,2) = 56, (6,6) = 60
-  const starPoints = [20, 24, 40, 56, 60];
+  // Hoshi (star points) as [row, col] pairs.
+  const starPoints: [number, number][] = N === 19
+    ? [[3, 3], [3, 9], [3, 15], [9, 3], [9, 9], [9, 15], [15, 3], [15, 9], [15, 15]]
+    : [[2, 2], [2, 6], [4, 4], [6, 2], [6, 6]];
 
   const handleCellClick = (idx: number) => {
     if (!isTurn || board[idx] !== null) return;
@@ -54,7 +57,7 @@ export default function GoBoard({ gameState, myColor, onGoMove, onGoPass, timeLe
 
   return (
     <div
-      className="relative w-full h-full aspect-square bg-[var(--go-board)] rounded-2xl border-4 border-[var(--go-border)] shadow-[0_15px_30px_rgba(0,0,0,0.5)] p-4 flex items-center justify-center overflow-hidden select-none"
+      className="relative w-full h-full aspect-square bg-[var(--go-board)] rounded-2xl border-4 border-[var(--go-border)] shadow-[0_15px_30px_rgba(0,0,0,0.5)] overflow-hidden select-none"
       style={{
         '--go-board': colors.board,
         '--go-border': colors.border,
@@ -68,38 +71,38 @@ export default function GoBoard({ gameState, myColor, onGoMove, onGoPass, timeLe
       {/* Draw Wood Grain Ring & Grid */}
       <div className="absolute inset-0 bg-[var(--go-grain)] opacity-40 mix-blend-overlay pointer-events-none" />
       
-      {/* Background Grid Lines */}
-      <div className="absolute inset-4 flex flex-col justify-between pointer-events-none z-0">
-        {Array(9).fill(null).map((_, r) => (
-          <div key={`row-line-${r}`} className="w-full h-[1.5px] bg-[var(--go-line)]" />
+      {/* Background Grid Lines + Star Points (Hoshi).
+          The layer is inset by half a cell on every side, so the
+          justify-between lines land exactly on the cell centres of the
+          inset-0 intersection grid below. */}
+      <div
+        className="absolute pointer-events-none z-0"
+        style={{ inset: `${50 / N}%` }}
+      >
+        <div className="absolute inset-0 flex flex-col justify-between">
+          {Array(N).fill(null).map((_, r) => (
+            <div key={`row-line-${r}`} className="w-full h-[1.5px] bg-[var(--go-line)]" />
+          ))}
+        </div>
+        <div className="absolute inset-0 flex justify-between">
+          {Array(N).fill(null).map((_, c) => (
+            <div key={`col-line-${c}`} className="w-[1.5px] h-full bg-[var(--go-line)]" />
+          ))}
+        </div>
+        {starPoints.map(([r, c]) => (
+          <div
+            key={`hoshi-${r}-${c}`}
+            className="absolute w-2 h-2 -ml-1 -mt-1 bg-[var(--go-hoshi)] rounded-full"
+            style={{
+              top: `${(r / (N - 1)) * 100}%`,
+              left: `${(c / (N - 1)) * 100}%`,
+            }}
+          />
         ))}
-      </div>
-      <div className="absolute inset-4 flex justify-between pointer-events-none z-0">
-        {Array(9).fill(null).map((_, c) => (
-          <div key={`col-line-${c}`} className="w-[1.5px] h-full bg-[var(--go-line)]" />
-        ))}
-      </div>
-
-      {/* Star Points (Hoshi) */}
-      <div className="absolute inset-4 pointer-events-none z-0">
-        {starPoints.map((idx) => {
-          const r = Math.floor(idx / 9);
-          const c = idx % 9;
-          return (
-            <div 
-              key={`hoshi-${idx}`}
-              className="absolute w-2 h-2 -ml-1 -mt-1 bg-[var(--go-hoshi)] rounded-full"
-              style={{
-                top: `${(r / 8) * 100}%`,
-                left: `${(c / 8) * 100}%`
-              }}
-            />
-          );
-        })}
       </div>
 
       {/* Interactive Intersections layer */}
-      <div className="absolute inset-2 grid grid-cols-9 grid-rows-9 z-10" style={{ gridTemplateColumns: 'repeat(9, 1fr)', gridTemplateRows: 'repeat(9, 1fr)' }}>
+      <div className="absolute inset-0 grid z-10" style={{ gridTemplateColumns: `repeat(${N}, 1fr)`, gridTemplateRows: `repeat(${N}, 1fr)` }}>
         {board.map((cell, idx) => {
           const { isSuicide } = isTurn && cell === null ? checkGoMove(board, idx, myColor as Color) : { isSuicide: false };
           const isClickable = isTurn && cell === null && !isSuicide;

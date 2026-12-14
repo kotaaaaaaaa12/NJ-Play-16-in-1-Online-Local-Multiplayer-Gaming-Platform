@@ -198,6 +198,15 @@ export async function handleCreateRoom(env: Env, req: Request): Promise<Response
     }
     botDifficulty = botDifficultyRaw as BotDifficulty;
   }
+  // v1.4.25: Go board size (9 or 19); omitted means 9.
+  const goBoardSizeRaw = body.goBoardSize;
+  let goBoardSize: 9 | 19 | undefined;
+  if (goBoardSizeRaw !== undefined) {
+    if (goBoardSizeRaw !== 9 && goBoardSizeRaw !== 19) {
+      return err('goBoardSize must be 9 or 19', 400);
+    }
+    goBoardSize = goBoardSizeRaw;
+  }
   const strOpt = (k: string): string | undefined =>
     typeof body[k] === 'string' ? (body[k] as string) : undefined;
   // Host pays the entry fee up front, exactly like network.ts createRoom()
@@ -223,6 +232,7 @@ export async function handleCreateRoom(env: Env, req: Request): Promise<Response
       oneCoinOutside: body.oneCoinOutside === true,
       snakeRollAfterSix: body.snakeRollAfterSix === true,
       botDifficulty,
+      goBoardSize,
     },
   );
   const now = Date.now();
@@ -289,6 +299,7 @@ export async function handleJoinRoom(env: Env, req: Request, roomId: string): Pr
   if (!assigned) return err('room is full (4 players maximum)', 409);
   if (activeColors(state).length >= MAX_PLAYERS) return err('room is full (4 players maximum)', 409);
 
+  const seatedBefore = activeColors(state).length;
   const players = { ...state.players };
   players[assigned] = {
     id: user.uid,
@@ -303,8 +314,14 @@ export async function handleJoinRoom(env: Env, req: Request, roomId: string): Pr
     exp: user.exp,
     countryFlag: strOpt('countryFlag') ?? '',
     countryName: strOpt('countryName') ?? '',
+    // v1.4.26: join fee collected below.
+    feePaid: true,
   };
   state.players = players;
+  // v1.4.26: the joiner's fee joins the pool (legacy rooms without
+  // feePoolCount: everyone already seated had paid).
+  state.feePoolCount =
+    (typeof state.feePoolCount === 'number' ? state.feePoolCount : seatedBefore) + 1;
   // network.ts joinRoom: snakes joiners start [-1,-1,-1,-1] (unlike the
   // host's [1,-1,-1,-1] at creation); oneCoinOutside starts [0,-1,-1,-1].
   const tokens = { ...state.tokens };
@@ -317,14 +334,21 @@ export async function handleJoinRoom(env: Env, req: Request, roomId: string): Pr
   state.lastAction = `${user.username} joined as ${assigned.toUpperCase()}!`;
 
   const now = Date.now();
+  const joinedStateJson = JSON.stringify({ ...state, updatedAt: now });
   const stmts: D1PreparedStatement[] = [
     env.DB.prepare(
       'UPDATE rooms SET state_json = ?, version = ?, updated_at = ? WHERE id = ? AND version = ?',
-    ).bind(JSON.stringify({ ...state, updatedAt: now }), room.version + 1, now, room.id, room.version),
+    ).bind(joinedStateJson, room.version + 1, now, room.id, room.version),
   ];
   if (entryFee > 0) {
+    // Charge only if OUR room update landed (same batch/transaction,
+    // matched by the exact new version + state) — a version conflict
+    // must not deduct the fee for a join that never happened.
     stmts.push(
-      env.DB.prepare('UPDATE users SET coins = ? WHERE uid = ?').bind(user.coins - entryFee, user.uid),
+      env.DB.prepare(
+        `UPDATE users SET coins = coins - ? WHERE uid = ? AND coins >= ?
+           AND EXISTS (SELECT 1 FROM rooms WHERE id = ? AND version = ? AND state_json = ?)`,
+      ).bind(entryFee, user.uid, entryFee, room.id, room.version + 1, joinedStateJson),
     );
   }
   const results = await env.DB.batch(stmts);
@@ -353,14 +377,82 @@ export async function handleStartRoom(env: Env, req: Request, roomId: string): P
   // randomised this for non-chess/checkers games — see report.
   const startingTurn = activeColors(state)[0] ?? 'red';
   const newState = buildStartState(state, startingTurn);
+
+  // v1.4.26 rematch entry fees: a room reset (Play Again / Room Lobby)
+  // forces feePaid=false on every seated human, so starting again must
+  // collect the fee from each of them — before this fix the rematch
+  // paid out a fresh pool nobody had paid into. feePaid===undefined
+  // (rooms created before v1.4.26, or paid at create/join) counts as
+  // paid and is never charged here. Anyone short on coins blocks the
+  // start with a 402 naming them; nothing is charged or started.
+  const entryFee = room.entry_fee || 0;
+  const isBotSeat = (p: Player) =>
+    p.isBot === true || (typeof p.id === 'string' && p.id.startsWith('bot_'));
+  const seatedHumans = COLORS
+    .map((c) => ({ color: c, player: state.players[c] }))
+    .filter((x): x is { color: Color; player: Player } =>
+      x.player !== null && !isBotSeat(x.player));
+  const chargeTargets = entryFee > 0
+    ? seatedHumans.filter((x) => x.player.feePaid === false)
+    : [];
+  if (chargeTargets.length > 0) {
+    const uids = chargeTargets.map((x) => x.player.id || x.player.uid || '');
+    const rows = (await env.DB.prepare(
+      `SELECT uid, username, coins FROM users WHERE uid IN (${uids.map(() => '?').join(',')})`,
+    ).bind(...uids).all<{ uid: string; username: string; coins: number }>()).results ?? [];
+    const byUid = new Map(rows.map((r) => [r.uid, r]));
+    const short = chargeTargets.filter((x) => {
+      const row = byUid.get(x.player.id || x.player.uid || '');
+      return !row || row.coins < entryFee;
+    });
+    if (short.length > 0) {
+      const names = short.map((x) => {
+        const row = byUid.get(x.player.id || x.player.uid || '');
+        return `${x.player.name} (has ${row ? row.coins : 0})`;
+      }).join(', ');
+      return err(
+        `insufficient coins: entry fee is ${entryFee} NJ — ${names} cannot pay for the rematch`,
+        402,
+      );
+    }
+  }
+  // Mark everyone paid in the started state (free rooms: nothing to
+  // collect, feePaid just records that). Pool grows by the fees
+  // collected here; legacy rooms without feePoolCount base it on the
+  // already-paid seated humans.
+  for (const x of seatedHumans) {
+    const p = newState.players[x.color];
+    if (p) p.feePaid = true;
+  }
+  const alreadyPaid = seatedHumans.length - chargeTargets.length;
+  newState.feePoolCount =
+    (typeof state.feePoolCount === 'number' ? state.feePoolCount : alreadyPaid)
+    + chargeTargets.length;
+
   const now = Date.now();
-  const result = await env.DB.prepare(
-    'UPDATE rooms SET state_json = ?, turn = ?, status = ?, version = ?, updated_at = ? WHERE id = ? AND version = ?',
-  )
-    .bind(JSON.stringify(newState), newState.turn, 'playing', room.version + 1, now, room.id, room.version)
-    .run();
-  const changed = (result.meta as unknown as { changes?: number } | undefined)?.changes ?? 0;
-  if (changed === 0) return err('version conflict, retry', 409);
+  const startedStateJson = JSON.stringify(newState);
+  const stmts: D1PreparedStatement[] = [
+    env.DB.prepare(
+      'UPDATE rooms SET state_json = ?, turn = ?, status = ?, version = ?, updated_at = ? WHERE id = ? AND version = ?',
+    ).bind(startedStateJson, newState.turn, 'playing', room.version + 1, now, room.id, room.version),
+  ];
+  // Charges run in the same batch/transaction as the room update and
+  // only if OUR update landed (matched by exact new version + state),
+  // so a version conflict can never collect fees for a start that did
+  // not happen. coins >= fee is re-checked in SQL against races.
+  for (const x of chargeTargets) {
+    stmts.push(
+      env.DB.prepare(
+        `UPDATE users SET coins = coins - ? WHERE uid = ? AND coins >= ?
+           AND EXISTS (SELECT 1 FROM rooms WHERE id = ? AND version = ? AND state_json = ?)`,
+      ).bind(
+        entryFee, x.player.id || x.player.uid, entryFee,
+        room.id, room.version + 1, startedStateJson,
+      ),
+    );
+  }
+  const results = await env.DB.batch(stmts);
+  if (!batchChanged(results)) return err('version conflict, retry', 409);
   return json(roomDetail({ ...room, status: 'playing', turn: newState.turn, version: room.version + 1, updated_at: now }, newState));
 }
 
@@ -395,6 +487,7 @@ export async function handleChangeGameType(env: Env, req: Request, roomId: strin
       oneCoinOutside: state.oneCoinOutside ?? false,
       snakeRollAfterSix: state.snakeRollAfterSix ?? false,
       botDifficulty: state.botDifficulty,
+      goBoardSize: state.goBoardSize === 19 ? 19 : 9,
     },
   );
   // Preserve the whole roster exactly as it was (colours included).
@@ -405,6 +498,13 @@ export async function handleChangeGameType(env: Env, req: Request, roomId: strin
     }),
   ) as Record<Color, Player | null>;
   fresh.turn = color;
+  // v1.4.26: the roster spread above preserves each player's feePaid;
+  // the pool count carries over too (buildInitialState's fresh 1 would
+  // shrink a multi-player pool). Legacy rooms: seated count had paid.
+  fresh.feePoolCount =
+    typeof state.feePoolCount === 'number'
+      ? state.feePoolCount
+      : activeColors(state).length;
   fresh.lastAction = `${me.name} changed the game to ${GAME_LABELS[newType]}!`;
   fresh.updatedAt = Date.now();
   const now = Date.now();
@@ -852,6 +952,19 @@ export async function handlePatchRoom(env: Env, req: Request, roomId: string): P
   let resetRewards = false;
   if (oldState.status === 'finished' && newState.status === 'waiting') {
     resetRewards = true;
+    // v1.4.26: the next match is a new pool. Force feePaid=false on
+    // every seated human HERE, after the client's players patch has
+    // been applied, so the patch cannot smuggle feePaid=true past the
+    // rematch charge at start. Tie groups from the finished match are
+    // cleared too.
+    for (const c of COLORS) {
+      const p = newState.players[c];
+      if (p && p.isBot !== true && !(typeof p.id === 'string' && p.id.startsWith('bot_'))) {
+        p.feePaid = false;
+      }
+    }
+    newState.rankGroups = undefined;
+    newState.feePoolCount = 0;
     const seated = COLORS.map((c) => newState.players[c]).filter((p): p is Player => p !== null);
     const isBotSeat = (p: Player) =>
       p.isBot === true || (typeof p.id === 'string' && p.id.startsWith('bot_'));
@@ -867,6 +980,11 @@ export async function handlePatchRoom(env: Env, req: Request, roomId: string): P
     if (onlyHumanIsHost && bots.length >= 1 && (room.entry_fee || 0) === 0) {
       const startingTurn = activeColors(newState)[0] ?? 'red';
       newState = buildStartState(newState, startingTurn);
+      // Free room auto-start: nothing to collect.
+      for (const c of COLORS) {
+        const p = newState.players[c];
+        if (p && !isBotSeat(p)) p.feePaid = true;
+      }
     }
   }
 
@@ -939,11 +1057,24 @@ export async function handleLeaveRoom(env: Env, req: Request, roomId: string): P
   const now = Date.now();
   const players = { ...state.players };
   const entryFee = room.entry_fee || 0;
-  // Waiting room: leaving refunds the entry fee (it was deducted at create/join).
+  // Waiting room: leaving refunds the entry fee (deducted at create/join,
+  // or at rematch start). v1.4.26: feePaid===false means the rematch
+  // fee was never collected (room reset, not yet restarted) — nothing
+  // to refund. Absent feePaid (pre-v1.4.26) counts as paid.
   const refundStmts: D1PreparedStatement[] = [];
-  if (state.status === 'waiting' && entryFee > 0 && user.uid && !user.uid.startsWith('bot_')) {
+  const refundDue =
+    state.status === 'waiting' && entryFee > 0 && user.uid
+    && !user.uid.startsWith('bot_') && me?.feePaid !== false;
+  if (refundDue) {
     refundStmts.push(
       env.DB.prepare('UPDATE users SET coins = coins + ? WHERE uid = ?').bind(entryFee, user.uid),
+    );
+    // The refunded fee leaves the pool with its owner.
+    state.feePoolCount = Math.max(
+      0,
+      (typeof state.feePoolCount === 'number'
+        ? state.feePoolCount
+        : activeColors(state).length) - 1,
     );
   }
   // Waiting + host leaves: transfer host to the first remaining player;

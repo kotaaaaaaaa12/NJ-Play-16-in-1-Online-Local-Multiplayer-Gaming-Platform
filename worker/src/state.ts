@@ -220,6 +220,8 @@ export interface CreateRoomOptions {
   snakeRollAfterSix?: boolean;
   /** v1.4.5: difficulty of the bots in this room (default 'easy'). */
   botDifficulty?: BotDifficulty;
+  /** v1.4.25: Go board size chosen at creation (default 9). */
+  goBoardSize?: 9 | 19;
 }
 
 /**
@@ -253,6 +255,8 @@ export function buildInitialState(
     exp: hostExp,
     countryFlag: opts.countryFlag ?? '',
     countryName: opts.countryName ?? '',
+    // v1.4.26: the host's entry fee is collected at creation.
+    feePaid: true,
   };
   const oneCoinOutside = opts.oneCoinOutside ?? false;
   const roomName = opts.roomName ?? `${GAME_LABELS[gameType]} room`;
@@ -277,6 +281,10 @@ export function buildInitialState(
     gameType,
     snakeRollAfterSix: opts.snakeRollAfterSix ?? false,
     botDifficulty: opts.botDifficulty ?? 'easy',
+    goBoardSize: opts.goBoardSize === 19 ? 19 : 9,
+    // v1.4.26: host fee is in the pool; joiners add theirs. No
+    // rankGroups until a score-ranked game finishes.
+    feePoolCount: 1,
     ludoHasKilled: { red: false, green: false, yellow: false, blue: false },
   };
 
@@ -313,6 +321,11 @@ export function buildInitialState(
     state.sosBoard = Array(100).fill(null);
     state.sosScores = zeroScores();
     state.sosLines = [];
+  } else if (gameType === 'go') {
+    const goSize = state.goBoardSize === 19 ? 19 : 9;
+    state.goBoard = Array(goSize * goSize).fill(null);
+    state.goCaptures = zeroScores();
+    state.goPassCount = 0;
   } else if (gameType === 'shogi') {
     // Mirror chess: the FEN/SFEN is (re-)set at startGame too; setting it
     // here as well so a freshly created room already carries it.
@@ -345,6 +358,9 @@ export function buildStartState(prev: GameState, startingTurn: Color): GameState
     tokens: initialTokens(gameType, prev.oneCoinOutside ?? false, active),
     winners: [],
     winner: null,
+    // v1.4.26: never carry the previous match's tie groups into a new
+    // game (undefined is dropped by JSON.stringify).
+    rankGroups: undefined,
     isDraw: false,
     winReason: undefined,
     drawReason: undefined,
@@ -403,8 +419,11 @@ export function buildStartState(prev: GameState, startingTurn: Color): GameState
     state.findScores = zeroScores();
     state.findClaimed = {};
   } else if (gameType === 'go') {
-    state.goBoard = Array(81).fill(null);
+    const goSize = prev.goBoardSize === 19 ? 19 : 9;
+    state.goBoardSize = goSize;
+    state.goBoard = Array(goSize * goSize).fill(null);
     state.goCaptures = zeroScores();
+    state.goPassCount = 0;
   } else if (gameType === 'word') {
     const wordList = generateRandomAnimalWords();
     state.wordGrid = generateWordGrid(wordList);

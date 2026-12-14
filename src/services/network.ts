@@ -178,7 +178,9 @@ export async function createRoom(
   snakeRollAfterSix: boolean = false,
   // v1.4.5: bot difficulty for a solo/bot room. Optional trailing arg so
   // existing callers are untouched; omitted means the server default.
-  botDifficulty?: import('../types').BotDifficulty
+  botDifficulty?: import('../types').BotDifficulty,
+  // v1.4.25: Go board size (9 or 19); omitted means the server default (9).
+  goBoardSize?: 9 | 19
 ): Promise<string> {
   try {
     const hostId = await ensureSignedIn();
@@ -245,6 +247,7 @@ export async function createRoom(
       oneCoinOutside,
       snakeRollAfterSix,
       ...(botDifficulty ? { botDifficulty } : {}),
+      ...(goBoardSize ? { goBoardSize } : {}),
     });
     return created.id;
   } catch (error) {
@@ -417,6 +420,11 @@ export async function startGame(roomId: string): Promise<void> {
     await d1StartRoom(roomId);
   } catch (error) {
     logRoomError(error, `rooms/${roomId}`);
+    // v1.4.26: rethrow so the caller can show WHY the start failed
+    // (e.g. a player cannot pay the rematch entry fee — the server
+    // 402 names them). Swallowing it left the host staring at a
+    // waiting room with no explanation.
+    throw error;
   }
 }
 
@@ -1514,15 +1522,20 @@ export async function toggleAdminPause(roomId: string, color: Color | null, isPa
 }
 
 // Go Game Liberty Rules for network moves
-export function getGoNeighbors(idx: number): number[] {
-  const r = Math.floor(idx / 9);
-  const c = idx % 9;
+export function getGoNeighbors(idx: number, size: number = 9): number[] {
+  const r = Math.floor(idx / size);
+  const c = idx % size;
   const neighbors: number[] = [];
-  if (r > 0) neighbors.push((r - 1) * 9 + c);
-  if (r < 8) neighbors.push((r + 1) * 9 + c);
-  if (c > 0) neighbors.push(r * 9 + (c - 1));
-  if (c < 8) neighbors.push(r * 9 + (c + 1));
+  if (r > 0) neighbors.push((r - 1) * size + c);
+  if (r < size - 1) neighbors.push((r + 1) * size + c);
+  if (c > 0) neighbors.push(r * size + (c - 1));
+  if (c < size - 1) neighbors.push(r * size + (c + 1));
   return neighbors;
+}
+
+/** v1.4.25: board size derived from the board array (81 -> 9, 361 -> 19). */
+export function goBoardSizeOf(board: (Color | null)[]): number {
+  return Math.round(Math.sqrt(board.length)) || 9;
 }
 
 export function findGoGroup(board: (Color | null)[], startIdx: number): { stones: Set<number>; liberties: Set<number> } {
@@ -1536,7 +1549,7 @@ export function findGoGroup(board: (Color | null)[], startIdx: number): { stones
   let head = 0;
   while (head < queue.length) {
     const curr = queue[head++];
-    const neighbors = getGoNeighbors(curr);
+    const neighbors = getGoNeighbors(curr, goBoardSizeOf(board));
     for (const n of neighbors) {
       if (board[n] === null) {
         liberties.add(n);
@@ -1556,7 +1569,7 @@ export function checkGoMove(board: (Color | null)[], idx: number, color: Color):
 
   const opponentCaptures = new Set<number>();
   
-  const neighbors = getGoNeighbors(idx);
+  const neighbors = getGoNeighbors(idx, goBoardSizeOf(board));
   for (const n of neighbors) {
     const opColor = tempBoard[n];
     if (opColor && opColor !== color) {

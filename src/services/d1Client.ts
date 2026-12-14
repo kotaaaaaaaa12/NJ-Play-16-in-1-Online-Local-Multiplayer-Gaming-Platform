@@ -460,6 +460,8 @@ export interface CreateRoomOptions {
   snakeRollAfterSix?: boolean;
   /** v1.4.5: difficulty of the bots in this room (server defaults 'easy'). */
   botDifficulty?: BotDifficulty;
+  /** v1.4.25: Go board size (server defaults 9). */
+  goBoardSize?: 9 | 19;
 }
 
 export async function createRoom(

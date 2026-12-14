@@ -1446,7 +1446,7 @@ export default function MainGame() {
                     </span>
                     <span className="text-emerald-400 font-mono font-black text-sm sm:text-base flex items-center gap-1">
                       <NjMoneyIcon className="w-4 h-4 shrink-0" />
-                      <span>{formatCoinsLocal(activePlayers.length * gameState.entryFee)} NJ</span>
+                      <span>{formatCoinsLocal((typeof gameState.feePoolCount === 'number' ? gameState.feePoolCount : activePlayers.length) * gameState.entryFee)} NJ</span>
                     </span>
                   </div>
                 </div>
@@ -2664,7 +2664,13 @@ export default function MainGame() {
                   ["red", "green", "yellow", "blue"] as Color[]
                 ).filter((c) => gameState.players[c] !== null);
                 const totalPlayersCount = joinedColors.length;
-                const totalPool = totalPlayersCount * entryFee;
+                // v1.4.26: pool = fees actually collected (a payer who
+                // left mid-game still counts); legacy rooms fall back
+                // to the joined count.
+                const totalPool =
+                  (typeof gameState.feePoolCount === 'number'
+                    ? gameState.feePoolCount
+                    : totalPlayersCount) * entryFee;
 
                 return entryFee > 0 ? (
                   <div className="bg-slate-950/60 px-4 py-2 rounded-2xl border border-yellow-500/20 text-yellow-400 text-[10px] sm:text-xs font-black tracking-widest mt-2 flex justify-between items-center font-mono select-none shadow-inner">

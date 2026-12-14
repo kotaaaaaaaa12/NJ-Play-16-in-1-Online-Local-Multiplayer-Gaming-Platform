@@ -2,8 +2,8 @@
 // (it only imports the `Color` type) and is copied here in adapted
 // form so the Worker has no dependency on frontend files.
 //
-// State (9x9 — GoLogic works on a 9x9 grid, `goBoard` is
-// `(Color | null)[81]`):
+// State (9x9 or 19x19 since v1.4.25 — the size is derived from
+// `goBoard.length`: 81 -> 9, 361 -> 19):
 // - `goBoard`: stones, `null` for empty intersections.
 // - `goCaptures`: `Record<string, number>` of prisoners taken per
 //   color (defaults to all zeros when absent).
@@ -11,7 +11,7 @@
 //
 // Payloads:
 // - `{ idx: number }` — place a stone on empty intersection `idx`
-//   (0-80).
+//   (0-80 on 9x9, 0-360 on 19x19).
 // - `{ pass: true }` — pass.
 //
 // Rules (mirroring the NJ Play client, handleGoMove / handleGoPass):
@@ -42,6 +42,7 @@ import {
   finishGame,
   isIntegerIndex,
   nextTurn,
+  rankGroupsFromScores,
   touch,
   winnerUidOf,
   type Color,
@@ -52,14 +53,19 @@ export const GO_SIZE = 9;
 
 type GoBoard = (Color | null)[];
 
-function goNeighbors(idx: number): number[] {
-  const r = Math.floor(idx / 9);
-  const c = idx % 9;
+/** Board size derived from the board array length (81 -> 9, 361 -> 19). */
+function goSize(board: GoBoard): number {
+  return Math.round(Math.sqrt(board.length)) || GO_SIZE;
+}
+
+function goNeighbors(idx: number, size: number): number[] {
+  const r = Math.floor(idx / size);
+  const c = idx % size;
   const n: number[] = [];
-  if (r > 0) n.push((r - 1) * 9 + c);
-  if (r < 8) n.push((r + 1) * 9 + c);
-  if (c > 0) n.push(r * 9 + (c - 1));
-  if (c < 8) n.push(r * 9 + (c + 1));
+  if (r > 0) n.push((r - 1) * size + c);
+  if (r < size - 1) n.push((r + 1) * size + c);
+  if (c > 0) n.push(r * size + (c - 1));
+  if (c < size - 1) n.push(r * size + (c + 1));
   return n;
 }
 
@@ -72,7 +78,7 @@ function findGroup(board: GoBoard, startIdx: number): { stones: Set<number>; lib
   let head = 0;
   while (head < queue.length) {
     const curr = queue[head++];
-    for (const n of goNeighbors(curr)) {
+    for (const n of goNeighbors(curr, goSize(board))) {
       if (board[n] === null) liberties.add(n);
       else if (board[n] === color && !stones.has(n)) {
         stones.add(n);
@@ -88,7 +94,7 @@ export function checkGoMove(board: GoBoard, idx: number, color: Color): { captur
   const tempBoard = [...board];
   tempBoard[idx] = color;
   const opponentCaptures = new Set<number>();
-  for (const n of goNeighbors(idx)) {
+  for (const n of goNeighbors(idx, goSize(board))) {
     const opColor = tempBoard[n];
     if (opColor && opColor !== color) {
       const group = findGroup(tempBoard, n);
@@ -103,7 +109,7 @@ export function checkGoMove(board: GoBoard, idx: number, color: Color): { captur
 }
 
 export function hasAnyGoLegalMove(board: GoBoard, color: Color): boolean {
-  for (let i = 0; i < 81; i++) {
+  for (let i = 0; i < board.length; i++) {
     if (board[i] === null && !checkGoMove(board, i, color).isSuicide) return true;
   }
   return false;
@@ -121,13 +127,13 @@ export function scoreGo(
 ): { winner: Color | 'draw'; scores: Record<Color, number> } {
   const active = (Object.keys(players ?? {}).filter((c) => players[c]) as Color[]);
   const stoneCounts: Record<Color, number> = { red: 0, green: 0, yellow: 0, blue: 0 };
-  for (let i = 0; i < 81; i++) {
+  for (let i = 0; i < board.length; i++) {
     const color = board[i];
     if (color) stoneCounts[color] = (stoneCounts[color] || 0) + 1;
   }
   const territory: Record<Color, number> = { red: 0, green: 0, yellow: 0, blue: 0 };
   const visited = new Set<number>();
-  for (let i = 0; i < 81; i++) {
+  for (let i = 0; i < board.length; i++) {
     if (board[i] === null && !visited.has(i)) {
       const region: number[] = [];
       const queue = [i];
@@ -137,7 +143,7 @@ export function scoreGo(
       while (head < queue.length) {
         const curr = queue[head++];
         region.push(curr);
-        for (const n of goNeighbors(curr)) {
+        for (const n of goNeighbors(curr, goSize(board))) {
           if (board[n] === null) {
             if (!visited.has(n)) {
               visited.add(n);
@@ -179,25 +185,34 @@ function endGoByScore(next: any, board: GoBoard, captures: Record<string, number
   const actives = activeColors(next);
   const ranked = [...actives].sort((a, b) => (scores[b] || 0) - (scores[a] || 0));
   const detail = actives.map((c) => `${c.toUpperCase()}: ${scores[c] || 0}`).join(', ');
-  if (winner === 'draw') {
+  // v1.4.26: a tie for first splits the pool via rankGroups; only
+  // everyone tied is a draw. (2-player Go ties are all-tied = draw,
+  // exactly as before.)
+  const groups = rankGroupsFromScores(actives, scores);
+  if (winner === 'draw' && groups.length <= 1) {
     finishGame(next, null, ranked, {
       drawReason: 'Equal score',
       lastAction: `Go over! It's a DRAW. Scores: ${detail}`,
+      rankGroups: groups,
     });
     touch(next, next.lastAction);
     return { state: next, winnerUid: null, status: 'finished' };
   }
-  finishGame(next, winner, ranked, {
-    lastAction: `Go over! ${winner.toUpperCase()} wins! Scores: ${detail}`,
+  const displayWinner = winner === 'draw' ? ranked[0] : winner;
+  finishGame(next, displayWinner, ranked, {
+    lastAction: winner === 'draw'
+      ? `Go over! Tie for first! Scores: ${detail}`
+      : `Go over! ${displayWinner.toUpperCase()} wins! Scores: ${detail}`,
+    rankGroups: groups,
   });
   touch(next, next.lastAction);
-  return { state: next, winnerUid: winnerUidOf(next, winner), status: 'finished' };
+  return { state: next, winnerUid: winnerUidOf(next, displayWinner), status: 'finished' };
 }
 
 export function validateGo(state: any, payload: any, color: Color): ValidateResult {
   const board = state?.goBoard;
-  if (!Array.isArray(board) || board.length !== 81) {
-    return { error: 'Go board is missing or malformed (expected goBoard[81], 9x9).' };
+  if (!Array.isArray(board) || (board.length !== 81 && board.length !== 361)) {
+    return { error: 'Go board is missing or malformed (expected goBoard[81] 9x9 or goBoard[361] 19x19).' };
   }
   const actives = activeColors(state);
 
@@ -217,8 +232,8 @@ export function validateGo(state: any, payload: any, color: Color): ValidateResu
   }
 
   // ---- Placement ----
-  if (!payload || !isIntegerIndex(payload.idx, 0, 80)) {
-    return { error: 'Go move needs { idx: 0-80 } or { pass: true }.' };
+  if (!payload || !isIntegerIndex(payload.idx, 0, board.length - 1)) {
+    return { error: `Go move needs { idx: 0-${board.length - 1} } or { pass: true }.` };
   }
   const idx = payload.idx as number;
   if (board[idx] !== null) return { error: 'Go intersection is already occupied.' };

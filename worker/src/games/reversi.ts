@@ -37,6 +37,7 @@ import {
   finishGame,
   isIntegerIndex,
   opponentColor,
+  rankGroupsFromScores,
   touch,
   winnerUidOf,
   type Color,
@@ -119,7 +120,12 @@ function maybeEndGame(
 
   const actives = activeColors(state);
   const winners: Color[] = winner ? [winner, ...actives.filter((c) => c !== winner)] : [...actives];
+  // v1.4.26: disc-count groups (a tie is all-tied in 2P = draw refund,
+  // same as before; rankGroups just makes it explicit for rewards).
+  const discScores: Record<string, number> = {};
+  for (const c of actives) discScores[c] = countDiscs(board, c);
   finishGame(state, winner, winners, {
+    rankGroups: rankGroupsFromScores(actives, discScores),
     lastAction:
       winner === null
         ? `Reversi ended in a draw (${myCount}-${opCount}).`

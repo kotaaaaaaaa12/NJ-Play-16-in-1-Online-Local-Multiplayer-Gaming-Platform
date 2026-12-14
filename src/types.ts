@@ -28,6 +28,9 @@ export interface Player {
   countryName?: string;
   isBot?: boolean;
   ready?: boolean;
+  /** v1.4.26: entry fee for the current match collected (server-owned;
+      false after a room reset until the rematch start charges it). */
+  feePaid?: boolean;
 }
 
 export interface ColorSwapRequest {
@@ -59,6 +62,11 @@ export interface GameState {
   tokens: Record<Color, number[]>; // Array of 4 indices per color (each index from -1 to 56)
   winner: Color | null;
   winners?: Color[];
+  /** v1.4.26: tied-rank groups in rank order (score-ranked games);
+      the first group splits the prize pool. Absent = no ties. */
+  rankGroups?: Color[][];
+  /** v1.4.26: entry fees collected into the current match's pool. */
+  feePoolCount?: number;
   consecutiveSixes?: number;
   reactions?: Record<Color, { stickerId: string; emoji: string; timestamp: number; senderColor?: Color } | null>;
   quickChat?: { text: string; senderColor: Color; targetColor?: Color | null; timestamp: number } | null;
@@ -111,6 +119,9 @@ export interface GameState {
   findScores?: Record<string, number>;
   findClaimed?: Record<string, Color>;
   goBoard?: (Color | null)[];
+  // v1.4.25: chosen Go board size at room creation (absent = 9).
+  // The live size is derived from goBoard.length (81 -> 9, 361 -> 19).
+  goBoardSize?: 9 | 19;
   goCaptures?: Record<string, number>;
   goPassCount?: number;
   wordGrid?: string[];

@@ -162,7 +162,7 @@ interface FloatingCoinAnim {
   endY: number;
 }
 interface LobbiesProps {
-  onCreateRoom: (name: string, color: Color, roomName: string, entryFee: number, requireSixToOpen: boolean, doubleTokenSafeBlock: boolean, requireKillToEnterHome: boolean, oneCoinOutside: boolean, gameType: any, snakeRollAfterSix?: boolean) => Promise<string | null>;
+  onCreateRoom: (name: string, color: Color, roomName: string, entryFee: number, requireSixToOpen: boolean, doubleTokenSafeBlock: boolean, requireKillToEnterHome: boolean, oneCoinOutside: boolean, gameType: any, snakeRollAfterSix?: boolean, goBoardSize?: 9 | 19) => Promise<string | null>;
   onJoinRoom: (name: string, code: string, color?: Color) => void;
   onStartOfflineGame: (players: { name: string; color: Color }[], requireSixToOpen?: boolean, doubleTokenSafeBlock?: boolean, requireKillToEnterHome?: boolean, oneCoinOutside?: boolean, gameType?: any) => void;
   isLoading: boolean;
@@ -383,6 +383,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
   const [oneCoinOutside, setOneCoinOutside] = useState<boolean>(false);
   const [gameType, setGameType] = useState<any>('ludo');
   const [snakeRollAfterSix, setSnakeRollAfterSix] = useState<boolean>(false);
+  // v1.4.25: Go board size chosen at room creation.
+  const [goBoardSize, setGoBoardSize] = useState<9 | 19>(9);
 
   const [currentTab, setCurrentTab] = useState<'table' | 'friends' | 'store' | 'admin' | 'info' | 'leaderboard' | 'quests' | 'achievements' | 'games'>('table');
 
@@ -2009,7 +2011,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     setFriendSuccess(null);
     try {
       const finalFee = entryFeeType === 'preset' ? selectedEntryFee : (customEntryFee === '' ? 500 : customEntryFee);
-      const roomId = await onCreateRoom(myUsername, 'red', formatStr(t.room_tableName, { name: myUsername }), finalFee, requireSixToOpen, doubleTokenSafeBlock, requireKillToEnterHome, oneCoinOutside, gameType, snakeRollAfterSix);
+      const roomId = await onCreateRoom(myUsername, 'red', formatStr(t.room_tableName, { name: myUsername }), finalFee, requireSixToOpen, doubleTokenSafeBlock, requireKillToEnterHome, oneCoinOutside, gameType, snakeRollAfterSix, goBoardSize);
       if (!roomId) throw new Error(t.error_createRoomFailed);
       await sendGameInvite(myUid, myUsername, friend.uid, roomId, gameType);
       setFriendSuccess(formatStr(t.toast_challengeSent, { name: friend.username }));
@@ -2185,6 +2187,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         gameType,
         snakeRollAfterSix,
         soloDifficulty,
+        goBoardSize,
       );
       if (!roomId) throw new Error(t.error_createRoomFailed);
 
@@ -2207,7 +2210,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       }
 
       await startGame(roomId);
-      // startGame swallows its own errors, so verify the room started.
+      // Verify the room actually started (belt and braces; startGame
+      // rethrows server errors since v1.4.26).
       const after = await fetchRoom(roomId).catch(() => null);
       if (!after?.room?.state || (after.room.state as any).status !== 'playing') {
         throw new Error(t.game_errorStartGame);
@@ -2314,7 +2318,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     if (pendingMode === 'create') {
       const finalFee = entryFeeType === 'preset' ? selectedEntryFee : (customEntryFee === '' ? 500 : customEntryFee);
       const finalRoomName = formatStr(t.room_tableName, { name: actualUserName });
-      onCreateRoom(actualUserName, selectedColor, finalRoomName, finalFee, requireSixToOpen, doubleTokenSafeBlock, requireKillToEnterHome, oneCoinOutside, gameType, snakeRollAfterSix);
+      onCreateRoom(actualUserName, selectedColor, finalRoomName, finalFee, requireSixToOpen, doubleTokenSafeBlock, requireKillToEnterHome, oneCoinOutside, gameType, snakeRollAfterSix, goBoardSize);
     } else {
       onJoinRoom(actualUserName, (roomCode || '').trim().toUpperCase(), selectedColor);
     }
@@ -5268,6 +5272,34 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                               >
                                 <div className={`w-5 h-5 rounded-full bg-white transition-transform duration-300 ${snakeRollAfterSix ? 'translate-x-6' : 'translate-x-0'}`} />
                               </button>
+                            </div>
+                          </div>
+                        )}
+
+                        {gameType === 'go' && (
+                          <div className="bg-slate-900/80 p-5 rounded-2xl border border-slate-800/90 space-y-4 animate-fade-in">
+                            <h3 className="text-xs uppercase tracking-wider font-black text-amber-300 flex items-center gap-2">
+                              <span className="inline-flex items-center gap-1.5"><Circle className="w-4 h-4 text-amber-300" /> {t.room_goRules}</span>
+                            </h3>
+
+                            <div className="flex flex-row items-center justify-between gap-3 pt-1">
+                              <span className="text-xs font-bold text-slate-200">{t.room_goBoardSize}</span>
+                              <div className="flex gap-1" role="group" aria-label={t.room_goBoardSize}>
+                                {([9, 19] as const).map((size) => (
+                                  <button
+                                    key={size}
+                                    type="button"
+                                    onClick={() => { playMenuClickSound(); setGoBoardSize(size); }}
+                                    className={`px-3 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer active:scale-95 ${
+                                      goBoardSize === size
+                                        ? 'btn-accent shadow-md'
+                                        : 'bg-slate-800 text-slate-200 hover:text-white border border-slate-600'
+                                    }`}
+                                  >
+                                    {size === 9 ? t.room_go9 : t.room_go19}
+                                  </button>
+                                ))}
+                              </div>
                             </div>
                           </div>
                         )}

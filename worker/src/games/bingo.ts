@@ -14,20 +14,19 @@
 // - The number is appended to `bingoDrawn` and lines are recomputed for
 //   ALL players' cards (rows + columns + 2 diagonals, 5x5 —
 //   `checkBingoLines`, ported verbatim from makeBingoMove).
-// - 5 lines wins. There is no draw condition in the client.
+// - 5 lines wins. Simultaneous bingos on the same draw tie for first
+//   and split the pool (v1.4.26); everyone at once is a draw.
 // - The turn advances every move (even on a win, mirroring the client's
 //   `getNextTurn` call with the winners list — with every player in the
 //   winners list it falls back to the mover, so the stored turn on a
 //   finished game is cosmetic).
 //
 // Simultaneous 5 lines (the subtle case — network.ts:1822-1845): the
-// winner is the FIRST player in `bingoCards` iteration order whose card
-// reaches >= 5 lines, NOT the highest line count. `bingoCards` is built
-// in canonical color order (red -> green -> yellow -> blue), so in
-// practice the earliest canonical color wins a same-draw tie. `winners`
-// is NOT a pure score ranking either: the first-to-5 player is forced
-// to the front, followed by the remaining players in score-descending
-// order. Both are mirrored exactly below.
+// client crowns the FIRST player in `bingoCards` iteration order whose
+// card reaches >= 5 lines. v1.4.26 keeps that player as the display
+// `winner`, but every card reaching 5 lines on the same draw ties for
+// first in `rankGroups` and splits the prize pool; the rest follow in
+// line-count order for EXP.
 //
 // No server-side draw: the player calling a number from their own card
 // IS the game (BingoBoard.handlePickNumber -> makeBingoMove), so the
@@ -41,6 +40,7 @@ import {
   finishGame,
   isIntegerIndex,
   nextTurn,
+  rankGroupsFromScores,
   touch,
   winnerUidOf,
   type Color,
@@ -132,12 +132,20 @@ export function validateBingo(state: any, payload: any, color: Color): ValidateR
   };
   let isWin = false;
   let newWinner: Color | null = null;
+  // v1.4.26: everyone whose card reaches the win line count on this
+  // same draw bingoed simultaneously — they tie for first and split
+  // the pool (rankGroups), instead of the first in iteration order
+  // taking all.
+  const simultaneous: Color[] = [];
   for (const c of Object.keys(cards)) {
     const lines = checkBingoLines(newDrawn, cards[c]);
     newScores[c] = lines;
-    if (lines >= BINGO_WIN_LINES && !isWin) {
-      isWin = true;
-      newWinner = c as Color;
+    if (lines >= BINGO_WIN_LINES) {
+      simultaneous.push(c as Color);
+      if (!isWin) {
+        isWin = true;
+        newWinner = c as Color;
+      }
     }
   }
   next.bingoScores = newScores;
@@ -145,25 +153,40 @@ export function validateBingo(state: any, payload: any, color: Color): ValidateR
   if (isWin) {
     // Client (network.ts:1837-1845): rank all active players by score
     // desc, then force the first-to-5 player to the front — the winners
-    // list is NOT a pure score ranking, and the winner is NOT the
-    // highest scorer. rooms.ts pays rank 0 (winners[0]) the winner's
-    // share, so the forced-first order is load-bearing.
+    // list is NOT a pure score ranking. v1.4.26: simultaneous bingos
+    // tie for first and split the pool via rankGroups (first group);
+    // the rest are grouped by line count for EXP. If everyone bingoed
+    // on the same draw that is all-tied = draw (refund).
     const winner = newWinner as Color;
-    const ranked = [...activeColors(next)].sort(
-      (a, b) => (newScores[b] || 0) - (newScores[a] || 0),
-    );
+    const actives = activeColors(next);
+    const topGroup = actives.filter((c) => simultaneous.includes(c));
+    const rest = actives.filter((c) => !simultaneous.includes(c));
+    const groups: Color[][] = [topGroup, ...rankGroupsFromScores(rest, newScores)];
+    const rankedRest = groups.slice(1).flat();
     const updatedWinners: Color[] = [
       winner,
-      ...ranked.filter((c) => c !== winner),
+      ...topGroup.filter((c) => c !== winner),
+      ...rankedRest,
     ];
+    const allTied = rest.length === 0;
     next.winners = updatedWinners;
-    next.winner = winner;
+    next.winner = allTied ? null : winner;
     next.turn = nextTurn(next, color, updatedWinners);
-    finishGame(next, winner, updatedWinners, {
-      lastAction: `Bingo! ${winner.toUpperCase()} wins with ${newScores[winner]} lines!`,
+    finishGame(next, allTied ? null : winner, updatedWinners, {
+      lastAction: allTied
+        ? `Bingo! Everyone bingoed at once — it's a tie!`
+        : topGroup.length > 1
+          ? `Bingo! ${topGroup.map((c) => c.toUpperCase()).join(' & ')} bingoed at once!`
+          : `Bingo! ${winner.toUpperCase()} wins with ${newScores[winner]} lines!`,
+      rankGroups: groups,
+      ...(allTied ? { drawReason: 'Simultaneous bingo' } : {}),
     });
     touch(next, next.lastAction);
-    return { state: next, winnerUid: winnerUidOf(next, winner), status: 'finished' };
+    return {
+      state: next,
+      winnerUid: allTied ? null : winnerUidOf(next, winner),
+      status: 'finished',
+    };
   }
 
   // No win: the client commit writes winner: null and keeps the

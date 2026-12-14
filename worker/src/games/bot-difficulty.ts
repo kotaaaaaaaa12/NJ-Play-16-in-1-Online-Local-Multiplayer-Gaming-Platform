@@ -1139,15 +1139,21 @@ export function chooseReversiDifficulty(
 // 3-ply: best reply, then my best answer to it (hard)
 // =====================================================================
 
-function goNeighbors9(idx: number): number[] {
-  const r = Math.floor(idx / 9);
-  const c = idx % 9;
+// v1.4.25: size derived from board.length (81 -> 9, 361 -> 19); the
+// helper names keep their historical "9" suffix.
+function goNeighbors9(idx: number, size: number): number[] {
+  const r = Math.floor(idx / size);
+  const c = idx % size;
   const n: number[] = [];
-  if (r > 0) n.push((r - 1) * 9 + c);
-  if (r < 8) n.push((r + 1) * 9 + c);
-  if (c > 0) n.push(r * 9 + (c - 1));
-  if (c < 8) n.push(r * 9 + (c + 1));
+  if (r > 0) n.push((r - 1) * size + c);
+  if (r < size - 1) n.push((r + 1) * size + c);
+  if (c > 0) n.push(r * size + (c - 1));
+  if (c < size - 1) n.push(r * size + (c + 1));
   return n;
+}
+
+function goBoardSize(board: unknown[]): number {
+  return Math.round(Math.sqrt(board.length)) || 9;
 }
 
 function goGroup9(
@@ -1162,7 +1168,7 @@ function goGroup9(
   let head = 0;
   while (head < queue.length) {
     const curr = queue[head++];
-    for (const n of goNeighbors9(curr)) {
+    for (const n of goNeighbors9(curr, goBoardSize(board))) {
       if (board[n] === null) liberties.add(n);
       else if (board[n] === color && !stones.has(n)) {
         stones.add(n);
@@ -1196,7 +1202,7 @@ function goScoreMove(
   // Was any of my neighbouring groups in atari before this move?
   let rescued = 0;
   const seenAtari = new Set<number>();
-  for (const n of goNeighbors9(idx)) {
+  for (const n of goNeighbors9(idx, goBoardSize(board))) {
     if (board[n] !== me) continue;
     const g = goGroup9(board as (string | null)[], n);
     if (g.liberties.size === 1) {
@@ -1209,7 +1215,7 @@ function goScoreMove(
     }
   }
   const atariGroups = new Set<number>();
-  for (const n of goNeighbors9(idx)) {
+  for (const n of goNeighbors9(idx, goBoardSize(board))) {
     const p = sim[n];
     if (p && p !== me) {
       const g = goGroup9(sim as (string | null)[], n);
@@ -1226,7 +1232,7 @@ function goScoreMove(
     // Connecting two or more of my own groups: the merged group is
     // harder to attack than the separate ones.
     const seenGroups = new Set<number>();
-    for (const n of goNeighbors9(idx)) {
+    for (const n of goNeighbors9(idx, goBoardSize(board))) {
       if (board[n] !== me) continue;
       const g = goGroup9(board as (string | null)[], n);
       let min = Infinity;
@@ -1247,7 +1253,7 @@ function goScoreMove(
 function goBestReply(board: (Color | null)[], color: Color, rich = false): { score: number; sim: (Color | null)[] | null } {
   let best = -Infinity;
   let bestSim: (Color | null)[] | null = null;
-  for (let i = 0; i < 81; i++) {
+  for (let i = 0; i < board.length; i++) {
     if (board[i] !== null) continue;
     const { score, sim } = goScoreMove(board, i, color, rich);
     if (score > best) {
@@ -1269,13 +1275,13 @@ export function chooseGoDifficulty(
   opp: string,
   difficulty: BotDifficulty,
 ): { idx: number } | { pass: true } | null {
-  if (!Array.isArray(board) || board.length !== 81) return null;
+  if (!Array.isArray(board) || (board.length !== 81 && board.length !== 361)) return null;
   const b = board as (Color | null)[];
   const mine = me as Color;
   const theirs = opp as Color;
   const rich = difficulty === 'hard';
   const scored: { item: { idx: number }; score: number; sim: (Color | null)[] }[] = [];
-  for (let i = 0; i < 81; i++) {
+  for (let i = 0; i < board.length; i++) {
     if (b[i] !== null) continue;
     const { score, sim } = goScoreMove(b, i, mine, rich);
     if (score === -Infinity) continue;

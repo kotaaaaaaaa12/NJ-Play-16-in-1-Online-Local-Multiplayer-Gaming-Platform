@@ -77,14 +77,14 @@ export function chooseReversiMove(
 
 // --- go ---
 
-function goNeighbors(idx: number): number[] {
-  const r = Math.floor(idx / 9);
-  const c = idx % 9;
+function goNeighbors(idx: number, size: number): number[] {
+  const r = Math.floor(idx / size);
+  const c = idx % size;
   const n: number[] = [];
-  if (r > 0) n.push((r - 1) * 9 + c);
-  if (r < 8) n.push((r + 1) * 9 + c);
-  if (c > 0) n.push(r * 9 + (c - 1));
-  if (c < 8) n.push(r * 9 + (c + 1));
+  if (r > 0) n.push((r - 1) * size + c);
+  if (r < size - 1) n.push((r + 1) * size + c);
+  if (c > 0) n.push(r * size + (c - 1));
+  if (c < size - 1) n.push(r * size + (c + 1));
   return n;
 }
 
@@ -101,7 +101,7 @@ function goGroup(
   let head = 0;
   while (head < queue.length) {
     const curr = queue[head++];
-    for (const n of goNeighbors(curr)) {
+    for (const n of goNeighbors(curr, Math.round(Math.sqrt(board.length)) || 9)) {
       if (board[n] === null) liberties.add(n);
       else if (board[n] === color && !stones.has(n)) {
         stones.add(n);
@@ -116,11 +116,11 @@ export function chooseGoMove(
   board: (string | null)[],
   me: string,
 ): { idx: number } | { pass: true } | null {
-  if (!Array.isArray(board) || board.length !== 81) return null;
+  if (!Array.isArray(board) || (board.length !== 81 && board.length !== 361)) return null;
   const b = board as (Color | null)[];
   const mine = me as Color;
   const scored: { item: { idx: number }; score: number; captures: number; atari: number }[] = [];
-  for (let i = 0; i < 81; i++) {
+  for (let i = 0; i < board.length; i++) {
     if (b[i] !== null) continue;
     // checkGoMove returns the captured stones (empty set when none)
     // and whether the move is suicide (captures are removed first, so
@@ -136,7 +136,7 @@ export function chooseGoMove(
     // Opponent groups left with exactly one liberty are in atari
     // (dedupe: one group can touch the new stone twice).
     const atariGroups = new Set<number>();
-    for (const n of goNeighbors(i)) {
+    for (const n of goNeighbors(i, Math.round(Math.sqrt(board.length)) || 9)) {
       const p = sim[n];
       if (p && p !== mine) {
         const g = goGroup(sim, n);

@@ -377,7 +377,7 @@ function botReversi(state: GameState, color: Color, diff: BotDifficulty): unknow
 
 function botGo(state: GameState, color: Color, diff: BotDifficulty): unknown | null {
   const board = state.goBoard;
-  if (!Array.isArray(board) || board.length !== 81) return null;
+  if (!Array.isArray(board) || (board.length !== 81 && board.length !== 361)) return null;
   {
     const opp = opponentColor(state, color);
     if (opp) {
@@ -388,7 +388,7 @@ function botGo(state: GameState, color: Color, diff: BotDifficulty): unknown | n
   const h = chooseGoMove(board as (string | null)[], color);
   if (h) return h;
   const legal: number[] = [];
-  for (let i = 0; i < 81; i++) {
+  for (let i = 0; i < board.length; i++) {
     if (board[i] === null && !checkGoMove(board, i, color).isSuicide) legal.push(i);
   }
   if (legal.length === 0) return { pass: true };

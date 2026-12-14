@@ -1415,6 +1415,7 @@ export function useMainGameLogic() {
     oneCoinOutside: boolean = false,
     gameType: any = 'ludo',
     snakeRollAfterSix: boolean = false,
+    goBoardSize?: 9 | 19,
   ) => {
     resumeAudioContext();
     setIsLoading(true);
@@ -1433,6 +1434,8 @@ export function useMainGameLogic() {
         oneCoinOutside,
         gameType,
         snakeRollAfterSix,
+        undefined,
+        goBoardSize,
       );
       if (id) {
         setMyColor(color); // Host gets chosen color
@@ -1485,7 +1488,10 @@ export function useMainGameLogic() {
     try {
       await startGame(gameState.roomId);
     } catch (e) {
-      setError(t.game_errorStartGame);
+      // Show the server's reason when there is one (v1.4.26 rematch
+      // fee 402 names who cannot pay); generic message otherwise.
+      const msg = getFriendlyErrorMessage(e);
+      setError(msg && msg !== 'version conflict, retry' ? msg : t.game_errorStartGame);
     }
   };
 
@@ -2036,9 +2042,9 @@ export function useMainGameLogic() {
           return;
         }
       } else if (gameState.gameType === 'go') {
-        const board = gameState.goBoard || Array(81).fill(null);
+        const board = gameState.goBoard || Array((gameState.goBoardSize === 19 ? 19 : 9) ** 2).fill(null);
         const legalMoves: number[] = [];
-        for (let i = 0; i < 81; i++) {
+        for (let i = 0; i < board.length; i++) {
           if (board[i] === null) {
             const { isSuicide } = checkGoMove(board, i, gameState.turn);
             if (!isSuicide) {
@@ -2177,9 +2183,9 @@ export function useMainGameLogic() {
           return;
         }
       } else if (gameState.gameType === 'go') {
-        const board = gameState.goBoard || Array(81).fill(null);
+        const board = gameState.goBoard || Array((gameState.goBoardSize === 19 ? 19 : 9) ** 2).fill(null);
         const legalMoves: number[] = [];
-        for (let i = 0; i < 81; i++) {
+        for (let i = 0; i < board.length; i++) {
           if (board[i] === null) {
             const { isSuicide } = checkGoMove(board, i, turnColor);
             if (!isSuicide) {

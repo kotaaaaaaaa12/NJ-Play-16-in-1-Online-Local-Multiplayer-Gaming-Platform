@@ -26,9 +26,10 @@
 //   `{ resolve: true }`, which clears the flipped cards and advances
 //   the turn. `resolve` is legal ONLY when exactly 2 flipped cards form
 //   a mismatch.
-// - All 36 revealed: game ends. Highest `memoryScores` wins; on a tie
-//   the first player in color order wins — the client always crowns
-//   `sortedPlayers[0]` and has no draw path in `makeMemoryMove`.
+// - All 36 revealed: game ends. Highest `memoryScores` wins; a tie
+//   for first splits the prize pool (v1.4.26 rankGroups — `winner`
+//   stays the first tied player in color order for display), and
+//   everyone tied is a draw (entry fee refunded).
 //
 // The 10-second start-of-game preview is anchored server-side in
 // `memoryPreviewEndsAt` (v1.4.24): flips before it are rejected here, and
@@ -41,6 +42,7 @@ import {
   finishGame,
   isIntegerIndex,
   nextTurn,
+  rankGroupsFromScores,
   touch,
   winnerUidOf,
   type Color,
@@ -137,15 +139,17 @@ export function validateMemory(state: any, payload: any, color: Color): Validate
   }
 
   if (nextRevealed.every((r) => r)) {
-    // All 36 revealed — mirror makeMemoryMove's finish block: rank the
-    // active players by score. The client always crowns
-    // sortedPlayers[0] even on a tie (no draw path), so a tie goes to
-    // the first player in color order.
+    // All 36 revealed: rank the active players by score. Tied-first
+    // players split the pool via rankGroups (v1.4.26); everyone tied
+    // is a draw. `winner` is the first tied player in color order.
     const actives = activeColors(next);
     const ranked = [...actives].sort((a, b) => (scores[b] || 0) - (scores[a] || 0));
-    const winner = ranked[0];
+    const groups = rankGroupsFromScores(actives, scores);
+    const winner = groups.length > 1 ? ranked[0] : null;
     finishGame(next, winner, ranked, {
       lastAction: `${color.toUpperCase()} flipped a card.`,
+      rankGroups: groups,
+      ...(winner === null ? { drawReason: 'Tied score' } : {}),
     });
     touch(next, next.lastAction);
     return { state: next, winnerUid: winnerUidOf(next, winner), status: 'finished' };

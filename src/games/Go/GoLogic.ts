@@ -1,15 +1,20 @@
 import { Color } from '../../types';
 
-// Helper to get neighbors on a 9x9 grid
-export function getGoNeighbors(idx: number): number[] {
-  const r = Math.floor(idx / 9);
-  const c = idx % 9;
+// Helper to get neighbors on a Go grid (9x9 default, 19x19 since v1.4.25)
+export function getGoNeighbors(idx: number, size: number = 9): number[] {
+  const r = Math.floor(idx / size);
+  const c = idx % size;
   const neighbors: number[] = [];
-  if (r > 0) neighbors.push((r - 1) * 9 + c);
-  if (r < 8) neighbors.push((r + 1) * 9 + c);
-  if (c > 0) neighbors.push(r * 9 + (c - 1));
-  if (c < 8) neighbors.push(r * 9 + (c + 1));
+  if (r > 0) neighbors.push((r - 1) * size + c);
+  if (r < size - 1) neighbors.push((r + 1) * size + c);
+  if (c > 0) neighbors.push(r * size + (c - 1));
+  if (c < size - 1) neighbors.push(r * size + (c + 1));
   return neighbors;
+}
+
+/** v1.4.25: board size derived from the board array (81 -> 9, 361 -> 19). */
+export function goBoardSizeOf(board: (Color | null)[]): number {
+  return Math.round(Math.sqrt(board.length)) || 9;
 }
 
 // Find a connected group of stones of same color
@@ -24,7 +29,7 @@ export function findGoGroup(board: (Color | null)[], startIdx: number): { stones
   let head = 0;
   while (head < queue.length) {
     const curr = queue[head++];
-    const neighbors = getGoNeighbors(curr);
+    const neighbors = getGoNeighbors(curr, goBoardSizeOf(board));
     for (const n of neighbors) {
       if (board[n] === null) {
         liberties.add(n);
@@ -46,7 +51,7 @@ export function checkGoMove(board: (Color | null)[], idx: number, color: Color):
   const opponentCaptures = new Set<number>();
   
   // Check neighbors for opponent groups
-  const neighbors = getGoNeighbors(idx);
+  const neighbors = getGoNeighbors(idx, goBoardSizeOf(board));
   for (const n of neighbors) {
     const opColor = tempBoard[n];
     if (opColor && opColor !== color) {
@@ -73,7 +78,7 @@ export function checkGoMove(board: (Color | null)[], idx: number, color: Color):
 
 // Check if a player has any legal moves left on the board
 export function hasAnyGoLegalMove(board: (Color | null)[], color: Color): boolean {
-  for (let i = 0; i < 81; i++) {
+  for (let i = 0; i < board.length; i++) {
     if (board[i] === null) {
       const { isSuicide } = checkGoMove(board, i, color);
       if (!isSuicide) {
@@ -97,7 +102,7 @@ export function calculateGoWinnerAndScore(
 
   // Count stones on board
   const stoneCounts: Record<Color, number> = { red: 0, green: 0, yellow: 0, blue: 0 };
-  for (let i = 0; i < 81; i++) {
+  for (let i = 0; i < board.length; i++) {
     const color = board[i];
     if (color) {
       stoneCounts[color] = (stoneCounts[color] || 0) + 1;
@@ -108,7 +113,7 @@ export function calculateGoWinnerAndScore(
   const territoryScores: Record<Color, number> = { red: 0, green: 0, yellow: 0, blue: 0 };
   const visited = new Set<number>();
 
-  for (let i = 0; i < 81; i++) {
+  for (let i = 0; i < board.length; i++) {
     if (board[i] === null && !visited.has(i)) {
       const region: number[] = [];
       const queue = [i];
@@ -119,7 +124,7 @@ export function calculateGoWinnerAndScore(
       while (head < queue.length) {
         const curr = queue[head++];
         region.push(curr);
-        const neighbors = getGoNeighbors(curr);
+        const neighbors = getGoNeighbors(curr, goBoardSizeOf(board));
         for (const n of neighbors) {
           if (board[n] === null) {
             if (!visited.has(n)) {

@@ -1389,6 +1389,10 @@ export interface Translations {
   room_hostDifferent: string;
   room_hostPlayer: string;
   room_likeToJoin: string;
+  room_go19: string;
+  room_go9: string;
+  room_goBoardSize: string;
+  room_goRules: string;
   room_ludoRules: string;
   room_max: string;
   room_min: string;
@@ -2682,7 +2686,7 @@ export const translations: {
     info_customIntroPre: "Personalize your matches by acquiring beautiful themes from the shop! Simply click",
     info_eco1Body: "Gold coins are the premium currency used to purchase board skins, dice patterns, and custom tokens in the Skins Shop.",
     info_eco1Title: "Customizing Items:",
-    info_eco2Body: "Join public tables with entry fees. The winner of the game takes home the aggregate coin pot minus minor lobby fees!",
+    info_eco2Body: "Join public tables with entry fees. The winner takes the whole coin pot — no lobby fees! A tie for first splits the pot evenly.",
     info_eco2Title: "Earning in Lobbies:",
     info_eco3Post: "to their wallet.",
     info_eco3Pre: "Open any registered friend's profile from the Lobbies interface to send them a gift! Presets let you instantly transfer",
@@ -3138,6 +3142,10 @@ export const translations: {
     room_hostDifferent: "To host a table with a different entry fee, cancel this and create your own.",
     room_hostPlayer: "Host Player",
     room_likeToJoin: "Would you like to join?",
+    room_go19: "19×19",
+    room_go9: "9×9",
+    room_goBoardSize: "Board Size",
+    room_goRules: "Go Rules",
     room_ludoRules: "Ludo Custom Rules",
     room_max: "Max",
     room_min: "Min",
@@ -4565,7 +4573,7 @@ export const translations: {
     info_customIntroPre: "ショップで素敵なテーマを手に入れて、試合を自分らしく彩ろう！ヘッダーの",
     info_eco1Body: "ゴールドコインはプレミアム通貨で、スキンショップでボードスキン、サイコロの柄、カスタムトークンを買うのに使います。",
     info_eco1Title: "アイテムのカスタマイズ：",
-    info_eco2Body: "参加費のある公開テーブルに参加しよう。勝者は、少額のロビー手数料を引いたコインのポット総額を持ち帰れます！",
+    info_eco2Body: "参加費のある公開テーブルに参加しよう。勝者がポット総額を総取り（手数料なし）！同率1位のときは人数で山分けだよ。",
     info_eco2Title: "ロビーで稼ぐ：",
     info_eco3Post: "を相手のウォレットにすぐ送れます。",
     info_eco3Pre: "ロビー画面から登録済みのフレンドのプロフィールを開いて、ギフトを送ろう！プリセットを使えば、",
@@ -5021,6 +5029,10 @@ export const translations: {
     room_hostDifferent: "別の参加費でテーブルを作りたい場合は、キャンセルして自分で作れます。",
     room_hostPlayer: "ホストプレイヤー",
     room_likeToJoin: "参加しますか？",
+    room_go19: "19路盤",
+    room_go9: "9路盤",
+    room_goBoardSize: "盤の大きさ",
+    room_goRules: "囲碁ルール",
     room_ludoRules: "ルドのカスタムルール",
     room_max: "最大",
     room_min: "最小",

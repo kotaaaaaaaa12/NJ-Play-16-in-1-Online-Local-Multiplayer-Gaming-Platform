@@ -49,6 +49,11 @@ export interface Player {
   countryFlag?: string;
   countryName?: string;
   isBot?: boolean;
+  /** v1.4.26: entry fee for the CURRENT match has been collected.
+      Set true at create/join and when charged at (re)start; forced
+      false server-side on room reset (Play Again) so the rematch fee
+      is collected at start. Absent (pre-v1.4.26 rooms) = paid. */
+  feePaid?: boolean;
 }
 
 // Permissive index signature: the Worker only reads/writes a subset of the
@@ -64,6 +69,17 @@ export interface GameState {
   tokens: Record<Color, number[]>;
   winner: Color | null;
   winners?: Color[];
+  /** v1.4.26: tied-rank groups in rank order, set by score-ranked
+      validators at finish (memory/dots/sos/word/find/go/reversi/bingo).
+      The first group splits the prize pool (winner-takes-all, ties
+      share); a single group covering everyone is a draw (refund).
+      Absent = no ties, `winners` order decides. Cleared at start. */
+  rankGroups?: Color[][];
+  /** v1.4.26: how many entry fees are in the current match's pool
+      (create/join/rematch-start collections, minus waiting refunds).
+      Keeps the pool whole when a payer leaves mid-game. Absent
+      (pre-v1.4.26 rooms) = joined player count. */
+  feePoolCount?: number;
   consecutiveSixes?: number;
   lastAction: string | null;
   updatedAt: number;
@@ -124,6 +140,7 @@ export interface GameState {
   findScores?: Record<string, number> | null;
   findClaimed?: Record<string, Color> | null;
   goBoard?: (Color | null)[] | null;
+  goBoardSize?: 9 | 19 | null;
   goCaptures?: Record<string, number> | null;
   goPassCount?: number;
   wordGrid?: string[] | null;

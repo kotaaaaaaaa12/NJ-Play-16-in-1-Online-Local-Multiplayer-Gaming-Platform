@@ -48,6 +48,7 @@ import {
   cloneState,
   finishGame,
   isIntegerIndex,
+  rankGroupsFromScores,
   touch,
   winnerUidOf,
   type Color,
@@ -240,12 +241,22 @@ export function validateWord(state: any, payload: any, color: Color): ValidateRe
       scores,
       state.players,
     );
-    const finalWinner: Color | null = winner === 'draw' ? null : winner;
+    // v1.4.26: a tie for first splits the pool via rankGroups;
+    // calculateWordFinderWinner calls any tie a 'draw', but only
+    // everyone tied is a real draw (refund). `winner` for display is
+    // the first tied player in ranked order.
+    const groups = rankGroupsFromScores(activeColors(state), scores);
+    const finalWinner: Color | null =
+      winner !== 'draw' ? winner : groups.length > 1 ? winners[0] : null;
     // Mirror the client: on finish the client leaves wordCurrentWord
     // at the next unfound word (or null); the game is over either way.
     next.wordCurrentWord = nextUnfound || null;
     next.winners = winners;
-    finishGame(next, finalWinner, winners, { lastAction: gameOverMsg });
+    finishGame(next, finalWinner, winners, {
+      lastAction: gameOverMsg,
+      rankGroups: groups,
+      ...(finalWinner === null ? { drawReason: 'Tied score' } : {}),
+    });
     touch(next, next.lastAction);
     return { state: next, winnerUid: winnerUidOf(next, finalWinner), status: 'finished' };
   }

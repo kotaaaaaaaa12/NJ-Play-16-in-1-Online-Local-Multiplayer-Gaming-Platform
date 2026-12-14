@@ -126,15 +126,44 @@ export function finishGame(
   state: any,
   winner: Color | null,
   winners: Color[],
-  opts: { winReason?: string; drawReason?: string; lastAction?: string } = {},
+  opts: {
+    winReason?: string;
+    drawReason?: string;
+    lastAction?: string;
+    /** v1.4.26 tied-rank groups (see rankGroupsFromScores). */
+    rankGroups?: Color[][];
+  } = {},
 ): void {
   state.status = 'finished';
   state.winner = winner;
   state.winners = winners;
   state.isDraw = winner === null;
+  if (opts.rankGroups) state.rankGroups = opts.rankGroups;
   if (opts.winReason) state.winReason = opts.winReason;
   if (opts.drawReason) state.drawReason = opts.drawReason;
   if (opts.lastAction) state.lastAction = opts.lastAction;
+}
+
+/**
+ * Tied-rank groups from final scores (v1.4.26): colors sorted by score
+ * descending, equal scores grouped together, groups in rank order.
+ * Within a group the input order is kept (callers pass canonical color
+ * order, so ties break red -> green -> yellow -> blue for display and
+ * for the pool-split remainder). rewards.ts splits the prize pool
+ * across the first group; a single group covering everyone is a draw.
+ */
+export function rankGroupsFromScores(
+  colors: Color[],
+  scores: Record<string, number>,
+): Color[][] {
+  const sorted = [...colors].sort((a, b) => (scores[b] || 0) - (scores[a] || 0));
+  const groups: Color[][] = [];
+  for (const c of sorted) {
+    const last = groups[groups.length - 1];
+    if (last && (scores[last[0]] || 0) === (scores[c] || 0)) last.push(c);
+    else groups.push([c]);
+  }
+  return groups;
 }
 
 export function touch(state: any, lastAction: string): void {
