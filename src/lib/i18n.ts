@@ -1247,6 +1247,10 @@ export interface Translations {
   profile_gamesToUnlock: string;
   profile_identityTitle: string;
   profile_inGame: string;
+  profile_lastOnline: string;
+  profile_minutesAgo: string;
+  profile_hoursAgo: string;
+  profile_daysAgo: string;
   profile_joined: string;
   profile_levelProgress: string;
   profile_losses: string;
@@ -3056,6 +3060,10 @@ export const translations: {
     profile_gamesToUnlock: "{n} games to unlock",
     profile_identityTitle: "Profile Info",
     profile_inGame: "In Game",
+    profile_lastOnline: "Last online: {when}",
+    profile_minutesAgo: "{n}m ago",
+    profile_hoursAgo: "{n}h ago",
+    profile_daysAgo: "{n}d ago",
     profile_joined: "Joined:",
     profile_levelProgress: "Level Progression",
     profile_losses: "Total Losses",
@@ -4999,6 +5007,10 @@ export const translations: {
     profile_gamesToUnlock: "アンロックまであと{n}試合",
     profile_identityTitle: "プロフィール情報",
     profile_inGame: "ゲーム中",
+    profile_lastOnline: "最終オンライン: {when}",
+    profile_minutesAgo: "{n}分前",
+    profile_hoursAgo: "{n}時間前",
+    profile_daysAgo: "{n}日前",
     profile_joined: "参加日：",
     profile_levelProgress: "レベル進行状況",
     profile_losses: "総敗北数",

@@ -51,6 +51,7 @@ import { COUNTRIES_LIST } from "../../../utils/countries";
 import { BadgeSvg } from "../Core/BadgeSvg";
 import { NjMoneyIcon } from "../Core/NjMoneyIcon";
 import { useLanguage, formatStr } from '../../../lib/i18n';
+import { formatLastSeen } from '../../../lib/lastSeen';
 
 interface ProfileModalProps {
   showProfileModal: boolean;
@@ -181,7 +182,11 @@ export function ProfileModal({
       setEditBio(clickedProfile.bio || '');
 
       const targetUid = clickedProfile.uid || clickedProfile.id;
-      if (targetUid && typeof targetUid === 'string' && !targetUid.startsWith('bot_') && targetUid.length > 5 && targetUid === userId) {
+      // Fetch the full public profile for any real account (not just
+      // self) so fields the caller may not carry — last online,
+      // country, bio — are accurate. Edit-form state is only seeded
+      // for your own profile.
+      if (targetUid && typeof targetUid === 'string' && !targetUid.startsWith('bot_') && targetUid.length > 5) {
         getUserProfile(targetUid).then((full) => {
           if (full) {
             setLoadedProfile((prev: any) => ({
@@ -190,13 +195,15 @@ export function ProfileModal({
               uid: targetUid,
               username: full.username || prev?.username || prev?.name || t.profile_playerName,
             }));
-            setEditUsername(full.username || clickedProfile.username || '');
-            setEditAvatarUrl(full.photoURL || clickedProfile.photoURL || '');
-            setEditBadgeKey(full.selectedBadgeKey || '');
-            setEditGender(full.gender || 'male');
-            setEditCountryName(full.countryName || '');
-            setEditCountryFlag(full.countryFlag || '');
-            setEditBio(full.bio || '');
+            if (targetUid === userId) {
+              setEditUsername(full.username || clickedProfile.username || '');
+              setEditAvatarUrl(full.photoURL || clickedProfile.photoURL || '');
+              setEditBadgeKey(full.selectedBadgeKey || '');
+              setEditGender(full.gender || 'male');
+              setEditCountryName(full.countryName || '');
+              setEditCountryFlag(full.countryFlag || '');
+              setEditBio(full.bio || '');
+            }
           }
         }).catch(err => console.warn("Could not fetch full profile:", err));
       }
@@ -624,6 +631,19 @@ export function ProfileModal({
                   </button>
                 )}
               </div>
+
+              {/* Last online (hidden for bots / couch players / unknown) */}
+              {!isOffline && !(typeof activeProfile.uid === 'string' && activeProfile.uid.startsWith('bot_')) && (() => {
+                const when = formatLastSeen(t, activeProfile.lastSeenAt ?? activeProfile.lastActive);
+                if (!when) return null;
+                const online = when === t.friend_online;
+                return (
+                  <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-400">
+                    <span className={`w-1.5 h-1.5 rounded-full ${online ? 'bg-emerald-500 animate-pulse' : 'bg-slate-500'}`} />
+                    <span>{formatStr(t.profile_lastOnline, { when })}</span>
+                  </div>
+                );
+              })()}
             </div>
           </div>
 

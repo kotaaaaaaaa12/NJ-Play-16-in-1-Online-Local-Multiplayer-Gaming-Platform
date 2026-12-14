@@ -195,6 +195,9 @@ export interface UserRow {
   streak?: number;
   streak_last_win_day?: string;
   streak_milestone_day?: number;
+  /** Epoch ms of the last authenticated activity (presence heartbeat /
+      throttled session touch). Doubles as "last online". */
+  last_active?: number;
 }
 
 /** Public shape of a user: never includes password_hash / salt. */
@@ -216,6 +219,8 @@ export interface PublicUser {
   streak?: number;
   streak_last_win_day?: string;
   streak_milestone_day?: number;
+  /** Epoch ms when the user was last online (users.last_active). */
+  lastSeenAt: number;
 }
 
 export function toPublicUser(u: UserRow, nowMs: number = Date.now()): PublicUser {
@@ -235,6 +240,7 @@ export function toPublicUser(u: UserRow, nowMs: number = Date.now()): PublicUser
     streak: effectiveStreak(u.streak ?? 0, u.streak_last_win_day ?? '', nowMs),
     streak_last_win_day: u.streak_last_win_day ?? '',
     streak_milestone_day: u.streak_milestone_day ?? 0,
+    lastSeenAt: u.last_active ?? 0,
   };
 }
 

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { ProfileModal } from '../Modals/ProfileModal';
 import { LevelUpModal } from '../Modals/LevelUpModal';
 import { useLanguage, formatStr, gameName } from '../../../lib/i18n';
+import { formatLastSeen } from '../../../lib/lastSeen';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Award, 
@@ -425,7 +426,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
               titleSelected: u.titleSelected || '',
               countryFlag: u.countryFlag || '',
               countryName: u.countryName || '',
-              lastActive: u.lastActive || Date.now()
+              lastActive: u.lastActive || Date.now(),
+              lastSeenAt: u.lastSeenAt ?? u.lastActive ?? 0
             };
           });
           
@@ -6099,6 +6101,17 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                     {selectedFriendProfile.isPlaying ? t.profile_inGame : (selectedFriendProfile.lastActive && Date.now() - selectedFriendProfile.lastActive < 120000) ? t.friend_online : t.friend_offline}
                   </span>
                 </div>
+
+                {/* Last online */}
+                {(() => {
+                  const when = formatLastSeen(t, selectedFriendProfile.lastSeenAt ?? selectedFriendProfile.lastActive);
+                  if (!when) return null;
+                  return (
+                    <div className="mt-1.5 text-[11px] font-bold text-slate-400">
+                      {formatStr(t.profile_lastOnline, { when })}
+                    </div>
+                  );
+                })()}
 
                 {/* Active Player Badge display */}
                 {(() => {

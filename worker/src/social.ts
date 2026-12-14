@@ -57,6 +57,9 @@ function publicProfile(u: Record<string, unknown>): Record<string, unknown> {
     createdAt: u.created_at,
     photoURL: avatarUrlFor(u as { uid: string; avatar_updated_at?: number }),
     lastActive: u.last_active ?? 0,
+    // Last online (epoch ms) — same column as lastActive, named for the
+    // profile UI. 0 = never seen (pre-presence accounts).
+    lastSeenAt: u.last_active ?? 0,
     isPlaying: u.is_playing === 1,
     playingGame: u.playing_game ?? '',
     diceSkin: skins.diceSkin ?? 'classic',

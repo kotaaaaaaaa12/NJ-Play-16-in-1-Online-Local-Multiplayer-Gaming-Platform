@@ -61,34 +61,62 @@ function Tile({
   hoverLift?: boolean;
   title?: string;
 }) {
-  const img = (
-    <img
-      src={tileImgSrc(pai)}
-      alt={pai}
-      draggable={false}
-      className={`block select-none ${dim ? 'opacity-40' : ''} ${highlight ? 'ring-2 ring-amber-300 rounded-[2px]' : ''}`}
-      style={
-        sideways
+  // The tile artwork is just the face pattern on transparency, so
+  // the tile body (ivory face, border, thickness strip at the
+  // bottom, shadow) is drawn here — without it tiles melt into
+  // the table and the white dragon (z5, a thin outline) looks
+  // like a missing image (Kotaro, 2026-12-14). Outer size is
+  // exactly the old img box (widthCqw × widthCqw*4/3); the art
+  // is inset inside, so layout math elsewhere is unchanged.
+  const faceDown = !pai || pai === '_';
+  const body = (
+    <span
+      className={`relative block select-none overflow-hidden ${dim ? 'opacity-40' : ''} ${highlight ? 'ring-2 ring-amber-300' : ''}`}
+      style={{
+        width: `${widthCqw}cqw`,
+        height: `${widthCqw * 1.333}cqw`,
+        boxSizing: 'border-box',
+        borderRadius: `${widthCqw * 0.1}cqw`,
+        border: '1px solid rgba(60,45,20,0.55)',
+        background: faceDown
+          ? 'linear-gradient(to bottom, #1d7a4f 0%, #166534 88%, #0d4d2a 88%, #0d4d2a 100%)'
+          : 'linear-gradient(to bottom, #fffdf4 0%, #f5efdc 88%, #2e7d52 88%, #256b45 100%)',
+        boxShadow:
+          'inset 0 1px 0 rgba(255,255,255,0.9), inset 0 -1px 2px rgba(90,70,30,0.25), 0 1px 2px rgba(0,0,0,0.45)',
+        ...(sideways
           ? {
-              width: `${widthCqw}cqw`,
-              position: 'absolute',
+              position: 'absolute' as const,
               left: '50%',
               top: '50%',
               transform: 'translate(-50%, -50%) rotate(90deg)',
             }
-          : { width: `${widthCqw}cqw` }
-      }
-    />
+          : {}),
+      }}
+    >
+      <img
+        src={tileImgSrc(pai)}
+        alt={pai}
+        draggable={false}
+        className="absolute select-none"
+        style={{
+          left: '5%',
+          top: '2%',
+          width: '90%',
+          height: '85%',
+          objectFit: 'contain',
+        }}
+      />
+    </span>
   );
   const inner = sideways ? (
     <span
       className="relative inline-block shrink-0"
       style={{ width: `${widthCqw * 1.333}cqw`, height: `${widthCqw}cqw` }}
     >
-      {img}
+      {body}
     </span>
   ) : (
-    img
+    body
   );
   if (!onClick) return <span className="inline-block shrink-0 leading-none">{inner}</span>;
   return (

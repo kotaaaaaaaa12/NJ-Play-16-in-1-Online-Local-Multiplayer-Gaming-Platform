@@ -169,7 +169,27 @@ export async function getSessionUser(env: Env, req: Request): Promise<UserRow | 
   const user = await env.DB.prepare('SELECT * FROM users WHERE uid = ?')
     .bind(session.uid)
     .first<UserRow>();
-  return user ?? null;
+  if (!user) return null;
+  // Last-online tracking: any authenticated request counts as activity,
+  // but write at most once a minute per user so 1s room polling does not
+  // turn into a D1 write per poll. The conditional UPDATE keeps
+  // concurrent requests from writing more than once per window, and a
+  // failed touch must never break authentication. The presence
+  // heartbeat (POST /users/me/presence, every 60s from the client)
+  // writes the same column, so last_active stays fresh while the app
+  // is open and freezes at the last activity once it closes.
+  const now = Date.now();
+  if (now - (user.last_active ?? 0) >= 60000) {
+    try {
+      await env.DB.prepare(
+        'UPDATE users SET last_active = ? WHERE uid = ? AND last_active < ?',
+      ).bind(now, user.uid, now - 60000).run();
+      user.last_active = now;
+    } catch {
+      // best-effort only
+    }
+  }
+  return user;
 }
 
 /** Resolve the session's token hash (for logout) without re-validating the user. */
@@ -268,16 +288,16 @@ export async function handleRegister(env: Env, req: Request): Promise<Response> 
   const uid = crypto.randomUUID();
   const now = Date.now();
   await env.DB.prepare(
-    'INSERT INTO users (uid, username, password_hash, salt, coins, exp, level, games_played, wins, losses, skins_json, is_admin, created_at) VALUES (?, ?, ?, ?, ?, 0, 1, 0, 0, 0, ?, ?, ?)',
+    'INSERT INTO users (uid, username, password_hash, salt, coins, exp, level, games_played, wins, losses, skins_json, is_admin, created_at, last_active) VALUES (?, ?, ?, ?, ?, 0, 1, 0, 0, 0, ?, ?, ?, ?)',
   )
-    .bind(uid, username, bytesToBase64Url(hash), bytesToBase64Url(salt), startingCoins, '{}', isAdmin, now)
+    .bind(uid, username, bytesToBase64Url(hash), bytesToBase64Url(salt), startingCoins, '{}', isAdmin, now, now)
     .run();
   const session = await issueSession(env);
   await storeSession(env, uid, session);
   const user: PublicUser = {
     uid, username, coins: startingCoins, exp: 0, level: 1,
     games_played: 0, wins: 0, losses: 0, skins_json: '{}',
-    is_admin: isAdmin === 1, created_at: now, photoURL: '',
+    is_admin: isAdmin === 1, created_at: now, photoURL: '', lastSeenAt: now,
   };
   return json({ user }, 201, { 'Set-Cookie': sessionCookie(session.cookieValue) });
 }
@@ -299,6 +319,15 @@ export async function handleLogin(env: Env, req: Request): Promise<Response> {
   }
   const session = await issueSession(env);
   await storeSession(env, user.uid, session);
+  // Logging in is activity: stamp last online right away instead of
+  // waiting for the first throttled session touch / presence beat.
+  user.last_active = Date.now();
+  try {
+    await env.DB.prepare('UPDATE users SET last_active = ? WHERE uid = ?')
+      .bind(user.last_active, user.uid).run();
+  } catch {
+    // best-effort only
+  }
   return json({ user: toPublicUser(user) }, 200, { 'Set-Cookie': sessionCookie(session.cookieValue) });
 }
 

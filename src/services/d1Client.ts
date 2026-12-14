@@ -23,6 +23,7 @@ export interface SessionUser {
   countryFlag?: string;
   countryName?: string;
   streak?: number;
+  lastSeenAt?: number;
 }
 
 export interface UserProfile {
@@ -68,6 +69,7 @@ export interface UserProfile {
   selectedBadgeKey?: string;
   favoriteFriends?: string[];
   lastActive?: number;
+  lastSeenAt?: number;
   isPlaying?: boolean;
   playingGame?: string;
   photoURL?: string;
@@ -98,6 +100,7 @@ export interface FriendItem {
   gamesPlayed?: number;
   wins?: number;
   lastActive?: number;
+  lastSeenAt?: number;
   isPlaying?: boolean;
   playingGame?: string;
   selectedBadgeKey?: string;
@@ -386,6 +389,10 @@ export async function getUserProfile(uid: string): Promise<UserProfile | null> {
     unlockedAchievements: u.unlockedAchievements,
     favoriteFriends: u.favoriteFriends,
     lastClaimedLevel: u.lastClaimedLevel,
+    lastActive: u.lastActive ?? u.lastSeenAt ?? 0,
+    lastSeenAt: u.lastSeenAt ?? u.lastActive ?? 0,
+    isPlaying: u.isPlaying === true,
+    playingGame: u.playingGame ?? '',
   } as UserProfile;
 }
 
