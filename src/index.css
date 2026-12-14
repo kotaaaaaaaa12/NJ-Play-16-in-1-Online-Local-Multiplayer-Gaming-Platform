@@ -28,7 +28,8 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     -webkit-tap-highlight-color: transparent;
-    touch-action: manipulation;
+    /* pan only: pinch-zoom breaks the fixed game layout (v1.4.18) */
+    touch-action: pan-x pan-y;
   }
 
   #root {
