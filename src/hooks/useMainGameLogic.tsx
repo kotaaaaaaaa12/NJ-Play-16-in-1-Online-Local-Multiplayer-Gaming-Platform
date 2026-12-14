@@ -379,6 +379,10 @@ export function useMainGameLogic() {
     useState<Color | null>(null);
   const [isDiceSpinning, setIsDiceSpinning] = useState(false);
   const lastProcessedUpdatedAtRef = useRef<number | null>(null);
+  // v1.4.23: highest room version applied to the screen. Own-move
+  // responses (nj-room-state event) and polls both check against it so a
+  // slow poll can never overwrite a newer state.
+  const lastAppliedRoomVersionRef = useRef<number>(-1);
   const prevHasRolledRef = useRef<boolean>(false);
 
   const [pageTheme, setPageTheme] = useState<string>("dark");
@@ -924,10 +928,15 @@ export function useMainGameLogic() {
   useEffect(() => {
     if (!activeRoomId) return;
 
+    lastAppliedRoomVersionRef.current = -1;
     const unsubscribe = subscribeToRoom(
       activeRoomId,
-      (newState) => {
+      (newState, version) => {
         if (newState) {
+          if (version !== undefined) {
+            if (version <= lastAppliedRoomVersionRef.current) return;
+            lastAppliedRoomVersionRef.current = version;
+          }
           setGameState(newState);
 
           // Re-calculate my current client-side color in case I joined previously or reloaded
@@ -1005,6 +1014,23 @@ export function useMainGameLogic() {
 
     return () => unsubscribe();
   }, [activeRoomId, userId]);
+
+  // v1.4.23: apply our own mutation responses immediately (move / dice /
+  // patch / start / game-type), without waiting for the next poll.
+  useEffect(() => {
+    if (!activeRoomId) return;
+    const onRoomState = (e: Event) => {
+      const detail = (e as CustomEvent).detail as
+        | { roomId: string; version: number; state: GameState }
+        | undefined;
+      if (!detail || detail.roomId !== activeRoomId) return;
+      if (detail.version <= lastAppliedRoomVersionRef.current) return;
+      lastAppliedRoomVersionRef.current = detail.version;
+      setGameState(detail.state);
+    };
+    window.addEventListener("nj-room-state", onRoomState);
+    return () => window.removeEventListener("nj-room-state", onRoomState);
+  }, [activeRoomId]);
 
   // Synchronize 3D dice spinning time on all clients
   useEffect(() => {

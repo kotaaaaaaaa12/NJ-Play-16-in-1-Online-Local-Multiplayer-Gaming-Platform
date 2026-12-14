@@ -203,7 +203,18 @@ async function api(path: string, init?: RequestInit): Promise<any> {
   }
   if (res.status === 204) return null;
   const text = await res.text();
-  return text ? JSON.parse(text) : null;
+  const data = text ? JSON.parse(text) : null;
+  // v1.4.23: mutation responses carry the new room state — broadcast it so
+  // the game screen applies our own move immediately instead of waiting
+  // for the next poll tick (the main source of tap-to-screen delay).
+  // dice wraps it one level deeper: { diceValue, room: { room: {...} } }
+  const room = data?.room?.state ? data.room : data?.room?.room;
+  if (room?.state && room.id && typeof room.version === "number") {
+    window.dispatchEvent(new CustomEvent("nj-room-state", {
+      detail: { roomId: room.id, version: room.version, state: room.state },
+    }));
+  }
+  return data;
 }
 
 // In-memory cache of the current session user (never localStorage).

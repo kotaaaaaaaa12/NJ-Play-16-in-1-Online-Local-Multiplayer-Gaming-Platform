@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { GameState, Color } from '../../types';
 import { useLanguage } from '../../lib/i18n';
 import {
-  Sparkles, Brain, Eye,
+  Brain, Eye,
   Apple, Banana, Cherry, Citrus, Grape, Pizza, IceCreamCone, Candy,
   Cookie, CakeSlice, Popcorn, Sandwich, Carrot, Croissant, Donut,
   IceCreamBowl, Leaf, Smile, Star, Heart, Music, Trophy, Gamepad2, Coffee,
@@ -135,11 +135,6 @@ export default function MemoryGame({ gameState, myColor, onMemoryMove, timeLeft,
                         <Icon className={`w-6 h-6 xs:w-7 xs:h-7 sm:w-8 sm:h-8 ${iconColor} drop-shadow-md select-none`} />
                       );
                     })()}
-                    {isRevealed && (
-                      <div className="absolute top-0.5 right-0.5 pointer-events-none">
-                        <Sparkles className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 text-emerald-400 animate-spin" style={{ animationDuration: '6s' }} />
-                      </div>
-                    )}
                   </div>
                 ) : (
                   /* HIDDEN BACK FACE */

@@ -30,7 +30,9 @@ export { generateWordGrid };
 const ROOMS_COLLECTION = 'rooms';
 
 /** Polling interval for room sync (D1 v1 has no realtime subscription). */
-export const POLL_INTERVAL_MS = 1500;
+// v1.4.23: 1500 -> 1000 so opponent moves land sooner; own moves
+// apply instantly via the nj-room-state event (d1Client api()).
+export const POLL_INTERVAL_MS = 1000;
 
 function logRoomError(error: unknown, context: string): void {
   console.error(`[network] ${context}:`, error);
@@ -1114,7 +1116,7 @@ export async function pingPlayerHeartbeat(_roomId: string, _color: Color): Promi
 // and is skipped. Returns an unsubscribe that stops the interval.
 export function subscribeToRoom(
   roomId: string,
-  callback: (state: GameState | null) => void,
+  callback: (state: GameState | null, version?: number) => void,
   errorCallback?: (error: any) => void
 ) {
   let lastVersion: number | undefined = undefined;
@@ -1127,7 +1129,7 @@ export function subscribeToRoom(
       if (stopped) return;
       if (unchanged || !room || !room.state) return;
       lastVersion = version;
-      callback(room.state as GameState);
+      callback(room.state as GameState, version);
     } catch (error) {
       if (errorCallback) {
         errorCallback(error);
