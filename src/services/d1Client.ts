@@ -214,6 +214,28 @@ async function api(path: string, init?: RequestInit): Promise<any> {
       detail: { roomId: room.id, version: room.version, state: room.state },
     }));
   }
+  // Balance-affecting mutations: tell the lobby header to re-fetch the
+  // balance right away instead of showing the pre-transaction amount
+  // until a full page reload (Kotaro, 2026-12-14). Covers match rewards
+  // (finished room state), entry-fee collection/refunds (create / join /
+  // start / leave), achievement & level-up claims, shop purchases, the
+  // daily spin, gift sending/claiming and admin coin edits. Ordinary
+  // moves are NOT included, so this never fires per poll/move.
+  const method = (init?.method || "GET").toUpperCase();
+  if (method !== "GET") {
+    const balanceAffecting =
+      path === "/rewards/claim" ||
+      path === "/rewards/level-up" ||
+      path === "/store/purchase" ||
+      path === "/spin" ||
+      path === "/gifts" ||
+      path === "/rooms" ||
+      /^\/rooms\/[^/]+\/(join|start|leave)$/.test(path) ||
+      /^\/admin\/users\/[^/]+$/.test(path) ||
+      /^\/notifications\/[^/]+\/status$/.test(path) ||
+      room?.state?.status === "finished";
+    if (balanceAffecting) notifyBalanceChanged();
+  }
   return data;
 }
 
@@ -370,6 +392,19 @@ export async function getUserProfile(uid: string): Promise<UserProfile | null> {
 /** Drop the cached session user so the next getSessionUser() re-fetches /me. */
 export function invalidateSessionUser(): void {
   cachedSessionUser = undefined;
+}
+
+/**
+ * The server-side coin balance just changed (reward, fee, purchase, gift,
+ * admin edit, ...). Drop the cached session user and broadcast
+ * `nj-balance-refresh` so the lobby header capsule re-fetches /me and
+ * updates immediately. Called centrally from api() for every
+ * balance-affecting mutation, and manually for changes that arrive
+ * without our own request (finished state via polling, gift received).
+ */
+export function notifyBalanceChanged(): void {
+  invalidateSessionUser();
+  window.dispatchEvent(new Event("nj-balance-refresh"));
 }
 
 /** Change the account username (v1.2.6). Same rules as registration:

@@ -1396,6 +1396,11 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       if (fresh.length > 0) {
         knownNotifIdsRef.current = new Set(list.map((n) => n.id));
         playNotificationSound();
+        // Gift coins are credited server-side at send time, so a fresh
+        // gift notification means the balance already changed.
+        if (fresh.some((n) => n.type === 'gift')) {
+          window.dispatchEvent(new Event('nj-balance-refresh'));
+        }
       }
     });
     return unsubscribe;
@@ -1690,6 +1695,54 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     };
     window.addEventListener('nj-profile-updated', onProfileUpdated);
     return () => window.removeEventListener('nj-profile-updated', onProfileUpdated);
+  }, []);
+
+  // Coin balance refresh: api() broadcasts `nj-balance-refresh` after
+  // every balance-affecting mutation (match rewards, entry fees/refunds,
+  // claims, purchases, spin, gifts, admin edits), so the header capsule
+  // updates immediately instead of waiting for a page reload (Kotaro,
+  // 2026-12-14). Also re-check when the tab regains focus, which covers
+  // changes made elsewhere (another tab/device, admin) while sitting in
+  // the lobby. Focus checks are throttled; event refreshes coalesce.
+  const balanceRefreshRef = useRef<{ inFlight: boolean; pending: boolean; lastAt: number }>({ inFlight: false, pending: false, lastAt: 0 });
+  useEffect(() => {
+    const refreshBalance = () => {
+      const st = balanceRefreshRef.current;
+      // Coalesce bursts (e.g. claim-all fires one event per achievement)
+      // but always run one trailing fetch after the last event, so an
+      // intermediate balance never overwrites the final one.
+      if (st.inFlight) { st.pending = true; return; }
+      st.inFlight = true;
+      st.lastAt = Date.now();
+      invalidateSessionUser();
+      getSessionUser()
+        .then((me) => {
+          if (!me) return;
+          setUserProfile((prev: any) => {
+            if (!prev) return prev;
+            if (prev.coins === me.coins && prev.exp === (me.exp ?? prev.exp) && prev.streak === (me.streak ?? prev.streak)) return prev;
+            return { ...prev, coins: me.coins, exp: me.exp ?? prev.exp, level: me.level ?? prev.level, streak: me.streak ?? prev.streak };
+          });
+        })
+        .catch(() => {})
+        .finally(() => {
+          st.inFlight = false;
+          if (st.pending) { st.pending = false; refreshBalance(); }
+        });
+    };
+    const onFocus = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (Date.now() - balanceRefreshRef.current.lastAt < 10000) return;
+      refreshBalance();
+    };
+    window.addEventListener('nj-balance-refresh', refreshBalance);
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onFocus);
+    return () => {
+      window.removeEventListener('nj-balance-refresh', refreshBalance);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onFocus);
+    };
   }, []);
 
   // Auto pre-fill room code from URL parameters if invited

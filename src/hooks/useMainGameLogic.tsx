@@ -47,7 +47,7 @@ import { checkNewSOSLines, isSOSBoardFull, calculateSOSWinner } from "../games/S
 import {
   ensureSignedIn,
   getSessionUser,
-  invalidateSessionUser,
+  notifyBalanceChanged,
   getGlobalSettings,
   getFriendsList,
   subscribeNotifications,
@@ -443,7 +443,10 @@ export function useMainGameLogic() {
     if (gameState?.status === "finished") {
       // v1.2.2: the Worker just paid match rewards — drop the cached
       // session user so the lobby / results show the new balance.
-      invalidateSessionUser();
+      // notifyBalanceChanged also broadcasts nj-balance-refresh, which
+      // covers finishes that arrive via polling (opponent's last move)
+      // rather than our own mutation response.
+      notifyBalanceChanged();
       const isDelayedGame = (gameState.gameType === "xox" || gameState.gameType === "connect4") && gameState.winner;
       if (isDelayedGame) {
         const timer = setTimeout(() => {
@@ -496,6 +499,13 @@ export function useMainGameLogic() {
         knownNotifIdsRef.current = new Set(list.map((n) => n.id));
         isFirstNotifLoadRef.current = false;
         return;
+      }
+      // Gift coins are credited at send time — refresh the balance cache
+      // so the lobby capsule is correct when we return.
+      const freshGifts = list.filter((n) => n.type === 'gift' && !knownNotifIdsRef.current.has(n.id));
+      if (freshGifts.length > 0) {
+        freshGifts.forEach((n) => knownNotifIdsRef.current.add(n.id));
+        notifyBalanceChanged();
       }
       const fresh = list.filter(
         (n) => n.status === 'pending'
