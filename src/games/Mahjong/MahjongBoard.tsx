@@ -431,11 +431,22 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
         } as React.CSSProperties : {}),
       }}
     >
-      {/* Centred column: table is exactly 100cqw square; capped so
-          wide screens do not stretch the table. */}
+      {/* Centred column: table is exactly 100cqw square. Width is
+          the smallest of 600px, the available width, and what the
+          remaining viewport height allows: below the table sit the
+          action bar (42px), yaku hints (~30px), gaps/padding and
+          the hand (0.091 x table width), plus MainGame chrome
+          (header + compact player bar + padding, ~104px) and the
+          board border frame (~32px) — 264px of fixed height with
+          slack, divided by 1.1 for the hand. dvh tracks iPad
+          Safari's address bar, so the hand stays on screen in
+          landscape too (Kotaro, 2026-12-14). */}
       <div
-        className="w-full max-w-[600px] flex flex-col gap-1"
-        style={{ containerType: 'inline-size' }}
+        className="mx-auto flex flex-col gap-1"
+        style={{
+          containerType: 'inline-size',
+          width: 'min(600px, 100%, max(240px, calc((100dvh - 264px) / 1.1)))',
+        }}
       >
         {/* Square table: self bottom, shimocha right, toimen top,
             kamicha left. */}

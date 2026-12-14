@@ -672,6 +672,110 @@ export default function MainGame() {
     );
   };
 
+
+  // Mahjong has its own seat plates on the table (name/wind/score/
+  // riichi/turn ring), so the big corner badges only duplicated the
+  // players while eating ~224px of vertical margin — on iPad
+  // (especially landscape) that pushed the table and hand off
+  // screen (Kotaro, 2026-12-14). Mahjong instead gets one compact
+  // player bar above the board keeping avatar/profile, level, turn
+  // timer, quick chat and reactions.
+  const renderMahjongPlayerBar = () => {
+    const colors = (['red', 'green', 'yellow', 'blue'] as Color[])
+      .filter((c) => gameState?.players?.[c]);
+    if (colors.length === 0) return null;
+    return (
+      <div className="lobby-scope w-full max-w-[600px] mx-auto mb-1.5 grid grid-cols-4 gap-1 select-none">
+        {colors.map((color) => {
+          const p = gameState.players[color]!;
+          const isTurn = gameState.turn === color && !gameState.winner;
+          const isMySelf = Boolean(myColor === color || (p.id && p.id === userId));
+          const isOfflinePlayer = Boolean(p.isLeft && !gameState.isOffline);
+          const ring = color === 'red' ? 'ring-red-400 border-red-400'
+            : color === 'blue' ? 'ring-blue-400 border-blue-400'
+            : color === 'green' ? 'ring-green-400 border-green-400'
+            : 'ring-yellow-300 border-yellow-300';
+          return (
+            <div
+              key={color}
+              className={`relative flex items-center gap-1 rounded-xl border bg-slate-900/85 px-1 py-1 min-w-0 ${isTurn ? `ring-2 ${ring}` : 'border-slate-700/70 opacity-80'}`}
+            >
+              <button
+                type="button"
+                onClick={() => { setClickedProfile(p); setShowProfileModal(true); }}
+                className="relative w-8 h-8 shrink-0 rounded-lg overflow-hidden bg-slate-800 border border-slate-600 cursor-pointer flex items-center justify-center"
+                title={p.name}
+              >
+                {p.photoURL
+                  ? <img src={p.photoURL} alt={p.name} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                  : <span className="text-[11px] font-black text-slate-300 uppercase">{p.name?.slice(0, 2)}</span>}
+                <span className="absolute bottom-0 right-0 bg-slate-950/85 text-yellow-400 text-[8px] font-black font-mono px-0.5 rounded-tl">
+                  {getPlayerLevel(p.exp ?? 0).level}
+                </span>
+              </button>
+              <div className="flex flex-col min-w-0 flex-1 leading-tight">
+                <span className="text-[10px] sm:text-[11px] font-black text-white truncate">
+                  {p.countryFlag && <FlagIcon code={p.countryFlag} className="w-3 h-2 object-cover rounded-[1px] inline-block mr-0.5 align-middle" />}
+                  {p.name}{isMySelf && t.game_youSuffix}
+                </span>
+                <span className="text-[9px] font-bold text-slate-400 truncate">
+                  {isOfflinePlayer
+                    ? `${t.game_offlineBadge} ${p.leftAt ? Math.max(0, 60 - Math.floor((nowTime - p.leftAt) / 1000)) : 60}s`
+                    : (p.isBot || p.id?.startsWith('bot_'))
+                      ? `${t.game_botBadge} · ${botDifficultyLabel(gameState.botDifficulty)}`
+                      : isTurn
+                        ? `${Math.max(0, timeLeft)}s`
+                        : '\u00a0'}
+                </span>
+              </div>
+              <div className="flex flex-col gap-0.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuickChatTargetColor(color === myColor ? null : color);
+                    setShowQuickChatModal(true);
+                  }}
+                  className="w-5 h-5 rounded-full bg-slate-800 hover:bg-slate-700 border border-purple-400 flex items-center justify-center cursor-pointer"
+                  title={t.game_quickChatTitle}
+                >
+                  <MessageSquare className="w-3 h-3 text-purple-300" />
+                </button>
+                {!isMySelf && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveReactTargetColor(activeReactTargetColor === color ? null : color)}
+                    className="w-5 h-5 rounded-full bg-slate-800 hover:bg-slate-700 border border-indigo-400 flex items-center justify-center cursor-pointer"
+                    title={t.game_sendReactionTitle}
+                  >
+                    <Smile className="w-3 h-3 text-indigo-300" />
+                  </button>
+                )}
+              </div>
+              {!isMySelf && activeReactTargetColor === color && (
+                <div className="absolute top-full mt-1 right-0 bg-slate-900/95 rounded-3xl p-3 shadow-[0_10px_40px_rgba(0,0,0,0.8)] grid grid-cols-4 gap-2 z-[60] animate-fade-in w-max">
+                  {EMOJI_LIST.map((em) => (
+                    <button
+                      key={em.stickerId}
+                      type="button"
+                      onClick={() => {
+                        handlePlayReaction(color, em.stickerId, em.emoji);
+                        setActiveReactTargetColor(null);
+                      }}
+                      className="w-12 h-12 flex items-center justify-center cursor-pointer hover:scale-125 transition-transform"
+                      title={em.label}
+                    >
+                      <img src={STICKER_IMGS[em.stickerId]} alt={em.label} className="w-full h-full object-contain" referrerPolicy="no-referrer" />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
+
   const {
     lastAttemptedUpdatedAtRef,
     isAdmin,
@@ -995,7 +1099,7 @@ export default function MainGame() {
   // with no re-render.
   return (
     <Suspense fallback={<LoadingScreen message={t.game_loadingBoard} minDurationMs={800} />}>
-      <div className="min-h-screen bg-transparent text-slate-100 flex flex-col justify-start pt-2 sm:pt-4 items-center gap-4 sm:gap-6 p-2 sm:p-6 lg:p-8 select-none font-sans relative overflow-x-hidden">
+      <div className={`min-h-dvh bg-transparent text-slate-100 flex flex-col justify-start items-center select-none font-sans relative overflow-x-hidden ${gameState?.gameType === 'mahjong' && gameState.status !== 'waiting' ? 'pt-1.5 gap-2 p-1.5 sm:p-2 lg:p-3' : 'pt-2 sm:pt-4 gap-4 sm:gap-6 p-2 sm:p-6 lg:p-8'}`}>
       <AnimatedBackground theme="game" pageTheme={activeThemeTemplate} />
 
       {/* Leave Warning Modal */}
@@ -1680,7 +1784,7 @@ export default function MainGame() {
 
         {/* MIDDLE SECTION - THE LUDO BOARD & PLAY CONTROLS */}
         {gameState.status !== "waiting" && (
-          <div className="flex-grow flex flex-col items-center justify-start lg:justify-center gap-6 w-full p-2 sm:p-4 md:p-6 select-none max-w-[1750px] mx-auto animate-fade-in animate-duration-300">
+          <div className={`flex-grow flex flex-col items-center justify-start lg:justify-center w-full select-none max-w-[1750px] mx-auto animate-fade-in animate-duration-300 ${gameState.gameType === 'mahjong' ? 'gap-2 p-1 sm:p-2' : 'gap-6 p-2 sm:p-4 md:p-6'}`}>
             {/* LUDO BOARD ROW */}
             <div className="flex flex-col lg:flex-row items-center justify-center gap-8 lg:gap-16 xl:gap-24 w-full">
               {/* Victory screen moved to the bottom */}
@@ -1716,10 +1820,11 @@ export default function MainGame() {
 
 
               {/* The beautiful Ludo 15x15 board */}
-              <div className="flex flex-col items-center justify-center relative flex-shrink-0 animate-fade-in animate-duration-300 mt-14 xs:mt-16 sm:mt-18 md:mt-20 lg:my-24 xl:my-28 mb-14 xs:mb-16 sm:mb-18 md:mb-20 w-full max-w-[82vw] xs:max-w-[80vw] sm:max-w-[85vw] md:max-w-[75vh] lg:max-w-[80vh] xl:max-w-[85vh]">
+              <div className={`flex flex-col items-center justify-center relative flex-shrink-0 animate-fade-in animate-duration-300 w-full ${gameState.gameType === 'mahjong' ? 'mt-0.5 mb-0.5 max-w-[640px]' : 'mt-14 xs:mt-16 sm:mt-18 md:mt-20 lg:my-24 xl:my-28 mb-14 xs:mb-16 sm:mb-18 md:mb-20 max-w-[82vw] xs:max-w-[80vw] sm:max-w-[85vw] md:max-w-[75vh] lg:max-w-[80vh] xl:max-w-[85vh]'}`}>
                 
                 {/* 20 Seconds Turn Timing Header removed to be placed on player profile */}
 
+                {gameState.gameType === 'mahjong' && gameState.status !== "waiting" && renderMahjongPlayerBar()}
                 <div
                   className={`w-full ${gameState?.gameType === 'mahjong' ? '' : 'aspect-square'} flex flex-col items-center justify-center relative flex-shrink-0`}
                 >
@@ -1806,7 +1911,7 @@ export default function MainGame() {
                   isAdmin={isAdmin}
                 />
                 {/* Real-time floating player badges at matching corners with generous legibility gaps */}
-                {gameState.status !== "waiting" && (
+                {gameState.status !== "waiting" && gameState.gameType !== 'mahjong' && (
                   <>
                     {/* Top Left */}
                     {renderCornerBadge(
