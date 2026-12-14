@@ -9,6 +9,16 @@ import './index.css';
 for (const type of ['gesturestart', 'gesturechange', 'gestureend'] as const) {
   document.addEventListener(type, (e) => e.preventDefault(), { passive: false });
 }
+// v1.4.19: some pinches still slipped through (Kotaro: 「時々出来る」).
+// Block any two-finger touchmove outright; the app has no two-finger
+// gestures.
+document.addEventListener(
+  'touchmove',
+  (e) => {
+    if (e.touches.length > 1) e.preventDefault();
+  },
+  { passive: false },
+);
 
 createRoot(document.getElementById('root')!).render(
   <App />

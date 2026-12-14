@@ -11,6 +11,7 @@
     width: 100%;
     min-height: 100%;
     overflow-x: hidden;
+    touch-action: pan-x pan-y;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
     scroll-behavior: smooth;
@@ -30,6 +31,15 @@
     -webkit-tap-highlight-color: transparent;
     /* pan only: pinch-zoom breaks the fixed game layout (v1.4.18) */
     touch-action: pan-x pan-y;
+  }
+
+  /* iOS auto-zooms when a focused input's font is under 16px (v1.4.19) */
+  @media (max-width: 768px) {
+    input,
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
   }
 
   #root {
