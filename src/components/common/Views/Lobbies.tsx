@@ -75,7 +75,7 @@ import type { LucideIcon } from 'lucide-react';
 import { FlagIcon } from '../FlagIcon';
 import { ShogiPieceIcon } from '../ShogiPieceIcon';
 import { MahjongTileIcon } from '../MahjongTileIcon';
-import { Color, type BotDifficulty } from '../../../types';
+import { Color, GAME_COUNT, type BotDifficulty } from '../../../types';
 import { AnimatedBackground } from '../Layout/AnimatedBackground';
 import { LoadingScreen } from '../Layout/LoadingScreen';
 import { DailySpinModal } from '../Modals/DailySpinModal';
@@ -3879,7 +3879,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                     {t.friend_commandCenter}
                   </h2>
                   <p className="text-xs text-slate-400 font-medium">
-                    {t.friend_commandCenterDesc}
+                    {formatStr(t.friend_commandCenterDesc, { n: GAME_COUNT })}
                   </p>
                 </div>
 
@@ -4657,7 +4657,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                         {t.lobby_signInUnlock}
                       </h3>
                       <p className="text-[11px] text-slate-400 leading-normal">
-                        {t.lobby_signInUnlockDesc}
+                        {formatStr(t.lobby_signInUnlockDesc, { n: GAME_COUNT })}
                       </p>
                     </div>
                   </div>
@@ -4682,7 +4682,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   {/* Left Hero Heading */}
                   <div className="space-y-1.5 text-center lg:text-left">
                     <div className="inline-flex items-center gap-2 bg-indigo-500/10 border border-indigo-500/30 px-3.5 py-1 rounded-full text-indigo-400 text-[10px] font-black tracking-widest uppercase shadow-sm">
-                      {t.lobby_heroBadge}
+                      {formatStr(t.lobby_heroBadge, { n: GAME_COUNT })}
                     </div>
                     <h1 className="text-2xl sm:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-slate-100 via-slate-200 to-indigo-300 uppercase tracking-tight font-display drop-shadow-md">
                       {actionType === 'create' ? gameName(t, gameType) : t.lobby_heroTitle}

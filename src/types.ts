@@ -153,6 +153,14 @@ export interface GameState {
 
 export type GameType = 'ludo' | 'snakes' | 'xox' | 'chess' | 'connect4' | 'checkers' | 'reversi' | 'gomoku' | 'memory' | 'dots' | 'bingo' | 'find' | 'go' | 'word' | 'quoridor' | 'sos' | 'shogi' | 'mahjong';
 
+/** All game types; add new games here so counts in the UI stay right. */
+export const GAME_TYPES: GameType[] = [
+  'ludo', 'snakes', 'xox', 'chess', 'connect4', 'checkers', 'reversi',
+  'gomoku', 'memory', 'dots', 'bingo', 'find', 'go', 'word', 'quoridor',
+  'sos', 'shogi', 'mahjong',
+];
+export const GAME_COUNT = GAME_TYPES.length;
+
 // v1.4.5: bot difficulty. 'easy' is the v1.4.0–v1.4.2 heuristic bot as-is;
 // 'normal' / 'hard' are stronger variants (engine owns the behaviour).
 // Rooms without the field (pre-v1.4.5) are treated as 'easy'.

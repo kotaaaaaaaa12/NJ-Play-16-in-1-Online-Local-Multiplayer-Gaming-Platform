@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { NjMoneyIcon } from '../Core/NjMoneyIcon';
 import { useLanguage, formatStr } from '../../../lib/i18n';
+import { GAME_COUNT } from '../../../types';
 
 export function InfoTab() {
   const { t } = useLanguage();
@@ -435,7 +436,7 @@ export function InfoTab() {
                 </div>
               </div>
               <p className="text-[10px] text-slate-400 leading-relaxed">
-                {t.info_cfNote}
+                {formatStr(t.info_cfNote, { n: GAME_COUNT })}
               </p>
             </div>
 
