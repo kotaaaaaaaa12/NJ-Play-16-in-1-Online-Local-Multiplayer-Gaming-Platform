@@ -10,7 +10,7 @@
 
 import { err, getSessionUser, json, parseJsonBody } from './auth';
 import { collectRewardStatements } from './rewards';
-import { buildInitialState, buildStartState, activeColors } from './state';
+import { buildInitialState, buildStartState, activeColors, GAME_LABELS } from './state';
 import { hasValidator, TURNLESS_GAMES, validate } from './games/index';
 import { botColors, randomBotMove, rollDiceForBot } from './games/bot';
 import type { BotDifficulty, Color, Env, GameState, GameType, Player, RoomRow, UserRow } from './types';
@@ -362,6 +362,60 @@ export async function handleStartRoom(env: Env, req: Request, roomId: string): P
   const changed = (result.meta as unknown as { changes?: number } | undefined)?.changes ?? 0;
   if (changed === 0) return err('version conflict, retry', 409);
   return json(roomDetail({ ...room, status: 'playing', turn: newState.turn, version: room.version + 1, updated_at: now }, newState));
+}
+
+// --- POST /api/rooms/:id/game-type (v1.4.21: restored game switching) ---
+// Host-only, waiting rooms only. Rebuilds a fresh waiting state for the
+// new game while preserving the roster (humans + bots, colours, skins),
+// room name, entry fee, bot difficulty and Ludo house-rule options.
+
+export async function handleChangeGameType(env: Env, req: Request, roomId: string): Promise<Response> {
+  const loaded = await loadRoomForAction(env, req, roomId);
+  if (!loaded.ok) return loaded.res;
+  const { room, state, color } = loaded.data;
+  const me = state.players[color];
+  if (!me?.isHost) return err('only the host can change the game', 403);
+  if (state.status !== 'waiting') return err('game has already started', 409);
+  const parsed = await parseJsonBody(req);
+  if (!parsed.ok) return parsed.res;
+  const gameType = parsed.body.game_type as string;
+  if (!gameType || !GAME_TYPES.includes(gameType as GameType)) {
+    return err('game_type must be one of the 17 games', 400);
+  }
+  const newType = gameType as GameType;
+  const fresh = buildInitialState(
+    room.id, me.id, me.name, me.gamesPlayed ?? 0, me.exp ?? 0,
+    newType, room.entry_fee || 0,
+    {
+      roomName: state.roomName,
+      hostColor: color,
+      requireSixToOpen: state.requireSixToOpen ?? false,
+      doubleTokenSafeBlock: state.doubleTokenSafeBlock ?? false,
+      requireKillToEnterHome: state.requireKillToEnterHome ?? false,
+      oneCoinOutside: state.oneCoinOutside ?? false,
+      snakeRollAfterSix: state.snakeRollAfterSix ?? false,
+      botDifficulty: state.botDifficulty,
+    },
+  );
+  // Preserve the whole roster exactly as it was (colours included).
+  fresh.players = Object.fromEntries(
+    COLORS.map((c) => {
+      const p = state.players[c];
+      return [c, p ? { ...p, isLeft: false, hasKilled: false } : null];
+    }),
+  ) as Record<Color, Player | null>;
+  fresh.turn = color;
+  fresh.lastAction = `${me.name} changed the game to ${GAME_LABELS[newType]}!`;
+  fresh.updatedAt = Date.now();
+  const now = Date.now();
+  const result = await env.DB.prepare(
+    'UPDATE rooms SET game_type = ?, state_json = ?, turn = ?, version = ?, updated_at = ? WHERE id = ? AND version = ?',
+  )
+    .bind(newType, JSON.stringify(fresh), fresh.turn, room.version + 1, now, room.id, room.version)
+    .run();
+  const changed = (result.meta as unknown as { changes?: number } | undefined)?.changes ?? 0;
+  if (changed === 0) return err('version conflict, retry', 409);
+  return json(roomDetail({ ...room, game_type: newType, turn: fresh.turn, version: room.version + 1, updated_at: now }, fresh));
 }
 
 // --- POST /api/rooms/:id/move ---

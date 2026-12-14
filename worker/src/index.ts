@@ -60,6 +60,7 @@ import {
   handleMove,
   handlePatchRoom,
   handleStartRoom,
+  handleChangeGameType,
   handleSync,
 } from './rooms';
 
@@ -172,6 +173,7 @@ function routeApi(req: Request, env: Env, url: URL): Promise<Response> | Respons
     if (method !== 'POST') return err('method not allowed', 405);
     if (action === 'join') return handleJoinRoom(env, req, roomId);
     if (action === 'start') return handleStartRoom(env, req, roomId);
+    if (action === 'game-type') return handleChangeGameType(env, req, roomId);
     if (action === 'move') return handleMove(env, req, roomId);
     if (action === 'bot-move') return handleBotMove(env, req, roomId);
     if (action === 'sync') return handleSync(env, req, roomId);

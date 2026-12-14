@@ -490,6 +490,14 @@ export async function startRoom(roomId: string): Promise<D1Room> {
   return (data?.room || data) as D1Room;
 }
 
+export async function changeRoomGameType(roomId: string, gameType: string): Promise<D1Room> {
+  const data = await api(`/rooms/${encodeURIComponent(roomId)}/game-type`, {
+    method: "POST",
+    body: JSON.stringify({ game_type: gameType }),
+  });
+  return (data?.room || data) as D1Room;
+}
+
 export async function leaveRoom(roomId: string): Promise<D1Room | null> {
   const data = await api(`/rooms/${encodeURIComponent(roomId)}/leave`, {
     method: "POST",

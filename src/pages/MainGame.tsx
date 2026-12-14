@@ -69,6 +69,7 @@ import { adminUpdateGlobalSettings, logoutUser } from "../services/d1Client";
 import { Dice } from "../components/common/Core/Dice";
 import { FlagIcon } from "../components/common/FlagIcon";
 import { NjMoneyIcon } from "../components/common/Core/NjMoneyIcon";
+import { ShogiPieceIcon } from "../components/common/ShogiPieceIcon";
 
 
 import { PermissionChecker } from "../components/common/System/PermissionChecker";
@@ -1352,6 +1353,7 @@ export default function MainGame() {
                       { id: 'ludo', name: gameName(t, 'ludo'), icon: Dices, iconClassName: 'text-white' },
                       { id: 'snakes', name: gameName(t, 'snakes'), icon: Worm, iconClassName: 'text-green-400' },
                       { id: 'chess', name: gameName(t, 'chess'), icon: Crown, iconClassName: 'text-amber-400' },
+                      { id: 'shogi', name: gameName(t, 'shogi'), icon: ShogiPieceIcon, iconClassName: 'text-amber-300' },
                       { id: 'checkers', name: gameName(t, 'checkers'), icon: Flag, iconClassName: 'text-slate-100' },
                       { id: 'connect4', name: gameName(t, 'connect4'), icon: Circle, iconClassName: 'text-red-500', fill: 'currentColor' },
                       { id: 'xox', name: gameName(t, 'xox'), icon: X, iconClassName: 'text-red-500' },

@@ -5,6 +5,7 @@ import {
   createRoom as d1CreateRoom,
   joinRoom as d1JoinRoom,
   startRoom as d1StartRoom,
+  changeRoomGameType as d1ChangeRoomGameType,
   leaveRoom as d1LeaveRoom,
   syncRoom,
   sendMove as d1SendMove,
@@ -1639,13 +1640,11 @@ export async function makeFindMove(roomId: string, color: Color, numberPicked: n
   }
 }
 
-// Change the game type of an active room
+// Change the game type of a waiting room (host only; Worker rebuilds the
+// waiting state, roster preserved). Throws on failure so the caller can
+// show the error toast.
 export async function changeRoomGameType(roomId: string, newGameType: import('../types').GameType): Promise<void> {
-  // Not available in D1 v1: the room's game type is fixed at creation
-  // (Worker-owned state + D1 game_type column).
-  void roomId;
-  void newGameType;
-  throw new Error('Changing the game type of a room is not available in v1');
+  await d1ChangeRoomGameType(roomId, newGameType);
 }
 
 // Make a move in SOS

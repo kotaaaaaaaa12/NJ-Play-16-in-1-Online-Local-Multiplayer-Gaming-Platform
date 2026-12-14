@@ -60,7 +60,9 @@ export function nextStreak(
 }
 
 /** Milestone coins for streak days 1-7. Caps at day 7. */
-export const MILESTONE_COINS = [50, 100, 250, 500, 1000, 2500, 5000];
+// v1.4.22: tripled at Kotaro's request (was 50..5,000 = 9,400 total;
+// now 150..15,000 = 28,200 for a full 7-day run).
+export const MILESTONE_COINS = [150, 300, 750, 1500, 3000, 7500, 15000];
 
 /**
  * Total milestone coins earned when the streak advances from `fromDay`

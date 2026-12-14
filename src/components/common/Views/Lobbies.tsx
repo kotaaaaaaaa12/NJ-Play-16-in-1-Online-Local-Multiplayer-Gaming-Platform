@@ -264,6 +264,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
   const [actionType, setActionType] = useState<'menu' | 'create' | 'join'>('menu');
   const [lobbyMode, setLobbyMode] = useState<'host' | 'join'>('host');
   const [gameSearchQuery, setGameSearchQuery] = useState('');
+  // v1.4.20: tap the coin capsule to toggle exact balance (vs 12.3k style)
+  const [showExactCoins, setShowExactCoins] = useState(false);
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<'all' | 'board' | 'strategy' | 'speed'>('all');
 
   const handleLobbyModeChange = (mode: 'host' | 'join') => {
@@ -2756,12 +2758,12 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         {/* Right Side: Coins & Action Buttons */}
         <div className="flex items-center gap-1.5 xs:gap-2 shrink-0">
           {/* Coin Balance Capsule */}
-          <div className="flex items-center gap-1 bg-slate-900/90 border border-yellow-500/30 py-1 px-2 rounded-xl text-yellow-500 shadow-sm shrink-0">
+          <button type="button" onClick={() => setShowExactCoins(v => !v)} className="flex items-center gap-1 bg-slate-900/90 border border-yellow-500/30 py-1 px-2 rounded-xl text-yellow-500 shadow-sm shrink-0 cursor-pointer active:scale-95 transition-transform" title={`${(userProfile ? (userProfile.coins !== undefined ? userProfile.coins : 500) : guestCoins).toLocaleString()} NJ`}>
             <NjMoneyIcon className="w-3.5 h-3.5 shrink-0" />
             <span className="text-[10px] xs:text-[11px] font-black font-mono tracking-wider">
-              {formatCoins(userProfile ? (userProfile.coins !== undefined ? userProfile.coins : 500) : guestCoins)}
+              {showExactCoins ? (userProfile ? (userProfile.coins !== undefined ? userProfile.coins : 500) : guestCoins).toLocaleString() : formatCoins(userProfile ? (userProfile.coins !== undefined ? userProfile.coins : 500) : guestCoins)}
             </span>
-          </div>
+          </button>
 
           {/* Mobile Actions */}
           {isAdmin && (
@@ -2939,12 +2941,12 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
               </div>
 
               {/* Coin Balance */}
-              <div id="header-coins-counter" className="flex items-center gap-1.5 bg-slate-950/90 py-1.5 px-2.5 rounded-xl border border-yellow-500/30 text-yellow-500 shadow-sm" title={t.wallet}>
+              <button type="button" id="header-coins-counter" onClick={() => setShowExactCoins(v => !v)} className="flex items-center gap-1.5 bg-slate-950/90 py-1.5 px-2.5 rounded-xl border border-yellow-500/30 text-yellow-500 shadow-sm cursor-pointer active:scale-95 transition-transform" title={`${(userProfile ? (userProfile.coins !== undefined ? userProfile.coins : 500) : guestCoins).toLocaleString()} NJ`}>
                 <NjMoneyIcon className="w-3.5 h-3.5 shrink-0" />
                 <span className="text-[11px] font-black font-mono tracking-wider">
-                  {formatCoins(userProfile ? (userProfile.coins !== undefined ? userProfile.coins : 500) : guestCoins)}
+                  {showExactCoins ? (userProfile ? (userProfile.coins !== undefined ? userProfile.coins : 500) : guestCoins).toLocaleString() : formatCoins(userProfile ? (userProfile.coins !== undefined ? userProfile.coins : 500) : guestCoins)}
                 </span>
-              </div>
+              </button>
 
               {/* Quick Actions */}
               <div ref={notifContainerRef} className="relative flex items-center gap-1">
@@ -2991,12 +2993,12 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
             </div>
           ) : (
             <div className="flex items-center gap-2">
-              <div className="flex items-center gap-1.5 bg-slate-950/90 py-1.5 px-2.5 rounded-xl border border-yellow-500/30 text-yellow-500 shadow-sm">
+              <button type="button" onClick={() => setShowExactCoins(v => !v)} className="flex items-center gap-1.5 bg-slate-950/90 py-1.5 px-2.5 rounded-xl border border-yellow-500/30 text-yellow-500 shadow-sm cursor-pointer active:scale-95 transition-transform" title={`${guestCoins.toLocaleString()} NJ`}>
                 <NjMoneyIcon className="w-3.5 h-3.5 shrink-0" />
                 <span className="text-[11px] font-black font-mono tracking-wider">
-                  {formatCoins(guestCoins)}
+                  {showExactCoins ? guestCoins.toLocaleString() : formatCoins(guestCoins)}
                 </span>
-              </div>
+              </button>
               <button
                 onClick={() => {
                   setAuthError(null);
@@ -4713,13 +4715,13 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                       {/* 7 Day Milestones Grid */}
                       <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
                         {[
-                          { day: 1, reward: '50', icon: Coins, label: formatStr(t.streak_day, { day: 1 }) },
-                          { day: 2, reward: '100', icon: Coins, label: formatStr(t.streak_day, { day: 2 }) },
-                          { day: 3, reward: '250', icon: Gift, label: formatStr(t.streak_day, { day: 3 }) },
-                          { day: 4, reward: '500', icon: Coins, label: formatStr(t.streak_day, { day: 4 }) },
-                          { day: 5, reward: '1K', icon: Gem, label: formatStr(t.streak_day, { day: 5 }) },
-                          { day: 6, reward: '2.5K', icon: Zap, label: formatStr(t.streak_day, { day: 6 }) },
-                          { day: 7, reward: '5K', icon: Crown, label: t.streak_day7vip },
+                          { day: 1, reward: '150', icon: Coins, label: formatStr(t.streak_day, { day: 1 }) },
+                          { day: 2, reward: '300', icon: Coins, label: formatStr(t.streak_day, { day: 2 }) },
+                          { day: 3, reward: '750', icon: Gift, label: formatStr(t.streak_day, { day: 3 }) },
+                          { day: 4, reward: '1.5K', icon: Coins, label: formatStr(t.streak_day, { day: 4 }) },
+                          { day: 5, reward: '3K', icon: Gem, label: formatStr(t.streak_day, { day: 5 }) },
+                          { day: 6, reward: '7.5K', icon: Zap, label: formatStr(t.streak_day, { day: 6 }) },
+                          { day: 7, reward: '15K', icon: Crown, label: t.streak_day7vip },
                         ].map((m) => {
                           const MilestoneIcon = m.icon;
                           const currentStreak = Math.max(1, userProfile?.streak || userProfile?.currentWinStreak || 1);
