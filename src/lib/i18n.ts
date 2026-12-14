@@ -1790,6 +1790,7 @@ export interface Translations {
   mj_chooseMeld: string;
   mj_from: string;
   mj_yakuHints: string;
+  mj_hintTiles: string;
   mj_yakuDistance: string;
   mj_hanOnly: string;
   mj_waits: string;
@@ -3607,6 +3608,7 @@ export const translations: {
     mj_chooseMeld: "Choose a meld",
     mj_from: "from {name}",
     mj_yakuHints: "Yaku hints",
+    mj_hintTiles: "Show the tiles for this yaku",
     mj_yakuDistance: "{n} away",
     mj_hanOnly: "{n} han",
     mj_waits: "Waits",
@@ -5558,6 +5560,7 @@ export const translations: {
     mj_chooseMeld: "鳴き方を選んでください",
     mj_from: "{name}から",
     mj_yakuHints: "狙える役",
+    mj_hintTiles: "この役の構成牌を表示",
     mj_yakuDistance: "あと{n}枚",
     mj_hanOnly: "{n}翻",
     mj_waits: "待ち",

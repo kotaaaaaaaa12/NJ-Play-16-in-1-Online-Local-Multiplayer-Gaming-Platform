@@ -46,6 +46,7 @@ function Tile({
   sideways = false,
   dim = false,
   highlight = false,
+  lifted = false,
   onClick,
   disabled = false,
   hoverLift = true,
@@ -57,6 +58,7 @@ function Tile({
   sideways?: boolean;
   dim?: boolean;
   highlight?: boolean;
+  lifted?: boolean;
   onClick?: () => void;
   disabled?: boolean;
   hoverLift?: boolean;
@@ -80,7 +82,7 @@ function Tile({
   const imgStage = imgErr.pai === pai ? imgErr.stage : 0;
   const body = (
     <span
-      className={`relative block select-none overflow-hidden ${dim ? 'opacity-40' : ''} ${highlight ? 'ring-2 ring-amber-300' : ''}`}
+      className={`relative block select-none overflow-hidden transition-transform ${dim ? 'opacity-40' : ''} ${highlight ? 'ring-2 ring-amber-300' : ''}`}
       style={{
         width: `${widthCqw}cqw`,
         height: `${widthCqw * 1.333}cqw`,
@@ -99,7 +101,9 @@ function Tile({
               top: '50%',
               transform: 'translate(-50%, -50%) rotate(90deg)',
             }
-          : {}),
+          : lifted
+            ? { transform: `translateY(-${widthCqw * 0.22}cqw)` }
+            : {}),
       }}
     >
       {faceDown ? (
@@ -109,14 +113,13 @@ function Tile({
         <span
           className="absolute"
           style={{
-            left: '9%',
-            top: '6%',
-            width: '82%',
-            height: '76%',
+            left: '10%',
+            top: '8%',
+            width: '80%',
+            height: '72%',
             borderRadius: `${widthCqw * 0.07}cqw`,
             border: '1px solid rgba(255,255,255,0.35)',
-            background:
-              'linear-gradient(135deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0) 55%)',
+            background: 'rgba(255,255,255,0.06)',
           }}
         />
       ) : (
@@ -163,7 +166,7 @@ function Tile({
   );
 }
 
-function MeldView({ meld, widthCqw }: { key?: React.Key; meld: ParsedMeld; widthCqw: number }) {
+function MeldView({ meld, widthCqw, dim = false, highlight = false }: { key?: React.Key; meld: ParsedMeld; widthCqw: number; dim?: boolean; highlight?: boolean }) {
   return (
     <span className="inline-flex items-end gap-[1px] mx-[2px] align-bottom">
       {meld.tiles.map((pai, i) => {
@@ -172,10 +175,10 @@ function MeldView({ meld, widthCqw }: { key?: React.Key; meld: ParsedMeld; width
         const faceDown = meld.calledIndex === -1 && meld.tiles.length === 4 && (i === 0 || i === 3);
         return (
           <span key={i} className="relative inline-flex items-end">
-            <Tile pai={faceDown ? '_' : pai} widthCqw={widthCqw} sideways={isCalled} />
+            <Tile pai={faceDown ? '_' : pai} widthCqw={widthCqw} sideways={isCalled} dim={dim} highlight={highlight} />
             {isCalled && meld.addedTile && (
               <span className="absolute left-1/2 -translate-x-1/2" style={{ bottom: `${widthCqw * 0.95}cqw` }}>
-                <Tile pai={meld.addedTile} widthCqw={widthCqw} sideways />
+                <Tile pai={meld.addedTile} widthCqw={widthCqw} sideways dim={dim} highlight={highlight} />
               </span>
             )}
           </span>
@@ -230,6 +233,10 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
   const [claimLeft, setClaimLeft] = useState(CLAIM_SECONDS);
   const [showHints, setShowHints] = useState(
     () => safeStorage.getItem('mjYakuHints') !== '0');
+  // Tapped yaku/wait chip: highlight its contributing tiles
+  // (Kotaro: 「狙える役で表示されてるやつ押したらどの組み合わせか
+  // 分かるようにしてくれん？」).
+  const [selectedHint, setSelectedHint] = useState<string | null>(null);
   const claimSentRef = useRef<string>('');
 
   const mySeat = mj?.mySeat ?? (myColor ? SEAT_COLORS.indexOf(myColor as typeof SEAT_COLORS[number]) : 0);
@@ -267,6 +274,11 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
 
   const winds = [t.mj_east, t.mj_south, t.mj_west, t.mj_north];
 
+  const myHandStr = mj?.hands[mySeat] ?? '';
+  useEffect(() => {
+    setSelectedHint(null);
+  }, [myHandStr]);
+
   const parsedHands = useMemo(() => {
     if (!mj) return [];
     return mj.hands.map((h, seat) =>
@@ -287,6 +299,24 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
   const riichiDiscards = opts?.riichiDiscards ?? [];
   const myHand = parsedHands[mySeat];
   const result = mj.phase === 'roundEnd' ? mj.roundResult : null;
+
+  const hintSel = (() => {
+    if (!selectedHint || !mj.yakuHints) return null;
+    if (selectedHint.startsWith('wait:')) {
+      const w = mj.yakuHints.waits?.find(
+        (x) => x.pai === selectedHint.slice(5));
+      return w
+        ? { tiles: new Set(w.tileIndices ?? []), melds: new Set(w.meldIndices ?? []) }
+        : null;
+    }
+    const h = mj.yakuHints.hints.find(
+      (x, i) => `${x.key}-${i}` === selectedHint);
+    return h
+      ? { tiles: new Set(h.tileIndices ?? []), melds: new Set(h.meldIndices ?? []) }
+      : null;
+  })();
+  const toggleHint = (id: string) =>
+    setSelectedHint((cur) => (cur === id ? null : id));
 
   const send = (move: MahjongMovePayload) => {
     if (move.type === 'claim') claimSentRef.current = claimKey;
@@ -410,7 +440,15 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
         )}
         {hand.melds.length > 0 && (
           <div className="absolute flex items-end" style={{ right: '2.5cqw', bottom: '2.3cqw' }}>
-            {hand.melds.map((m, i) => <MeldView key={i} meld={m} widthCqw={3.5} />)}
+            {hand.melds.map((m, i) => (
+              <MeldView
+                key={i}
+                meld={m}
+                widthCqw={3.5}
+                highlight={rel === 0 && !!hintSel?.melds.has(i)}
+                dim={rel === 0 && !!hintSel && !hintSel.melds.has(i)}
+              />
+            ))}
           </div>
         )}
       </div>
@@ -610,39 +648,60 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
                   {mj.yakuHints.furiten ? ` · ${t.mj_furiten}` : ''}
                 </span>
                 <span className="flex items-center gap-1 overflow-x-auto whitespace-nowrap py-0.5">
-                  {mj.yakuHints.waits?.map((w) => (
-                    <span
-                      key={w.pai}
-                      className="inline-flex items-center gap-1 rounded-full bg-amber-400/90 text-slate-900 px-1.5 py-0.5 text-[10px] font-black shrink-0"
-                    >
-                      <Tile pai={w.pai} widthCqw={3.4} />
-                      {w.yakuman
-                        ? t.mj_yakuman
-                        : w.yaku.length > 0
-                          ? `${w.yaku.map((y) => y.name).join('・')} ${formatStr(t.mj_hanOnly, { n: w.han ?? 0 })}`
-                          : t.mj_yakuless}
-                    </span>
-                  ))}
-                  {mj.yakuHints.hints.map((h, i) => (
-                    <span
-                      key={`${h.key}-${i}`}
-                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold shrink-0 border ${
-                        h.distance === 0
-                          ? 'bg-emerald-500/85 border-emerald-300 text-white'
-                          : skin
-                            ? 'bg-[var(--skin-alt)] border-[var(--skin-muted)] text-[var(--skin-text)]'
-                            : 'bg-slate-800/85 border-slate-600 text-slate-100'
-                      }`}
-                    >
-                      {h.name}
-                      <span className="opacity-80">
-                        {h.han >= 13 ? t.mj_yakuman : formatStr(t.mj_hanOnly, { n: h.han })}
-                      </span>
-                      <span className="opacity-80">
-                        {formatStr(t.mj_yakuDistance, { n: h.distance })}
-                      </span>
-                    </span>
-                  ))}
+                  {mj.yakuHints.waits?.map((w) => {
+                    const selectable = (w.tileIndices?.length ?? 0) > 0
+                      || (w.meldIndices?.length ?? 0) > 0;
+                    const selected = selectedHint === `wait:${w.pai}`;
+                    return (
+                      <button
+                        key={w.pai}
+                        type="button"
+                        title={t.mj_hintTiles}
+                        aria-pressed={selected}
+                        disabled={!selectable}
+                        onClick={() => toggleHint(`wait:${w.pai}`)}
+                        className={`inline-flex items-center gap-1 rounded-full bg-amber-400/90 text-slate-900 px-1.5 py-0.5 text-[10px] font-black shrink-0 ${selectable ? 'cursor-pointer active:scale-95 transition' : 'cursor-default'} ${selected ? 'ring-2 ring-white ring-offset-1 ring-offset-slate-900' : ''}`}
+                      >
+                        <Tile pai={w.pai} widthCqw={3.4} />
+                        {w.yakuman
+                          ? t.mj_yakuman
+                          : w.yaku.length > 0
+                            ? `${w.yaku.map((y) => y.name).join('・')} ${formatStr(t.mj_hanOnly, { n: w.han ?? 0 })}`
+                            : t.mj_yakuless}
+                      </button>
+                    );
+                  })}
+                  {mj.yakuHints.hints.map((h, i) => {
+                    const id = `${h.key}-${i}`;
+                    const selectable = (h.tileIndices?.length ?? 0) > 0
+                      || (h.meldIndices?.length ?? 0) > 0;
+                    const selected = selectedHint === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        title={t.mj_hintTiles}
+                        aria-pressed={selected}
+                        disabled={!selectable}
+                        onClick={() => toggleHint(id)}
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold shrink-0 border ${selectable ? 'cursor-pointer active:scale-95 transition' : 'cursor-default'} ${selected ? 'ring-2 ring-amber-300' : ''} ${
+                          h.distance === 0
+                            ? 'bg-emerald-500/85 border-emerald-300 text-white'
+                            : skin
+                              ? 'bg-[var(--skin-alt)] border-[var(--skin-muted)] text-[var(--skin-text)]'
+                              : 'bg-slate-800/85 border-slate-600 text-slate-100'
+                        }`}
+                      >
+                        {h.name}
+                        <span className="opacity-80">
+                          {h.han >= 13 ? t.mj_yakuman : formatStr(t.mj_hanOnly, { n: h.han })}
+                        </span>
+                        <span className="opacity-80">
+                          {formatStr(t.mj_yakuDistance, { n: h.distance })}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </span>
               </>
             )}
@@ -692,13 +751,16 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
           {myHand.concealed.map((pai, i) => {
             const playable = mj.phase === 'discard' && mj.turn === mySeat
               && (riichiMode ? riichiDiscards.includes(pai) : discards.includes(pai));
+            const inSel = hintSel?.tiles.has(i) ?? false;
             return (
               <Tile
                 key={i}
                 pai={pai}
                 widthCqw={handTileW}
                 hoverLift={playable}
-                highlight={riichiMode && playable}
+                highlight={(riichiMode && playable) || inSel}
+                lifted={inSel}
+                dim={!!hintSel && !inSel}
                 onClick={() => discardTile(pai, false)}
               />
             );
@@ -712,7 +774,12 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
                   mj.phase === 'discard' && mj.turn === mySeat
                   && (riichiMode ? riichiDiscards : discards).includes(myHand.drawn)
                 }
-                highlight={riichiMode && riichiDiscards.includes(myHand.drawn)}
+                highlight={
+                  (riichiMode && riichiDiscards.includes(myHand.drawn))
+                  || (hintSel?.tiles.has(myHand.concealed.length) ?? false)
+                }
+                lifted={hintSel?.tiles.has(myHand.concealed.length) ?? false}
+                dim={!!hintSel && !hintSel.tiles.has(myHand.concealed.length)}
                 onClick={() => discardTile(myHand.drawn as string, true)}
               />
             </span>

@@ -372,6 +372,12 @@ export interface MahjongYakuHint {
   /** Heuristic pattern distance: tiles to exchange to fit the yaku. */
   distance: number;
   note?: string;
+  /** Concealed tiles contributing to this yaku, as indices into the
+      viewer's concealed hand in display order (parseHand concealed
+      plus the drawn tile last). Tap-to-highlight in the client. */
+  tileIndices?: number[];
+  /** Contributing melds, as indices into the viewer's melds. */
+  meldIndices?: number[];
 }
 
 export interface MahjongWaitHint {
@@ -380,6 +386,10 @@ export interface MahjongWaitHint {
   yaku: { name: string; han: number | string }[];
   han?: number;
   yakuman?: number;
+  /** Concealed tiles forming the yaku together with the wait tile
+      (same index basis as MahjongYakuHint.tileIndices). */
+  tileIndices?: number[];
+  meldIndices?: number[];
 }
 
 export interface MahjongUkeireTile {
