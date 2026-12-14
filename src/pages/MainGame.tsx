@@ -227,6 +227,38 @@ import { useMainGameLogic } from '../hooks/useMainGameLogic';
 import { BadgeSvg } from '../components/common/Core/BadgeSvg';
 import { getSeatingMap, getBadgeCenters } from '../utils/perspective';
 
+
+// Ping badge with its own state: the 30s ping used to setState in
+// MainGame and re-render the whole tree (lobby included) each time.
+function PingBadge({ titleTemplate }: { titleTemplate: string }) {
+  const [pingMs, setPingMs] = useState<number>(0);
+  useEffect(() => {
+    let isMounted = true;
+    const ping = async () => {
+      try {
+        const start = Date.now();
+        await fetch('/api/auth/me', { method: 'HEAD', cache: 'no-store' });
+        if (isMounted) setPingMs(Math.max(1, Date.now() - start));
+      } catch (e) {
+        if (isMounted) setPingMs(999);
+      }
+    };
+    ping();
+    const interval = setInterval(ping, 30000);
+    return () => { isMounted = false; clearInterval(interval); };
+  }, []);
+  return (
+    <div className="flex flex-col items-center gap-[2px] bg-black/60 border border-slate-700/80 px-1 py-1 rounded shadow" title={formatStr(titleTemplate, { ms: pingMs || '--' })}>
+      <div className="flex items-end gap-[1px] h-2.5">
+        <div className={`w-[2px] h-1.5 ${pingMs < 150 ? 'bg-green-500' : (pingMs < 300 ? 'bg-yellow-500' : 'bg-red-500')}`}></div>
+        <div className={`w-[2px] h-2 ${pingMs < 150 ? 'bg-green-500' : (pingMs < 300 ? 'bg-yellow-500' : 'bg-slate-700')}`}></div>
+        <div className={`w-[2px] h-2.5 ${pingMs < 150 ? 'bg-green-500' : 'bg-slate-700'}`}></div>
+      </div>
+      <span className={`text-[6px] font-mono font-bold leading-none ${pingMs < 150 ? 'text-green-400' : (pingMs < 300 ? 'text-yellow-400' : 'text-red-400')}`}>{pingMs || '--'}ms</span>
+    </div>
+  );
+}
+
 export default function MainGame() {
   const { t } = useLanguage();
   const EMOJI_LIST = getEmojiList(t);
@@ -255,30 +287,6 @@ export default function MainGame() {
   };
   const logic = useMainGameLogic();
   const [showChangeGamePanel, setShowChangeGamePanel] = useState(false);
-  const [pingMs, setPingMs] = useState<number>(0);
-
-  useEffect(() => {
-    let isMounted = true;
-    const ping = async () => {
-      try {
-        const start = Date.now();
-        await fetch('/api/auth/me', { method: 'HEAD', cache: 'no-store' }); // D1 v1: ping the Worker, not the deleted local server.
-        const end = Date.now();
-        if (isMounted) {
-          setPingMs(Math.max(1, end - start));
-        }
-      } catch (e) {
-        if (isMounted) setPingMs(999);
-      }
-    };
-
-    ping();
-    const interval = setInterval(ping, 30000);
-    return () => {
-      isMounted = false;
-      clearInterval(interval);
-    };
-  }, []);
 
   const formatCoinsLocal = (coins: number): string => {
     if (coins === undefined || coins === null || isNaN(coins)) return "0";
@@ -586,16 +594,7 @@ export default function MainGame() {
           {/* SIDE PANEL: Ping, Data, Reaction, Quick Chat (Vertically arranged outside) */}
           <div className="flex flex-col gap-1 items-center z-20">
             {/* Ping */}
-            {isMySelf && (
-              <div className="flex flex-col items-center gap-[2px] bg-black/60 border border-slate-700/80 px-1 py-1 rounded shadow backdrop-blur-sm" title={formatStr(t.game_pingTitle, { ms: pingMs || '--' })}>
-                <div className="flex items-end gap-[1px] h-2.5">
-                  <div className={`w-[2px] h-1.5 ${pingMs < 150 ? 'bg-green-500' : (pingMs < 300 ? 'bg-yellow-500' : 'bg-red-500')}`}></div>
-                  <div className={`w-[2px] h-2 ${pingMs < 150 ? 'bg-green-500' : (pingMs < 300 ? 'bg-yellow-500' : 'bg-slate-700')}`}></div>
-                  <div className={`w-[2px] h-2.5 ${pingMs < 150 ? 'bg-green-500 animate-pulse' : 'bg-slate-700'}`}></div>
-                </div>
-                <span className={`text-[6px] font-mono font-bold leading-none ${pingMs < 150 ? 'text-green-400' : (pingMs < 300 ? 'text-yellow-400' : 'text-red-400')}`}>{pingMs || '--'}ms</span>
-              </div>
-            )}
+            {isMySelf && <PingBadge titleTemplate={t.game_pingTitle} />}
 
             {/* Data Readout Panel (Points & Kills) */}
             {(() => {
@@ -872,10 +871,19 @@ export default function MainGame() {
     }
   }, [gameState?.quickChat?.timestamp, gameState?.quickChat?.text]);
 
+  // nowTime only drives the disconnected-player countdown. Ticking it
+  // unconditionally re-rendered the whole MainGame tree (lobby too)
+  // every second, which made taps feel heavy everywhere.
+  const hasDisconnectedPlayer = Boolean(
+    gameState?.players &&
+      Object.values(gameState.players).some((p: any) => p?.isLeft && p?.leftAt),
+  );
   useEffect(() => {
+    if (!hasDisconnectedPlayer) return;
+    setNowTime(Date.now());
     const timer = setInterval(() => setNowTime(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [hasDisconnectedPlayer]);
 
   useEffect(() => {
     if (gameState?.gameType === 'quoridor') {

@@ -536,7 +536,7 @@ export const BORDER_THEME_MAP = {
 
 
 
-export function Board({
+function BoardInner({
   roomId = "", 
   gameState, 
   myColor, 
@@ -2118,4 +2118,26 @@ export function Board({
     </div>
   );
 }
+// Memoized: MainGame re-renders every second for the turn timer
+// (timeLeft), and the board subtree is the heaviest part of the game
+// screen. Only mahjong displays timeLeft, so other games skip the
+// per-second board re-render entirely. Callback props are recreated
+// by the logic hook on every render; they only capture gameState /
+// room / color, which are compared here, so ignoring their identity
+// cannot go stale while those are unchanged.
+export const Board = React.memo(BoardInner, (prev, next) =>
+  prev.gameState === next.gameState &&
+  prev.roomId === next.roomId &&
+  prev.myColor === next.myColor &&
+  prev.canMove === next.canMove &&
+  prev.sosSelectedLetter === next.sosSelectedLetter &&
+  prev.dotsLineMode === next.dotsLineMode &&
+  prev.quoridorActionMode === next.quoridorActionMode &&
+  prev.showMemoryHints === next.showMemoryHints &&
+  prev.isDiceSpinning === next.isDiceSpinning &&
+  prev.boardTheme === next.boardTheme &&
+  prev.globalSettings === next.globalSettings &&
+  prev.isAdmin === next.isAdmin &&
+  (next.gameState?.gameType !== 'mahjong' || prev.timeLeft === next.timeLeft),
+);
 export default Board;

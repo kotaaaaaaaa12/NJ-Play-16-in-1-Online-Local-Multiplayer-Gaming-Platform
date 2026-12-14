@@ -1655,7 +1655,11 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     let stopped = false;
     const timer = setInterval(() => {
       getFriendsList(lobbyUid)
-        .then((list) => { if (!stopped) setFriends(list); })
+        .then((list) => {
+          if (stopped) return;
+          // Skip the re-render when presence etc. did not change.
+          setFriends((prev: any) => (JSON.stringify(prev) === JSON.stringify(list) ? prev : list));
+        })
         .catch(() => {});
     }, 60000);
     return () => {
@@ -2709,7 +2713,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       <AnimatedBackground theme="lobby" pageTheme={pageTheme} />
       
       {/* MODERN FIXED MOBILE HEADER (< md / 768px) */}
-      <header className="flex md:hidden fixed top-0 left-0 right-0 h-14 bg-slate-950/95 backdrop-blur-xl border-b border-slate-800/80 items-center justify-between px-2.5 xs:px-3.5 z-40 shadow-lg select-none pb-safe pt-safe">
+      <header className="flex md:hidden fixed top-0 left-0 right-0 h-14 bg-slate-950/95 border-b border-slate-800/80 items-center justify-between px-2.5 xs:px-3.5 z-40 shadow-lg select-none pb-safe pt-safe">
         {/* Left Side: Avatar+Level or Logo */}
         <div className="flex items-center gap-1.5 xs:gap-2 min-w-0">
           {!isGuest ? (
@@ -2825,7 +2829,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       </header>
 
       {/* DESKTOP & TABLET HEADER (>= md / 768px) */}
-      <header className="hidden md:flex bg-slate-950/90 backdrop-blur-xl border-b border-slate-800/80 py-2.5 md:py-3 px-3 sm:px-5 lg:px-8 sticky top-0 z-40 shadow-xl">
+      <header className="hidden md:flex bg-slate-950/95 border-b border-slate-800/80 py-2.5 md:py-3 px-3 sm:px-5 lg:px-8 sticky top-0 z-40 shadow-xl">
         <div className="w-full max-w-[1750px] mx-auto flex items-center justify-between gap-2 lg:gap-4">
         
         {/* Left Side: Logo & Emblem */}
@@ -3177,10 +3181,10 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         {/* Immersive Glassmorphic Ludo Board Ambient Design Background behind cards */}
         <div className="absolute inset-0 overflow-hidden pointer-events-none select-none z-0 opacity-40">
           {/* Soft elegant neon corner lights inspired by Ludo colors */}
-          <div className="absolute left-[5%] top-[10%] w-[350px] h-[350px] rounded-full bg-emerald-500/[0.05] blur-[90px] animate-pulse duration-[8s]" />
-          <div className="absolute right-[5%] top-[10%] w-[350px] h-[350px] rounded-full bg-yellow-500/[0.05] blur-[90px] animate-pulse duration-[10s]" />
-          <div className="absolute left-[5%] bottom-[10%] w-[350px] h-[350px] rounded-full bg-rose-500/[0.05] blur-[90px] animate-pulse duration-[7s]" />
-          <div className="absolute right-[5%] bottom-[10%] w-[350px] h-[350px] rounded-full bg-blue-500/[0.05] blur-[90px] animate-pulse duration-[9s]" />
+          <div className="absolute left-[5%] top-[10%] w-[350px] h-[350px] rounded-full bg-emerald-500/[0.05] blur-[90px]" />
+          <div className="absolute right-[5%] top-[10%] w-[350px] h-[350px] rounded-full bg-yellow-500/[0.05] blur-[90px]" />
+          <div className="absolute left-[5%] bottom-[10%] w-[350px] h-[350px] rounded-full bg-rose-500/[0.05] blur-[90px]" />
+          <div className="absolute right-[5%] bottom-[10%] w-[350px] h-[350px] rounded-full bg-blue-500/[0.05] blur-[90px]" />
 
           {/* Symmetrical central Ludo geometric layout overlay */}
           <div className="absolute inset-0 flex items-center justify-center opacity-10">
@@ -5299,7 +5303,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
       {/* PREMIUM CYBER-DOCK NAVIGATION FOOTER (MOBILE ONLY - HIDDEN ON DESKTOP) */}
       {!isGuest && (
-      <div className="sm:hidden fixed bottom-0 inset-x-0 z-40 pb-safe bg-slate-950/95 backdrop-blur-2xl border-t border-slate-800/80 shadow-[0_-5px_25px_rgba(0,0,0,0.8)] flex justify-center w-full rounded-none">
+      <div className="sm:hidden fixed bottom-0 inset-x-0 z-40 pb-safe bg-slate-950/95 border-t border-slate-800/80 shadow-[0_-5px_25px_rgba(0,0,0,0.8)] flex justify-center w-full rounded-none">
         <div className="w-full max-w-md mx-auto relative group rounded-none px-1 py-1">
           <div className="flex items-center w-full select-none justify-around relative z-20">
             {[
