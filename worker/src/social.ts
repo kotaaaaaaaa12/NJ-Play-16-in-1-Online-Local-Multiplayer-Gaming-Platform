@@ -58,11 +58,12 @@ function publicProfile(
     gamesPlayed: u.games_played,
     wins: u.wins,
     losses: u.losses,
-    // Representative rating = best per-game rating; a leaderboard
+    // Representative rating = total across all games; a leaderboard
     // game filter overrides it with that game's rating.
     rating: ratingOverride ? ratingOverride.rating : rf.rating,
     ratings: rf.ratings,
     bestRating: rf.bestRating,
+    totalRating: rf.totalRating,
     ...(ratingOverride ? { ratingGameType: ratingOverride.gameType } : {}),
     is_admin: u.is_admin === 1,
     createdAt: u.created_at,
@@ -599,11 +600,11 @@ export async function handleLeaderboard(env: Env, req: Request): Promise<Respons
   }
   if (filter === 'rating') {
     // Per-game ratings: ?game=<gameType> ranks by that game's rating
-    // (unrated players count as 1000); no game = best rating across
-    // all games. Either way each row carries the full ratings map.
+    // (unrated players count as 0); no game / game=total = total
+    // rating summed across all games. Each row carries the full map.
     const gameRaw = url.searchParams.get('game');
     let game: GameType | null = null;
-    if (gameRaw !== null && gameRaw !== '' && gameRaw !== 'best') {
+    if (gameRaw !== null && gameRaw !== '' && gameRaw !== 'best' && gameRaw !== 'total') {
       if (!(GAME_TYPES as string[]).includes(gameRaw)) {
         return err('game must be one of the 18 games', 400);
       }
@@ -617,15 +618,15 @@ export async function handleLeaderboard(env: Env, req: Request): Promise<Respons
         ).bind(game).all<Record<string, unknown>>()
       : await env.DB.prepare(
           `SELECT u.*,
-             (SELECT MAX(rating) FROM user_ratings WHERE user_id = u.uid) AS best_rating
+             (SELECT COALESCE(SUM(rating), 0) FROM user_ratings WHERE user_id = u.uid) AS total_rating
            FROM users u
-           ORDER BY COALESCE(best_rating, ${RATING_START}) DESC, u.wins DESC, u.exp DESC LIMIT 50`,
+           ORDER BY total_rating DESC, u.wins DESC, u.exp DESC LIMIT 50`,
         ).all<Record<string, unknown>>();
     const ratingsByUser = await getRatingsByUser(
       env, (results ?? []).map((u) => u.uid as string),
     );
     return json({
-      ratingGame: game ?? 'best',
+      ratingGame: game ?? 'total',
       users: (results ?? []).map((u) => publicProfile(
         u,
         ratingsByUser.get(u.uid as string) ?? {},

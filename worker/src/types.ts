@@ -252,7 +252,7 @@ export interface PublicUser {
   is_admin: boolean;
   created_at: number;
   photoURL: string;
-  /** Best per-game Elo rating (1000 = starting value / unrated). */
+  /** Total Elo rating summed across all games (0 = start). */
   rating: number;
   /** Per-game ratings for games played ranked at least once. */
   ratings?: Record<string, number>;
@@ -277,7 +277,7 @@ export function toPublicUser(u: UserRow): PublicUser {
     created_at: u.created_at,
     photoURL: avatarUrlFor(u),
     // Representative rating; auth/social enrich with per-game data.
-    rating: 1000,
+    rating: 0,
     ratings: {},
     bestRating: null,
     lastSeenAt: u.last_active ?? 0,

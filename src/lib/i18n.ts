@@ -1152,6 +1152,7 @@ export interface Translations {
   lobby_unlockedRanks: string;
   lobby_viewProfile: string;
   lobby_winRate: string;
+  lobby_wins: string;
   lobby_xpRating: string;
   lobby_sortWins: string;
   lobby_sortRating: string;
@@ -1164,6 +1165,7 @@ export interface Translations {
   rating_master: string;
   rating_byGame: string;
   rating_best: string;
+  rating_total: string;
   rating_noRanked: string;
   game_ratingChange: string;
   matchMode_label: string;
@@ -1171,6 +1173,8 @@ export interface Translations {
   matchMode_ranked: string;
   matchMode_casualDesc: string;
   matchMode_rankedDesc: string;
+  rating_yourCurrent: string;
+  rating_unplayedInitial: string;
   notif_acceptConnection: string;
   notif_acceptPlay: string;
   notif_accepted: string;
@@ -3097,6 +3101,7 @@ export const translations: {
     lobby_unlockedRanks: "Unlocked Ranks",
     lobby_viewProfile: "View Profile",
     lobby_winRate: "Win Rate",
+    lobby_wins: "Wins",
     lobby_xpRating: "XP",
     lobby_sortWins: "Wins",
     lobby_sortRating: "Rating",
@@ -3109,13 +3114,16 @@ export const translations: {
     rating_master: "Master",
     rating_byGame: "Ratings by game",
     rating_best: "Best rating",
-    rating_noRanked: "No ranked matches yet — every game starts at 1000.",
+    rating_total: "Total rating",
+    rating_noRanked: "No ranked matches yet — every game starts at 0pt.",
     game_ratingChange: "Rating change",
     matchMode_label: "Match type",
     matchMode_casual: "Casual",
     matchMode_ranked: "Ranked",
     matchMode_casualDesc: "Entry fee allowed. Rating does not change.",
     matchMode_rankedDesc: "Rating changes. No entry fee, no bots.",
+    rating_yourCurrent: "Your current rating",
+    rating_unplayedInitial: "not played yet — starts at 0pt",
     notif_acceptConnection: "Accept Friend Request",
     notif_acceptPlay: "Accept & Play",
     notif_accepted: "Accepted",
@@ -5173,6 +5181,7 @@ export const translations: {
     lobby_unlockedRanks: "アンロック済みランク",
     lobby_viewProfile: "プロフィールを見る",
     lobby_winRate: "勝率",
+    lobby_wins: "勝利数",
     lobby_xpRating: "XP",
     lobby_sortWins: "勝利数",
     lobby_sortRating: "レーティング",
@@ -5185,13 +5194,16 @@ export const translations: {
     rating_master: "マスター",
     rating_byGame: "ゲーム別レーティング",
     rating_best: "最高レーティング",
-    rating_noRanked: "ランク戦はまだ未プレイ（全ゲーム1000から）",
+    rating_total: "総合レーティング",
+    rating_noRanked: "ランク戦はまだ未プレイ（全ゲーム0ptから）",
     game_ratingChange: "レーティング変動",
     matchMode_label: "対戦タイプ",
     matchMode_casual: "通常戦",
     matchMode_ranked: "ランク戦",
     matchMode_casualDesc: "参加費あり可。レーティングは変動しません。",
     matchMode_rankedDesc: "レーティングが変動します。参加費なし・ボット不可。",
+    rating_yourCurrent: "あなたの現在のレーティング",
+    rating_unplayedInitial: "未プレイ・初期値",
     notif_acceptConnection: "フレンド申請を承認",
     notif_acceptPlay: "承認してプレイ",
     notif_accepted: "承認済み",

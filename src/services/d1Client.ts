@@ -266,7 +266,7 @@ function toSessionUser(data: any): SessionUser {
     username: u.username,
     coins: u.coins ?? 5000,
     exp: u.exp ?? 0,
-    rating: typeof u.rating === 'number' ? u.rating : 1000,
+    rating: typeof u.rating === 'number' ? u.rating : 0,
     ratings: (u.ratings && typeof u.ratings === 'object') ? u.ratings : {},
     bestRating: u.bestRating ?? null,
     level: u.level ?? 1,
@@ -380,7 +380,7 @@ export async function getUserProfile(uid: string): Promise<UserProfile | null> {
   if (!u) return null;
   return {
     uid: u.uid, username: u.username, coins: u.coins ?? 5000, exp: u.exp ?? 0,
-    rating: typeof u.rating === 'number' ? u.rating : 1000,
+    rating: typeof u.rating === 'number' ? u.rating : 0,
     ratings: (u.ratings && typeof u.ratings === 'object') ? u.ratings : {},
     bestRating: u.bestRating ?? null,
     level: u.level ?? 1, gamesPlayed: u.gamesPlayed ?? 0, wins: u.wins ?? 0,
@@ -883,7 +883,7 @@ export function badgeDisplayLabel(label: string, t: Translations): string {
 }
 
 // Elo rating tiers (Kotaro, 2026-12-15). Ratings are PER GAME
-// (user_ratings on the server), each starting at 1000 = Silver;
+// (user_ratings on the server), each starting at 0pt = Bronze;
 // 200 points per tier. The server only stores the numbers
 // (worker/src/rewards.ts) — tiers are a display concept and live here.
 export type RatingTierKey = 'bronze' | 'silver' | 'gold' | 'platinum' | 'diamond' | 'master';
@@ -895,15 +895,15 @@ export interface RatingTier {
   chipClass: string;
 }
 export const RATING_TIERS: RatingTier[] = [
-  { key: 'bronze', min: 0, nextMin: 1000, colorClass: 'text-orange-400', chipClass: 'text-orange-300 bg-orange-500/10 border-orange-500/40' },
-  { key: 'silver', min: 1000, nextMin: 1200, colorClass: 'text-slate-300', chipClass: 'text-slate-200 bg-slate-400/10 border-slate-400/40' },
-  { key: 'gold', min: 1200, nextMin: 1400, colorClass: 'text-amber-300', chipClass: 'text-amber-300 bg-amber-500/10 border-amber-500/40' },
-  { key: 'platinum', min: 1400, nextMin: 1600, colorClass: 'text-teal-300', chipClass: 'text-teal-300 bg-teal-500/10 border-teal-500/40' },
-  { key: 'diamond', min: 1600, nextMin: 1800, colorClass: 'text-sky-300', chipClass: 'text-sky-300 bg-sky-500/10 border-sky-500/40' },
-  { key: 'master', min: 1800, nextMin: null, colorClass: 'text-fuchsia-300', chipClass: 'text-fuchsia-300 bg-fuchsia-500/10 border-fuchsia-500/40' },
+  { key: 'bronze', min: 0, nextMin: 200, colorClass: 'text-orange-400', chipClass: 'text-orange-300 bg-orange-500/10 border-orange-500/40' },
+  { key: 'silver', min: 200, nextMin: 400, colorClass: 'text-slate-300', chipClass: 'text-slate-200 bg-slate-400/10 border-slate-400/40' },
+  { key: 'gold', min: 400, nextMin: 600, colorClass: 'text-amber-300', chipClass: 'text-amber-300 bg-amber-500/10 border-amber-500/40' },
+  { key: 'platinum', min: 600, nextMin: 800, colorClass: 'text-teal-300', chipClass: 'text-teal-300 bg-teal-500/10 border-teal-500/40' },
+  { key: 'diamond', min: 800, nextMin: 1000, colorClass: 'text-sky-300', chipClass: 'text-sky-300 bg-sky-500/10 border-sky-500/40' },
+  { key: 'master', min: 1000, nextMin: null, colorClass: 'text-fuchsia-300', chipClass: 'text-fuchsia-300 bg-fuchsia-500/10 border-fuchsia-500/40' },
 ];
 export function getRatingTier(rating: number): RatingTier {
-  const r = typeof rating === 'number' && Number.isFinite(rating) ? rating : 1000;
+  const r = typeof rating === 'number' && Number.isFinite(rating) ? rating : 0;
   let tier = RATING_TIERS[0];
   for (const t of RATING_TIERS) {
     if (r >= t.min) tier = t;
@@ -923,20 +923,21 @@ export function ratingTierLabel(tier: RatingTier, t: Translations): string {
 }
 
 /** A player's rating in one game from their ratings map; unrated
-    games (no ranked match yet) read as the 1000 starting value.
-    `game === 'best'` (or absent) gives the best across games. */
+    games (no ranked match yet) read as the 0pt starting value.
+    `game === 'total'` (or absent) gives the total summed across
+    all games (unplayed games add 0). */
 export function ratingForGame(
   ratings: Record<string, number> | undefined,
   game: string | null | undefined,
-  fallbackBest?: number,
+  fallbackTotal?: number,
 ): number {
-  if (game && game !== 'best') {
+  if (game && game !== 'total' && game !== 'best') {
     const r = ratings?.[game];
-    return typeof r === 'number' ? r : 1000;
+    return typeof r === 'number' ? r : 0;
   }
   const values = ratings ? Object.values(ratings).filter((v) => typeof v === 'number') : [];
-  if (values.length > 0) return Math.max(...values);
-  return typeof fallbackBest === 'number' ? fallbackBest : 1000;
+  if (values.length > 0) return values.reduce((a, b) => a + b, 0);
+  return typeof fallbackTotal === 'number' ? fallbackTotal : 0;
 }
 
 export function getPlayerLevel(exp: number): { level: number; currentExp: number; nextLevelExp: number; percent: number; levelTotalExp: number } {

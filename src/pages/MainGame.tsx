@@ -1749,6 +1749,18 @@ export default function MainGame() {
                   </div>
                 )}
               </div>
+              {gameState.matchMode === 'ranked' && myColor && typeof gameState.players?.[myColor]?.rating === 'number' && (() => {
+                const myRating = gameState.players[myColor].rating as number;
+                const tier = getRatingTier(myRating);
+                return (
+                  <div className="flex items-center gap-2 text-[11px] font-bold text-slate-300 relative z-10">
+                    <span>{t.rating_yourCurrent}（{gameName(t, gameState.gameType || '')}）</span>
+                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[11px] font-black ${tier.chipClass}`}>
+                      {ratingTierLabel(tier, t)}<span className="font-mono">{myRating}</span>
+                    </span>
+                  </div>
+                );
+              })()}
 
               {/* Real-time Inline Game Changer Panel */}
               {isHost && showChangeGamePanel && (

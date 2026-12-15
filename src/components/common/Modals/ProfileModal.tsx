@@ -225,23 +225,19 @@ export function ProfileModal({
   const winRate = gp > 0 ? Math.round((wins / gp) * 100) : 0;
   const lvlInfo = getPlayerLevel(xp);
   const activeBadge = getActivePlayerBadge(gp, activeProfile.selectedBadgeKey || editBadgeKey);
-  // Per-game Elo ratings (ranked only, each game starts at 1000).
-  // The representative number is the best across games; bots / couch
-  // players have no rating, and a snapshot missing the fields reads
-  // as the starting value until the fetch lands.
+  // Per-game Elo ratings (ranked only, each game starts at 0pt).
+  // The representative number is the total summed across all games
+  // (no tier on the total — tiers are per game); bots / couch
+  // players have no rating.
   const ratings: Record<string, number> =
     (activeProfile.ratings && typeof activeProfile.ratings === 'object')
       ? activeProfile.ratings : {};
   const ratingEntries = Object.entries(ratings)
     .filter(([, v]) => typeof v === 'number')
     .sort((a, b) => b[1] - a[1]);
-  const bestRating = activeProfile.bestRating
-    ?? (ratingEntries.length > 0
-      ? { gameType: ratingEntries[0][0], rating: ratingEntries[0][1] }
-      : null);
-  const rating = bestRating ? bestRating.rating
-    : (typeof activeProfile.rating === 'number' ? activeProfile.rating : 1000);
-  const ratingTier = getRatingTier(rating);
+  const rating = ratingEntries.length > 0
+    ? ratingEntries.reduce((sum, [, v]) => sum + v, 0)
+    : (typeof activeProfile.rating === 'number' ? activeProfile.rating : 0);
   const showRating = activeProfile.gender !== 'couch'
     && !(typeof activeProfile.uid === 'string' && activeProfile.uid.startsWith('bot_'));
 
@@ -638,12 +634,11 @@ export function ProfileModal({
                 </span>
                 {showRating && (
                   <span
-                    className={`border px-2.5 py-0.5 rounded-lg flex items-center gap-1.5 font-black ${ratingTier.chipClass}`}
-                    title={bestRating ? `${t.rating_best}: ${gameName(t, bestRating.gameType)}` : t.rating_label}
+                    className="border px-2.5 py-0.5 rounded-lg flex items-center gap-1.5 font-black text-amber-300 bg-amber-500/10 border-amber-500/40"
+                    title={t.rating_total}
                   >
                     <Trophy className="w-3.5 h-3.5" />
-                    {bestRating && <span>{gameName(t, bestRating.gameType)}</span>}
-                    {ratingTierLabel(ratingTier, t)}
+                    <span>{t.rating_total}</span>
                     <span className="font-mono">{rating}</span>
                   </span>
                 )}
@@ -743,11 +738,11 @@ export function ProfileModal({
                 {/* Elo Rating Card */}
                 {showRating && (
                   <div className="bg-slate-950/70 border border-amber-500/20 rounded-3xl p-5 flex flex-col items-center justify-center text-center shadow-inner">
-                    <div className={`text-3xl font-black font-mono tracking-tight ${ratingTier.colorClass}`}>
+                    <div className="text-3xl font-black font-mono tracking-tight text-amber-300">
                       {rating}
                     </div>
                     <span className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400 mt-1">
-                      {t.rating_best}{bestRating ? ` · ${gameName(t, bestRating.gameType)}` : ''} · {ratingTierLabel(ratingTier, t)}
+                      {t.rating_total}
                     </span>
                   </div>
                 )}

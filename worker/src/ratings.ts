@@ -5,12 +5,13 @@
 // rating, and only the room's own game (see rewards.ts). The legacy
 // single users.rating column is kept but no longer read or written:
 // it cannot be attributed to one game, so per-game ratings start
-// fresh at 1000 instead of inheriting it.
+// fresh instead of inheriting it. Ratings start at 0pt (Bronze);
+// the representative rating is the TOTAL across all games.
 
 import type { Env, GameType } from './types';
 import { GAME_TYPES } from './types';
 
-export const RATING_START = 1000;
+export const RATING_START = 0;
 
 export interface BestRating {
   gameType: GameType;
@@ -88,18 +89,32 @@ export async function getRatingsByUser(
   return out;
 }
 
+/** Total rating: sum over all games (unplayed games count as
+    RATING_START = 0, so this is just the sum of stored rows). */
+export function totalRatingOf(ratings: Record<string, number>): number {
+  let total = 0;
+  for (const gameType of GAME_TYPES) {
+    const rating = ratings[gameType];
+    if (typeof rating === 'number') total += rating;
+  }
+  return total;
+}
+
 /** Representative rating fields for profile-shaped payloads: `rating`
-    is the best per-game rating (RATING_START when unrated), `ratings`
-    the per-game map, `bestRating` which game the best came from. */
+    (and `totalRating`) is the sum across all games, `ratings` the
+    per-game map, `bestRating` the highest single game (kept for
+    display detail). */
 export function ratingFields(ratings: Record<string, number>): {
   rating: number;
+  totalRating: number;
   ratings: Record<string, number>;
   bestRating: BestRating | null;
 } {
-  const best = bestRatingOf(ratings);
+  const total = totalRatingOf(ratings);
   return {
-    rating: best ? best.rating : RATING_START,
+    rating: total,
+    totalRating: total,
     ratings,
-    bestRating: best,
+    bestRating: bestRatingOf(ratings),
   };
 }

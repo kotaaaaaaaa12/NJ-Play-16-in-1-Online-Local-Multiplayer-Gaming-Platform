@@ -261,7 +261,7 @@ export function buildInitialState(
     exp: hostExp,
     countryFlag: opts.countryFlag ?? '',
     countryName: opts.countryName ?? '',
-    rating: typeof opts.hostRating === 'number' ? opts.hostRating : 1000,
+    rating: typeof opts.hostRating === 'number' ? opts.hostRating : 0,
     // v1.4.26: the host's entry fee is collected at creation.
     feePaid: true,
   };

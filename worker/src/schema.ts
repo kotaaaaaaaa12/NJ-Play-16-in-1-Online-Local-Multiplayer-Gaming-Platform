@@ -114,11 +114,11 @@ const SCHEMA_STATEMENTS: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_stickers_uid ON stickers(uid)`,
   // Per-game Elo ratings (Kotaro, 2026-12-15): one row per player per
   // game they have finished a ranked match in; a missing row reads as
-  // 1000. The legacy single users.rating column is kept, unused.
+  // 0pt. The legacy single users.rating column is kept, unused.
   `CREATE TABLE IF NOT EXISTS user_ratings (
     user_id TEXT NOT NULL,
     game_type TEXT NOT NULL,
-    rating INTEGER NOT NULL DEFAULT 1000,
+    rating INTEGER NOT NULL DEFAULT 0,
     games INTEGER NOT NULL DEFAULT 0,
     updated_at INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (user_id, game_type)
@@ -167,6 +167,25 @@ async function ensureUserColumns(env: Env): Promise<void> {
   }
 }
 
+// One-time migration (2026-12-15): ratings used to start at 1000,
+// now they start at 0pt. Existing rows shift down by 1000, clamped
+// at 0, exactly once (guarded by an app_meta marker).
+async function ensureRatingZeroStart(env: Env): Promise<void> {
+  await env.DB.prepare(
+    'CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
+  ).run();
+  const marker = await env.DB.prepare(
+    "SELECT value FROM app_meta WHERE key = 'rating_zero_start'",
+  ).first<{ value: string }>();
+  if (marker) return;
+  await env.DB.batch([
+    env.DB.prepare('UPDATE user_ratings SET rating = MAX(0, rating - 1000)'),
+    env.DB.prepare(
+      "INSERT OR IGNORE INTO app_meta (key, value) VALUES ('rating_zero_start', '1')",
+    ),
+  ]);
+}
+
 export async function ensureSchema(env: Env): Promise<void> {
   if (schemaEnsured) return;
   try {
@@ -178,11 +197,13 @@ export async function ensureSchema(env: Env): Promise<void> {
     ).first<{ n: number }>();
     if (row && row.n === 11) {
       await ensureUserColumns(env);
+      await ensureRatingZeroStart(env);
       schemaEnsured = true;
       return;
     }
     await env.DB.batch(SCHEMA_STATEMENTS.map((sql) => env.DB.prepare(sql)));
     await ensureUserColumns(env);
+    await ensureRatingZeroStart(env);
     schemaEnsured = true;
   } catch (e) {
     // Never turn a schema-init failure into a new error here: the real
