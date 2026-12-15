@@ -237,6 +237,8 @@ import {
   getLeaderboard,
   getMyStats,
   claimAchievement,
+  claimLoginBonus,
+  LoginBonusState,
   claimLevelUpReward,
   purchaseSkin,
   MatchHistoryRecord
@@ -406,7 +408,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
   const [currentTab, setCurrentTab] = useState<'table' | 'friends' | 'store' | 'admin' | 'info' | 'leaderboard' | 'quests' | 'achievements' | 'games'>('table');
 
   const [showDailySpin, setShowDailySpin] = useState<boolean>(false);
-  // Free-spin readiness for the streak-ribbon button: mirrors the
+  // Free-spin readiness for the login-bonus ribbon button: mirrors the
   // DailySpinModal cooldown (24h from the last spin, kept in
   // localStorage). A timeout is armed for the exact moment the
   // cooldown ends so the button lights up even while the lobby stays
@@ -652,6 +654,30 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
   const [isAuthInitialized, setIsAuthInitialized] = useState(false);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const isGuest = !userProfile;
+  // Consecutive login bonus: claimed automatically on lobby mount
+  // (first call each JST day pays; the server keys the payout on the
+  // JST day, so repeat mounts/tabs never pay twice). The ribbon below
+  // shows the 7-day cycle and today's position from this state.
+  const [loginBonus, setLoginBonus] = useState<LoginBonusState | null>(null);
+  const loginBonusClaimedForRef = useRef<string | null>(null);
+  const loginBonusUid = currentUser?.uid;
+  useEffect(() => {
+    if (!loginBonusUid || isGuest) return;
+    if (loginBonusClaimedForRef.current === loginBonusUid) return;
+    loginBonusClaimedForRef.current = loginBonusUid;
+    let cancelled = false;
+    claimLoginBonus()
+      .then((state) => {
+        if (!cancelled) setLoginBonus(state);
+      })
+      .catch(() => {
+        // Best-effort: allow a retry on the next mount.
+        loginBonusClaimedForRef.current = null;
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [loginBonusUid, isGuest]);
   // Admin console (v1.1): is_admin comes from the session user (/me).
   const isAdmin = userProfile?.is_admin === true;
   const [showAdminModal, setShowAdminModal] = useState(false);
@@ -2047,7 +2073,6 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
             gamesPlayed: me.gamesPlayed ?? 0,
             wins: me.wins ?? 0,
             losses: me.losses ?? 0,
-            streak: me.streak ?? 0,
             photoURL: me.photoURL ?? '',
           } as UserProfile;
           getUserProfile(me.uid)
@@ -2147,8 +2172,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
           if (!me) return;
           setUserProfile((prev: any) => {
             if (!prev) return prev;
-            if (prev.coins === me.coins && prev.exp === (me.exp ?? prev.exp) && prev.streak === (me.streak ?? prev.streak)) return prev;
-            return { ...prev, coins: me.coins, exp: me.exp ?? prev.exp, level: me.level ?? prev.level, streak: me.streak ?? prev.streak };
+            if (prev.coins === me.coins && prev.exp === (me.exp ?? prev.exp)) return prev;
+            return { ...prev, coins: me.coins, exp: me.exp ?? prev.exp, level: me.level ?? prev.level };
           });
         })
         .catch(() => {})
@@ -5308,26 +5333,33 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   </div>
                 </div>
 
-                {/* 7-DAY BATTLE STREAK TRACK RIBBON */}
-                {lobbyMode === 'host' && actionType === 'menu' && (
+                {/* 7-DAY LOGIN BONUS TRACK RIBBON */}
+                {lobbyMode === 'host' && actionType === 'menu' && !isGuest && (
                   <div className="pt-4 border-t border-slate-800/80">
                     <div className="bg-slate-950/70 border border-amber-500/25 rounded-2xl p-3 sm:p-4 relative overflow-hidden">
                       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-3">
                         <div className="flex items-center gap-2.5">
                           <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-amber-500 to-rose-500 flex items-center justify-center shadow-md shadow-amber-500/20">
-                            <Flame className="w-4 h-4 text-white" />
+                            <Gift className="w-4 h-4 text-white" />
                           </div>
                           <div>
                             <div className="flex items-center gap-2">
                               <span className="text-xs sm:text-sm font-black text-white uppercase tracking-wider font-display">
-                                {formatStr(t.streak_daily, { days: Math.max(1, userProfile?.streak || userProfile?.currentWinStreak || 1) })}
+                                {t.loginBonus_title}
                               </span>
-                              <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">
-                                {formatStr(t.streak_bonusExp, { percent: (Math.max(1, userProfile?.streak || 1) * 15) })}
-                              </span>
+                              {loginBonus && (
+                                <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                                  {formatStr(t.loginBonus_days, { days: loginBonus.consecutiveDays })}
+                                </span>
+                              )}
+                              {loginBonus && loginBonus.coins > 0 && (
+                                <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                                  {formatStr(t.loginBonus_claimedToday, { coins: loginBonus.coins.toLocaleString('en-US') })}
+                                </span>
+                              )}
                             </div>
                             <span className="text-[10px] text-slate-400 font-medium block">
-                              {t.streak_hint}
+                              {t.loginBonus_hint}
                             </span>
                           </div>
                         </div>
@@ -5350,38 +5382,35 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                         </button>
                       </div>
 
-                      {/* 7 Day Milestones Grid */}
+                      {/* 7 Day Login Bonus Grid */}
                       <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
-                        {[
-                          { day: 1, reward: '150', icon: Coins, label: formatStr(t.streak_day, { day: 1 }) },
-                          { day: 2, reward: '300', icon: Coins, label: formatStr(t.streak_day, { day: 2 }) },
-                          { day: 3, reward: '750', icon: Gift, label: formatStr(t.streak_day, { day: 3 }) },
-                          { day: 4, reward: '1.5K', icon: Coins, label: formatStr(t.streak_day, { day: 4 }) },
-                          { day: 5, reward: '3K', icon: Gem, label: formatStr(t.streak_day, { day: 5 }) },
-                          { day: 6, reward: '7.5K', icon: Zap, label: formatStr(t.streak_day, { day: 6 }) },
-                          { day: 7, reward: '15K', icon: Crown, label: t.streak_day7vip },
-                        ].map((m) => {
-                          const MilestoneIcon = m.icon;
-                          const currentStreak = Math.max(1, userProfile?.streak || userProfile?.currentWinStreak || 1);
-                          const isDone = currentStreak >= m.day;
-                          const isCurrent = currentStreak === m.day;
+                        {(loginBonus?.rewards ?? [100, 200, 300, 500, 700, 1000, 2000]).map((reward, i) => {
+                          const day = i + 1;
+                          const cycleDay = loginBonus?.cycleDay ?? 0;
+                          const isDone = cycleDay > day;
+                          const isToday = cycleDay === day;
+                          const DayIcon = day === 7 ? Crown : day >= 5 ? Gem : day >= 3 ? Gift : Coins;
                           return (
                             <div
-                              key={`streak-day-${m.day}`}
+                              key={`login-bonus-day-${day}`}
                               className={`p-1.5 sm:p-2.5 rounded-xl border flex flex-col items-center justify-between text-center transition-all duration-300 ${
-                                isDone
-                                  ? 'bg-gradient-to-b from-amber-500/20 to-yellow-500/10 border-amber-500/60 text-amber-300 shadow-[0_0_12px_rgba(245,158,11,0.2)]'
-                                  : isCurrent
-                                  ? 'bg-slate-900 border-indigo-500/50 text-indigo-300 animate-pulse'
+                                isToday
+                                  ? 'bg-gradient-to-b from-amber-500/25 to-yellow-500/10 border-amber-400 text-amber-200 shadow-[0_0_12px_rgba(245,158,11,0.35)]'
+                                  : isDone
+                                  ? 'bg-gradient-to-b from-amber-500/15 to-yellow-500/5 border-amber-500/50 text-amber-300'
                                   : 'bg-slate-900/40 border-slate-800 text-slate-500 opacity-60'
                               }`}
                             >
                               <span className="text-[8px] sm:text-[9px] font-black uppercase tracking-wider block">
-                                {m.label}
+                                {formatStr(t.loginBonus_day, { day })}
                               </span>
-                              <MilestoneIcon className="w-4 h-4 sm:w-5 sm:h-5 my-0.5" />
+                              {isDone || isToday ? (
+                                <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5 my-0.5 text-emerald-400" />
+                              ) : (
+                                <DayIcon className="w-4 h-4 sm:w-5 sm:h-5 my-0.5" />
+                              )}
                               <span className="text-[9px] sm:text-[10px] font-mono font-black text-amber-400">
-                                {m.reward}
+                                {reward >= 1000 ? `${reward / 1000}K` : reward}
                               </span>
                             </div>
                           );

@@ -24,18 +24,15 @@
 //   - rankings = state.winners if non-empty, else [state.winner]; every other
 //     joined color is appended after them, so all players get a rank.
 //     rankGroups, when present, define the ties on top of that order.
-//   - first-group members (and only they) count as winners (wins+1,
-//     streak extends) unless the match is a draw; non-winners in a
+//   - first-group members (and only they) count as winners (wins+1)
+//     unless the match is a draw; non-winners in a
 //     non-draw match count a loss — including tied-first losers below
 //     the top group.
 //   - coins are clamped at >= 0; guest_/bot_ ids are skipped.
 //   - level comes from getPlayerLevel (sqrt formula).
-// Win streaks (v1.4.1, see streak.ts): PvP wins extend the JST-day
-// streak, pay milestone coins and boost match EXP by 1 + 0.15 * streak.
-// Bot rooms never touch the streak and pay EXP only.
+// Bot rooms pay EXP only (no coins, wins or losses).
 
 import type { Color, Env, GameState, Player } from './types';
-import { bonusExp, effectiveStreak, jstDayString, milestoneCoins, nextStreak } from './streak';
 
 /** EXP for a rank index under the rank table (coins are pool-based). */
 export function expForRank(totalPlayersCount: number, rankIndex: number): number {
@@ -231,11 +228,8 @@ export function roomHasBot(state: GameState): boolean {
  * Bot rooms (roomHasBot): human rows get EXP at the same PvP amounts
  * from computeRankings, plus games_played +1 per finished match (v1.4.9:
  * Kotaro wants the play count to grow even in AI matches). Coins, wins
- * and losses are still untouched, and the streak is never touched either.
- * PvP rooms: a rank-0 win extends the JST-day streak (streak.ts), pays
- * milestone coins for newly reached days (9,400 total for days 1-7), and
- * match EXP is boosted by 1 + 0.15 * streak — the winner's new streak,
- * everyone else's live streak.
+ * and losses are still untouched.
+ * PvP rooms: pool coins to the winner(s) and rank-table EXP to everyone.
  */
 export async function collectRewardStatements(
   env: Env,
@@ -245,13 +239,9 @@ export async function collectRewardStatements(
   const hasBot = roomHasBot(state);
   const isDraw = matchIsDraw(state);
   const statements: D1PreparedStatement[] = [];
-  // One clock read per match: the JST day all streak updates in this
-  // batch share. Winners and non-winners use the same `today`.
-  const nowMs = Date.now();
-  const todayDay = jstDayString(nowMs);
   for (const r of rankings) {
     const row = await env.DB.prepare(
-      'SELECT coins, exp, games_played, wins, losses, streak, streak_last_win_day, streak_milestone_day FROM users WHERE uid = ?',
+      'SELECT coins, exp, games_played, wins, losses FROM users WHERE uid = ?',
     )
       .bind(r.uid)
       .first<{
@@ -260,15 +250,11 @@ export async function collectRewardStatements(
         games_played: number;
         wins: number;
         losses: number;
-        streak: number;
-        streak_last_win_day: string;
-        streak_milestone_day: number;
       }>();
     if (!row) continue;
     if (hasBot) {
       // Bot room: EXP at the PvP amount + games_played +1 (v1.4.9); coins,
-      // wins and losses untouched. The streak is never touched here
-      // (v1.4.0): bot wins must not farm streaks, milestones or EXP bonuses.
+      // wins and losses untouched.
       const newExp = (row.exp ?? 0) + r.exp;
       const newLevel = getPlayerLevel(newExp).level;
       statements.push(
@@ -278,38 +264,12 @@ export async function collectRewardStatements(
       );
       continue;
     }
-    // PvP only from here: streak, milestone coins, EXP bonus.
-    const curStreak = row.streak ?? 0;
-    const curLastWinDay = row.streak_last_win_day ?? '';
-    const curMilestoneDay = row.streak_milestone_day ?? 0;
-    let newStreak = curStreak;
-    let newLastWinDay = curLastWinDay;
-    let newMilestoneDay = curMilestoneDay;
-    let milestoneGain = 0;
-    let expGain: number;
-    if (r.isWinner) {
-      // Only a win (top group, ties included) extends the streak. Same-day repeat wins are
-      // a no-op (nextStreak returns the unchanged streak).
-      const next = nextStreak(curStreak, curLastWinDay, todayDay);
-      newStreak = next.streak;
-      newLastWinDay = todayDay;
-      // A reset starts a fresh milestone period.
-      const paidFrom = next.reset ? 0 : curMilestoneDay;
-      if (newStreak > paidFrom) {
-        milestoneGain = milestoneCoins(paidFrom, newStreak);
-        newMilestoneDay = Math.max(paidFrom, Math.min(newStreak, 7));
-      }
-      expGain = bonusExp(r.exp, newStreak);
-    } else {
-      // Loss / draw: streak untouched; EXP bonus uses the live streak.
-      expGain = bonusExp(r.exp, effectiveStreak(curStreak, curLastWinDay, nowMs));
-    }
-    const newCoins = Math.max(0, (row.coins ?? 5000) + r.coins + milestoneGain);
-    const newExp = (row.exp ?? 0) + expGain;
+    const newCoins = Math.max(0, (row.coins ?? 5000) + r.coins);
+    const newExp = (row.exp ?? 0) + r.exp;
     const newLevel = getPlayerLevel(newExp).level;
     statements.push(
       env.DB.prepare(
-        'UPDATE users SET coins = ?, exp = ?, level = ?, games_played = ?, wins = ?, losses = ?, streak = ?, streak_last_win_day = ?, streak_milestone_day = ? WHERE uid = ?',
+        'UPDATE users SET coins = ?, exp = ?, level = ?, games_played = ?, wins = ?, losses = ? WHERE uid = ?',
       ).bind(
         newCoins,
         newExp,
@@ -317,9 +277,6 @@ export async function collectRewardStatements(
         (row.games_played ?? 0) + 1,
         (row.wins ?? 0) + (r.isWinner ? 1 : 0),
         (row.losses ?? 0) + (!r.isWinner && !isDraw ? 1 : 0),
-        newStreak,
-        newLastWinDay,
-        newMilestoneDay,
         r.uid,
       ),
     );

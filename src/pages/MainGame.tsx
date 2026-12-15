@@ -275,7 +275,7 @@ function StickerPicker({
 
   return (
     <div
-      className="bg-slate-900/95 rounded-3xl p-3 shadow-[0_10px_40px_rgba(0,0,0,0.8)] border border-slate-700/60"
+      className="bg-slate-900/95 rounded-3xl p-3 shadow-[0_10px_40px_rgba(0,0,0,0.8)] border border-slate-700/60 max-h-[min(70dvh,26rem)] overflow-y-auto"
       onClick={(e) => e.stopPropagation()}
     >
       {canManageCustom && (
@@ -317,10 +317,10 @@ function StickerPicker({
                     e.stopPropagation();
                     onPick("custom", "\u{1F5BC}\uFE0F", sticker.url);
                   }}
-                  className="w-full h-full rounded-xl bg-slate-800/70 hover:bg-slate-700/80 flex items-center justify-center cursor-pointer transition-transform hover:scale-105 overflow-hidden"
+                  className="absolute inset-0 rounded-xl bg-slate-800/70 hover:bg-slate-700/80 cursor-pointer overflow-hidden"
                   title={t.game_stickerCustom}
                 >
-                  <img src={sticker.url} alt={t.game_stickerCustom} className="w-full h-full object-contain" referrerPolicy="no-referrer" />
+                  <img src={sticker.url} alt={t.game_stickerCustom} className="absolute inset-0 w-full h-full object-contain" referrerPolicy="no-referrer" />
                 </button>
                 {canManageCustom && (
                   <button
@@ -412,10 +412,10 @@ function StickerPicker({
                     e.stopPropagation();
                     onPick("giphy", "\u{1F5BC}\uFE0F", gif.url);
                   }}
-                  className="aspect-[4/3] rounded-xl bg-slate-800/70 hover:bg-slate-700/80 cursor-pointer transition-transform hover:scale-105 overflow-hidden"
+                  className="relative block w-full aspect-[4/3] rounded-xl bg-slate-800/70 hover:bg-slate-700/80 cursor-pointer overflow-hidden"
                   title={gif.title || t.game_gifSearch}
                 >
-                  <img src={gif.previewUrl} alt={gif.title} className="w-full h-full object-cover" referrerPolicy="no-referrer" loading="lazy" />
+                  <img src={gif.previewUrl} alt={gif.title} className="absolute inset-0 w-full h-full object-cover" referrerPolicy="no-referrer" loading="lazy" />
                 </button>
               ))}
             </div>
@@ -523,6 +523,18 @@ export default function MainGame() {
       case 'Insufficient Material': return t.game_drawReasonInsufficient;
       case '50-Move Rule': return t.game_drawReasonFiftyMove;
       case 'Draw': return t.game_drawReasonDraw;
+      case 'Jishogi (Impasse)': return t.game_drawReasonJishogi;
+      case 'Jishogi (Impassse)': return t.game_drawReasonJishogi;
+      case 'Sennichite (Fourfold Repetition)': return t.game_drawReasonSennichite;
+      default: return r;
+    }
+  };
+  const localizeWinReason = (r: string): string => {
+    switch (r) {
+      case 'opponent_forfeit': return t.game_winReasonForfeit;
+      case 'Entering King': return t.game_winReasonEnteringKing;
+      case 'Perpetual Check': return t.game_winReasonPerpetualCheck;
+      case 'No Legal Moves': return t.game_winReasonNoLegalMoves;
       default: return r;
     }
   };
@@ -3107,7 +3119,7 @@ export default function MainGame() {
                       </h2>
                       {gameState.winReason && !isResignation && !isCheckmate && (
                          <p className="text-xs text-yellow-400/90 mt-0.5 uppercase tracking-widest font-black">
-                           {gameState.winReason === 'opponent_forfeit' ? t.game_winReasonForfeit : gameState.winReason}
+                           {localizeWinReason(gameState.winReason)}
                          </p>
                       )}
                     </div>

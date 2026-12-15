@@ -22,7 +22,6 @@ export interface SessionUser {
   photoURL?: string;
   countryFlag?: string;
   countryName?: string;
-  streak?: number;
   lastSeenAt?: number;
 }
 
@@ -31,7 +30,6 @@ export interface UserProfile {
   username: string;
   createdAt?: any;
   coins?: number;
-  streak?: number;
   countryFlag?: string;
   countryName?: string;
   giftsSent?: number;
@@ -231,6 +229,7 @@ async function api(path: string, init?: RequestInit): Promise<any> {
       path === "/rewards/level-up" ||
       path === "/store/purchase" ||
       path === "/spin" ||
+      path === "/login-bonus/claim" ||
       path === "/gifts" ||
       path === "/rooms" ||
       /^\/rooms\/[^/]+\/(join|start|leave)$/.test(path) ||
@@ -262,7 +261,6 @@ function toSessionUser(data: any): SessionUser {
     photoURL: u.photoURL ?? '',
     countryFlag: u.countryFlag ?? '',
     countryName: u.countryName ?? '',
-    streak: u.streak ?? 0,
   };
 }
 
@@ -370,7 +368,6 @@ export async function getUserProfile(uid: string): Promise<UserProfile | null> {
     losses: u.losses ?? 0, is_admin: u.is_admin === true,
     photoURL: u.photoURL ?? '',
     countryName: u.countryName ?? '', countryFlag: u.countryFlag ?? '',
-    streak: u.streak ?? 0,
     diceSkin: u.diceSkin, coinSkin: u.coinSkin, boardSkin: u.boardSkin,
     borderSkin: u.borderSkin, themeTemplate: u.themeTemplate,
     shogiPieceSet: u.shogiPieceSet,
@@ -1088,6 +1085,34 @@ export async function dailySpin(): Promise<{ sectorIndex: number; coins: number 
   const data = await api("/spin", { method: "POST", body: JSON.stringify({}) });
   invalidateSessionUser();
   return { sectorIndex: data?.sectorIndex ?? 0, coins: data?.coins ?? 0 };
+}
+
+export interface LoginBonusState {
+  /** Coins paid by this claim (0 when already claimed today). */
+  coins: number;
+  /** Consecutive JST login days including today. */
+  consecutiveDays: number;
+  /** Position in the 7-day cycle (1-7). */
+  cycleDay: number;
+  /** Reward table for cycle days 1-7. */
+  rewards: number[];
+  balance: number;
+}
+
+/**
+ * Consecutive login bonus: the first call each JST day pays out,
+ * repeat calls return the current state with coins: 0. The server
+ * keys the payout on the JST day, so it can never pay twice.
+ */
+export async function claimLoginBonus(): Promise<LoginBonusState> {
+  const data = await api("/login-bonus/claim", { method: "POST", body: JSON.stringify({}) });
+  return {
+    coins: data?.coins ?? 0,
+    consecutiveDays: data?.consecutiveDays ?? 1,
+    cycleDay: data?.cycleDay ?? 1,
+    rewards: Array.isArray(data?.rewards) ? data.rewards : [100, 200, 300, 500, 700, 1000, 2000],
+    balance: data?.balance ?? 0,
+  };
 }
 
 // ---------------- Admin console (v1.1) ----------------

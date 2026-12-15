@@ -582,6 +582,8 @@ export interface Translations {
   game_drawReasonDraw: string;
   game_drawReasonFiftyMove: string;
   game_drawReasonInsufficient: string;
+  game_drawReasonJishogi: string;
+  game_drawReasonSennichite: string;
   game_drawReasonMutual: string;
   game_drawReasonStalemate: string;
   game_drawReasonThreefold: string;
@@ -736,7 +738,10 @@ export interface Translations {
   game_waitingSecondPlayer: string;
   game_wallHTitle: string;
   game_wallVTitle: string;
+  game_winReasonEnteringKing: string;
   game_winReasonForfeit: string;
+  game_winReasonNoLegalMoves: string;
+  game_winReasonPerpetualCheck: string;
   game_winner1st: string;
   game_winner2nd: string;
   game_winner3rd: string;
@@ -1617,11 +1622,11 @@ export interface Translations {
   spin_title: string;
   spin_wonCoins: string;
   spin_youWon: string;
-  streak_bonusExp: string;
-  streak_daily: string;
-  streak_day: string;
-  streak_day7vip: string;
-  streak_hint: string;
+  loginBonus_title: string;
+  loginBonus_days: string;
+  loginBonus_day: string;
+  loginBonus_hint: string;
+  loginBonus_claimedToday: string;
   theme_desc_cyber: string;
   theme_desc_default: string;
   theme_desc_ebony: string;
@@ -2502,6 +2507,8 @@ export const translations: {
     game_drawReasonDraw: "Draw",
     game_drawReasonFiftyMove: "50-Move Rule",
     game_drawReasonInsufficient: "Insufficient Material",
+    game_drawReasonJishogi: "Jishogi (Impasse)",
+    game_drawReasonSennichite: "Sennichite (Fourfold Repetition)",
     game_drawReasonMutual: "Mutual Agreement",
     game_drawReasonStalemate: "Stalemate",
     game_drawReasonThreefold: "Threefold Repetition",
@@ -2656,7 +2663,10 @@ export const translations: {
     game_waitingSecondPlayer: "Waiting for 2nd Player",
     game_wallHTitle: "Horizontal Wall ({count} left)",
     game_wallVTitle: "Vertical Wall ({count} left)",
+    game_winReasonEnteringKing: "Entering King (Jishogi)",
     game_winReasonForfeit: "Opponent Forfeit",
+    game_winReasonNoLegalMoves: "No Legal Moves",
+    game_winReasonPerpetualCheck: "Perpetual Check",
     game_winner1st: "1st Place",
     game_winner2nd: "2nd Place",
     game_winner3rd: "3rd Place",
@@ -3537,11 +3547,11 @@ export const translations: {
     spin_title: "LUCKY SPIN WHEEL",
     spin_wonCoins: "{coins} NJ Coins",
     spin_youWon: "YOU WON!",
-    streak_bonusExp: "+{percent}% Bonus EXP",
-    streak_daily: "Win Streak: {days} Days",
-    streak_day: "Day {day}",
-    streak_day7vip: "Day 7",
-    streak_hint: "Play every day to keep your bonus and unlock rewards!",
+    loginBonus_title: "Login Bonus",
+    loginBonus_days: "{days} days in a row",
+    loginBonus_day: "Day {day}",
+    loginBonus_hint: "Log in every day to earn coins! Resets at midnight (JST).",
+    loginBonus_claimedToday: "Claimed +{coins}",
     theme_desc_cyber: "Dark gaming interface illuminated with electric cyan lighting. Changes the entire application overlay.",
     theme_desc_default: "The new frosted-glass look: soft mint backdrop, translucent white panels and a teal accent.",
     theme_desc_ebony: "Mystical charcoal-black polished ebony wood theme with dark borders and custom serif fonts. Changes the entire application overlay.",
@@ -4553,6 +4563,8 @@ export const translations: {
     game_drawReasonDraw: "引き分け",
     game_drawReasonFiftyMove: "50手ルール",
     game_drawReasonInsufficient: "駒不足",
+    game_drawReasonJishogi: "持将棋",
+    game_drawReasonSennichite: "千日手",
     game_drawReasonMutual: "相互合意",
     game_drawReasonStalemate: "ステイルメイト",
     game_drawReasonThreefold: "同一局面3回",
@@ -4707,7 +4719,10 @@ export const translations: {
     game_waitingSecondPlayer: "2人目のプレイヤーを待っています",
     game_wallHTitle: "横の壁（残り{count}）",
     game_wallVTitle: "縦の壁（残り{count}）",
+    game_winReasonEnteringKing: "入玉（持将棋）",
     game_winReasonForfeit: "相手の不戦敗",
+    game_winReasonNoLegalMoves: "合法手なし",
+    game_winReasonPerpetualCheck: "連続王手の千日手",
     game_winner1st: "1位",
     game_winner2nd: "2位",
     game_winner3rd: "3位",
@@ -5588,11 +5603,11 @@ export const translations: {
     spin_title: "ラッキースピン",
     spin_wonCoins: "{coins} NJコイン",
     spin_youWon: "当たった！",
-    streak_bonusExp: "+{percent}% ボーナスEXP",
-    streak_daily: "連勝：{days}日",
-    streak_day: "{day}日目",
-    streak_day7vip: "7日目",
-    streak_hint: "毎日対戦してボーナスを維持し、報酬をゲットしよう！",
+    loginBonus_title: "ログインボーナス",
+    loginBonus_days: "連続{days}日",
+    loginBonus_day: "{day}日目",
+    loginBonus_hint: "毎日ログインでコインGET！0時（日本時間）にリセット。",
+    loginBonus_claimedToday: "受取済み +{coins}",
     theme_desc_cyber: "エレクトリックシアンの光が映えるダークなゲーミングインターフェース。アプリ全体の見た目が変わります。",
     theme_desc_default: "新しいフロストガラス風デザイン：やわらかなミントの背景、半透明の白パネル、ティールのアクセント。",
     theme_desc_ebony: "神秘的な炭黒の磨き上げたエボニー材テーマ。暗い枠とセリフフォント付き。アプリ全体の見た目が変わります。",

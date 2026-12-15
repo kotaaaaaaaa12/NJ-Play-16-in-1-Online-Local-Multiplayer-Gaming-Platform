@@ -128,6 +128,8 @@ export function getShogiValidMoves(fromIndex: number, sfen: string): number[] {
     const side = colorToSide(piece.color);
     return shogi
       .getMovesFrom(x, y)
+      // Capturing the opposing king is never a legal move.
+      .filter((m) => shogi.get(m.to.x, m.to.y)?.kind !== 'OU')
       .filter((m) =>
         isKingSafeAfter(sfen, side, (s) => s.move(m.from!.x, m.from!.y, m.to.x, m.to.y, false))
       )
@@ -347,6 +349,7 @@ export function hasAnyShogiLegalMove(sfen: string): boolean {
         if (!piece || piece.color !== shogi.turn) continue;
         const legal = shogi
           .getMovesFrom(x, y)
+          .filter((m) => shogi.get(m.to.x, m.to.y)?.kind !== 'OU')
           .some((m) =>
             isKingSafeAfter(sfen, side, (s) => s.move(m.from!.x, m.from!.y, m.to.x, m.to.y, false))
           );

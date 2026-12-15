@@ -33,6 +33,7 @@ import {
   handleFavoriteFriend,
   handleFriendRequest,
   handleGetPublicProfile,
+  handleClaimLoginBonus,
   handleLeaderboard,
   handleLevelUpReward,
   handleListFriends,
@@ -163,6 +164,7 @@ function routeApi(req: Request, env: Env, url: URL): Promise<Response> | Respons
   }
   if (parts[1] === 'store' && parts[2] === 'purchase' && method === 'POST') return handleStorePurchase(env, req);
   if (parts[1] === 'spin' && parts.length === 2 && method === 'POST') return handleDailySpin(env, req);
+  if (parts[1] === 'login-bonus' && parts[2] === 'claim' && parts.length === 3 && method === 'POST') return handleClaimLoginBonus(env, req);
 
   // --- rooms ---
   if (parts[1] === 'rooms') {

@@ -14,7 +14,7 @@
 import { err, getSessionUser, json, parseJsonBody } from './auth';
 import { avatarUrlFor } from './types';
 import { getPlayerLevel } from './rewards';
-import { effectiveStreak } from './streak';
+import { computeLoginBonus, jstDayString, LOGIN_BONUS_COINS } from './loginBonus';
 import type { Env, UserRow } from './types';
 
 type Skins = Record<string, unknown>;
@@ -51,13 +51,6 @@ function publicProfile(u: Record<string, unknown>): Record<string, unknown> {
     gamesPlayed: u.games_played,
     wins: u.wins,
     losses: u.losses,
-    // DAILY VICTORY STREAK (v1.4.1): the effective (expiry-aware) streak,
-    // computed server-side from the stored streak + last win day. Never
-    // computed on the client — publicProfile is the only writer here.
-    streak: effectiveStreak(
-      typeof u.streak === 'number' ? u.streak : 0,
-      typeof u.streak_last_win_day === 'string' ? u.streak_last_win_day : '',
-    ),
     is_admin: u.is_admin === 1,
     createdAt: u.created_at,
     photoURL: avatarUrlFor(u as { uid: string; avatar_updated_at?: number }),
@@ -1191,6 +1184,58 @@ export async function handleDailySpin(env: Env, req: Request): Promise<Response>
   await env.DB.prepare('UPDATE users SET coins = coins + ?, last_spin_at = ? WHERE uid = ?')
     .bind(coins, now, me.uid).run();
   return json({ ok: true, sectorIndex: idx, coins });
+}
+
+// --- consecutive login bonus (JST days, 7-day cycle) ---
+
+/**
+ * POST /api/login-bonus/claim — called by the lobby on mount. Pays the
+ * day's bonus on the first call of each JST day and always returns the
+ * current state, so repeat calls the same day are a harmless no-op
+ * (coins: 0). The payout UPDATE is conditional on the stored last-paid
+ * day still being the value that was read, so concurrent claims (two
+ * tabs/devices) can never pay twice; the loser re-reads and reports
+ * the already-claimed state.
+ */
+export async function handleClaimLoginBonus(env: Env, req: Request): Promise<Response> {
+  const me = await requireUser(env, req);
+  if (!me) return err('unauthorized', 401);
+  const todayDay = jstDayString(Date.now());
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const row = await loadUser(env, me.uid);
+    if (!row) return err('unauthorized', 401);
+    const lastClaimDay = typeof row.login_bonus_last_day === 'string' ? row.login_bonus_last_day : '';
+    const storedDays = typeof row.login_streak === 'number' ? row.login_streak : 0;
+    const result = computeLoginBonus(lastClaimDay, storedDays, todayDay);
+    if (!result.claimed) {
+      return json({
+        ok: true,
+        claimedToday: true,
+        coins: 0,
+        consecutiveDays: result.consecutiveDays,
+        cycleDay: result.cycleDay,
+        rewards: LOGIN_BONUS_COINS,
+        balance: typeof row.coins === 'number' ? row.coins : 0,
+      });
+    }
+    const res = await env.DB.prepare(
+      'UPDATE users SET coins = coins + ?, login_streak = ?, login_bonus_last_day = ? WHERE uid = ? AND login_bonus_last_day = ?',
+    ).bind(result.coins, result.consecutiveDays, todayDay, me.uid, lastClaimDay).run();
+    if (((res.meta as { changes?: number } | undefined)?.changes ?? 0) === 1) {
+      const updated = await loadUser(env, me.uid);
+      return json({
+        ok: true,
+        claimedToday: true,
+        coins: result.coins,
+        consecutiveDays: result.consecutiveDays,
+        cycleDay: result.cycleDay,
+        rewards: LOGIN_BONUS_COINS,
+        balance: typeof updated?.coins === 'number' ? updated.coins : 0,
+      });
+    }
+    // Lost a concurrent claim race — loop to re-read and report state.
+  }
+  return err('claim failed, please retry', 500);
 }
 
 // --- room chat ---

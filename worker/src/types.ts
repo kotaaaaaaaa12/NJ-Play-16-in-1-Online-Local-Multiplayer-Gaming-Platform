@@ -2,7 +2,6 @@
 // GameState mirrors NJ Play's src/types.ts GameState (generic, Ludo-shaped,
 // carries all 17 games' fields). Stored whole as JSON in rooms.state_json.
 
-import { effectiveStreak } from './streak';
 // GameState mirrors NJ Play's src/types.ts GameState (generic, Ludo-shaped,
 // carries all 17 games' fields). Stored whole as JSON in rooms.state_json.
 
@@ -191,10 +190,9 @@ export interface UserRow {
   is_admin: number;
   created_at: number;
   avatar_updated_at?: number;
-  /** Daily victory streak (v1.4.1): consecutive JST days with a PvP win. */
-  streak?: number;
-  streak_last_win_day?: string;
-  streak_milestone_day?: number;
+  /** Consecutive login bonus: consecutive JST login days + last paid day. */
+  login_streak?: number;
+  login_bonus_last_day?: string;
   /** Epoch ms of the last authenticated activity (presence heartbeat /
       throttled session touch). Doubles as "last online". */
   last_active?: number;
@@ -214,16 +212,11 @@ export interface PublicUser {
   is_admin: boolean;
   created_at: number;
   photoURL: string;
-  /** Effective (live) streak: 0 when the last win day is not today or
-      yesterday (JST). See streak.ts effectiveStreak. */
-  streak?: number;
-  streak_last_win_day?: string;
-  streak_milestone_day?: number;
   /** Epoch ms when the user was last online (users.last_active). */
   lastSeenAt: number;
 }
 
-export function toPublicUser(u: UserRow, nowMs: number = Date.now()): PublicUser {
+export function toPublicUser(u: UserRow): PublicUser {
   return {
     uid: u.uid,
     username: u.username,
@@ -237,9 +230,6 @@ export function toPublicUser(u: UserRow, nowMs: number = Date.now()): PublicUser
     is_admin: u.is_admin === 1,
     created_at: u.created_at,
     photoURL: avatarUrlFor(u),
-    streak: effectiveStreak(u.streak ?? 0, u.streak_last_win_day ?? '', nowMs),
-    streak_last_win_day: u.streak_last_win_day ?? '',
-    streak_milestone_day: u.streak_milestone_day ?? 0,
     lastSeenAt: u.last_active ?? 0,
   };
 }

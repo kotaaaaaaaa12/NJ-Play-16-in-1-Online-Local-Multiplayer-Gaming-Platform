@@ -201,6 +201,8 @@ function shogiHasKingSafeMove(shogi: Shogi, color: ShogiColor): boolean {
       if (!piece || piece.color !== color) continue;
       const canPromote = Piece.canPromote(piece.kind);
       for (const mv of shogi.getMovesFrom(x, y)) {
+        // Capturing the opposing king is never a legal move.
+        if (shogi.get(mv.to.x, mv.to.y)?.kind === 'OU') continue;
         const zone = canPromote && (inZone(y) || inZone(mv.to.y));
         const variants = zone ? [false, true] : [false];
         for (const promote of variants) {
@@ -265,6 +267,8 @@ export function shogiLegalMoves(state: GameState, color: Color): unknown[] {
       if (!piece || piece.color !== side) continue;
       const canPromote = Piece.canPromote(piece.kind);
       for (const mv of shogi.getMovesFrom(x, y)) {
+        // Capturing the opposing king is never a legal move.
+        if (shogi.get(mv.to.x, mv.to.y)?.kind === 'OU') continue;
         const zone = canPromote && (inZone(y) || inZone(mv.to.y));
         const variants = zone ? [false, true] : [false];
         for (const promote of variants) {

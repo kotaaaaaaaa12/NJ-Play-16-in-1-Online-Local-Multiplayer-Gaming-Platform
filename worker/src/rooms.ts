@@ -944,7 +944,7 @@ export async function handlePatchRoom(env: Env, req: Request, roomId: string): P
     if (key === 'botDifficulty') {
       // v1.4.5: host-only, waiting rooms only. Finished rooms already
       // 409 above (unless this is a reset, which never carries this key);
-      // playing rooms 409 here. Rewards/EXP/streak are untouched —
+      // playing rooms 409 here. Rewards/EXP are untouched —
       // difficulty never changes payouts.
       if (!oldState.players[myColor]?.isHost) return err('only the host can change the bot difficulty', 403);
       if (oldState.status !== 'waiting') return err('bot difficulty may only change before the game starts', 409);

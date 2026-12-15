@@ -1884,6 +1884,8 @@ function shogiHasKingSafeMoveLocal(shogi: Shogi, color: ShogiColor): boolean {
       const piece = shogi.get(x, y);
       if (!piece || piece.color !== color) continue;
       for (const mv of shogi.getMovesFrom(x, y)) {
+        // Capturing the opposing king is never a legal move.
+        if (shogi.get(mv.to.x, mv.to.y)?.kind === 'OU') continue;
         // Both promotion variants: shogi.js rejects the illegal one.
         for (const promote of [false, true]) {
           const trial = new Shogi();
@@ -1946,6 +1948,10 @@ export function chooseShogiDifficulty(
         | { color?: unknown; kind?: unknown }
         | null
         | undefined;
+      // Capturing the opposing king is never a legal move; skip any
+      // such candidate outright (defense in depth — shogiLegalMoves
+      // already excludes them).
+      if (target && target.kind === 'OU') continue;
       if (target && target.color === opponent && typeof target.kind === 'string') {
         captureValue = SHOGI_VALUES[target.kind] ?? 0;
       }

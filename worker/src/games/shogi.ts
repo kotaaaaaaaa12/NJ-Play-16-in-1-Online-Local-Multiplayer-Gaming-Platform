@@ -55,12 +55,19 @@
 //   * entering king (持将棋): after mate and repetition are ruled out,
 //     if both kings have entered the enemy camp (sente king on ranks
 //     a-c, gote king on ranks g-i) the game ends at once on the
-//     24-point rule — both sides 24+ points is a draw
-//     ('Jishogi (Impassse)'), otherwise the side under 24 points
-//     loses ('Entering King'). Points are computed from the SFEN
-//     directly (king = 0, rook/bishop/promoted = 5, others = 1).
-//     No declaration button and no 500-move rule: the game ends the
-//     moment both kings are in, so the 500-move rule never applies.
+//     standard jishogi point count (大駒 rook/bishop incl. promoted
+//     = 5 points, every other piece = 1, king = 0, hands included):
+//     sente at 24 points or fewer loses, gote at 27 points or fewer
+//     loses, otherwise it is a draw ('Jishogi (Impasse)' /
+//     'Entering King'). No declaration button and no 500-move rule:
+//     the game ends the moment both kings are in, so the 500-move
+//     rule never applies.
+//   * capturing the king: shogi.js happily lets a piece take the
+//     opposing king (getMovesFrom includes it), and a drop does not
+//     resolve check by itself — so king captures are rejected
+//     explicitly, and a drop that leaves the mover's own king in
+//     check is rejected like a board move that does. The king can
+//     therefore never leave the board.
 //
 // USI -> shogi.js coordinates: shogi.js board[x-1][y-1] with x = file
 // (1-9) and y = rank number ('a' = 1, 'i' = 9). Rank 'a' is gote's
@@ -144,9 +151,9 @@ export function kingEntered(sfen: string, side: ShogiColor): boolean {
 }
 
 /**
- * `side`'s jishogi points (24-point rule): board pieces except the king
- * plus pieces in hand. Rook/bishop (including promoted) = 5 points,
- * everything else = 1, king = 0. The hands field (SFEN field 3) lists
+ * `side`'s jishogi points: board pieces except the king plus pieces
+ * in hand. Rook/bishop (including promoted +R/+B) = 5 points,
+ * everything else (including promoted small pieces) = 1, king = 0. The hands field (SFEN field 3) lists
  * a count digit before a piece letter when the count is above 1
  * (e.g. '2P'), in shogi.js's serialisation order R B G S N L P.
  */
@@ -157,7 +164,7 @@ export function shogiPoints(sfen: string, side: ShogiColor): number {
       if (!token || tokenSide(token) !== side) continue;
       const letter = token[token.length - 1].toUpperCase();
       if (letter === 'K') continue;
-      points += token.startsWith('+') || letter === 'R' || letter === 'B' ? 5 : 1;
+      points += letter === 'R' || letter === 'B' ? 5 : 1;
     }
   }
   const hands = sfen.split(' ')[2] ?? '-';
@@ -245,6 +252,8 @@ function hasKingSafeMove(shogi: Shogi, color: ShogiColor): boolean {
       if (!piece || piece.color !== color) continue;
       const canPromote = Piece.canPromote(piece.kind);
       for (const mv of shogi.getMovesFrom(x, y)) {
+        // Capturing the opposing king is never a legal move.
+        if (shogi.get(mv.to.x, mv.to.y)?.kind === 'OU') continue;
         const inZone = canPromote && (inPromotionZone(color, y) || inPromotionZone(color, mv.to.y));
         const variants = inZone ? [false, true] : [false];
         for (const promote of variants) {
@@ -292,6 +301,8 @@ function hasLegalMove(shogi: Shogi, color: ShogiColor): boolean {
       if (!piece || piece.color !== color) continue;
       const canPromote = Piece.canPromote(piece.kind);
       for (const mv of shogi.getMovesFrom(x, y)) {
+        // Capturing the opposing king is never a legal move.
+        if (shogi.get(mv.to.x, mv.to.y)?.kind === 'OU') continue;
         const inZone = canPromote && (inPromotionZone(color, y) || inPromotionZone(color, mv.to.y));
         const variants = inZone ? [false, true] : [false];
         for (const promote of variants) {
@@ -383,6 +394,12 @@ export function validateShogi(state: any, payload: any, color: Color): ValidateR
       const { x, y } = usiToXY(payload.to);
       const kind = DROP_KINDS[payload.drop];
       shogi.drop(x, y, kind, moverSide);
+      // A drop does not move the king, but it must still resolve check
+      // (block or capture the attacker). shogi.js does not check this,
+      // and without it the king could be captured on the next move.
+      if (shogi.isCheck(moverSide)) {
+        return { error: `Illegal shogi drop ${payload.drop}@${payload.to}: your king would be left in check.` };
+      }
       // shogi.js allows a pawn drop that immediately checkmates
       // (uchifuzume) — forbidden under real rules.
       if (kind === 'FU' && isCheckmatePosition(shogi, opponentSide)) {
@@ -398,6 +415,9 @@ export function validateShogi(state: any, payload: any, color: Color): ValidateR
       }
       if (piece.color !== moverSide) {
         return { error: `The piece on ${payload.from} is not yours.` };
+      }
+      if (shogi.get(to.x, to.y)?.kind === 'OU') {
+        return { error: `Illegal shogi move ${payload.from}-${payload.to}: the king cannot be captured.` };
       }
       if (!shogi.getMovesFrom(from.x, from.y).some((m) => m.to.x === to.x && m.to.y === to.y)) {
         return { error: `Illegal shogi move ${payload.from}-${payload.to}.` };
@@ -517,28 +537,30 @@ export function validateShogi(state: any, payload: any, color: Color): ValidateR
   }
 
   // Entering king (持将棋, jishogi): once both kings have entered the
-  // enemy camp, the game ends at once on the 24-point rule — both
-  // sides at 24+ points is a draw, otherwise the side under 24 points
-  // loses. Checked after mate and repetition, so those take precedence.
-  // A single entered king alone changes nothing.
+  // enemy camp, the game ends at once on the standard point count —
+  // sente at 24 points or fewer loses, gote at 27 points or fewer
+  // loses, otherwise it is a draw. (All 54 non-king points are always
+  // on the board or in hand, so both sides cannot be under their
+  // threshold at once.) Checked after mate and repetition, so those
+  // take precedence. A single entered king alone changes nothing.
   if (kingEntered(next.shogiSfen, ShogiColor.Black) && kingEntered(next.shogiSfen, ShogiColor.White)) {
     const sentePoints = shogiPoints(next.shogiSfen, ShogiColor.Black);
     const gotePoints = shogiPoints(next.shogiSfen, ShogiColor.White);
-    if (sentePoints >= 24 && gotePoints >= 24) {
+    if (sentePoints > 24 && gotePoints > 27) {
       finishGame(next, null, [], {
-        drawReason: 'Jishogi (Impassse)',
-        lastAction: 'Shogi ended in a draw (jishogi — both kings entered and both sides scored 24 points or more).',
+        drawReason: 'Jishogi (Impasse)',
+        lastAction: `Shogi ended in a draw (jishogi — both kings entered; sente ${sentePoints} points, gote ${gotePoints} points).`,
       });
       touch(next, next.lastAction);
       return { state: next, winnerUid: null, status: 'finished' };
     }
-    const loserSide = sentePoints < 24 ? ShogiColor.Black : ShogiColor.White;
+    const loserSide = sentePoints <= 24 ? ShogiColor.Black : ShogiColor.White;
     const winnerSide = loserSide === ShogiColor.Black ? ShogiColor.White : ShogiColor.Black;
     const winnerColor = colorOfShogiSide(state, winnerSide);
     const loserColor = colorOfShogiSide(state, loserSide);
     finishGame(next, winnerColor, [winnerColor, loserColor], {
       winReason: 'Entering King',
-      lastAction: `${winnerColor.toUpperCase()} won Shogi by entering king (jishogi — the opponent scored under 24 points)!`,
+      lastAction: `${winnerColor.toUpperCase()} won Shogi by entering king (jishogi — sente ${sentePoints} points, gote ${gotePoints} points)!`,
     });
     touch(next, next.lastAction);
     return { state: next, winnerUid: winnerUidOf(next, winnerColor), status: 'finished' };
