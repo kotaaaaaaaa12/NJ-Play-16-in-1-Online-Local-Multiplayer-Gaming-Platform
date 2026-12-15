@@ -1259,7 +1259,10 @@ export default function MainGame() {
     let stopped = false;
     const beat = () => {
       if (stopped) return;
-      const inGame = !!gameState && !gameState.isOffline;
+      // Only an actually-playing online match counts as In Game:
+      // a waiting room, the finished/result screen and the rematch
+      // lobby all keep gameState set, and used to report ゲーム中.
+      const inGame = !!gameState && !gameState.isOffline && gameState.status === 'playing';
       updateUserActiveStatus(userId, inGame, inGame ? (gameState?.gameType || '') : '').catch(() => {});
     };
     beat();
@@ -1268,7 +1271,7 @@ export default function MainGame() {
       stopped = true;
       clearInterval(timer);
     };
-  }, [userId, gameState?.roomId, gameState?.isOffline, gameState?.gameType]);
+  }, [userId, gameState?.roomId, gameState?.isOffline, gameState?.gameType, gameState?.status]);
 
   const localPerspectiveColor = gameState?.isOffline ? null : myColor;
   const seatingMap = getSeatingMap(localPerspectiveColor);

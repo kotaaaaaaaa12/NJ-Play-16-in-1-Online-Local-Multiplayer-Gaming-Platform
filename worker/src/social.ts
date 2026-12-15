@@ -37,6 +37,11 @@ async function requireUser(env: Env, req: Request): Promise<UserRow | null> {
 
 function publicProfile(u: Record<string, unknown>): Record<string, unknown> {
   const skins = parseSkins(u as { skins_json?: string });
+  // In Game only while the presence heartbeat is fresh (same 120s
+  // online window the client uses): a browser closed mid-game left
+  // is_playing=1 forever, so the user showed ゲーム中 while offline.
+  const isPlaying = u.is_playing === 1
+    && Date.now() - (typeof u.last_active === 'number' ? u.last_active : 0) < 120000;
   return {
     uid: u.uid,
     username: u.username,
@@ -60,8 +65,8 @@ function publicProfile(u: Record<string, unknown>): Record<string, unknown> {
     // Last online (epoch ms) — same column as lastActive, named for the
     // profile UI. 0 = never seen (pre-presence accounts).
     lastSeenAt: u.last_active ?? 0,
-    isPlaying: u.is_playing === 1,
-    playingGame: u.playing_game ?? '',
+    isPlaying,
+    playingGame: isPlaying ? (u.playing_game ?? '') : '',
     diceSkin: skins.diceSkin ?? 'classic',
     coinSkin: skins.coinSkin ?? 'classic',
     boardSkin: skins.boardSkin ?? 'classic',
