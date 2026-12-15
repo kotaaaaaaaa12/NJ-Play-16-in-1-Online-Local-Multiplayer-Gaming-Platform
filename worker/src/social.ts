@@ -51,6 +51,7 @@ function publicProfile(u: Record<string, unknown>): Record<string, unknown> {
     gamesPlayed: u.games_played,
     wins: u.wins,
     losses: u.losses,
+    rating: typeof u.rating === 'number' ? u.rating : 1000,
     is_admin: u.is_admin === 1,
     createdAt: u.created_at,
     photoURL: avatarUrlFor(u as { uid: string; avatar_updated_at?: number }),
@@ -169,6 +170,7 @@ export async function handleListFriends(env: Env, req: Request): Promise<Respons
       selectedBadgeKey: p.selectedBadgeKey, bio: p.bio, exp: p.exp, gender: p.gender,
       titleSelected: p.titleSelected, diceSkin: p.diceSkin,
       unlockedAchievements: p.unlockedAchievements, coins: p.coins, photoURL: p.photoURL ?? '',
+      rating: p.rating,
       countryFlag: '', countryName: '',
     };
   });
@@ -561,6 +563,12 @@ export async function handleLeaderboard(env: Env, req: Request): Promise<Respons
       return u ? { ...publicProfile(u), wins: r.wins } : null;
     }));
     return json({ users: users.filter(Boolean) });
+  }
+  if (filter === 'rating') {
+    const { results } = await env.DB.prepare(
+      'SELECT * FROM users ORDER BY rating DESC, wins DESC, exp DESC LIMIT 50',
+    ).all<Record<string, unknown>>();
+    return json({ users: (results ?? []).map(publicProfile) });
   }
   const { results } = await env.DB.prepare(
     'SELECT * FROM users ORDER BY wins DESC, exp DESC LIMIT 50',

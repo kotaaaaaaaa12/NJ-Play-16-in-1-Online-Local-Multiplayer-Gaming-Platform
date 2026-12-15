@@ -297,7 +297,7 @@ export async function handleRegister(env: Env, req: Request): Promise<Response> 
   const user: PublicUser = {
     uid, username, coins: startingCoins, exp: 0, level: 1,
     games_played: 0, wins: 0, losses: 0, skins_json: '{}',
-    is_admin: isAdmin === 1, created_at: now, photoURL: '', lastSeenAt: now,
+    is_admin: isAdmin === 1, created_at: now, photoURL: '', rating: 1000, lastSeenAt: now,
   };
   return json({ user }, 201, { 'Set-Cookie': sessionCookie(session.cookieValue) });
 }

@@ -37,6 +37,8 @@ import {
   addFriend, 
   getActivePlayerBadge, 
   badgeDisplayLabel,
+  getRatingTier,
+  ratingTierLabel,
   updateUserSettings, 
   getUserProfile, 
   ALL_BADGES_LIST, 
@@ -223,6 +225,13 @@ export function ProfileModal({
   const winRate = gp > 0 ? Math.round((wins / gp) * 100) : 0;
   const lvlInfo = getPlayerLevel(xp);
   const activeBadge = getActivePlayerBadge(gp, activeProfile.selectedBadgeKey || editBadgeKey);
+  // Elo rating (PvP only, starts at 1000). Bots / couch players have
+  // no rating; a human profile missing the field is a pre-rating
+  // snapshot and reads as the starting value until the fetch lands.
+  const rating = typeof activeProfile.rating === 'number' ? activeProfile.rating : 1000;
+  const ratingTier = getRatingTier(rating);
+  const showRating = activeProfile.gender !== 'couch'
+    && !(typeof activeProfile.uid === 'string' && activeProfile.uid.startsWith('bot_'));
 
   const profileUsername = activeProfile.username || activeProfile.name || t.profile_anonymous;
   const isMe = currentUsername && profileUsername.toLowerCase() === currentUsername.toLowerCase();
@@ -615,6 +624,16 @@ export function ProfileModal({
                   <Award className="w-3.5 h-3.5 text-amber-400" />
                   {activeBadge ? badgeDisplayLabel(activeBadge.label, t) : t.profile_defaultBadge}
                 </span>
+                {showRating && (
+                  <span
+                    className={`border px-2.5 py-0.5 rounded-lg flex items-center gap-1.5 font-black ${ratingTier.chipClass}`}
+                    title={t.rating_label}
+                  >
+                    <Trophy className="w-3.5 h-3.5" />
+                    {ratingTierLabel(ratingTier, t)}
+                    <span className="font-mono">{rating}</span>
+                  </span>
+                )}
                 
                 {activeProfile.uid && (
                   <button
@@ -707,7 +726,19 @@ export function ProfileModal({
               )}
 
               {/* STATS MATRIX */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+              <div className={`grid grid-cols-2 ${showRating ? 'sm:grid-cols-5' : 'sm:grid-cols-4'} gap-3 sm:gap-4`}>
+                {/* Elo Rating Card */}
+                {showRating && (
+                  <div className="bg-slate-950/70 border border-amber-500/20 rounded-3xl p-5 flex flex-col items-center justify-center text-center shadow-inner">
+                    <div className={`text-3xl font-black font-mono tracking-tight ${ratingTier.colorClass}`}>
+                      {rating}
+                    </div>
+                    <span className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400 mt-1">
+                      {t.rating_label} · {ratingTierLabel(ratingTier, t)}
+                    </span>
+                  </div>
+                )}
+
                 {/* Win Rate Radial Card */}
                 <div className="bg-slate-950/70 border border-indigo-500/20 rounded-3xl p-5 flex flex-col items-center justify-center text-center shadow-inner">
                   <div className="text-3xl font-black text-indigo-400 font-mono tracking-tight">

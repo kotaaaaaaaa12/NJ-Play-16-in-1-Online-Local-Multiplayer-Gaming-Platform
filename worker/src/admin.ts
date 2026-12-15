@@ -27,6 +27,7 @@ function publicAdminUser(u: Record<string, unknown>): Record<string, unknown> {
     gamesPlayed: u.games_played,
     wins: u.wins,
     losses: u.losses,
+    rating: typeof u.rating === 'number' ? u.rating : 1000,
     is_admin: u.is_admin === 1,
     createdAt: u.created_at,
   };
@@ -41,7 +42,7 @@ export async function handleAdminListUsers(env: Env, req: Request): Promise<Resp
   const admin = await requireAdmin(env, req);
   if (!admin) return err('admin required', 403);
   const { results } = await env.DB.prepare(
-    'SELECT uid, username, coins, exp, level, games_played, wins, losses, is_admin, created_at FROM users ORDER BY created_at DESC',
+    'SELECT uid, username, coins, exp, level, games_played, wins, losses, rating, is_admin, created_at FROM users ORDER BY created_at DESC',
   ).all<Record<string, unknown>>();
   return json({ users: (results ?? []).map(publicAdminUser) });
 }

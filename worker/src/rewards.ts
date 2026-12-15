@@ -31,8 +31,22 @@
 //   - coins are clamped at >= 0; guest_/bot_ ids are skipped.
 //   - level comes from getPlayerLevel (sqrt formula).
 // Bot rooms pay EXP only (no coins, wins or losses).
+//
+// Rating (Kotaro, 2026-12-15): one Elo rating across all games,
+// users.rating, starts at 1000, K=32. PvP only — any bot in the room
+// means no rating change at all, entry fee or not. 2 players is the
+// standard Elo update. 3-4 players: pairwise Elo averaged over the
+// opponents, delta_i = K/(n-1) * sum_j (S_ij - E_ij) with S = 1 /
+// 0.5 / 0 for placed above / tied with / below j (rankGroups decide
+// the ties, a full draw scores 0.5 against everyone). Deltas are
+// rounded to integers and nudged so they sum to exactly 0. Players
+// who left mid-match (state.ratingDeparted) rank below everyone who
+// stayed, earlier leaver lower, so quitting cannot dodge the loss.
+// The outcome is stamped into state.ratingResults for the result
+// screen; persistMove collects these statements BEFORE stringifying
+// the state so the stamp is persisted in the same batch.
 
-import type { Color, Env, GameState, Player } from './types';
+import type { Color, Env, GameState, Player, RatingResult } from './types';
 
 /** EXP for a rank index under the rank table (coins are pool-based). */
 export function expForRank(totalPlayersCount: number, rankIndex: number): number {
@@ -218,6 +232,76 @@ export function roomHasBot(state: GameState): boolean {
   );
 }
 
+
+export const RATING_START = 1000;
+export const RATING_K = 32;
+
+export interface RatingEntry {
+  uid: string;
+  rating: number;
+  /** Rank group index: lower placed higher, equal = tied. */
+  group: number;
+}
+
+/**
+ * Pure Elo delta computation (no DB) — shared by the batch builder +
+ * tests. Pairwise-averaged (see header): for 2 players this is the
+ * standard K=32 Elo update. Returns uid -> integer delta, summing
+ * to exactly 0.
+ */
+export function computeRatingDeltas(entries: RatingEntry[]): Map<string, number> {
+  const out = new Map<string, number>();
+  const n = entries.length;
+  if (n < 2) {
+    for (const e of entries) out.set(e.uid, 0);
+    return out;
+  }
+  const raw = entries.map((e) => {
+    let sum = 0;
+    for (const o of entries) {
+      if (o.uid === e.uid) continue;
+      const expected = 1 / (1 + Math.pow(10, (o.rating - e.rating) / 400));
+      const score = e.group < o.group ? 1 : e.group > o.group ? 0 : 0.5;
+      sum += score - expected;
+    }
+    return (RATING_K / (n - 1)) * sum;
+  });
+  const rounded = raw.map((d) => Math.round(d));
+  // Rounding can break the zero-sum by a point or two; absorb the
+  // residue into one player so the pool stays exactly even. Prefer
+  // a player whose (rating, group) is unique — tied players on the
+  // same rating must never see different deltas — and among those
+  // the one distorted least by the extra point.
+  const residue = -rounded.reduce((a, b) => a + b, 0);
+  if (residue !== 0) {
+    const keyOf = (e: RatingEntry) => `${e.rating}:${e.group}`;
+    const counts = new Map<string, number>();
+    for (const e of entries) counts.set(keyOf(e), (counts.get(keyOf(e)) ?? 0) + 1);
+    let idx = -1;
+    let bestDistortion = Infinity;
+    for (let i = 0; i < raw.length; i++) {
+      if ((counts.get(keyOf(entries[i])) ?? 0) > 1) continue;
+      const distortion = Math.abs(rounded[i] + residue - raw[i]);
+      if (distortion < bestDistortion) {
+        bestDistortion = distortion;
+        idx = i;
+      }
+    }
+    if (idx === -1) {
+      // Everyone is tied with someone identical; fall back to the
+      // largest mover (a ±1 split between tied players is then
+      // unavoidable under an exact zero-sum).
+      idx = 0;
+      for (let i = 1; i < raw.length; i++) {
+        if (Math.abs(raw[i]) > Math.abs(raw[idx])) idx = i;
+      }
+    }
+    rounded[idx] += residue;
+  }
+  entries.forEach((e, i) => out.set(e.uid, rounded[i]));
+  return out;
+}
+
 /**
  * Build the per-user UPDATE statements for a finished match. Reads current
  * user rows first (coins/exp/games/wins/losses), then returns statements the
@@ -239,18 +323,102 @@ export async function collectRewardStatements(
   const hasBot = roomHasBot(state);
   const isDraw = matchIsDraw(state);
   const statements: D1PreparedStatement[] = [];
-  for (const r of rankings) {
-    const row = await env.DB.prepare(
-      'SELECT coins, exp, games_played, wins, losses FROM users WHERE uid = ?',
+
+  // Humans who left mid-match: not in `rankings` (their seat was
+  // nulled) but still rated, below everyone who stayed. Departed
+  // order is leave order; reversed below so the earliest leaver
+  // ranks lowest. Bots/guests and anyone somehow still ranked are
+  // dropped.
+  const rankedUids = new Set(rankings.map((r) => r.uid));
+  const departed = (Array.isArray(state.ratingDeparted) ? state.ratingDeparted : [])
+    .filter(
+      (d) =>
+        d && typeof d.uid === 'string' && d.uid &&
+        !d.uid.startsWith('guest_') && !d.uid.startsWith('bot_') &&
+        !rankedUids.has(d.uid),
     )
-      .bind(r.uid)
-      .first<{
-        coins: number;
-        exp: number;
-        games_played: number;
-        wins: number;
-        losses: number;
-      }>();
+    .filter((d, i, arr) => arr.findIndex((x) => x.uid === d.uid) === i);
+
+  interface UserRewardRow {
+    coins: number;
+    exp: number;
+    games_played: number;
+    wins: number;
+    losses: number;
+    rating: number | null;
+  }
+  const rows = new Map<string, UserRewardRow>();
+  for (const uid of [...rankings.map((r) => r.uid), ...departed.map((d) => d.uid)]) {
+    if (rows.has(uid)) continue;
+    const row = await env.DB.prepare(
+      'SELECT coins, exp, games_played, wins, losses, rating FROM users WHERE uid = ?',
+    )
+      .bind(uid)
+      .first<UserRewardRow>();
+    if (row) rows.set(uid, row);
+  }
+
+  // Elo rating: PvP only (any bot in the room = no change), at
+  // least two rated humans. Ranked players keep their rank-group
+  // order; departed players slot in below, earliest leaver lowest.
+  const ratingAfter = new Map<string, number>();
+  if (!hasBot) {
+    const maxRank = rankings.reduce((m, r) => Math.max(m, r.rank), -1);
+    const entries: RatingEntry[] = [];
+    const meta = new Map<string, { color: Color; name: string }>();
+    for (const r of rankings) {
+      const row = rows.get(r.uid);
+      if (!row) continue;
+      entries.push({
+        uid: r.uid,
+        rating: typeof row.rating === 'number' ? row.rating : RATING_START,
+        // A draw without rankGroups (chess/shogi) still ranks the
+        // players 0,1,... in computeRankings — for rating everyone
+        // who stayed is tied. Departed players stay below the draw.
+        group: isDraw ? 0 : r.rank,
+      });
+      meta.set(r.uid, {
+        color: r.color,
+        name: state.players?.[r.color]?.name ?? '',
+      });
+    }
+    [...departed].reverse().forEach((d, i) => {
+      const row = rows.get(d.uid);
+      if (!row) return;
+      entries.push({
+        uid: d.uid,
+        rating: typeof row.rating === 'number' ? row.rating : RATING_START,
+        group: maxRank + 1 + i,
+      });
+      meta.set(d.uid, { color: d.color, name: d.name ?? '' });
+    });
+    if (entries.length >= 2) {
+      const deltas = computeRatingDeltas(entries);
+      const results: RatingResult[] = entries.map((e) => {
+        const after = Math.max(0, e.rating + (deltas.get(e.uid) ?? 0));
+        ratingAfter.set(e.uid, after);
+        const m = meta.get(e.uid);
+        return {
+          uid: e.uid,
+          color: m?.color ?? 'red',
+          name: m?.name ?? '',
+          before: e.rating,
+          delta: after - e.rating,
+          after,
+        };
+      });
+      // Stamped for the result screen; persistMove stringifies the
+      // state after collecting, so this lands in the same batch.
+      state.ratingResults = results;
+    } else {
+      state.ratingResults = undefined;
+    }
+  } else {
+    state.ratingResults = undefined;
+  }
+
+  for (const r of rankings) {
+    const row = rows.get(r.uid);
     if (!row) continue;
     if (hasBot) {
       // Bot room: EXP at the PvP amount + games_played +1 (v1.4.9); coins,
@@ -269,7 +437,7 @@ export async function collectRewardStatements(
     const newLevel = getPlayerLevel(newExp).level;
     statements.push(
       env.DB.prepare(
-        'UPDATE users SET coins = ?, exp = ?, level = ?, games_played = ?, wins = ?, losses = ? WHERE uid = ?',
+        'UPDATE users SET coins = ?, exp = ?, level = ?, games_played = ?, wins = ?, losses = ?, rating = ? WHERE uid = ?',
       ).bind(
         newCoins,
         newExp,
@@ -277,9 +445,21 @@ export async function collectRewardStatements(
         (row.games_played ?? 0) + 1,
         (row.wins ?? 0) + (r.isWinner ? 1 : 0),
         (row.losses ?? 0) + (!r.isWinner && !isDraw ? 1 : 0),
+        ratingAfter.get(r.uid) ??
+          (typeof row.rating === 'number' ? row.rating : RATING_START),
         r.uid,
       ),
     );
+  }
+  // Departed players get no coins/EXP/games — rating only.
+  if (!hasBot) {
+    for (const d of departed) {
+      const after = ratingAfter.get(d.uid);
+      if (after === undefined) continue;
+      statements.push(
+        env.DB.prepare('UPDATE users SET rating = ? WHERE uid = ?').bind(after, d.uid),
+      );
+    }
   }
   return statements;
 }

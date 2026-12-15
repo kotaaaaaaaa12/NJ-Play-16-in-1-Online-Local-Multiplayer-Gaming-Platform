@@ -44,6 +44,8 @@ import {
   GameInviteNotification,
   getActivePlayerBadge,
   badgeDisplayLabel,
+  getRatingTier,
+  ratingTierLabel,
   getFriendlyErrorMessage,
   getPlayerLevel,
   updateUserActiveStatus,
@@ -887,6 +889,17 @@ export default function MainGame() {
                   ) : (
                     <>
                       {isBot && <span className="truncate">{t.game_botBadge} · {botDifficultyLabel(gameState.botDifficulty)}</span>}
+                      {!isBot && typeof p.rating === 'number' && (() => {
+                        const tier = getRatingTier(p.rating);
+                        return (
+                          <span
+                            className={`inline-flex items-center gap-0.5 px-1 rounded border text-[8px] font-black shrink-0 ${tier.chipClass}`}
+                            title={`${t.rating_label}: ${ratingTierLabel(tier, t)} ${p.rating}`}
+                          >
+                            {ratingTierLabel(tier, t)}<span className="font-mono">{p.rating}</span>
+                          </span>
+                        );
+                      })()}
                       {prog !== null && (
                         <span className="font-mono text-cyan-300 shrink-0" title={t.game_progressTitle}>{prog}</span>
                       )}
@@ -895,7 +908,7 @@ export default function MainGame() {
                           <Swords className="w-2.5 h-2.5" />{getLudoHasKilled(gameState, color) ? "1" : "0"}
                         </span>
                       )}
-                      {!isBot && prog === null && !showKills && !showTimer && <span>{'\u00a0'}</span>}
+                      {!isBot && typeof p.rating !== 'number' && prog === null && !showKills && !showTimer && <span>{'\u00a0'}</span>}
                     </>
                   )}
                   {showTimer && (
@@ -3124,6 +3137,7 @@ export default function MainGame() {
                     wins: p.wins || p.gamesWon || 0,
                     coins: p.coins || 500,
                     titleSelected: p.titleSelected || '',
+                    rating: typeof p.rating === 'number' ? p.rating : undefined,
                     selectedBadgeKey: p.selectedBadgeKey || 'rookie'
                   });
                   setShowProfileModal(true);
@@ -3280,6 +3294,31 @@ export default function MainGame() {
                   </div>
                 );
               })()}
+
+              {Array.isArray(gameState.ratingResults) && gameState.ratingResults.length > 0 && (
+                <div className="mt-4 w-full bg-slate-950/60 border border-slate-700/50 rounded-2xl p-3 text-left">
+                  <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">
+                    {t.game_ratingChange}
+                  </p>
+                  <div className="space-y-1">
+                    {gameState.ratingResults.map((r) => {
+                      const tier = getRatingTier(r.after);
+                      return (
+                        <div key={r.uid} className="flex items-center gap-2 text-xs min-w-0">
+                          <span className="font-bold text-slate-200 truncate flex-1 min-w-0">{r.name}</span>
+                          <span className={`inline-flex items-center px-1.5 py-0.5 rounded border text-[9px] font-black shrink-0 ${tier.chipClass}`}>
+                            {ratingTierLabel(tier, t)}
+                          </span>
+                          <span className="font-mono font-bold text-slate-300 shrink-0">{r.after}</span>
+                          <span className={`font-mono font-black shrink-0 w-10 text-right ${r.delta > 0 ? 'text-emerald-400' : r.delta < 0 ? 'text-rose-400' : 'text-slate-400'}`}>
+                            {r.delta > 0 ? `+${r.delta}` : r.delta}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               <div className="flex flex-col gap-2 mt-5 w-full">
                 {isHost || gameState.isOffline ? (

@@ -184,6 +184,14 @@ async function persistMove(
   // room.rewards_processed !== 1` is false for the rematch.
   const rewardsProcessed = opts?.resetRewards ? 0
     : finished ? 1 : room.rewards_processed;
+  // Rewards first: collectRewardStatements stamps state.ratingResults
+  // for the result screen, and the room UPDATE below stringifies
+  // newState — collecting after building the statements would persist
+  // the state without the rating outcome. Same batch either way, and
+  // still gated on rewards_processed for idempotency.
+  const rewardStmts = finished && room.rewards_processed !== 1
+    ? await collectRewardStatements(env, newState)
+    : [];
   const stmts: D1PreparedStatement[] = [
     env.DB.prepare(
       'UPDATE rooms SET state_json = ?, turn = ?, status = ?, winner_uid = ?, rewards_processed = ?, version = ?, updated_at = ? WHERE id = ? AND version = ?',
@@ -211,10 +219,8 @@ async function persistMove(
       ),
       now,
     ),
+    ...rewardStmts,
   ];
-  if (finished && room.rewards_processed !== 1) {
-    stmts.push(...(await collectRewardStatements(env, newState)));
-  }
   const results = await env.DB.batch(stmts);
   return batchChanged(results);
 }
@@ -285,6 +291,7 @@ export async function handleCreateRoom(env: Env, req: Request): Promise<Response
       snakeRollAfterSix: body.snakeRollAfterSix === true,
       botDifficulty,
       goBoardSize,
+      hostRating: typeof user.rating === 'number' ? user.rating : 1000,
     },
   );
   const now = Date.now();
@@ -366,6 +373,7 @@ export async function handleJoinRoom(env: Env, req: Request, roomId: string): Pr
     exp: user.exp,
     countryFlag: strOpt('countryFlag') ?? '',
     countryName: strOpt('countryName') ?? '',
+    rating: typeof user.rating === 'number' ? user.rating : 1000,
     // v1.4.26: join fee collected below.
     feePaid: true,
   };
@@ -479,6 +487,21 @@ export async function handleStartRoom(env: Env, req: Request, roomId: string): P
   for (const x of seatedHumans) {
     const p = newState.players[x.color];
     if (p) p.feePaid = true;
+  }
+  // Refresh the player-bar rating snapshots (display only; the
+  // rating math reads users.rating at finish). Covers rematches,
+  // where the seat snapshot predates the previous match's change.
+  if (seatedHumans.length > 0) {
+    const uids = seatedHumans.map((x) => x.player.id || x.player.uid || '');
+    const rows = (await env.DB.prepare(
+      `SELECT uid, rating FROM users WHERE uid IN (${uids.map(() => '?').join(',')})`,
+    ).bind(...uids).all<{ uid: string; rating: number | null }>()).results ?? [];
+    const byUid = new Map(rows.map((r) => [r.uid, r.rating]));
+    for (const x of seatedHumans) {
+      const p = newState.players[x.color];
+      const rating = byUid.get(x.player.id || x.player.uid || '');
+      if (p && typeof rating === 'number') p.rating = rating;
+    }
   }
   const alreadyPaid = seatedHumans.length - chargeTargets.length;
   newState.feePoolCount =
@@ -1037,6 +1060,8 @@ export async function handlePatchRoom(env: Env, req: Request, roomId: string): P
       }
     }
     newState.rankGroups = undefined;
+    newState.ratingResults = undefined;
+    newState.ratingDeparted = undefined;
     newState.feePoolCount = 0;
     const seated = COLORS.map((c) => newState.players[c]).filter((p): p is Player => p !== null);
     const isBotSeat = (p: Player) =>
@@ -1208,6 +1233,20 @@ export async function handleLeaveRoom(env: Env, req: Request, roomId: string): P
       state,
       color,
     ));
+  }
+  // Rating: a mid-match leaver's seat is nulled below, which would
+  // erase them from the finish rankings and let quitting dodge the
+  // rating loss. Record them; rewards.ts ranks departed players
+  // below everyone who stayed. (Mahjong keeps the seat, handled
+  // above; waiting-room leaves never reach here as 'playing'.)
+  if (state.status === 'playing' && me && !isBotSeat(me)) {
+    const departed = Array.isArray(state.ratingDeparted) ? state.ratingDeparted : [];
+    if (!departed.some((d) => d.uid === user.uid)) {
+      state.ratingDeparted = [
+        ...departed,
+        { uid: user.uid, color, name: me.name ?? user.username },
+      ];
+    }
   }
   players[color] = null;
   state.players = players;

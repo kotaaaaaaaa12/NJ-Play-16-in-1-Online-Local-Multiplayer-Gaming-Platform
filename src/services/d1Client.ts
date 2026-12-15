@@ -14,6 +14,7 @@ export interface SessionUser {
   username: string;
   coins: number;
   exp?: number;
+  rating?: number;
   level?: number;
   gamesPlayed?: number;
   wins?: number;
@@ -40,6 +41,7 @@ export interface UserProfile {
   gender?: string;
   bio?: string;
   exp?: number;
+  rating?: number;
   level?: number;
   lastClaimedLevel?: number;
   titleSelected?: string;
@@ -104,6 +106,7 @@ export interface FriendItem {
   selectedBadgeKey?: string;
   bio?: string;
   exp?: number;
+  rating?: number;
   gender?: string;
   titleSelected?: string;
   diceSkin?: string;
@@ -364,6 +367,7 @@ export async function getUserProfile(uid: string): Promise<UserProfile | null> {
   if (!u) return null;
   return {
     uid: u.uid, username: u.username, coins: u.coins ?? 5000, exp: u.exp ?? 0,
+    rating: typeof u.rating === 'number' ? u.rating : 1000,
     level: u.level ?? 1, gamesPlayed: u.gamesPlayed ?? 0, wins: u.wins ?? 0,
     losses: u.losses ?? 0, is_admin: u.is_admin === true,
     photoURL: u.photoURL ?? '',
@@ -859,6 +863,46 @@ export function badgeDisplayLabel(label: string, t: Translations): string {
   return key ? t[key] : label;
 }
 
+// Elo rating tiers (Kotaro, 2026-12-15). One rating across all
+// games, starts at 1000 = Silver; 200 points per tier. The server
+// only stores the number (worker/src/rewards.ts) — tiers are a
+// display concept and live here.
+export type RatingTierKey = 'bronze' | 'silver' | 'gold' | 'platinum' | 'diamond' | 'master';
+export interface RatingTier {
+  key: RatingTierKey;
+  min: number;
+  nextMin: number | null;
+  colorClass: string;
+  chipClass: string;
+}
+export const RATING_TIERS: RatingTier[] = [
+  { key: 'bronze', min: 0, nextMin: 1000, colorClass: 'text-orange-400', chipClass: 'text-orange-300 bg-orange-500/10 border-orange-500/40' },
+  { key: 'silver', min: 1000, nextMin: 1200, colorClass: 'text-slate-300', chipClass: 'text-slate-200 bg-slate-400/10 border-slate-400/40' },
+  { key: 'gold', min: 1200, nextMin: 1400, colorClass: 'text-amber-300', chipClass: 'text-amber-300 bg-amber-500/10 border-amber-500/40' },
+  { key: 'platinum', min: 1400, nextMin: 1600, colorClass: 'text-teal-300', chipClass: 'text-teal-300 bg-teal-500/10 border-teal-500/40' },
+  { key: 'diamond', min: 1600, nextMin: 1800, colorClass: 'text-sky-300', chipClass: 'text-sky-300 bg-sky-500/10 border-sky-500/40' },
+  { key: 'master', min: 1800, nextMin: null, colorClass: 'text-fuchsia-300', chipClass: 'text-fuchsia-300 bg-fuchsia-500/10 border-fuchsia-500/40' },
+];
+export function getRatingTier(rating: number): RatingTier {
+  const r = typeof rating === 'number' && Number.isFinite(rating) ? rating : 1000;
+  let tier = RATING_TIERS[0];
+  for (const t of RATING_TIERS) {
+    if (r >= t.min) tier = t;
+  }
+  return tier;
+}
+const RATING_TIER_LABEL_KEYS: Record<RatingTierKey, keyof Translations> = {
+  bronze: 'rating_bronze',
+  silver: 'rating_silver',
+  gold: 'rating_gold',
+  platinum: 'rating_platinum',
+  diamond: 'rating_diamond',
+  master: 'rating_master',
+};
+export function ratingTierLabel(tier: RatingTier, t: Translations): string {
+  return t[RATING_TIER_LABEL_KEYS[tier.key]];
+}
+
 export function getPlayerLevel(exp: number): { level: number; currentExp: number; nextLevelExp: number; percent: number; levelTotalExp: number } {
   const totalExp = Math.max(0, exp || 0);
   const level = Math.floor((1 + Math.sqrt(1 + totalExp / 37.5)) / 2);
@@ -1062,7 +1106,7 @@ export async function deleteFriend(_currentUid: string, targetUid: string): Prom
   await api(`/friends/${encodeURIComponent(targetUid)}`, { method: "DELETE" });
 }
 
-export async function getLeaderboard(filter: "all" | "weekly" | "daily" = "all"): Promise<any[]> {
+export async function getLeaderboard(filter: "all" | "weekly" | "daily" | "rating" = "all"): Promise<any[]> {
   const data = await api(`/leaderboard?filter=${filter}`, { method: "GET" });
   return data?.users ?? [];
 }

@@ -30,7 +30,8 @@ const SCHEMA_STATEMENTS: string[] = [
     streak_last_win_day TEXT NOT NULL DEFAULT '',
     streak_milestone_day INTEGER NOT NULL DEFAULT 0,
     login_streak INTEGER NOT NULL DEFAULT 0,
-    login_bonus_last_day TEXT NOT NULL DEFAULT ''
+    login_bonus_last_day TEXT NOT NULL DEFAULT '',
+    rating INTEGER NOT NULL DEFAULT 1000
   )`,
   `CREATE TABLE IF NOT EXISTS rooms (
     id TEXT PRIMARY KEY,
@@ -133,6 +134,9 @@ async function ensureUserColumns(env: Env): Promise<void> {
     // Consecutive login bonus (JST calendar days, 7-day cycle).
     ['login_streak', 'INTEGER NOT NULL DEFAULT 0'],
     ['login_bonus_last_day', "TEXT NOT NULL DEFAULT ''"],
+    // Elo rating (Kotaro, 2026-12-15): one rating across all games,
+    // PvP only, starts at 1000. See rewards.ts computeRatingDeltas.
+    ['rating', 'INTEGER NOT NULL DEFAULT 1000'],
   ] as const) {
     if (!have.has(col)) {
       await env.DB.prepare(`ALTER TABLE users ADD COLUMN ${col} ${def}`).run();

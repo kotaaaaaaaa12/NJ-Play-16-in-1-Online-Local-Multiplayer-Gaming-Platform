@@ -224,6 +224,8 @@ export interface CreateRoomOptions {
   botDifficulty?: BotDifficulty;
   /** v1.4.25: Go board size chosen at creation (default 9). */
   goBoardSize?: 9 | 19;
+  /** Host Elo rating snapshot for the player bar (display only). */
+  hostRating?: number;
 }
 
 /**
@@ -257,6 +259,7 @@ export function buildInitialState(
     exp: hostExp,
     countryFlag: opts.countryFlag ?? '',
     countryName: opts.countryName ?? '',
+    rating: typeof opts.hostRating === 'number' ? opts.hostRating : 1000,
     // v1.4.26: the host's entry fee is collected at creation.
     feePaid: true,
   };
@@ -366,6 +369,10 @@ export function buildStartState(prev: GameState, startingTurn: Color): GameState
     // v1.4.26: never carry the previous match's tie groups into a new
     // game (undefined is dropped by JSON.stringify).
     rankGroups: undefined,
+    // Rating: never carry the previous match's outcome / leavers
+    // into a new game (undefined is dropped by JSON.stringify).
+    ratingResults: undefined,
+    ratingDeparted: undefined,
     isDraw: false,
     winReason: undefined,
     drawReason: undefined,

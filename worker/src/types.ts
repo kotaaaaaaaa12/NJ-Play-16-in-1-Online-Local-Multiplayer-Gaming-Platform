@@ -53,6 +53,19 @@ export interface Player {
       false server-side on room reset (Play Again) so the rematch fee
       is collected at start. Absent (pre-v1.4.26 rooms) = paid. */
   feePaid?: boolean;
+  /** Elo rating snapshot stamped by the server at create/join and
+      refreshed at match start (player-bar display only; the rating
+      math always reads users.rating). Absent for bots / old rooms. */
+  rating?: number;
+}
+
+export interface RatingResult {
+  uid: string;
+  color: Color;
+  name: string;
+  before: number;
+  delta: number;
+  after: number;
 }
 
 // Permissive index signature: the Worker only reads/writes a subset of the
@@ -79,6 +92,16 @@ export interface GameState {
       Keeps the pool whole when a payer leaves mid-game. Absent
       (pre-v1.4.26 rooms) = joined player count. */
   feePoolCount?: number;
+  /** Elo rating outcome of the finished match, stamped by
+      collectRewardStatements (rewards.ts) in the same batch that
+      pays rewards, so the result screen can show +12 / -8. Absent
+      for bot rooms / solo / pre-rating matches; cleared at start. */
+  ratingResults?: RatingResult[];
+  /** Humans who left mid-match (non-mahjong; their seat is nulled).
+      They still count for rating, ranked below everyone who stayed
+      (earlier leaver = lower), so quitting cannot dodge a rating
+      loss. Cleared at start. */
+  ratingDeparted?: { uid: string; color: Color; name: string }[];
   consecutiveSixes?: number;
   lastAction: string | null;
   updatedAt: number;
@@ -193,6 +216,8 @@ export interface UserRow {
   /** Consecutive login bonus: consecutive JST login days + last paid day. */
   login_streak?: number;
   login_bonus_last_day?: string;
+  /** Elo rating, starts at 1000 (schema self-init adds the column). */
+  rating?: number;
   /** Epoch ms of the last authenticated activity (presence heartbeat /
       throttled session touch). Doubles as "last online". */
   last_active?: number;
@@ -212,6 +237,8 @@ export interface PublicUser {
   is_admin: boolean;
   created_at: number;
   photoURL: string;
+  /** Elo rating (1000 = starting value). */
+  rating: number;
   /** Epoch ms when the user was last online (users.last_active). */
   lastSeenAt: number;
 }
@@ -230,6 +257,7 @@ export function toPublicUser(u: UserRow): PublicUser {
     is_admin: u.is_admin === 1,
     created_at: u.created_at,
     photoURL: avatarUrlFor(u),
+    rating: typeof u.rating === 'number' ? u.rating : 1000,
     lastSeenAt: u.last_active ?? 0,
   };
 }

@@ -1153,6 +1153,16 @@ export interface Translations {
   lobby_viewProfile: string;
   lobby_winRate: string;
   lobby_xpRating: string;
+  lobby_sortWins: string;
+  lobby_sortRating: string;
+  rating_label: string;
+  rating_bronze: string;
+  rating_silver: string;
+  rating_gold: string;
+  rating_platinum: string;
+  rating_diamond: string;
+  rating_master: string;
+  game_ratingChange: string;
   notif_acceptConnection: string;
   notif_acceptPlay: string;
   notif_accepted: string;
@@ -3080,6 +3090,16 @@ export const translations: {
     lobby_viewProfile: "View Profile",
     lobby_winRate: "Win Rate",
     lobby_xpRating: "XP",
+    lobby_sortWins: "Wins",
+    lobby_sortRating: "Rating",
+    rating_label: "Rating",
+    rating_bronze: "Bronze",
+    rating_silver: "Silver",
+    rating_gold: "Gold",
+    rating_platinum: "Platinum",
+    rating_diamond: "Diamond",
+    rating_master: "Master",
+    game_ratingChange: "Rating change",
     notif_acceptConnection: "Accept Friend Request",
     notif_acceptPlay: "Accept & Play",
     notif_accepted: "Accepted",
@@ -5138,6 +5158,16 @@ export const translations: {
     lobby_viewProfile: "プロフィールを見る",
     lobby_winRate: "勝率",
     lobby_xpRating: "XP",
+    lobby_sortWins: "勝利数",
+    lobby_sortRating: "レーティング",
+    rating_label: "レーティング",
+    rating_bronze: "ブロンズ",
+    rating_silver: "シルバー",
+    rating_gold: "ゴールド",
+    rating_platinum: "プラチナ",
+    rating_diamond: "ダイヤ",
+    rating_master: "マスター",
+    game_ratingChange: "レーティング変動",
     notif_acceptConnection: "フレンド申請を承認",
     notif_acceptPlay: "承認してプレイ",
     notif_accepted: "承認済み",
