@@ -1424,6 +1424,18 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       .sort((a, b) => (a.type === b.type ? poolOrder(a.id) - poolOrder(b.id) : 0));
   }, [userProfile, currentUser, guestClaimedAchievements, sessionClaimedIds, myStats, t]);
 
+  // Unclaimed quest/achievement count for the nav badges. Same
+  // calculation as the claimable count inside the quests screen
+  // (achievements is computed from myStats, which loadMyStats fetches
+  // on lobby mount / login and again when the achievements tab opens;
+  // returning from a game remounts Lobbies, so it refetches then too).
+  const claimableQuestCount = achievements.filter(a => a.done && !a.claimed).length;
+  const renderQuestNavBadge = (positionClass: string) => claimableQuestCount > 0 ? (
+    <span className={`absolute ${positionClass} z-10 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black flex items-center justify-center shadow ring-2 ring-slate-950 pointer-events-none`}>
+      {claimableQuestCount > 99 ? '99+' : claimableQuestCount}
+    </span>
+  ) : null;
+
   const [celebrationReward, setCelebrationReward] = useState<{ coins: number; name: string } | null>(null);
   const [levelUpData, setLevelUpData] = useState<{ isOpen: boolean; oldLevel: number; newLevel: number; bonusCoins: number } | null>(null);
 
@@ -3275,8 +3287,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
             >
               <Bell className="w-3.5 h-3.5 xs:w-4 xs:h-4" />
               {notifications.filter(n => !n.isRead).length > 0 && (
-                <span className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-red-500 text-white text-[8px] font-black rounded-full flex items-center justify-center animate-pulse">
-                  {notifications.filter(n => !n.isRead).length}
+                <span className="absolute -top-0.5 -right-0.5 z-10 min-w-[14px] h-3.5 px-0.5 bg-red-500 text-white text-[8px] font-black rounded-full flex items-center justify-center ring-2 ring-slate-950 pointer-events-none">
+                  {notifications.filter(n => !n.isRead).length > 99 ? '99+' : notifications.filter(n => !n.isRead).length}
                 </span>
               )}
             </button>
@@ -3335,7 +3347,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   playMenuClickSound();
                   setCurrentTab(tab.id as any);
                 }}
-                className={`flex items-center gap-1.5 px-3 py-2 lg:px-4 lg:py-2 rounded-xl font-extrabold text-[11px] lg:text-xs uppercase tracking-wider transition-all duration-200 cursor-pointer ${
+                className={`relative flex items-center gap-1.5 px-3 py-2 lg:px-4 lg:py-2 rounded-xl font-extrabold text-[11px] lg:text-xs uppercase tracking-wider transition-all duration-200 cursor-pointer ${
                   isActive
                     ? 'btn-accent shadow-md border border-white/20'
                     : 'text-slate-400 hover:text-white hover:bg-slate-800/80 border border-transparent'
@@ -3343,6 +3355,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                 title={tab.label}
               >
                 <Icon className={`w-5 h-5 ${isActive ? 'text-white' : 'text-slate-400'}`} />
+                {tab.id === 'achievements' && renderQuestNavBadge('-top-1.5 -right-1.5')}
                 {/* v1.2.13: labels only at xl — at iPad widths (768-1279px)
                     the header overflowed and the rightmost icons (settings,
                     bell) were cut off the screen. Icon-only tabs fit. */}
@@ -3423,13 +3436,13 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                 <div className="relative">
                   <button
                     onClick={handleToggleNotifications}
-                    className="p-1.5 lg:p-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-indigo-300 hover:text-indigo-200 rounded-xl transition cursor-pointer flex items-center justify-center select-none"
+                    className="relative p-1.5 lg:p-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-indigo-300 hover:text-indigo-200 rounded-xl transition cursor-pointer flex items-center justify-center select-none"
                     title={t.common_notifications}
                   >
                     <Bell className="w-3.5 h-3.5 lg:w-4 lg:h-4" />
                     {notifications.filter(n => !n.isRead).length > 0 && (
-                      <span className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-red-500 text-white text-[8px] font-black rounded-full flex items-center justify-center animate-bounce">
-                        {notifications.filter(n => !n.isRead).length}
+                      <span className="absolute -top-0.5 -right-0.5 z-10 min-w-[14px] h-3.5 px-0.5 bg-red-500 text-white text-[8px] font-black rounded-full flex items-center justify-center ring-2 ring-slate-950 pointer-events-none">
+                        {notifications.filter(n => !n.isRead).length > 99 ? '99+' : notifications.filter(n => !n.isRead).length}
                       </span>
                     )}
                   </button>
@@ -3582,7 +3595,10 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                             : 'bg-slate-900 border border-slate-800 hover:bg-slate-800 text-slate-300'
                         }`}
                       >
-                        <TabIcon className="w-5 h-5 shrink-0" />
+                        <span className="relative shrink-0 mr-1">
+                          <TabIcon className="w-5 h-5" />
+                          {tab.id === 'achievements' && renderQuestNavBadge('-top-2 -right-2.5')}
+                        </span>
                         <span>{tab.label}</span>
                       </button>
                     );
@@ -6015,6 +6031,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                         : 'scale-100 opacity-85 hover:opacity-100'
                     }`} 
                   />
+                  {tab.id === 'achievements' && renderQuestNavBadge('top-0.5 right-0.5')}
                 </motion.button>
               );
             })}
