@@ -620,57 +620,57 @@ interface QuestDef {
 
 const ACHIEVEMENTS: Record<string, QuestDef> = {
   // Daily pool (14 candidates, 6 shown per day — see QUEST_POOLS)
-  daily_quick_start: { coins: 100, period: 'daily', metric: 'login', target: 1 },
-  daily_first_match: { coins: 200, period: 'daily', metric: 'played', target: 1 },
-  daily_win_1: { coins: 400, period: 'daily', metric: 'wins', target: 1 },
-  daily_daily_player: { coins: 500, period: 'daily', metric: 'played', target: 3 },
-  daily_moves_30: { coins: 600, period: 'daily', metric: 'moves', target: 30 },
-  daily_play_5: { coins: 600, period: 'daily', metric: 'played', target: 5 },
-  daily_game_explorer: { coins: 700, period: 'daily', metric: 'games', target: 2 },
-  daily_winners_path: { coins: 800, period: 'daily', metric: 'wins', target: 2 },
-  daily_skill_master: { coins: 1000, period: 'daily', metric: 'moves', target: 1 },
-  daily_explorer_3: { coins: 1000, period: 'daily', metric: 'games', target: 3 },
-  daily_win_3: { coins: 1200, period: 'daily', metric: 'wins', target: 3 },
-  daily_social_player: { coins: 1200, period: 'daily', metric: 'friendGames', target: 1 },
-  daily_friend_2: { coins: 1800, period: 'daily', metric: 'friendGames', target: 2 },
-  daily_daily_champion: { coins: 2000, period: 'daily', metric: 'wins', target: 5 },
+  daily_quick_start: { coins: 50, period: 'daily', metric: 'login', target: 1 },
+  daily_play_3: { coins: 100, period: 'daily', metric: 'played', target: 3 },
+  daily_win_2: { coins: 150, period: 'daily', metric: 'wins', target: 2 },
+  daily_play_5: { coins: 200, period: 'daily', metric: 'played', target: 5 },
+  daily_moves_100: { coins: 250, period: 'daily', metric: 'moves', target: 100 },
+  daily_explorer_4: { coins: 250, period: 'daily', metric: 'games', target: 4 },
+  daily_play_8: { coins: 300, period: 'daily', metric: 'played', target: 8 },
+  daily_win_3: { coins: 300, period: 'daily', metric: 'wins', target: 3 },
+  daily_moves_200: { coins: 400, period: 'daily', metric: 'moves', target: 200 },
+  daily_explorer_5: { coins: 400, period: 'daily', metric: 'games', target: 5 },
+  daily_win_5: { coins: 500, period: 'daily', metric: 'wins', target: 5 },
+  daily_friend_2: { coins: 500, period: 'daily', metric: 'friendGames', target: 2 },
+  daily_friend_3: { coins: 600, period: 'daily', metric: 'friendGames', target: 3 },
+  daily_play_12: { coins: 700, period: 'daily', metric: 'played', target: 12 },
   // Weekly pool (12 candidates, 5 shown per week)
-  weekly_play_5: { coins: 1500, period: 'weekly', metric: 'played', target: 5 },
-  weekly_regular: { coins: 3000, period: 'weekly', metric: 'played', target: 10 },
-  weekly_winner: { coins: 4000, period: 'weekly', metric: 'wins', target: 5 },
-  weekly_explorer: { coins: 4000, period: 'weekly', metric: 'games', target: 4 },
-  weekly_moves_200: { coins: 4000, period: 'weekly', metric: 'moves', target: 200 },
-  weekly_social: { coins: 5000, period: 'weekly', metric: 'friendGames', target: 3 },
-  weekly_play_15: { coins: 5000, period: 'weekly', metric: 'played', target: 15 },
-  weekly_explorer_6: { coins: 6000, period: 'weekly', metric: 'games', target: 6 },
-  weekly_win_10: { coins: 7000, period: 'weekly', metric: 'wins', target: 10 },
-  weekly_social_5: { coins: 7000, period: 'weekly', metric: 'friendGames', target: 5 },
-  weekly_marathon: { coins: 8000, period: 'weekly', metric: 'played', target: 25 },
-  weekly_champion: { coins: 10000, period: 'weekly', metric: 'wins', target: 15 },
+  weekly_play_25: { coins: 500, period: 'weekly', metric: 'played', target: 25 },
+  weekly_win_10: { coins: 700, period: 'weekly', metric: 'wins', target: 10 },
+  weekly_play_35: { coins: 900, period: 'weekly', metric: 'played', target: 35 },
+  weekly_explorer_8: { coins: 900, period: 'weekly', metric: 'games', target: 8 },
+  weekly_moves_600: { coins: 900, period: 'weekly', metric: 'moves', target: 600 },
+  weekly_friend_6: { coins: 1000, period: 'weekly', metric: 'friendGames', target: 6 },
+  weekly_win_15: { coins: 1000, period: 'weekly', metric: 'wins', target: 15 },
+  weekly_play_45: { coins: 1200, period: 'weekly', metric: 'played', target: 45 },
+  weekly_explorer_10: { coins: 1400, period: 'weekly', metric: 'games', target: 10 },
+  weekly_friend_10: { coins: 1400, period: 'weekly', metric: 'friendGames', target: 10 },
+  weekly_moves_1000: { coins: 1600, period: 'weekly', metric: 'moves', target: 1000 },
+  weekly_win_25: { coins: 2000, period: 'weekly', metric: 'wins', target: 25 },
   // Monthly pool (12 candidates, 5 shown per month)
-  monthly_play_20: { coins: 8000, period: 'monthly', metric: 'played', target: 20 },
-  monthly_regular: { coins: 15000, period: 'monthly', metric: 'played', target: 40 },
-  monthly_winner: { coins: 20000, period: 'monthly', metric: 'wins', target: 20 },
-  monthly_explorer: { coins: 20000, period: 'monthly', metric: 'games', target: 8 },
-  monthly_moves_1000: { coins: 20000, period: 'monthly', metric: 'moves', target: 1000 },
-  monthly_social: { coins: 25000, period: 'monthly', metric: 'friendGames', target: 10 },
-  monthly_play_60: { coins: 25000, period: 'monthly', metric: 'played', target: 60 },
-  monthly_win_30: { coins: 30000, period: 'monthly', metric: 'wins', target: 30 },
-  monthly_explorer_12: { coins: 30000, period: 'monthly', metric: 'games', target: 12 },
-  monthly_social_20: { coins: 35000, period: 'monthly', metric: 'friendGames', target: 20 },
-  monthly_marathon: { coins: 40000, period: 'monthly', metric: 'played', target: 100 },
-  monthly_champion: { coins: 50000, period: 'monthly', metric: 'wins', target: 50 },
+  monthly_play_100: { coins: 2000, period: 'monthly', metric: 'played', target: 100 },
+  monthly_win_35: { coins: 3000, period: 'monthly', metric: 'wins', target: 35 },
+  monthly_play_140: { coins: 3500, period: 'monthly', metric: 'played', target: 140 },
+  monthly_explorer_12: { coins: 3500, period: 'monthly', metric: 'games', target: 12 },
+  monthly_moves_2500: { coins: 3500, period: 'monthly', metric: 'moves', target: 2500 },
+  monthly_friend_20: { coins: 4000, period: 'monthly', metric: 'friendGames', target: 20 },
+  monthly_win_50: { coins: 4000, period: 'monthly', metric: 'wins', target: 50 },
+  monthly_play_180: { coins: 4500, period: 'monthly', metric: 'played', target: 180 },
+  monthly_friend_30: { coins: 4500, period: 'monthly', metric: 'friendGames', target: 30 },
+  monthly_explorer_18: { coins: 5000, period: 'monthly', metric: 'games', target: 18 },
+  monthly_moves_4000: { coins: 6000, period: 'monthly', metric: 'moves', target: 4000 },
+  monthly_win_80: { coins: 6500, period: 'monthly', metric: 'wins', target: 80 },
   // Lifetime achievements (fixed set, no rotation)
-  lifetime_beginner_journey: { coins: 10000, period: 'lifetime' },
-  lifetime_game_explorer: { coins: 25000, period: 'lifetime' },
-  lifetime_master_player: { coins: 50000, period: 'lifetime' },
-  lifetime_multi_game_champion: { coins: 100000, period: 'lifetime' },
-  lifetime_veteran_player: { coins: 150000, period: 'lifetime' },
-  lifetime_perfect_streak: { coins: 200000, period: 'lifetime' },
-  lifetime_collection_master: { coins: 250000, period: 'lifetime' },
-  lifetime_social_legend: { coins: 300000, period: 'lifetime' },
-  lifetime_game_master: { coins: 500000, period: 'lifetime' },
-  lifetime_ultimate_legend: { coins: 1000000, period: 'lifetime' },
+  lifetime_beginner_journey: { coins: 3000, period: 'lifetime' },
+  lifetime_game_explorer: { coins: 7500, period: 'lifetime' },
+  lifetime_master_player: { coins: 15000, period: 'lifetime' },
+  lifetime_multi_game_champion: { coins: 30000, period: 'lifetime' },
+  lifetime_veteran_player: { coins: 45000, period: 'lifetime' },
+  lifetime_perfect_streak: { coins: 60000, period: 'lifetime' },
+  lifetime_collection_master: { coins: 75000, period: 'lifetime' },
+  lifetime_social_legend: { coins: 90000, period: 'lifetime' },
+  lifetime_game_master: { coins: 150000, period: 'lifetime' },
+  lifetime_ultimate_legend: { coins: 300000, period: 'lifetime' },
 };
 
 // Quest pools: each period shows a random subset, identical for every
@@ -681,26 +681,29 @@ const QUEST_POOLS: Record<'daily' | 'weekly' | 'monthly', { show: number; ids: s
   daily: {
     show: 6,
     ids: [
-      'daily_quick_start', 'daily_first_match', 'daily_win_1', 'daily_daily_player',
-      'daily_moves_30', 'daily_play_5', 'daily_game_explorer', 'daily_winners_path',
-      'daily_skill_master', 'daily_explorer_3', 'daily_win_3', 'daily_social_player',
-      'daily_friend_2', 'daily_daily_champion',
+      'daily_quick_start', 'daily_play_3', 'daily_win_2',
+      'daily_play_5', 'daily_moves_100', 'daily_explorer_4',
+      'daily_play_8', 'daily_win_3', 'daily_moves_200',
+      'daily_explorer_5', 'daily_win_5', 'daily_friend_2',
+      'daily_friend_3', 'daily_play_12',
     ],
   },
   weekly: {
     show: 5,
     ids: [
-      'weekly_play_5', 'weekly_regular', 'weekly_winner', 'weekly_explorer',
-      'weekly_moves_200', 'weekly_social', 'weekly_play_15', 'weekly_explorer_6',
-      'weekly_win_10', 'weekly_social_5', 'weekly_marathon', 'weekly_champion',
+      'weekly_play_25', 'weekly_win_10', 'weekly_play_35',
+      'weekly_explorer_8', 'weekly_moves_600', 'weekly_friend_6',
+      'weekly_win_15', 'weekly_play_45', 'weekly_explorer_10',
+      'weekly_friend_10', 'weekly_moves_1000', 'weekly_win_25',
     ],
   },
   monthly: {
     show: 5,
     ids: [
-      'monthly_play_20', 'monthly_regular', 'monthly_winner', 'monthly_explorer',
-      'monthly_moves_1000', 'monthly_social', 'monthly_play_60', 'monthly_win_30',
-      'monthly_explorer_12', 'monthly_social_20', 'monthly_marathon', 'monthly_champion',
+      'monthly_play_100', 'monthly_win_35', 'monthly_play_140',
+      'monthly_explorer_12', 'monthly_moves_2500', 'monthly_friend_20',
+      'monthly_win_50', 'monthly_play_180', 'monthly_friend_30',
+      'monthly_explorer_18', 'monthly_moves_4000', 'monthly_win_80',
     ],
   },
 };
@@ -734,15 +737,23 @@ function selectedQuestIds(period: 'daily' | 'weekly' | 'monthly', now: number): 
   return pool.ids.filter((id) => picked.has(id));
 }
 
-function dayKey(now: number): string {
-  return new Date(now).toISOString().slice(0, 10);
+// Quest periods are JST-based (UTC+9, no DST): resets land at 00:00 JST.
+// Shifting the instant by +9h and reading UTC fields gives JST wall-clock
+// components. Weeks start on Monday; the week key is the ISO week
+// (`2026-W51`), the month key is the calendar month (`2026-12`).
+// The client mirrors this in Lobbies.tsx — keep both copies in sync.
+const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
+
+function jstDate(now: number): Date {
+  return new Date(now + JST_OFFSET_MS);
 }
 
-// Quest periods are UTC-based like the daily reset (so resets land at
-// 09:00 JST). Weeks start on Monday; the week key is the ISO week
-// (`2026-W51`), the month key is the calendar month (`2026-12`).
+function dayKey(now: number): string {
+  return jstDate(now).toISOString().slice(0, 10);
+}
+
 function weekKey(now: number): string {
-  const d = new Date(now);
+  const d = jstDate(now);
   const date = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
   const day = date.getUTCDay() || 7; // Mon=1 .. Sun=7
   date.setUTCDate(date.getUTCDate() + 4 - day); // Thursday of this week
@@ -752,21 +763,21 @@ function weekKey(now: number): string {
 }
 
 function monthKey(now: number): string {
-  return new Date(now).toISOString().slice(0, 7);
+  return jstDate(now).toISOString().slice(0, 7);
 }
 
 function periodStart(period: QuestPeriod, now: number): number {
-  const d = new Date(now);
+  const d = jstDate(now);
   if (period === 'weekly') {
     const date = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
     const day = date.getUTCDay() || 7;
     date.setUTCDate(date.getUTCDate() - (day - 1)); // back to Monday
-    return date.getTime();
+    return date.getTime() - JST_OFFSET_MS;
   }
   if (period === 'monthly') {
-    return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1);
+    return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) - JST_OFFSET_MS;
   }
-  return new Date(dayKey(now) + 'T00:00:00.000Z').getTime();
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - JST_OFFSET_MS;
 }
 
 function questClaimKey(period: QuestPeriod, id: string, now: number): string {
