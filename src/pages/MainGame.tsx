@@ -580,7 +580,6 @@ const BADGE_CENTERS = {
 
 import { useMainGameLogic, REACTION_DISPLAY_MS } from '../hooks/useMainGameLogic';
 import { BadgeSvg } from '../components/common/Core/BadgeSvg';
-import { getSeatingMap, getBadgeCenters } from '../utils/perspective';
 
 
 // Ping badge with its own state: the 30s ping used to setState in
@@ -794,309 +793,119 @@ export default function MainGame() {
   const botDifficultyLabel = (d?: BotDifficulty) =>
     d === 'normal' ? t.difficulty_normal : d === 'hard' ? t.difficulty_hard : t.difficulty_easy;
 
-  const renderCornerBadge = (color, classes) => {
-    const p = gameState?.players?.[color];
-    if (!p) return null;
-    const isHostPlayer = p.isHost;
-    const isMySelf = Boolean(myColor === color || (p.id && p.id === userId));
-    const isNoTimerGame = ['find', 'word'].includes(gameState?.gameType || '');
-    
-    let isThisPlayerTurn = false;
-    if (gameState?.gameType === 'chess') {
-      const currentChessTurn = getChessTurnColor(gameState.chessFen || 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
-      const activeColors = (['red', 'green', 'yellow', 'blue'] as Color[]).filter(c => gameState.players[c] !== null);
-      const bottomColor = activeColors[0] || 'red';
-      const topColor = activeColors[1] || 'blue';
-      isThisPlayerTurn = (currentChessTurn === 'w') ? (color === bottomColor) : (color === topColor);
-    } else {
-      isThisPlayerTurn = gameState?.turn === color;
-    }
-    const isLeftSide = seatingMap.topLeft === color || seatingMap.bottomLeft === color;
-    const isTopSide = seatingMap.topLeft === color || seatingMap.topRight === color;
-    const isOfflinePlayer = Boolean(p.isLeft && !gameState?.isOffline);
-    const reconnectSec = p.leftAt ? Math.max(0, 60 - Math.floor((nowTime - p.leftAt) / 1000)) : 60;
-
-    return (
-      <div className={classes + ` ${activeReactTargetColor === color ? "z-40" : "z-10"} transition-all duration-500 ${
-        isThisPlayerTurn 
-          ? "drop-shadow-[0_0_15px_rgba(255,255,255,0.4)]" 
-          : "scale-90 opacity-40 hover:opacity-100 hover:scale-95 duration-200 grayscale-[70%]"
-      }`}>
-        <div className={`flex ${isLeftSide ? 'flex-row' : 'flex-row-reverse'} items-center gap-1.5`}>
-          {/* MAIN PROFILE SQUARE */}
-          <div 
-            onClick={() => {
-              setClickedProfile(p);
-              setShowProfileModal(true);
-            }}
-            className={`relative w-20 h-20 xs:w-24 xs:h-24 sm:w-28 sm:h-28 rounded-lg bg-gradient-to-b from-slate-800 to-slate-950 border-[3px] shadow-[0_0_15px_rgba(0,0,0,0.8)] flex flex-col items-center justify-center cursor-pointer group overflow-visible ${
-               isThisPlayerTurn 
-                 ? (color === 'red' ? 'border-red-400 ring-4 ring-red-400 shadow-[0_0_35px_rgba(248,113,113,1)]' 
-                    : color === 'blue' ? 'border-blue-400 ring-4 ring-blue-400 shadow-[0_0_35px_rgba(96,165,250,1)]' 
-                    : color === 'green' ? 'border-green-400 ring-4 ring-green-400 shadow-[0_0_35px_rgba(74,222,128,1)]' 
-                    : 'border-yellow-300 ring-4 ring-yellow-300 shadow-[0_0_35px_rgba(253,224,71,1)]') 
-                 : (color === 'red' ? 'border-red-900/60' : color === 'blue' ? 'border-blue-900/60' : color === 'green' ? 'border-green-900/60' : 'border-yellow-700/60')
-            }`}
-            style={{
-               backgroundImage: 'radial-gradient(circle at center, rgba(30,41,59,0.8) 0%, rgba(15,23,42,0.95) 100%), repeating-linear-gradient(45deg, rgba(255,255,255,0.02) 0px, rgba(255,255,255,0.02) 2px, transparent 2px, transparent 8px)'
-            }}
-          >
-            {/* Glowing Hexagonal Background Pattern (CSS based SVG) */}
-            <div className="absolute inset-0 overflow-hidden rounded-md pointer-events-none opacity-20">
-               <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPSc0MCcgaGVpZ2h0PSc0MCc+PHBhdGggZD0nTTIwIDBMNDAgMTBWMzBMMjAgNDBMMCAzMFYxMEwyMCAweicgZmlsbD0nbm9uZScgc3Ryb2tlPScjZmZmJyBzdHJva2Utd2lkdGg9JzEnIG9wYWNpdHk9JzAuNScvPjwvc3ZnPg==')] bg-[length:24px_24px] opacity-40 mix-blend-overlay"></div>
-            </div>
-            
-            {/* Inner metallic gold frame accent */}
-            <div className="absolute inset-1 border border-yellow-500/30 rounded shadow-inner pointer-events-none z-0" />
-
-            {/* Top-Left: Level Hexagon Badge */}
-            <div className="absolute -top-3 -left-3 z-30">
-              <div className="relative flex items-center justify-center w-8 h-8 xs:w-9 xs:h-9">
-                <svg viewBox="0 0 100 100" className="absolute inset-0 w-full h-full drop-shadow-[0_0_8px_rgba(59,130,246,0.8)]">
-                   <polygon points="50 5, 95 25, 95 75, 50 95, 5 75, 5 25" fill="#1e293b" stroke="#eab308" strokeWidth="6" />
-                   <polygon points="50 12, 85 30, 85 70, 50 88, 15 70, 15 30" fill="#0f172a" stroke="#3b82f6" strokeWidth="2" />
-                </svg>
-                <span className="relative z-10 text-white font-black text-[10px] xs:text-xs font-mono tracking-tighter drop-shadow-[0_2px_2px_rgba(0,0,0,1)] text-yellow-400">
-                  {getPlayerLevel(p.exp ?? 0).level}
-                </span>
-              </div>
-            </div>
-
-            {/* Bot Tag & Host Removal Control */}
-            {(p.isBot || p.id?.startsWith('bot_')) && (
-              <div className="absolute top-1 right-1 z-30 flex items-center gap-1">
-                <span className="bg-purple-600/90 text-white font-black text-[10px] px-1.5 py-0.5 rounded shadow border border-purple-400 uppercase tracking-widest">
-                  {t.game_botBadge}
-                </span>
-                <span className="bg-slate-900/90 text-purple-200 font-black text-[10px] px-1.5 py-0.5 rounded shadow border border-purple-500/40 tracking-wider">
-                  {botDifficultyLabel(gameState?.botDifficulty)}
-                </span>
-                {gameState.status === 'waiting' && isHost && (
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleRemoveBot(color);
-                    }}
-                    className="w-4 h-4 rounded-full bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 font-black text-[9px] flex items-center justify-center cursor-pointer shadow hover:scale-110 active:scale-95 transition"
-                    title={t.game_removeBotTitle}
-                  >
-                    <X className="w-2.5 h-2.5" />
-                  </button>
-                )}
-              </div>
-            )}
-
-
-
-            {/* Active Turn: Countdown Badge and Progress Bar */}
-            {isThisPlayerTurn && !gameState?.winner && !isNoTimerGame && (
-              <>
-                {/* Progress bar inside the bottom edge of the profile square */}
-                <div className="absolute bottom-0 left-0 right-0 h-1.5 bg-slate-950/80 overflow-hidden z-20">
-                  <div
-                    className={`h-full transition-all duration-1000 ${
-                      timeLeft <= 5 ? 'bg-gradient-to-r from-red-600 to-rose-500 animate-pulse' : timeLeft <= 10 ? 'bg-gradient-to-r from-amber-500 to-yellow-400' : 'bg-gradient-to-r from-emerald-500 to-teal-400'
-                    }`}
-                    style={{ width: `${Math.max(0, Math.min(100, (timeLeft / 20) * 100))}%` }}
-                  />
-                </div>
-                
-                {/* Countdown timer badge on top right */}
-                <div className="absolute -top-3 -right-3 z-30">
-                  <div className={`flex items-center justify-center w-8 h-8 xs:w-9 xs:h-9 rounded-full border-2 bg-slate-900 shadow-[0_0_10px_rgba(0,0,0,0.8)] ${
-                    timeLeft <= 5 ? 'border-red-500 text-red-400 animate-pulse' : timeLeft <= 10 ? 'border-amber-500 text-amber-400' : 'border-emerald-500 text-emerald-400'
-                  }`}>
-                    <span className="font-mono font-black text-[10px] xs:text-[11px]">{Math.max(0, timeLeft)}s</span>
-                  </div>
-                </div>
-              </>
-            )}
-
-            {/* Central Avatar filling the square container */}
-            <div className="absolute inset-0 z-10 rounded-sm overflow-hidden bg-slate-900 flex items-center justify-center">
-              {p.photoURL ? (
-                <img src={p.photoURL} alt={p.name} className={`w-full h-full object-cover ${isThisPlayerTurn ? 'animate-[pulse_2s_infinite]' : ''}`} referrerPolicy="no-referrer" />
-              ) : (
-                <span className={`w-full h-full flex items-center justify-center text-2xl xs:text-3xl font-black text-slate-400 uppercase ${isThisPlayerTurn ? 'animate-[pulse_2s_infinite]' : ''}`}>
-                  {p.name?.slice(0, 2)}
-                </span>
-              )}
-              {/* Dark overlay at bottom for name readability */}
-              <div className="absolute bottom-0 left-0 right-0 h-1/3 bg-gradient-to-t from-black/80 to-transparent pointer-events-none"></div>
-
-              {/* Offline Indicator Overlay */}
-              {isOfflinePlayer && (
-                <div className="absolute inset-0 z-[12] bg-black/60 flex flex-col items-center justify-center backdrop-blur-[2px] animate-fade-in">
-                  <div className="bg-red-600/90 text-white text-[9px] font-black px-2 py-0.5 rounded shadow-lg animate-pulse uppercase tracking-widest border border-red-400/50">
-                    {t.game_offlineBadge}
-                  </div>
-                  <span className="text-white font-mono text-[8px] font-bold mt-1 shadow-black">
-                    {reconnectSec}s
-                  </span>
-                </div>
-              )}
-            </div>
-
-            {/* Inside Bottom-Right: Player Rank Badge */}
-            {(() => {
-              const activeBadge = getActivePlayerBadge(p.gamesPlayed ?? 0, (p as any).selectedBadgeKey);
-              if (!activeBadge) return null;
-              return (
-                <div className="absolute bottom-1 right-1 z-30 drop-shadow-[0_0_8px_rgba(234,179,8,0.6)]" title={badgeDisplayLabel(activeBadge.label, t)}>
-                   <img src={activeBadge.icon} alt={badgeDisplayLabel(activeBadge.label, t)} className="w-5 h-5 xs:w-6 xs:h-6 object-contain drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]" />
-                </div>
-              );
-            })()}
-
-            {/* Bottom-Center: Player Name Plate */}
-            <div className="absolute -bottom-3 z-30 w-[110%] flex justify-center">
-               <div className={`px-2 py-0.5 rounded-sm border-t-2 border-b-2 shadow-[0_4px_10px_rgba(0,0,0,0.8)] w-full text-center truncate ${color === 'red' ? 'bg-gradient-to-r from-red-900 via-red-600 to-red-900 border-red-400' : color === 'blue' ? 'bg-gradient-to-r from-blue-900 via-blue-600 to-blue-900 border-blue-400' : color === 'green' ? 'bg-gradient-to-r from-green-900 via-green-600 to-green-900 border-green-400' : 'bg-gradient-to-r from-yellow-900 via-yellow-600 to-yellow-900 border-yellow-400'}`}>
-                 <span className="text-[9px] xs:text-[10px] sm:text-[11px] font-black text-white uppercase tracking-wider drop-shadow-md truncate block w-full">
-                   {p.countryFlag && <FlagIcon code={p.countryFlag} className="w-3.5 h-2.5 object-cover rounded-[1px] inline-block mr-1 align-middle" />}{p.name?.substring(0, 6)} {isMySelf && t.game_youSuffix}
-                 </span>
-               </div>
-            </div>
-          </div>
-
-          {/* SIDE PANEL: Ping, Data, Reaction, Quick Chat (Vertically arranged outside) */}
-          <div className="flex flex-col gap-1 items-center z-20">
-            {/* Ping */}
-            {isMySelf && <PingBadge titleTemplate={t.game_pingTitle} />}
-
-            {/* Data Readout Panel (Points & Kills) */}
-            {(() => {
-              const prog = getPlayerProgress(color as Color);
-              const showKills = ['ludo', 'snakes'].includes(gameState.gameType || '');
-              if (!prog && !showKills) return null;
-              return (
-                 <div className="bg-black/60 border border-cyan-500/50 rounded shadow-[0_0_8px_rgba(6,182,212,0.4)] px-1 py-1 flex flex-col items-center backdrop-blur-sm">
-                   <span className="text-[5px] text-cyan-400 uppercase font-black leading-none mb-[2px]">{t.game_dataLabel}</span>
-                   {prog && (
-                     <span className="text-[7px] font-mono font-bold text-white tracking-widest drop-shadow-[0_0_2px_rgba(255,255,255,0.8)] leading-none" title={t.game_progressTitle}>
-                       {prog}
-                     </span>
-                   )}
-                   {showKills && (
-                     <span className="text-[7px] font-mono font-bold text-rose-400 leading-none mt-[2px] flex items-center justify-center gap-0.5" title={t.game_killsTitle}>
-                       <Swords className="w-2.5 h-2.5" />{getLudoHasKilled(gameState, color as Color) ? "1" : "0"}
-                     </span>
-                   )}
-                 </div>
-              );
-            })()}
-
-            {/* Quick Chat Button (Always available) */}
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                setQuickChatTargetColor(color === myColor ? null : color);
-                setShowQuickChatModal(true);
-              }}
-              className="w-6 h-6 rounded-full bg-slate-800 hover:bg-slate-700 border border-purple-400 flex items-center justify-center cursor-pointer shadow-[0_0_10px_rgba(168,85,247,0.4)] hover:scale-110 active:scale-95 transition-all"
-              title={t.game_quickChatTitle}
-            >
-              <MessageSquare className="w-3.5 h-3.5 text-purple-300 drop-shadow-[0_0_5px_rgba(192,132,252,0.8)]" />
-            </button>
-
-            {/* Reaction Button (For other players) */}
-            {!isMySelf && (
-              <div className="relative">
-                 <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setActiveReactTargetColor(activeReactTargetColor === color ? null : color);
-                    }}
-                    className="w-6 h-6 rounded-full bg-slate-800 hover:bg-slate-700 border border-indigo-400 flex items-center justify-center cursor-pointer shadow-[0_0_10px_rgba(99,102,241,0.4)] hover:scale-110 active:scale-95 transition-all"
-                    title={t.game_sendReactionTitle}
-                  >
-                    <Smile className="w-3.5 h-3.5 text-indigo-300 drop-shadow-[0_0_5px_rgba(165,180,252,0.8)]" />
-                  </button>
-
-                 {/* Emoji Popover */}
-                 {activeReactTargetColor === color && (
-                   <div className={`absolute ${isTopSide ? 'top-0' : 'bottom-0'} ${isLeftSide ? 'left-full ml-3' : 'right-full mr-3'} z-[60] animate-fade-in w-[min(340px,calc(100vw-9.5rem))]`}>
-                     <StickerPicker
-                       t={t}
-                       customStickers={customStickers}
-                       customLoading={customStickersLoading}
-                       uploading={stickerUploading}
-                       deletingId={stickerDeletingId}
-                       error={stickerError}
-                       canManageCustom={!gameState?.isOffline}
-                       onPick={(stickerId, emoji, imageUrl) => {
-                         handlePlayReaction(color, stickerId, emoji, imageUrl);
-                         setActiveReactTargetColor(null);
-                       }}
-                       onUpload={handleUploadCustomSticker}
-                       onDelete={handleDeleteCustomSticker}
-                       onError={setStickerError}
-                     />
-                   </div>
-                 )}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-    );
-  };
-
-
-  // Mahjong has its own seat plates on the table (name/wind/score/
-  // riichi/turn ring), so the big corner badges only duplicated the
-  // players while eating ~224px of vertical margin — on iPad
-  // (especially landscape) that pushed the table and hand off
-  // screen (Kotaro, 2026-12-14). Mahjong instead gets one compact
-  // player bar above the board keeping avatar/profile, level, turn
-  // timer, quick chat and reactions.
-  const renderMahjongPlayerBar = () => {
+  // Unified player bar for every game (Kotaro, 2026-12-15): the
+  // compact bar mahjong got in v1.4.38 (the big corner badges ate
+  // ~224px of vertical margin and pushed the board off screen on
+  // iPad) is now the player display for all 18 games, online and
+  // offline. One cell per seated player above the board: avatar
+  // (profile on tap) + level, rank badge, seat-color turn ring,
+  // name/flag/host/winner marks, offline countdown, bot difficulty,
+  // per-game progress (score/captures/etc. via getPlayerProgress,
+  // kills for ludo/snakes), turn timer, ping (self), quick chat and
+  // reactions. Game-internal displays (mahjong seat plates with
+  // wind/score, shogi hands, ...) stay where they are.
+  const renderPlayerBar = () => {
     const colors = (['red', 'green', 'yellow', 'blue'] as Color[])
       .filter((c) => gameState?.players?.[c]);
     if (colors.length === 0) return null;
+    const isNoTimerGame = ['find', 'word'].includes(gameState?.gameType || '');
+    // Chess turn comes from the FEN, not gameState.turn.
+    let chessTurnColor: Color | null = null;
+    if (gameState?.gameType === 'chess') {
+      const currentChessTurn = getChessTurnColor(gameState.chessFen || 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
+      chessTurnColor = currentChessTurn === 'w' ? (colors[0] || 'red') : (colors[1] || 'blue');
+    }
     return (
-      <div className="lobby-scope w-full max-w-[600px] mx-auto mb-1.5 grid grid-cols-4 gap-1 select-none">
+      <div
+        className={`lobby-scope relative z-40 w-full mx-auto mb-1.5 grid gap-1 select-none ${gameState?.gameType === 'mahjong' ? 'max-w-[600px]' : ''}`}
+        style={{ gridTemplateColumns: `repeat(${colors.length}, minmax(0, 1fr))` }}
+      >
         {colors.map((color, seatIndex) => {
           const p = gameState.players[color]!;
-          const isTurn = gameState.turn === color && !gameState.winner;
+          const isTurn = !gameState.winner && (chessTurnColor ? chessTurnColor === color : gameState.turn === color);
           const isMySelf = Boolean(myColor === color || (p.id && p.id === userId));
           const isOfflinePlayer = Boolean(p.isLeft && !gameState.isOffline);
+          const isBot = Boolean(p.isBot || p.id?.startsWith('bot_'));
+          const prog = getPlayerProgress(color);
+          const showKills = ['ludo', 'snakes'].includes(gameState.gameType || '');
+          const activeBadge = getActivePlayerBadge(p.gamesPlayed ?? 0, (p as any).selectedBadgeKey);
           const ring = color === 'red' ? 'ring-red-400 border-red-400'
             : color === 'blue' ? 'ring-blue-400 border-blue-400'
             : color === 'green' ? 'ring-green-400 border-green-400'
             : 'ring-yellow-300 border-yellow-300';
+          const dot = color === 'red' ? 'bg-red-500'
+            : color === 'blue' ? 'bg-blue-500'
+            : color === 'green' ? 'bg-green-500'
+            : 'bg-yellow-400';
+          const showTimer = isTurn && !isNoTimerGame;
           return (
             <div
               key={color}
-              className={`relative flex items-center gap-1 rounded-xl border bg-slate-900/85 px-1 py-1 min-w-0 ${activeReactTargetColor === color ? 'z-40' : ''} ${isTurn ? `ring-2 ${ring}` : 'border-slate-700/70 opacity-80'}`}
+              className={`relative flex items-center gap-1 rounded-xl border bg-slate-900/85 px-1 py-1 min-w-0 overflow-visible ${activeReactTargetColor === color ? 'z-40' : ''} ${isTurn ? `ring-2 ${ring}` : 'border-slate-700/70 opacity-80'}`}
             >
               <button
                 type="button"
                 onClick={() => { setClickedProfile(p); setShowProfileModal(true); }}
-                className="relative w-8 h-8 shrink-0 rounded-lg overflow-hidden bg-slate-800 border border-slate-600 cursor-pointer flex items-center justify-center"
+                className="relative w-8 h-8 shrink-0 rounded-lg overflow-visible bg-slate-800 border border-slate-600 cursor-pointer flex items-center justify-center"
                 title={p.name}
               >
-                {p.photoURL
-                  ? <img src={p.photoURL} alt={p.name} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
-                  : <span className="text-[11px] font-black text-slate-300 uppercase">{p.name?.slice(0, 2)}</span>}
-                <span className="absolute bottom-0 right-0 bg-slate-950/85 text-yellow-400 text-[8px] font-black font-mono px-0.5 rounded-tl">
+                <span className="absolute inset-0 rounded-lg overflow-hidden flex items-center justify-center">
+                  {p.photoURL
+                    ? <img src={p.photoURL} alt={p.name} className={`w-full h-full object-cover ${isOfflinePlayer ? 'grayscale' : ''}`} referrerPolicy="no-referrer" />
+                    : <span className="text-[11px] font-black text-slate-300 uppercase">{p.name?.slice(0, 2)}</span>}
+                </span>
+                {isOfflinePlayer && (
+                  <span className="absolute inset-0 rounded-lg bg-black/55 flex items-center justify-center">
+                    <WifiOff className="w-3.5 h-3.5 text-red-400" />
+                  </span>
+                )}
+                <span className="absolute bottom-0 right-0 bg-slate-950/85 text-yellow-400 text-[8px] font-black font-mono px-0.5 rounded-tl rounded-br-lg">
                   {getPlayerLevel(p.exp ?? 0).level}
                 </span>
+                {activeBadge && (
+                  <img
+                    src={activeBadge.icon}
+                    alt={badgeDisplayLabel(activeBadge.label, t)}
+                    title={badgeDisplayLabel(activeBadge.label, t)}
+                    className="absolute -top-1.5 -right-1.5 w-4 h-4 object-contain drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)] pointer-events-none"
+                  />
+                )}
               </button>
               <div className="flex flex-col min-w-0 flex-1 leading-tight">
-                <span className="text-[10px] sm:text-[11px] font-black text-white truncate">
-                  {p.countryFlag && <FlagIcon code={p.countryFlag} className="w-3 h-2 object-cover rounded-[1px] inline-block mr-0.5 align-middle" />}
-                  {p.name}{isMySelf && t.game_youSuffix}
+                <span className="flex items-center gap-0.5 text-[10px] sm:text-[11px] font-black text-white min-w-0">
+                  <span className={`w-2 h-2 rounded-full shrink-0 ${dot}`} />
+                  {p.countryFlag && <FlagIcon code={p.countryFlag} className="w-3 h-2 object-cover rounded-[1px] shrink-0" />}
+                  <span className="truncate">{p.name}{isMySelf && t.game_youSuffix}</span>
+                  {p.isHost && <Crown className="w-3 h-3 shrink-0 text-amber-400" />}
+                  {(gameState.winner === color || gameState.winners?.includes(color)) && <Trophy className="w-3.5 h-3.5 shrink-0 text-yellow-300" />}
                 </span>
-                <span className="text-[9px] font-bold text-slate-400 truncate">
-                  {isOfflinePlayer
-                    ? `${t.game_offlineBadge} ${p.leftAt ? Math.max(0, 60 - Math.floor((nowTime - p.leftAt) / 1000)) : 60}s`
-                    : (p.isBot || p.id?.startsWith('bot_'))
-                      ? `${t.game_botBadge} · ${botDifficultyLabel(gameState.botDifficulty)}`
-                      : isTurn
-                        ? `${Math.max(0, timeLeft)}s`
-                        : '\u00a0'}
+                <span className="flex items-center gap-1 text-[9px] font-bold text-slate-400 truncate">
+                  {isOfflinePlayer ? (
+                    <span className="text-red-400 truncate">
+                      {t.game_offlineBadge}{p.forfeited ? '' : ` ${p.leftAt ? Math.max(0, 60 - Math.floor((nowTime - p.leftAt) / 1000)) : 60}s`}
+                    </span>
+                  ) : (
+                    <>
+                      {isBot && <span className="truncate">{t.game_botBadge} · {botDifficultyLabel(gameState.botDifficulty)}</span>}
+                      {prog !== null && (
+                        <span className="font-mono text-cyan-300 shrink-0" title={t.game_progressTitle}>{prog}</span>
+                      )}
+                      {showKills && (
+                        <span className="inline-flex items-center gap-0.5 font-mono text-rose-400 shrink-0" title={t.game_killsTitle}>
+                          <Swords className="w-2.5 h-2.5" />{getLudoHasKilled(gameState, color) ? "1" : "0"}
+                        </span>
+                      )}
+                      {!isBot && prog === null && !showKills && !showTimer && <span>{'\u00a0'}</span>}
+                    </>
+                  )}
+                  {showTimer && (
+                    <span className={`inline-flex items-center gap-0.5 font-mono font-black shrink-0 ${timeLeft <= 5 ? 'text-red-400 animate-pulse' : timeLeft <= 10 ? 'text-amber-400' : 'text-emerald-400'}`}>
+                      <Clock className="w-2.5 h-2.5" />{Math.max(0, timeLeft)}s
+                    </span>
+                  )}
                 </span>
               </div>
+              {isMySelf && <PingBadge titleTemplate={t.game_pingTitle} />}
               <div className="flex flex-col gap-0.5 shrink-0">
                 <button
                   type="button"
@@ -1120,8 +929,18 @@ export default function MainGame() {
                   </button>
                 )}
               </div>
+              {showTimer && (
+                <div className="absolute bottom-0 left-1 right-1 h-0.5 bg-slate-950/80 overflow-hidden rounded-full pointer-events-none">
+                  <div
+                    className={`h-full transition-all duration-1000 ${
+                      timeLeft <= 5 ? 'bg-red-500' : timeLeft <= 10 ? 'bg-amber-400' : 'bg-emerald-400'
+                    }`}
+                    style={{ width: `${Math.max(0, Math.min(100, (timeLeft / 20) * 100))}%` }}
+                  />
+                </div>
+              )}
               {!isMySelf && activeReactTargetColor === color && (
-                <div className={`absolute top-full mt-1 ${seatIndex < 2 ? 'left-0' : 'right-0'} z-[60] animate-fade-in w-[min(300px,72vw)]`}>
+                <div className={`absolute top-full mt-1 ${seatIndex < colors.length / 2 ? 'left-0' : 'right-0'} z-[60] animate-fade-in w-[min(300px,72vw)]`}>
                   <StickerPicker
                     t={t}
                     customStickers={customStickers}
@@ -1398,9 +1217,6 @@ export default function MainGame() {
     };
   }, [userId, gameState?.roomId, gameState?.isOffline, gameState?.gameType, gameState?.status]);
 
-  const localPerspectiveColor = gameState?.isOffline ? null : myColor;
-  const seatingMap = getSeatingMap(localPerspectiveColor);
-  const badgeCenters = getBadgeCenters(localPerspectiveColor);
 
   const [quoridorActionMode, setQuoridorActionMode] = useState<'move' | 'wall_h' | 'wall_v'>('move');
   const [sosSelectedLetter, setSosSelectedLetter] = useState<'S' | 'O'>('S');
@@ -2270,11 +2086,11 @@ export default function MainGame() {
 
 
               {/* The beautiful Ludo 15x15 board */}
-              <div className={`flex flex-col items-center justify-center relative flex-shrink-0 animate-fade-in animate-duration-300 w-full ${gameState.gameType === 'mahjong' ? 'mt-0.5 mb-0.5 max-w-[640px]' : 'mt-14 xs:mt-16 sm:mt-18 md:mt-20 lg:my-24 xl:my-28 mb-14 xs:mb-16 sm:mb-18 md:mb-20 max-w-[82vw] xs:max-w-[80vw] sm:max-w-[85vw] md:max-w-[75vh] lg:max-w-[80vh] xl:max-w-[85vh]'}`}>
+              <div className={`flex flex-col items-center justify-center relative flex-shrink-0 animate-fade-in animate-duration-300 w-full ${gameState.gameType === 'mahjong' ? 'mt-0.5 mb-0.5 max-w-[640px]' : 'mt-0.5 mb-0.5 max-w-[82vw] xs:max-w-[80vw] sm:max-w-[85vw] md:max-w-[75vh] lg:max-w-[80vh] xl:max-w-[85vh]'}`}>
                 
                 {/* 20 Seconds Turn Timing Header removed to be placed on player profile */}
 
-                {gameState.gameType === 'mahjong' && gameState.status !== "waiting" && renderMahjongPlayerBar()}
+                {gameState.status !== "waiting" && renderPlayerBar()}
                 <div
                   className={`w-full ${gameState?.gameType === 'mahjong' ? '' : 'aspect-square'} flex flex-col items-center justify-center relative flex-shrink-0`}
                 >
@@ -2360,32 +2176,6 @@ export default function MainGame() {
                   globalSettings={globalSettings}
                   isAdmin={isAdmin}
                 />
-                {/* Real-time floating player badges at matching corners with generous legibility gaps */}
-                {gameState.status !== "waiting" && gameState.gameType !== 'mahjong' && (
-                  <>
-                    {/* Top Left */}
-                    {renderCornerBadge(
-                      seatingMap.topLeft,
-                      "lobby-scope absolute -top-24 sm:-top-28 2xl:top-6 -left-2 sm:-left-4 2xl:-left-28",
-                    )}
-                    {/* Top Right */}
-                    {renderCornerBadge(
-                      seatingMap.topRight,
-                      "lobby-scope absolute -top-24 sm:-top-28 2xl:top-6 -right-2 sm:-right-4 2xl:-right-28",
-                    )}
-                    {/* Bottom Left */}
-                    {renderCornerBadge(
-                      seatingMap.bottomLeft,
-                      "lobby-scope absolute -bottom-24 sm:-bottom-28 2xl:bottom-6 -left-2 sm:-left-4 2xl:-left-28",
-                    )}
-                    {/* Bottom Right */}
-                    {renderCornerBadge(
-                      seatingMap.bottomRight,
-                      "lobby-scope absolute -bottom-24 sm:-bottom-28 2xl:bottom-6 -right-2 sm:-right-4 2xl:-right-28",
-                    )}
-                  </>
-                )}
-
                 {/* Reaction (GIF / custom sticker) overlay: shown over the
                     center of the board, with the sender's avatar + name
                     pinned to its top-left corner so it is clear who sent
@@ -2466,8 +2256,15 @@ export default function MainGame() {
                   const senderName = senderPlayer?.name || senderColor;
                   const targetName = targetPlayer?.name || targetColor;
 
-                  const startPos = badgeCenters[senderColor as Color] || { x: "10%", y: "105%" };
-                  const endPos = (targetColor && badgeCenters[targetColor as Color]) ? badgeCenters[targetColor as Color] : { x: "50%", y: "50%" };
+                  const barColors = (['red', 'green', 'yellow', 'blue'] as Color[]).filter((c) => gameState.players?.[c]);
+                  const barPos = (c: Color) => {
+                    const idx = barColors.indexOf(c);
+                    return idx < 0
+                      ? { x: "50%", y: "-6%" }
+                      : { x: `${((idx + 0.5) / barColors.length) * 100}%`, y: "-6%" };
+                  };
+                  const startPos = barPos(senderColor as Color);
+                  const endPos = targetColor ? barPos(targetColor as Color) : { x: "50%", y: "50%" };
 
                   return (
                     <motion.div
@@ -2515,7 +2312,7 @@ export default function MainGame() {
               
               {/* Chess & Checkers Draw Controls */}
               {(gameState.gameType === 'chess' || gameState.gameType === 'checkers') && myColor && (
-                <div className="flex flex-row items-center justify-center gap-4 mt-32 xs:mt-36 sm:mt-40 lg:mt-8 w-full max-w-sm z-50 relative">
+                <div className="flex flex-row items-center justify-center gap-4 mt-3 w-full max-w-sm z-50 relative">
 
                   <button
                     onClick={handleDrawRequest}
