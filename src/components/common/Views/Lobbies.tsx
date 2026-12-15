@@ -519,7 +519,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
   const [activeChessBoardPreset, setActiveChessBoardPreset] = useState(() => safeStorage.getItem('chessBoardPresetSelected') || 'default');
 
   const [mobileTab, setMobileTab] = useState<'play' | 'friends'>('play');
-  const [achSubTab, setAchSubTab] = useState<'rank' | 'level'>('rank');
+  const [achSubTab, setAchSubTab] = useState<'quest' | 'rank' | 'level'>('quest');
 
   // Sub buttons filter
   const [gameCategoryFilter, setGameCategoryFilter] = useState<'all' | 'duo' | 'squad'>('all');
@@ -748,7 +748,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
     const totalMatches = userProfile?.totalMatches ?? (userProfile?.gamesPlayed ?? 0);
     const totalWins = userProfile?.totalWins ?? (userProfile?.wins ?? 0);
-    const friendGamesPlayed = userProfile?.friendGamesPlayed ?? 0;
+    const friendGamesPlayed = myStats?.lifetime?.friendGames ?? userProfile?.friendGamesPlayed ?? 0;
     const maxWinStreak = myStats?.lifetime?.maxWinStreak ?? userProfile?.maxWinStreak ?? 0;
 
     // Unique games ever played (server-counted, was min(5, gamesPlayed)).
@@ -968,7 +968,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         claimed: claimedAchievements.includes("lifetime_ultimate_legend")
       }
     ];
-  }, [userProfile, currentUser, guestClaimedAchievements, myStats]);
+  }, [userProfile, currentUser, guestClaimedAchievements, sessionClaimedIds, myStats, t]);
 
   const [celebrationReward, setCelebrationReward] = useState<{ coins: number; name: string } | null>(null);
   const [levelUpData, setLevelUpData] = useState<{ isOpen: boolean; oldLevel: number; newLevel: number; bonusCoins: number } | null>(null);
@@ -3609,7 +3609,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                     <Shield className="w-8 h-8 text-white" />
                   </div>
                   <div>
-                    <h2 className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-slate-100 via-slate-200 to-indigo-300 uppercase tracking-tight">{t.lobby_badgesRanks}</h2>
+                    <h2 className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-slate-100 via-slate-200 to-indigo-300 uppercase tracking-tight">{t.achievementsQuests}</h2>
                     <p className="text-slate-400 mt-1 font-medium text-sm">{t.lobby_badgesDesc}</p>
                   </div>
                 </div>
@@ -3628,6 +3628,19 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
               {/* Sub Tab Toggle */}
               <div className="flex justify-center mb-6">
                 <div className="bg-slate-900 border border-slate-700 p-1 rounded-xl flex items-center shadow-lg">
+                  <button 
+                    onClick={() => setAchSubTab('quest')}
+                    className={`relative px-6 py-2.5 rounded-lg text-sm font-bold uppercase tracking-wider transition-all ${
+                      achSubTab === 'quest' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    {t.quest_tab}
+                    {achievements.filter(a => a.done && !a.claimed).length > 0 && (
+                      <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black flex items-center justify-center shadow">
+                        {achievements.filter(a => a.done && !a.claimed).length}
+                      </span>
+                    )}
+                  </button>
                   <button 
                     onClick={() => setAchSubTab('rank')}
                     className={`px-6 py-2.5 rounded-lg text-sm font-bold uppercase tracking-wider transition-all ${
@@ -3776,6 +3789,126 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   </div>
                 </div>
               )}
+
+              {achSubTab === 'quest' && (() => {
+                const dailyQuests = achievements.filter(a => a.type === 'daily');
+                const lifetimeQuests = achievements.filter(a => a.type !== 'daily');
+                const claimable = achievements.filter(a => a.done && !a.claimed);
+                const claimableCoins = claimable.reduce((sum, a) => sum + a.coins, 0);
+                const questCard = (item: typeof achievements[number]) => {
+                  const isClaimable = item.done && !item.claimed;
+                  const progressPercent = Math.min(100, Math.round((Math.min(item.curr, item.total) / Math.max(1, item.total)) * 100));
+                  return (
+                    <div
+                      key={item.id}
+                      className={`p-5 rounded-2xl border flex flex-col justify-between transition-all duration-300 relative overflow-hidden ${
+                        isClaimable
+                          ? 'bg-gradient-to-b from-amber-500/15 to-amber-500/5 border-amber-500/50 shadow-lg shadow-amber-500/5'
+                          : item.claimed
+                            ? 'bg-slate-900/40 border-emerald-500/30'
+                            : 'bg-slate-900/40 border-slate-800/80'
+                      }`}
+                    >
+                      <div>
+                        <div className="flex items-start justify-between gap-3 mb-3">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${item.type === 'daily' ? 'bg-amber-500/15 text-amber-400' : 'bg-indigo-500/15 text-indigo-400'}`}>
+                              {item.type === 'daily' ? <Clock className="w-5 h-5" /> : <Trophy className="w-5 h-5" />}
+                            </div>
+                            <h3 className={`font-black text-sm tracking-tight ${item.claimed ? 'text-slate-400' : 'text-slate-100'}`}>
+                              {item.name}
+                            </h3>
+                          </div>
+                          {item.claimed ? (
+                            <span className="shrink-0 flex items-center gap-1 text-emerald-400 text-[10px] font-black bg-emerald-400/10 px-2 py-0.5 rounded-md border border-emerald-400/20">
+                              <CheckCircle2 className="w-3 h-3" /> {t.quest_claimed}
+                            </span>
+                          ) : isClaimable ? (
+                            <span className="shrink-0 text-amber-400 text-[10px] font-black bg-amber-400/10 px-2 py-0.5 rounded-md border border-amber-400/30">
+                              {t.quest_claimable}
+                            </span>
+                          ) : (
+                            <span className="shrink-0 text-slate-500 text-[10px] font-black bg-slate-950/40 px-2 py-0.5 rounded-md border border-slate-900/30">
+                              {t.quest_inProgress}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-slate-400 text-xs font-medium leading-relaxed mb-4">
+                          {item.desc}
+                        </p>
+                      </div>
+
+                      <div className="mt-4 pt-3 border-t border-slate-800/40">
+                        <div className="flex items-center justify-between text-[10px] font-mono text-slate-500 font-bold mb-1">
+                          <span>{t.common_progress}</span>
+                          <span>{Math.min(item.curr, item.total).toLocaleString()} / {item.total.toLocaleString()}</span>
+                        </div>
+                        <div className="w-full h-2 bg-slate-950 rounded-full border border-slate-800 overflow-hidden">
+                          <div
+                            className={`h-full bg-gradient-to-r ${item.done ? 'from-emerald-500 to-teal-500' : 'from-indigo-500 to-purple-500'} rounded-full transition-all duration-500`}
+                            style={{ width: `${progressPercent}%` }}
+                          />
+                        </div>
+                        <div className="flex items-center justify-between gap-3 mt-3">
+                          <span className="flex items-center gap-1 text-amber-400 font-black text-sm">
+                            <NjMoneyIcon className="w-4 h-4" /> {item.coins.toLocaleString()}
+                          </span>
+                          {isClaimable && (
+                            <button
+                              onClick={(e) => handleClaimReward(item.id, e)}
+                              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 text-xs font-black uppercase tracking-wider shadow-md shadow-amber-500/20 transition cursor-pointer active:scale-95"
+                            >
+                              <Gift className="w-4 h-4" /> {t.quest_claim}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                };
+                return (
+                  <div className="space-y-8">
+                    {claimable.length > 0 && (
+                      <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl border border-amber-500/40 bg-amber-500/10">
+                        <span className="flex items-center gap-2 text-amber-300 text-sm font-black">
+                          <Gift className="w-5 h-5" />
+                          {t.quest_claimable}: {claimable.length}
+                          <span className="flex items-center gap-1 text-amber-400">
+                            <NjMoneyIcon className="w-4 h-4" /> {claimableCoins.toLocaleString()}
+                          </span>
+                        </span>
+                        <button
+                          onClick={(e) => handleClaimAllRewards(e)}
+                          className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 text-xs font-black uppercase tracking-wider shadow-md shadow-amber-500/20 transition cursor-pointer active:scale-95"
+                        >
+                          <Gift className="w-4 h-4" /> {t.quest_claimAll}
+                        </button>
+                      </div>
+                    )}
+
+                    <div>
+                      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-4">
+                        <h3 className="flex items-center gap-2 text-lg font-black text-amber-300 uppercase tracking-widest">
+                          <Clock className="w-5 h-5" /> {t.quest_dailyHeading}
+                        </h3>
+                        <span className="text-[11px] font-bold text-slate-500">{t.quest_dailyResetNote}</span>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {dailyQuests.map(questCard)}
+                      </div>
+                    </div>
+
+                    <div>
+                      <h3 className="flex items-center gap-2 text-lg font-black text-indigo-300 uppercase tracking-widest mb-4">
+                        <Trophy className="w-5 h-5" /> {t.quest_lifetimeHeading}
+                      </h3>
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {lifetimeQuests.map(questCard)}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
             </motion.div>
           )}
 

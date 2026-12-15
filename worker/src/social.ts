@@ -527,6 +527,7 @@ export async function handleMyStats(env: Env, req: Request): Promise<Response> {
       uniqueGames: uniqueGames?.[0]?.n ?? 0,
       gamesWith10Wins: (winsByGame ?? []).filter((r) => r.n >= 10).length,
       maxWinStreak: streak,
+      friendGames: await computeLifetimeFriendGames(env, me.uid),
     },
   });
 }
@@ -604,6 +605,7 @@ const ACHIEVEMENTS: Record<string, { coins: number; daily: boolean }> = {
   lifetime_veteran_player: { coins: 150000, daily: false },
   lifetime_perfect_streak: { coins: 200000, daily: false },
   lifetime_collection_master: { coins: 250000, daily: false },
+  lifetime_social_legend: { coins: 300000, daily: false },
   lifetime_game_master: { coins: 500000, daily: false },
   lifetime_ultimate_legend: { coins: 1000000, daily: false },
 };
@@ -656,6 +658,36 @@ async function computeDailyStats(env: Env, uid: string, now: number): Promise<Da
   const moves = await env.DB.prepare('SELECT COUNT(*) AS n FROM moves WHERE uid = ? AND created_at >= ?')
     .bind(uid, dayStart).first<{ n: number }>();
   return { playedToday: played.size, winsToday: wins, gamesToday: games, friendGamesToday: friendGames, movesToday: moves?.n ?? 0 };
+}
+
+// Lifetime friend-match count for the lifetime_social_legend quest.
+// Participation is proven by a move, same as computeDailyStats; the scan
+// stops at the quest target so it stays bounded.
+async function computeLifetimeFriendGames(env: Env, uid: string, cap = 500): Promise<number> {
+  const { results: friends } = await env.DB.prepare(
+    'SELECT uid1, uid2 FROM friends WHERE uid1 = ? OR uid2 = ?',
+  ).bind(uid, uid).all<{ uid1: string; uid2: string }>();
+  const friendSet = new Set((friends ?? []).map((f) => (f.uid1 === uid ? f.uid2 : f.uid1)));
+  if (friendSet.size === 0) return 0;
+  const { results: rooms } = await env.DB.prepare(
+    "SELECT r.state_json AS state_json FROM rooms r JOIN moves m ON m.room_id = r.id WHERE r.status = 'finished' AND m.uid = ? GROUP BY r.id",
+  ).bind(uid).all<Record<string, unknown>>();
+  let count = 0;
+  for (const r of rooms ?? []) {
+    let state: Record<string, unknown> = {};
+    try {
+      state = JSON.parse(r.state_json as string) as Record<string, unknown>;
+    } catch {
+      continue;
+    }
+    const players = state.players as Record<string, { id?: string }> | undefined;
+    const ids = players ? Object.values(players).map((pl) => pl?.id ?? '').filter(Boolean) : [];
+    if (ids.some((id) => friendSet.has(id))) {
+      count++;
+      if (count >= cap) break;
+    }
+  }
+  return count;
 }
 
 async function computeWinStreak(env: Env, uid: string, maxRooms = 50): Promise<number> {
@@ -736,6 +768,7 @@ export async function handleClaimAchievement(env: Env, req: Request): Promise<Re
       ok = total >= 20;
       break;
     }
+    case 'lifetime_social_legend': ok = (await computeLifetimeFriendGames(env, me.uid)) >= 500; break;
     case 'lifetime_game_master': ok = totalWins >= 500; break;
     case 'lifetime_ultimate_legend': ok = totalMatches >= 5000; break;
     default: ok = false;

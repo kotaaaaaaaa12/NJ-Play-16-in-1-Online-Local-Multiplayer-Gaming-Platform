@@ -1305,12 +1305,18 @@ export interface Translations {
   quest_allCompleted: string;
   quest_beginnerJourney: string;
   quest_beginnerJourneyDesc: string;
+  quest_claim: string;
+  quest_claimAll: string;
+  quest_claimable: string;
+  quest_claimed: string;
   quest_collectionMaster: string;
   quest_collectionMasterDesc: string;
   quest_dailyChampion: string;
   quest_dailyChampionDesc: string;
+  quest_dailyHeading: string;
   quest_dailyPlayer: string;
   quest_dailyPlayerDesc: string;
+  quest_dailyResetNote: string;
   quest_firstMatch: string;
   quest_firstMatchDesc: string;
   quest_gameExplorer: string;
@@ -1318,6 +1324,8 @@ export interface Translations {
   quest_gameExplorerLifetimeDesc: string;
   quest_gameMaster: string;
   quest_gameMasterDesc: string;
+  quest_inProgress: string;
+  quest_lifetimeHeading: string;
   quest_masterPlayer: string;
   quest_masterPlayerDesc: string;
   quest_multiGameChampion: string;
@@ -1332,6 +1340,7 @@ export interface Translations {
   quest_socialLegendDesc: string;
   quest_socialPlayer: string;
   quest_socialPlayerDesc: string;
+  quest_tab: string;
   quest_ultimateLegend: string;
   quest_ultimateLegendDesc: string;
   quest_veteranPlayer: string;
@@ -3120,12 +3129,18 @@ export const translations: {
     quest_allCompleted: "All Completed ({count} tasks)",
     quest_beginnerJourney: "Beginner Journey",
     quest_beginnerJourneyDesc: "Play 10 matches.",
+    quest_claim: "Claim",
+    quest_claimAll: "Claim All",
+    quest_claimable: "Ready to Claim",
+    quest_claimed: "Claimed",
     quest_collectionMaster: "Collection Master",
     quest_collectionMasterDesc: "Own 20 skins or custom items.",
     quest_dailyChampion: "Daily Champion",
     quest_dailyChampionDesc: "Win 5 matches today.",
+    quest_dailyHeading: "Daily Quests",
     quest_dailyPlayer: "Daily Player",
     quest_dailyPlayerDesc: "Play 3 matches in any game today.",
+    quest_dailyResetNote: "Resets every day",
     quest_firstMatch: "First Match",
     quest_firstMatchDesc: "Play 1 match in any game today.",
     quest_gameExplorer: "Game Explorer",
@@ -3133,6 +3148,8 @@ export const translations: {
     quest_gameExplorerLifetimeDesc: "Play 5 different games.",
     quest_gameMaster: "Game Master",
     quest_gameMasterDesc: "Win 500 matches in total.",
+    quest_inProgress: "In Progress",
+    quest_lifetimeHeading: "Lifetime Achievements",
     quest_masterPlayer: "Master Player",
     quest_masterPlayerDesc: "Win 100 matches in total.",
     quest_multiGameChampion: "Multi Game Champion",
@@ -3147,6 +3164,7 @@ export const translations: {
     quest_socialLegendDesc: "Play 500 matches with friends.",
     quest_socialPlayer: "Social Player",
     quest_socialPlayerDesc: "Play 1 match with a friend today.",
+    quest_tab: "Quests",
     quest_ultimateLegend: "Ultimate Legend",
     quest_ultimateLegendDesc: "Complete 5,000 matches.",
     quest_veteranPlayer: "Veteran Player",
@@ -5066,12 +5084,18 @@ export const translations: {
     quest_allCompleted: "すべて完了（{count}件のタスク）",
     quest_beginnerJourney: "ビギナージャーニー",
     quest_beginnerJourneyDesc: "10対戦する。",
+    quest_claim: "受け取る",
+    quest_claimAll: "まとめて受け取る",
+    quest_claimable: "受け取り可能",
+    quest_claimed: "受け取り済み",
     quest_collectionMaster: "コレクションマスター",
     quest_collectionMasterDesc: "スキンやカスタムアイテムを20個持つ。",
     quest_dailyChampion: "デイリーチャンピオン",
     quest_dailyChampionDesc: "今日5勝する。",
+    quest_dailyHeading: "デイリークエスト",
     quest_dailyPlayer: "デイリープレイヤー",
     quest_dailyPlayerDesc: "今日いずれかのゲームで3対戦する。",
+    quest_dailyResetNote: "毎日リセットされます",
     quest_firstMatch: "ファーストマッチ",
     quest_firstMatchDesc: "今日いずれかのゲームで1対戦する。",
     quest_gameExplorer: "ゲーム探検家",
@@ -5079,6 +5103,8 @@ export const translations: {
     quest_gameExplorerLifetimeDesc: "5種類のゲームで遊ぶ。",
     quest_gameMaster: "ゲームマスター",
     quest_gameMasterDesc: "合計500勝する。",
+    quest_inProgress: "進行中",
+    quest_lifetimeHeading: "生涯実績",
     quest_masterPlayer: "マスタープレイヤー",
     quest_masterPlayerDesc: "100勝する。",
     quest_multiGameChampion: "マルチゲームチャンピオン",
@@ -5093,6 +5119,7 @@ export const translations: {
     quest_socialLegendDesc: "フレンドと500対戦する。",
     quest_socialPlayer: "ソーシャルプレイヤー",
     quest_socialPlayerDesc: "今日フレンドと1対戦する。",
+    quest_tab: "クエスト",
     quest_ultimateLegend: "アルティメットレジェンド",
     quest_ultimateLegendDesc: "5,000対戦する。",
     quest_veteranPlayer: "ベテランプレイヤー",
