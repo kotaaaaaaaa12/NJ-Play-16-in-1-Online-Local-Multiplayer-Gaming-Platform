@@ -1549,6 +1549,17 @@ export function useMainGameLogic() {
     }
   };
 
+  // Quick match: the server already created + started the room;
+  // entering is just adopting the seat and room id (the room poll
+  // then delivers the playing state like any other room).
+  const handleQuickMatchMatched = (roomId: string, color: Color) => {
+    resumeAudioContext();
+    ensureSignedIn().then((uid) => setUserId(uid)).catch(() => {});
+    setError(null);
+    setMyColor(color);
+    setActiveRoomId(roomId);
+  };
+
   const handleStartGame = async () => {
     resumeAudioContext();
     if (!gameState) return;
@@ -2874,7 +2885,7 @@ export function useMainGameLogic() {
   const renderAdminMemoryPeek = () => { return null; };
 
   return {
-    lastAttemptedUpdatedAtRef, isAdmin, userId, setUserId, gameState, setGameState, myColor, setMyColor, activeRoomId, setActiveRoomId, isLoading, setIsLoading, error, setError, copiedCode, setCopiedCode, copiedLink, setCopiedLink, showResultsScreen, setShowResultsScreen, timeLeft, setTimeLeft, dotsLineMode, setDotsLineMode, showLeaveWarning, setShowLeaveWarning, confirmDialog, setConfirmDialog, friends, setFriends, sentInvites, setSentInvites, volumeLevel, setLocalVolumeLevel, muted, setLocalMuted, soundSettings, setLocalSoundSettings, updateSoundConfig, showSettings, setShowSettings, showAdminControls, setShowAdminControls, showGameRules, setShowGameRules, showForceDicePanel, setShowForceDicePanel, clickedProfile, setClickedProfile, showProfileModal, setShowProfileModal, isDrawCooldown, setIsDrawCooldown, showMemoryHints, setShowMemoryHints, isOnline, setIsOnline, selectedDiceSkin, setSelectedDiceSkin, activeReactTargetColor, setActiveReactTargetColor, isDiceSpinning, setIsDiceSpinning, lastProcessedUpdatedAtRef, pageTheme, setPageTheme, activeThemeTemplate, globalSettings, setGlobalSettings, lastDiceValues, setLastDiceValues, lastReactionTimesRef, visibleReactions, notifications, setNotifications, showNotificationsDropdown, setShowNotificationsDropdown, prevGameStateRef, handleStartOfflineGame, handleOfflineRollDice, handleOfflinePassTurn, handleOfflineRestart, handleCreateRoom, handleJoinRoom, handleStartGame, handleChangeGameType, handleToggleBusy, handleAdminTogglePause, handleTogglePause, handleRollDice, handleDrawRequest, handleAcceptDraw, handleDeclineDraw, handleMoveToken, handleRestart, handleBackToRoomLobby, handleRequestSwap, handleAcceptSwap, handleRejectSwap, handleLeaveRoom, handleLeaveClick, handleCopyCodeOnly, handleCopyLink, handlePlayReaction, getActivePlayersList, isMyTurn, isHost, activePlayers, triggerAutoRollAndMove, triggerAutoMove, triggerAutoPassNonDiceGame, handleOfflineAutoPlay, prevTurnRef, prevRolledRef, renderAdminMemoryPeek,
+    lastAttemptedUpdatedAtRef, isAdmin, userId, setUserId, gameState, setGameState, myColor, setMyColor, activeRoomId, setActiveRoomId, isLoading, setIsLoading, error, setError, copiedCode, setCopiedCode, copiedLink, setCopiedLink, showResultsScreen, setShowResultsScreen, timeLeft, setTimeLeft, dotsLineMode, setDotsLineMode, showLeaveWarning, setShowLeaveWarning, confirmDialog, setConfirmDialog, friends, setFriends, sentInvites, setSentInvites, volumeLevel, setLocalVolumeLevel, muted, setLocalMuted, soundSettings, setLocalSoundSettings, updateSoundConfig, showSettings, setShowSettings, showAdminControls, setShowAdminControls, showGameRules, setShowGameRules, showForceDicePanel, setShowForceDicePanel, clickedProfile, setClickedProfile, showProfileModal, setShowProfileModal, isDrawCooldown, setIsDrawCooldown, showMemoryHints, setShowMemoryHints, isOnline, setIsOnline, selectedDiceSkin, setSelectedDiceSkin, activeReactTargetColor, setActiveReactTargetColor, isDiceSpinning, setIsDiceSpinning, lastProcessedUpdatedAtRef, pageTheme, setPageTheme, activeThemeTemplate, globalSettings, setGlobalSettings, lastDiceValues, setLastDiceValues, lastReactionTimesRef, visibleReactions, notifications, setNotifications, showNotificationsDropdown, setShowNotificationsDropdown, prevGameStateRef, handleStartOfflineGame, handleOfflineRollDice, handleOfflinePassTurn, handleOfflineRestart, handleCreateRoom, handleJoinRoom, handleQuickMatchMatched, handleStartGame, handleChangeGameType, handleToggleBusy, handleAdminTogglePause, handleTogglePause, handleRollDice, handleDrawRequest, handleAcceptDraw, handleDeclineDraw, handleMoveToken, handleRestart, handleBackToRoomLobby, handleRequestSwap, handleAcceptSwap, handleRejectSwap, handleLeaveRoom, handleLeaveClick, handleCopyCodeOnly, handleCopyLink, handlePlayReaction, getActivePlayersList, isMyTurn, isHost, activePlayers, triggerAutoRollAndMove, triggerAutoMove, triggerAutoPassNonDiceGame, handleOfflineAutoPlay, prevTurnRef, prevRolledRef, renderAdminMemoryPeek,
     activeToasts, setActiveToasts, handleAcceptInvite, handleRejectInvite,
     handleCheckersMove, handleChessMove, handleShogiMove, handleXoxMove, handleConnect4Move, handleReversiMove, handleReversiPass, handleGomokuMove, handleMemoryMove, handleDotsMove, handleBingoMove, handleFindMove,
     handleGoMove, handleGoPass, handleWordMove, handleQuoridorMove, handleSOSMove, handleMahjongMove,

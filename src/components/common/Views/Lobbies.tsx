@@ -244,7 +244,12 @@ import {
   LoginBonusState,
   claimLevelUpReward,
   purchaseSkin,
-  MatchHistoryRecord
+  MatchHistoryRecord,
+  quickMatchEnqueue,
+  quickMatchPoll,
+  quickMatchCancel,
+  quickMatchAck,
+  QuickMatchStatus
 } from "../../../services/d1Client";
 import { safeStorage } from "../../../services/storage";
 import { createRoom, addBotToRoom, startGame } from "../../../services/network";
@@ -273,6 +278,7 @@ interface LobbiesProps {
   pageTheme?: string;
   globalSettings?: any;
   onOpenSettings?: () => void;
+  onQuickMatchMatched?: (roomId: string, color: Color) => void;
 }
 
 function timeAgo(ms) {
@@ -358,7 +364,7 @@ function gameTypeIcon(gameType: string | null | undefined): LucideIcon {
   }
 }
 
-export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoading, error: parentError, pageTheme = 'dark', globalSettings = {}, onOpenSettings }: LobbiesProps) {
+export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoading, error: parentError, pageTheme = 'dark', globalSettings = {}, onOpenSettings, onQuickMatchMatched }: LobbiesProps) {
   const { t } = useLanguage();
 
   const [userName, setUserName] = useState('');
@@ -410,6 +416,100 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
   const [snakeRollAfterSix, setSnakeRollAfterSix] = useState<boolean>(false);
   // v1.4.25: Go board size chosen at room creation.
   const [goBoardSize, setGoBoardSize] = useState<9 | 19>(9);
+
+  // Quick match (auto matchmaking): the panel reuses gameType +
+  // matchMode from the create form. While searching, poll the queue
+  // every 2s (that poll is also the heartbeat the server sweeps on);
+  // on a match, show the opponents briefly, then enter the room.
+  const [qmStatus, setQmStatus] = useState<QuickMatchStatus | null>(null);
+  const [qmSearching, setQmSearching] = useState(false);
+  const [qmError, setQmError] = useState<string | null>(null);
+  const [qmElapsed, setQmElapsed] = useState(0);
+  const qmStartedAtRef = useRef(0);
+  const qmEnteredRef = useRef(false);
+  const qmMatchedRoomRef = useRef<string | null>(null);
+
+  const enterQuickMatchRoom = (status: QuickMatchStatus) => {
+    if (qmEnteredRef.current || !status.roomId || !status.color) return;
+    qmEnteredRef.current = true;
+    quickMatchAck().catch(() => {});
+    setQmSearching(false);
+    setQmStatus(null);
+    onQuickMatchMatched?.(status.roomId, status.color as Color);
+  };
+
+  const handleQuickMatchResult = (status: QuickMatchStatus) => {
+    setQmStatus(status);
+    if (status.status === 'matched') {
+      if (qmMatchedRoomRef.current === status.roomId) return;
+      qmMatchedRoomRef.current = status.roomId ?? null;
+      playNotificationSound();
+      // Brief opponent display, then straight into the game.
+      setTimeout(() => enterQuickMatchRoom(status), 2200);
+    } else if (status.status === 'none') {
+      setQmSearching(false);
+    }
+  };
+
+  const startQuickMatch = async () => {
+    resumeAudioContext();
+    playMenuClickSound();
+    setQmError(null);
+    qmEnteredRef.current = false;
+    qmMatchedRoomRef.current = null;
+    qmStartedAtRef.current = Date.now();
+    setQmElapsed(0);
+    setQmSearching(true);
+    setQmStatus(null);
+    try {
+      const status = await quickMatchEnqueue(gameType, matchMode, {
+        photoURL: userProfile?.photoURL || '',
+        countryFlag: userProfile?.countryFlag || '',
+        countryName: userProfile?.countryName || '',
+        diceSkin: userProfile?.diceSkin || 'classic',
+        coinSkin: userProfile?.coinSkin || 'classic',
+      });
+      handleQuickMatchResult(status);
+    } catch (e) {
+      setQmSearching(false);
+      setQmError(t.quickMatch_error);
+    }
+  };
+
+  const cancelQuickMatch = async () => {
+    playMenuClickSound();
+    try {
+      const status = await quickMatchCancel();
+      if (status.status === 'matched') {
+        handleQuickMatchResult(status);
+        return;
+      }
+    } catch (e) { /* queue row sweeps itself via heartbeat */ }
+    setQmSearching(false);
+    setQmStatus(null);
+  };
+
+  useEffect(() => {
+    if (!qmSearching) return;
+    const poll = setInterval(async () => {
+      try {
+        handleQuickMatchResult(await quickMatchPoll());
+      } catch (e) { /* transient; next poll retries */ }
+    }, 2000);
+    const tick = setInterval(() => {
+      setQmElapsed(Math.max(0, Math.floor((Date.now() - qmStartedAtRef.current) / 1000)));
+    }, 500);
+    return () => { clearInterval(poll); clearInterval(tick); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [qmSearching]);
+
+  // Leaving the lobby mid-search (unmount) drops the queue row;
+  // closing the browser is covered by the server heartbeat sweep.
+  const qmSearchingRef = useRef(false);
+  qmSearchingRef.current = qmSearching && qmStatus?.status !== 'matched';
+  useEffect(() => () => {
+    if (qmSearchingRef.current) quickMatchCancel().catch(() => {});
+  }, []);
 
   const [currentTab, setCurrentTab] = useState<'table' | 'friends' | 'store' | 'admin' | 'info' | 'leaderboard' | 'quests' | 'achievements' | 'games'>('table');
 
@@ -5628,6 +5728,74 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                 </div>
               ) : actionType === 'menu' ? (
                 <div className="space-y-6 animate-fade-in">
+                  {/* Quick match panel: pick a game + match type and
+                      the server finds opponents automatically.
+                      Casual is free; ranked moves the rating. */}
+                  <div className="bg-slate-950/80 border border-indigo-500/30 backdrop-blur-2xl rounded-[2rem] p-4 sm:p-5 shadow-2xl relative overflow-hidden">
+                    <div className="absolute -top-24 -right-24 w-56 h-56 bg-indigo-500/10 blur-[80px] rounded-full pointer-events-none" />
+                    <div className="relative z-10 flex flex-col lg:flex-row lg:items-center gap-4">
+                      <div className="min-w-0 lg:max-w-xs">
+                        <h3 className="text-sm font-black text-white uppercase tracking-wider flex items-center gap-2">
+                          <Zap className="w-4 h-4 text-amber-400" /> {t.quickMatch_title}
+                        </h3>
+                        <p className="text-[11px] text-slate-400 font-bold leading-snug mt-1">{t.quickMatch_desc}</p>
+                        <p className="text-[11px] text-slate-500 font-bold leading-snug mt-1">
+                          {matchMode === 'ranked' ? t.matchMode_rankedDesc : t.quickMatch_casualFree}
+                        </p>
+                        {matchMode === 'ranked' && userProfile && (() => {
+                          const myRating = ratingForGame(userProfile.ratings, gameType);
+                          const tier = getRatingTier(myRating);
+                          return (
+                            <div className="flex items-center gap-2 text-[11px] font-bold text-slate-300 mt-2">
+                              <span>{t.rating_yourCurrent}（{gameName(t, gameType)}）</span>
+                              <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[11px] font-black ${tier.chipClass}`}>
+                                {ratingTierLabel(tier, t)}<span className="font-mono">{myRating}</span>
+                              </span>
+                            </div>
+                          );
+                        })()}
+                        {qmError && <p className="text-[11px] text-rose-400 font-bold mt-2">{qmError}</p>}
+                      </div>
+                      <div className="flex-1 grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3 items-center">
+                        <div className="space-y-2">
+                          <select
+                            value={gameType}
+                            onChange={(e) => { playMenuClickSound(); setGameType(e.target.value as any); }}
+                            className="w-full px-3.5 py-2.5 bg-slate-900/90 border border-slate-750 focus:border-indigo-500 rounded-xl text-xs font-bold text-white outline-none cursor-pointer"
+                            aria-label={t.quickMatch_title}
+                          >
+                            {['ludo','snakes','bingo','chess','shogi','mahjong','checkers','quoridor','go','reversi','gomoku','connect4','xox','find','word','memory','dots','sos'].map((id) => (
+                              <option key={id} value={id}>{gameName(t, id)}</option>
+                            ))}
+                          </select>
+                          <div className="grid grid-cols-2 gap-2 bg-slate-950/90 p-1.5 rounded-2xl border border-slate-800" role="group" aria-label={t.matchMode_label}>
+                            <button
+                              type="button"
+                              onClick={() => { playMenuClickSound(); setMatchMode('casual'); }}
+                              className={`py-2.5 rounded-xl text-xs uppercase font-black tracking-wider transition-all cursor-pointer ${matchMode === 'casual' ? 'btn-accent shadow-md font-black' : 'text-slate-400 hover:text-white hover:bg-slate-900/60'}`}
+                            >
+                              <span className="inline-flex items-center justify-center gap-1.5"><Coins className="w-4 h-4" /> {t.matchMode_casual}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => { playMenuClickSound(); setMatchMode('ranked'); }}
+                              className={`py-2.5 rounded-xl text-xs uppercase font-black tracking-wider transition-all cursor-pointer ${matchMode === 'ranked' ? 'btn-accent shadow-md font-black' : 'text-slate-400 hover:text-white hover:bg-slate-900/60'}`}
+                            >
+                              <span className="inline-flex items-center justify-center gap-1.5"><Trophy className="w-4 h-4" /> {t.matchMode_ranked}</span>
+                            </button>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={startQuickMatch}
+                          disabled={isGuest || qmSearching}
+                          className="px-6 py-4 btn-accent font-black rounded-2xl shadow-xl cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-all text-xs uppercase tracking-wider hover:scale-[1.02] active:scale-[0.98] inline-flex items-center justify-center gap-2"
+                        >
+                          <Zap className="w-4 h-4" /> {t.quickMatch_search}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
                   {/* Grid of Games */}
                   <div className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-3 sm:gap-4 lg:gap-5 w-full">
                     {[
@@ -7328,6 +7496,66 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
           </AnimatePresence>
         </div>
       )}
+
+      {/* QUICK MATCH WAITING / MATCHED MODAL */}
+      <AnimatePresence>
+        {qmSearching && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[210] flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md"
+          >
+            <div className="relative w-full max-w-sm bg-slate-950 border border-indigo-500/30 rounded-3xl p-6 shadow-2xl text-center space-y-4">
+              {qmStatus?.status === 'matched' ? (
+                <>
+                  <CheckCircle2 className="w-12 h-12 text-emerald-400 mx-auto" />
+                  <h3 className="text-lg font-black text-white uppercase tracking-wider">{t.quickMatch_found}</h3>
+                  <div className="space-y-2 text-left">
+                    {(qmStatus.players ?? []).map((pl) => {
+                      const tier = getRatingTier(pl.rating);
+                      return (
+                        <div key={pl.uid} className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border ${pl.isYou ? 'border-indigo-500/50 bg-indigo-500/10' : 'border-slate-800 bg-slate-900/70'}`}>
+                          <span className="text-sm font-bold text-white truncate">{pl.name}</span>
+                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[11px] font-black shrink-0 ${tier.chipClass}`}>
+                            {ratingTierLabel(tier, t)}<span className="font-mono">{pl.rating}</span>
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <p className="text-xs text-slate-400 font-bold">{t.quickMatch_starting}</p>
+                </>
+              ) : (
+                <>
+                  <div className="w-12 h-12 mx-auto rounded-full border-4 border-slate-800 border-t-indigo-400 animate-spin" />
+                  <h3 className="text-lg font-black text-white uppercase tracking-wider">{t.quickMatch_searching}</h3>
+                  <p className="text-xs text-slate-400 font-bold">
+                    {gameName(t, qmStatus?.gameType ?? gameType)} ・ {(qmStatus?.matchMode ?? matchMode) === 'ranked' ? t.matchMode_ranked : t.matchMode_casual}
+                  </p>
+                  <div className="flex items-center justify-center gap-4 text-sm font-black text-slate-200">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Users className="w-4 h-4 text-indigo-400" />
+                      {formatStr(t.quickMatch_players, { count: Math.min(qmStatus?.queued ?? 1, qmStatus?.needed ?? 2), needed: qmStatus?.needed ?? 2 })}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <Clock className="w-4 h-4 text-amber-400" />
+                      {formatStr(t.quickMatch_elapsed, { seconds: qmElapsed })}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={cancelQuickMatch}
+                    className="w-full py-3 rounded-2xl border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 font-black text-xs uppercase tracking-wider cursor-pointer transition active:scale-[0.98]"
+                  >
+                    {t.cancel}
+                  </button>
+                </>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* DAILY LUCKY SPIN MODAL */}
       <DailySpinModal

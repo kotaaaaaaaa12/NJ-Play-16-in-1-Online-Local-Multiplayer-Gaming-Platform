@@ -646,6 +646,65 @@ export async function startRoom(roomId: string): Promise<D1Room> {
   return (data?.room || data) as D1Room;
 }
 
+// ---------------- Quick match ----------------
+
+export interface QuickMatchPlayer {
+  uid: string;
+  name: string;
+  color: string;
+  rating: number;
+  photoURL: string;
+  isYou: boolean;
+}
+
+export interface QuickMatchStatus {
+  status: 'none' | 'waiting' | 'matched';
+  gameType?: string;
+  matchMode?: 'casual' | 'ranked';
+  needed?: number;
+  queued?: number;
+  enqueuedAt?: number;
+  serverNow?: number;
+  roomId?: string;
+  color?: string;
+  players?: QuickMatchPlayer[];
+}
+
+/** Join (or switch) the quick-match queue. Casual is always free;
+    ranked moves the rating. One queue row per user server-side. */
+export async function quickMatchEnqueue(
+  gameType: string,
+  matchMode: 'casual' | 'ranked',
+  profile: {
+    photoURL?: string;
+    countryFlag?: string;
+    countryName?: string;
+    diceSkin?: string;
+    coinSkin?: string;
+  } = {},
+): Promise<QuickMatchStatus> {
+  return (await api('/quickmatch', {
+    method: 'POST',
+    body: JSON.stringify({ game_type: gameType, matchMode, profile }),
+  })) as QuickMatchStatus;
+}
+
+/** Poll the queue: refreshes the heartbeat and attempts a match. */
+export async function quickMatchPoll(): Promise<QuickMatchStatus> {
+  return (await api('/quickmatch', { method: 'GET' })) as QuickMatchStatus;
+}
+
+/** Leave the queue. If the match formed first, the returned status
+    is 'matched' and the caller should enter the room instead. */
+export async function quickMatchCancel(): Promise<QuickMatchStatus> {
+  return (await api('/quickmatch', { method: 'DELETE' })) as QuickMatchStatus;
+}
+
+/** Drop the matched receipt after entering the room. */
+export async function quickMatchAck(): Promise<void> {
+  await api('/quickmatch/ack', { method: 'POST', body: JSON.stringify({}) });
+}
+
 export async function changeRoomGameType(roomId: string, gameType: string): Promise<D1Room> {
   const data = await api(`/rooms/${encodeURIComponent(roomId)}/game-type`, {
     method: "POST",

@@ -1400,3 +1400,340 @@ export async function handleDice(env: Env, req: Request, roomId: string): Promis
     state,
   ).room });
 }
+
+// --- Quick match (Kotaro, 2026-12-15) ---
+//
+// POST   /api/quickmatch        enqueue (game_type + matchMode)
+// GET    /api/quickmatch        poll (heartbeat + match attempt)
+// DELETE /api/quickmatch        cancel while waiting
+// POST   /api/quickmatch/ack    drop the matched row after entering
+//
+// One queue row per user (uid PK), so nobody can queue twice.
+// Casual quick match is always free (stakes stay in room creation);
+// ranked is free + botless as everywhere else. First-come-first-
+// served per (game_type, match_mode); rating difference is ignored.
+// A match creates a normal room already in 'playing' state through
+// the same buildInitialState/buildStartState path as create+start,
+// so rewards, ratings and validators behave exactly as usual.
+
+const QUICK_MATCH_TWO_PLAYER: ReadonlySet<GameType> = new Set([
+  'chess', 'shogi', 'checkers', 'quoridor', 'go', 'reversi',
+  'gomoku', 'connect4', 'xox',
+]);
+/** Waiting rows whose heartbeat is older than this are swept
+    (browser closed / tab gone). Clients poll every ~2s. */
+const QUICK_MATCH_STALE_MS = 20_000;
+/** Matched rows are only a pickup receipt; sweep old ones. */
+const QUICK_MATCH_MATCHED_TTL_MS = 30 * 60_000;
+
+function quickMatchNeeded(gameType: GameType): number {
+  return QUICK_MATCH_TWO_PLAYER.has(gameType) ? 2 : 4;
+}
+
+interface QueueRow {
+  uid: string;
+  game_type: string;
+  match_mode: string;
+  status: string;
+  room_id: string | null;
+  color: string | null;
+  profile_json: string;
+  enqueued_at: number;
+  heartbeat_at: number;
+  matched_at: number | null;
+}
+
+interface QueueProfile {
+  photoURL?: string;
+  countryFlag?: string;
+  countryName?: string;
+  diceSkin?: string;
+  coinSkin?: string;
+}
+
+function parseQueueProfile(raw: string): QueueProfile {
+  try {
+    const p = JSON.parse(raw) as Record<string, unknown>;
+    const str = (k: string) =>
+      typeof p[k] === 'string' && (p[k] as string).length <= 512
+        ? (p[k] as string) : undefined;
+    return {
+      photoURL: str('photoURL'),
+      countryFlag: str('countryFlag'),
+      countryName: str('countryName'),
+      diceSkin: str('diceSkin'),
+      coinSkin: str('coinSkin'),
+    };
+  } catch {
+    return {};
+  }
+}
+
+async function sweepQuickMatchQueue(env: Env, now: number): Promise<void> {
+  await env.DB.batch([
+    env.DB.prepare(
+      "DELETE FROM match_queue WHERE status = 'waiting' AND heartbeat_at < ?",
+    ).bind(now - QUICK_MATCH_STALE_MS),
+    env.DB.prepare(
+      "DELETE FROM match_queue WHERE status = 'matched' AND matched_at IS NOT NULL AND matched_at < ?",
+    ).bind(now - QUICK_MATCH_MATCHED_TTL_MS),
+  ]);
+}
+
+async function getQueueRow(env: Env, uid: string): Promise<QueueRow | null> {
+  return env.DB.prepare('SELECT * FROM match_queue WHERE uid = ?')
+    .bind(uid).first<QueueRow>();
+}
+
+async function quickMatchStatus(env: Env, uid: string) {
+  const row = await getQueueRow(env, uid);
+  const now = Date.now();
+  if (!row) return { status: 'none' as const, serverNow: now };
+  const gameType = row.game_type as GameType;
+  const needed = quickMatchNeeded(gameType);
+  const base = {
+    gameType,
+    matchMode: row.match_mode === 'ranked' ? 'ranked' as const : 'casual' as const,
+    needed,
+    enqueuedAt: row.enqueued_at,
+    serverNow: now,
+  };
+  if (row.status === 'matched' && row.room_id) {
+    // Opponent names + ratings for the brief "matched!" display,
+    // read from the room the match created.
+    let players: Array<Record<string, unknown>> = [];
+    const room = await getRoom(env, row.room_id);
+    const state = room ? parseState(room) : null;
+    if (state) {
+      players = COLORS
+        .map((c) => state.players[c])
+        .filter((p): p is Player => p !== null)
+        .map((p) => ({
+          uid: p.id,
+          name: p.name,
+          color: p.color,
+          rating: typeof p.rating === 'number' ? p.rating : RATING_START,
+          photoURL: p.photoURL ?? '',
+          isYou: p.id === uid,
+        }));
+    }
+    return {
+      ...base,
+      status: 'matched' as const,
+      roomId: row.room_id,
+      color: row.color,
+      players,
+    };
+  }
+  const countRow = await env.DB.prepare(
+    "SELECT COUNT(*) AS n FROM match_queue WHERE status = 'waiting' AND game_type = ? AND match_mode = ?",
+  ).bind(row.game_type, row.match_mode).first<{ n: number }>();
+  return {
+    ...base,
+    status: 'waiting' as const,
+    queued: countRow?.n ?? 1,
+  };
+}
+
+/**
+ * Try to form a match for this user. Only the earliest `needed`
+ * waiting rows for the same (game, mode) form a group, and only a
+ * member of that group triggers it — FIFO, nobody jumps the line,
+ * and concurrent triggers select the identical group.
+ */
+async function tryQuickMatch(env: Env, uid: string): Promise<void> {
+  const me = await getQueueRow(env, uid);
+  if (!me || me.status !== 'waiting') return;
+  const gameType = me.game_type as GameType;
+  const needed = quickMatchNeeded(gameType);
+  const { results } = await env.DB.prepare(
+    `SELECT * FROM match_queue
+      WHERE status = 'waiting' AND game_type = ? AND match_mode = ?
+      ORDER BY enqueued_at ASC, uid ASC LIMIT ?`,
+  ).bind(me.game_type, me.match_mode, needed).all<QueueRow>();
+  const group = results ?? [];
+  if (group.length < needed) return;
+  if (!group.some((r) => r.uid === uid)) return;
+
+  const uids = group.map((r) => r.uid);
+  const { results: userRows } = await env.DB.prepare(
+    `SELECT uid, username, exp, games_played FROM users WHERE uid IN (${uids.map(() => '?').join(',')})`,
+  ).bind(...uids).all<{ uid: string; username: string; exp: number; games_played: number }>();
+  const usersByUid = new Map((userRows ?? []).map((u) => [u.uid, u]));
+  if (uids.some((id) => !usersByUid.has(id))) return; // account gone; sweep handles it
+  const ratings = await getGameRatings(env, uids, gameType);
+  const matchMode: MatchMode = me.match_mode === 'ranked' ? 'ranked' : 'casual';
+
+  // Build the room exactly like create (host = earliest queued,
+  // red) + join (canonical colors) + start, entry fee 0.
+  const roomId = await generateRoomId(env);
+  const host = group[0];
+  const hostUser = usersByUid.get(host.uid)!;
+  const hostProfile = parseQueueProfile(host.profile_json);
+  const state = buildInitialState(
+    roomId, host.uid, hostUser.username, hostUser.games_played, hostUser.exp,
+    gameType, 0,
+    {
+      roomName: `${GAME_LABELS[gameType]} quick match`,
+      hostColor: 'red',
+      diceSkin: hostProfile.diceSkin,
+      coinSkin: hostProfile.coinSkin,
+      countryFlag: hostProfile.countryFlag,
+      countryName: hostProfile.countryName,
+      photoURL: hostProfile.photoURL,
+      hostRating: ratings.get(host.uid) ?? RATING_START,
+      matchMode,
+    },
+  );
+  const players = { ...state.players };
+  const tokens = { ...state.tokens };
+  group.slice(1).forEach((row, i) => {
+    const color = COLORS[i + 1];
+    const u = usersByUid.get(row.uid)!;
+    const profile = parseQueueProfile(row.profile_json);
+    players[color] = {
+      id: row.uid,
+      name: u.username,
+      color,
+      isHost: false,
+      gamesPlayed: u.games_played,
+      diceSkin: profile.diceSkin ?? 'classic',
+      coinSkin: profile.coinSkin ?? 'classic',
+      hasKilled: false,
+      photoURL: profile.photoURL ?? '',
+      exp: u.exp,
+      countryFlag: profile.countryFlag ?? '',
+      countryName: profile.countryName ?? '',
+      rating: ratings.get(row.uid) ?? RATING_START,
+      feePaid: true,
+    };
+    tokens[color] = gameType === 'snakes' ? [-1, -1, -1, -1] : [-1, -1, -1, -1];
+  });
+  state.players = players;
+  state.tokens = tokens;
+  state.feePoolCount = needed;
+  const started = buildStartState(state, activeColors(state)[0] ?? 'red');
+  for (const c of COLORS) {
+    const p = started.players[c];
+    if (p) p.feePaid = true;
+  }
+  started.feePoolCount = needed;
+  started.lastAction = `Quick match found! The ${GAME_LABELS[gameType]} game has started!`;
+
+  const now = Date.now();
+  // Room first (nobody knows its code yet), then claim the group in
+  // one atomic UPDATE. If the claim does not take every member —
+  // someone cancelled or another trigger claimed first — revert any
+  // partial claim and delete the room; the next poll retries.
+  await env.DB.prepare(
+    'INSERT INTO rooms (id, game_type, status, host_uid, state_json, turn, entry_fee, winner_uid, rewards_processed, version, updated_at) VALUES (?, ?, ?, ?, ?, ?, 0, NULL, 0, 0, ?)',
+  ).bind(roomId, gameType, 'playing', host.uid, JSON.stringify(started), started.turn, now).run();
+  const colorCase = group
+    .map((r, i) => `WHEN ? THEN '${COLORS[i]}'`)
+    .join(' ');
+  const claim = await env.DB.prepare(
+    `UPDATE match_queue
+        SET status = 'matched', room_id = ?, matched_at = ?,
+            color = CASE uid ${colorCase} END
+      WHERE status = 'waiting' AND uid IN (${uids.map(() => '?').join(',')})`,
+  ).bind(roomId, now, ...uids, ...uids).run();
+  const claimed = (claim.meta as unknown as { changes?: number } | undefined)?.changes ?? 0;
+  if (claimed !== needed) {
+    await env.DB.batch([
+      env.DB.prepare(
+        "UPDATE match_queue SET status = 'waiting', room_id = NULL, color = NULL, matched_at = NULL WHERE room_id = ? AND status = 'matched'",
+      ).bind(roomId),
+      env.DB.prepare('DELETE FROM rooms WHERE id = ?').bind(roomId),
+    ]);
+  }
+}
+
+export async function handleQuickMatchEnqueue(env: Env, req: Request): Promise<Response> {
+  const user = await getSessionUser(env, req);
+  if (!user) return err('unauthorized', 401);
+  const parsed = await parseJsonBody(req);
+  if (!parsed.ok) return parsed.res;
+  const body = parsed.body;
+  const gameType = body.game_type ?? body.gameType;
+  if (typeof gameType !== 'string' || !GAME_TYPES.includes(gameType as GameType)) {
+    return err('game_type must be one of the 18 games', 400);
+  }
+  const matchModeRaw = body.matchMode ?? body.match_mode ?? 'casual';
+  if (typeof matchModeRaw !== 'string' || !(MATCH_MODES as string[]).includes(matchModeRaw)) {
+    return err("matchMode must be 'casual' or 'ranked'", 400);
+  }
+  const matchMode = matchModeRaw as MatchMode;
+  const profileRaw = (typeof body.profile === 'object' && body.profile !== null)
+    ? body.profile as Record<string, unknown> : {};
+  const profile = parseQueueProfile(JSON.stringify(profileRaw));
+
+  const now = Date.now();
+  await sweepQuickMatchQueue(env, now);
+  const existing = await getQueueRow(env, user.uid);
+  if (existing?.status === 'matched' && existing.room_id) {
+    // A previous match is still unacknowledged. If that room is
+    // done (or gone) the receipt is stale and a fresh search may
+    // start; while it is live, hand the match back instead of
+    // queueing the same user into a second game.
+    const room = await getRoom(env, existing.room_id);
+    if (room && room.status !== 'finished') {
+      return json(await quickMatchStatus(env, user.uid));
+    }
+    await env.DB.prepare('DELETE FROM match_queue WHERE uid = ?').bind(user.uid).run();
+  }
+  if (existing?.status === 'waiting'
+    && existing.game_type === gameType && existing.match_mode === matchMode) {
+    // Same search again (double tap / second tab): keep the place
+    // in line, just refresh heartbeat + profile.
+    await env.DB.prepare(
+      'UPDATE match_queue SET heartbeat_at = ?, profile_json = ? WHERE uid = ?',
+    ).bind(now, JSON.stringify(profile), user.uid).run();
+  } else {
+    // New search, or switching game/mode: one row per user, the
+    // clock restarts for the new condition.
+    await env.DB.prepare(
+      `INSERT INTO match_queue (uid, game_type, match_mode, status, room_id, color, profile_json, enqueued_at, heartbeat_at, matched_at)
+       VALUES (?, ?, ?, 'waiting', NULL, NULL, ?, ?, ?, NULL)
+       ON CONFLICT(uid) DO UPDATE SET
+         game_type = excluded.game_type, match_mode = excluded.match_mode,
+         status = 'waiting', room_id = NULL, color = NULL,
+         profile_json = excluded.profile_json,
+         enqueued_at = excluded.enqueued_at, heartbeat_at = excluded.heartbeat_at,
+         matched_at = NULL`,
+    ).bind(user.uid, gameType, matchMode, JSON.stringify(profile), now, now).run();
+  }
+  await tryQuickMatch(env, user.uid);
+  return json(await quickMatchStatus(env, user.uid));
+}
+
+export async function handleQuickMatchPoll(env: Env, req: Request): Promise<Response> {
+  const user = await getSessionUser(env, req);
+  if (!user) return err('unauthorized', 401);
+  const now = Date.now();
+  await env.DB.prepare(
+    "UPDATE match_queue SET heartbeat_at = ? WHERE uid = ? AND status = 'waiting'",
+  ).bind(now, user.uid).run();
+  await sweepQuickMatchQueue(env, now);
+  await tryQuickMatch(env, user.uid);
+  return json(await quickMatchStatus(env, user.uid));
+}
+
+export async function handleQuickMatchCancel(env: Env, req: Request): Promise<Response> {
+  const user = await getSessionUser(env, req);
+  if (!user) return err('unauthorized', 401);
+  await env.DB.prepare(
+    "DELETE FROM match_queue WHERE uid = ? AND status = 'waiting'",
+  ).bind(user.uid).run();
+  // If the match formed first, the status says so and the client
+  // goes to the room instead of cancelling.
+  return json(await quickMatchStatus(env, user.uid));
+}
+
+export async function handleQuickMatchAck(env: Env, req: Request): Promise<Response> {
+  const user = await getSessionUser(env, req);
+  if (!user) return err('unauthorized', 401);
+  await env.DB.prepare(
+    "DELETE FROM match_queue WHERE uid = ? AND status = 'matched'",
+  ).bind(user.uid).run();
+  return json({ ok: true });
+}

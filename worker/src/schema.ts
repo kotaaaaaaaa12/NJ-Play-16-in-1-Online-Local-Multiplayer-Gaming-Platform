@@ -124,6 +124,23 @@ const SCHEMA_STATEMENTS: string[] = [
     PRIMARY KEY (user_id, game_type)
   )`,
   `CREATE INDEX IF NOT EXISTS idx_user_ratings_game ON user_ratings(game_type, rating DESC)`,
+  // Quick match queue (Kotaro, 2026-12-15): one row per searching
+  // user (uid PK = no double queueing). status 'waiting' until a
+  // group forms, then 'matched' with the created room as a pickup
+  // receipt until the client acks. Heartbeat sweeps closed tabs.
+  `CREATE TABLE IF NOT EXISTS match_queue (
+    uid TEXT PRIMARY KEY,
+    game_type TEXT NOT NULL,
+    match_mode TEXT NOT NULL DEFAULT 'casual',
+    status TEXT NOT NULL DEFAULT 'waiting',
+    room_id TEXT,
+    color TEXT,
+    profile_json TEXT NOT NULL DEFAULT '{}',
+    enqueued_at INTEGER NOT NULL,
+    heartbeat_at INTEGER NOT NULL,
+    matched_at INTEGER
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_match_queue_search ON match_queue(game_type, match_mode, status, enqueued_at)`,
 ];
 
 // Per-isolate flag: once this isolate has ensured the schema, skip the
@@ -193,9 +210,9 @@ export async function ensureSchema(env: Env): Promise<void> {
     // database created by an older self-init (e.g. without `settings`)
     // gains the new tables without a manual migration.
     const row = await env.DB.prepare(
-      "SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name IN ('users', 'rooms', 'moves', 'sessions', 'chats', 'friends', 'notifications', 'gifts', 'settings', 'stickers', 'user_ratings')",
+      "SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name IN ('users', 'rooms', 'moves', 'sessions', 'chats', 'friends', 'notifications', 'gifts', 'settings', 'stickers', 'user_ratings', 'match_queue')",
     ).first<{ n: number }>();
-    if (row && row.n === 11) {
+    if (row && row.n === 12) {
       await ensureUserColumns(env);
       await ensureRatingZeroStart(env);
       schemaEnsured = true;

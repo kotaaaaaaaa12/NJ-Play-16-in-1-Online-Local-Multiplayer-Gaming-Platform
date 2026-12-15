@@ -1176,6 +1176,16 @@ export interface Translations {
   matchMode_rankedDesc: string;
   rating_yourCurrent: string;
   rating_unplayedInitial: string;
+  quickMatch_title: string;
+  quickMatch_desc: string;
+  quickMatch_search: string;
+  quickMatch_searching: string;
+  quickMatch_players: string;
+  quickMatch_elapsed: string;
+  quickMatch_found: string;
+  quickMatch_starting: string;
+  quickMatch_casualFree: string;
+  quickMatch_error: string;
   notif_acceptConnection: string;
   notif_acceptPlay: string;
   notif_accepted: string;
@@ -3126,6 +3136,16 @@ export const translations: {
     matchMode_rankedDesc: "Rating changes. No entry fee, no bots.",
     rating_yourCurrent: "Your current rating",
     rating_unplayedInitial: "not played yet — starts at 0pt",
+    quickMatch_title: "Quick Match",
+    quickMatch_desc: "Pick a game and match type, and we will find opponents automatically.",
+    quickMatch_search: "Find match",
+    quickMatch_searching: "Searching for opponents…",
+    quickMatch_players: "{count}/{needed} players",
+    quickMatch_elapsed: "Waiting {seconds}s",
+    quickMatch_found: "Match found!",
+    quickMatch_starting: "Starting the game…",
+    quickMatch_casualFree: "Casual quick match is free. For stakes, create a room.",
+    quickMatch_error: "Quick match failed. Please try again.",
     notif_acceptConnection: "Accept Friend Request",
     notif_acceptPlay: "Accept & Play",
     notif_accepted: "Accepted",
@@ -5207,6 +5227,16 @@ export const translations: {
     matchMode_rankedDesc: "レートが変動します。参加費なし・ボット不可。",
     rating_yourCurrent: "あなたの現在のレート",
     rating_unplayedInitial: "未プレイ・初期値",
+    quickMatch_title: "クイックマッチ",
+    quickMatch_desc: "ゲームと対戦タイプを選ぶと、相手を自動で探します。",
+    quickMatch_search: "相手を探す",
+    quickMatch_searching: "相手を探しています…",
+    quickMatch_players: "{count}/{needed}人",
+    quickMatch_elapsed: "{seconds}秒待機中",
+    quickMatch_found: "マッチしました！",
+    quickMatch_starting: "対戦を開始します…",
+    quickMatch_casualFree: "通常戦のクイックマッチは参加費なし。賭けたいときは部屋作成から。",
+    quickMatch_error: "クイックマッチに失敗しました。もう一度お試しください。",
     notif_acceptConnection: "フレンド申請を承認",
     notif_acceptPlay: "承認してプレイ",
     notif_accepted: "承認済み",

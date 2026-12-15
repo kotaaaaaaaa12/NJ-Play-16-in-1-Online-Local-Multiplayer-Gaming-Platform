@@ -1064,6 +1064,7 @@ export default function MainGame() {
     handleOfflineRestart,
     handleCreateRoom,
     handleJoinRoom,
+    handleQuickMatchMatched,
     handleStartGame,
     handleChangeGameType,
     handleToggleBusy,
@@ -1349,6 +1350,7 @@ export default function MainGame() {
             pageTheme={activeThemeTemplate}
             globalSettings={globalSettings}
             onOpenSettings={() => setShowSettings(true)}
+            onQuickMatchMatched={handleQuickMatchMatched}
           />
         </div>
       </Suspense>

@@ -65,6 +65,10 @@ import {
   handleStartRoom,
   handleChangeGameType,
   handleSync,
+  handleQuickMatchEnqueue,
+  handleQuickMatchPoll,
+  handleQuickMatchCancel,
+  handleQuickMatchAck,
 } from './rooms';
 
 function routeApi(req: Request, env: Env, url: URL): Promise<Response> | Response | null {
@@ -165,6 +169,15 @@ function routeApi(req: Request, env: Env, url: URL): Promise<Response> | Respons
   if (parts[1] === 'store' && parts[2] === 'purchase' && method === 'POST') return handleStorePurchase(env, req);
   if (parts[1] === 'spin' && parts.length === 2 && method === 'POST') return handleDailySpin(env, req);
   if (parts[1] === 'login-bonus' && parts[2] === 'claim' && parts.length === 3 && method === 'POST') return handleClaimLoginBonus(env, req);
+
+  // --- quick match (auto matchmaking queue) ---
+  if (parts[1] === 'quickmatch') {
+    if (parts.length === 2 && method === 'POST') return handleQuickMatchEnqueue(env, req);
+    if (parts.length === 2 && method === 'GET') return handleQuickMatchPoll(env, req);
+    if (parts.length === 2 && method === 'DELETE') return handleQuickMatchCancel(env, req);
+    if (parts[2] === 'ack' && parts.length === 3 && method === 'POST') return handleQuickMatchAck(env, req);
+    return err('not found', 404);
+  }
 
   // --- rooms ---
   if (parts[1] === 'rooms') {
