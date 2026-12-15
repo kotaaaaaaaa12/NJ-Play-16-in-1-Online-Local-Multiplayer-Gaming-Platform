@@ -609,12 +609,19 @@ export async function handleRecentMatches(env: Env, req: Request): Promise<Respo
 
 type QuestPeriod = 'daily' | 'weekly' | 'monthly' | 'lifetime';
 type QuestMetric = 'login' | 'played' | 'wins' | 'games' | 'friendGames' | 'moves';
+// Lifetime achievements are tiered ladders judged generically too:
+// lifetimeMetricValue(...) >= target. The client mirrors this table
+// in Lobbies.tsx — keep both copies in sync.
+type LifetimeMetric =
+  | 'matches' | 'wins' | 'uniqueGames' | 'friendGames'
+  | 'collection' | 'winStreak' | 'gamesWith10Wins' | 'level';
 
 interface QuestDef {
   coins: number;
   period: QuestPeriod;
   // Period quests are judged generically: stats[metric] >= target.
   metric?: QuestMetric;
+  lifetimeMetric?: LifetimeMetric;
   target?: number;
 }
 
@@ -660,17 +667,48 @@ const ACHIEVEMENTS: Record<string, QuestDef> = {
   monthly_explorer_18: { coins: 5000, period: 'monthly', metric: 'games', target: 18 },
   monthly_moves_4000: { coins: 6000, period: 'monthly', metric: 'moves', target: 4000 },
   monthly_win_80: { coins: 6500, period: 'monthly', metric: 'wins', target: 80 },
-  // Lifetime achievements (fixed set, no rotation)
-  lifetime_beginner_journey: { coins: 3000, period: 'lifetime' },
-  lifetime_game_explorer: { coins: 7500, period: 'lifetime' },
-  lifetime_master_player: { coins: 15000, period: 'lifetime' },
-  lifetime_multi_game_champion: { coins: 30000, period: 'lifetime' },
-  lifetime_veteran_player: { coins: 45000, period: 'lifetime' },
-  lifetime_perfect_streak: { coins: 60000, period: 'lifetime' },
-  lifetime_collection_master: { coins: 75000, period: 'lifetime' },
-  lifetime_social_legend: { coins: 90000, period: 'lifetime' },
-  lifetime_game_master: { coins: 150000, period: 'lifetime' },
-  lifetime_ultimate_legend: { coins: 300000, period: 'lifetime' },
+  // Lifetime achievements: tiered ladders (fixed set, no rotation).
+  // Pre-tier ids keep their original conditions so already-claimed
+  // achievements stay claimed; rewards were rebalanced across the
+  // ladder (top tier stays 300,000; ladder total 1,093,000).
+  lifetime_beginner_journey: { coins: 1000, period: 'lifetime', lifetimeMetric: 'matches', target: 10 },
+  lifetime_play_50: { coins: 2000, period: 'lifetime', lifetimeMetric: 'matches', target: 50 },
+  lifetime_play_100: { coins: 4000, period: 'lifetime', lifetimeMetric: 'matches', target: 100 },
+  lifetime_play_250: { coins: 8000, period: 'lifetime', lifetimeMetric: 'matches', target: 250 },
+  lifetime_play_500: { coins: 15000, period: 'lifetime', lifetimeMetric: 'matches', target: 500 },
+  lifetime_veteran_player: { coins: 40000, period: 'lifetime', lifetimeMetric: 'matches', target: 1000 },
+  lifetime_play_2500: { coins: 75000, period: 'lifetime', lifetimeMetric: 'matches', target: 2500 },
+  lifetime_ultimate_legend: { coins: 300000, period: 'lifetime', lifetimeMetric: 'matches', target: 5000 },
+  lifetime_win_10: { coins: 1000, period: 'lifetime', lifetimeMetric: 'wins', target: 10 },
+  lifetime_win_50: { coins: 3000, period: 'lifetime', lifetimeMetric: 'wins', target: 50 },
+  lifetime_master_player: { coins: 8000, period: 'lifetime', lifetimeMetric: 'wins', target: 100 },
+  lifetime_win_250: { coins: 20000, period: 'lifetime', lifetimeMetric: 'wins', target: 250 },
+  lifetime_game_master: { coins: 75000, period: 'lifetime', lifetimeMetric: 'wins', target: 500 },
+  lifetime_win_1000: { coins: 120000, period: 'lifetime', lifetimeMetric: 'wins', target: 1000 },
+  lifetime_game_explorer: { coins: 3000, period: 'lifetime', lifetimeMetric: 'uniqueGames', target: 5 },
+  lifetime_explorer_10: { coins: 8000, period: 'lifetime', lifetimeMetric: 'uniqueGames', target: 10 },
+  lifetime_explorer_15: { coins: 20000, period: 'lifetime', lifetimeMetric: 'uniqueGames', target: 15 },
+  lifetime_explorer_18: { coins: 40000, period: 'lifetime', lifetimeMetric: 'uniqueGames', target: 18 },
+  lifetime_friend_10: { coins: 1000, period: 'lifetime', lifetimeMetric: 'friendGames', target: 10 },
+  lifetime_friend_50: { coins: 3000, period: 'lifetime', lifetimeMetric: 'friendGames', target: 50 },
+  lifetime_friend_100: { coins: 6000, period: 'lifetime', lifetimeMetric: 'friendGames', target: 100 },
+  lifetime_friend_250: { coins: 15000, period: 'lifetime', lifetimeMetric: 'friendGames', target: 250 },
+  lifetime_social_legend: { coins: 50000, period: 'lifetime', lifetimeMetric: 'friendGames', target: 500 },
+  lifetime_collection_5: { coins: 1000, period: 'lifetime', lifetimeMetric: 'collection', target: 5 },
+  lifetime_collection_10: { coins: 3000, period: 'lifetime', lifetimeMetric: 'collection', target: 10 },
+  lifetime_collection_master: { coins: 20000, period: 'lifetime', lifetimeMetric: 'collection', target: 20 },
+  lifetime_collection_40: { coins: 40000, period: 'lifetime', lifetimeMetric: 'collection', target: 40 },
+  lifetime_streak_3: { coins: 1000, period: 'lifetime', lifetimeMetric: 'winStreak', target: 3 },
+  lifetime_streak_5: { coins: 3000, period: 'lifetime', lifetimeMetric: 'winStreak', target: 5 },
+  lifetime_perfect_streak: { coins: 25000, period: 'lifetime', lifetimeMetric: 'winStreak', target: 10 },
+  lifetime_streak_15: { coins: 60000, period: 'lifetime', lifetimeMetric: 'winStreak', target: 15 },
+  lifetime_multi_3: { coins: 5000, period: 'lifetime', lifetimeMetric: 'gamesWith10Wins', target: 3 },
+  lifetime_multi_game_champion: { coins: 20000, period: 'lifetime', lifetimeMetric: 'gamesWith10Wins', target: 5 },
+  lifetime_multi_10: { coins: 50000, period: 'lifetime', lifetimeMetric: 'gamesWith10Wins', target: 10 },
+  lifetime_level_5: { coins: 1000, period: 'lifetime', lifetimeMetric: 'level', target: 5 },
+  lifetime_level_10: { coins: 4000, period: 'lifetime', lifetimeMetric: 'level', target: 10 },
+  lifetime_level_20: { coins: 12000, period: 'lifetime', lifetimeMetric: 'level', target: 20 },
+  lifetime_level_30: { coins: 30000, period: 'lifetime', lifetimeMetric: 'level', target: 30 },
 };
 
 // Quest pools: each period shows a random subset, identical for every
@@ -863,19 +901,57 @@ async function computeLifetimeFriendGames(env: Env, uid: string, cap = 500): Pro
   return count;
 }
 
-async function computeWinStreak(env: Env, uid: string, maxRooms = 50): Promise<number> {
+async function computeWinStreak(env: Env, uid: string, maxRooms = 100): Promise<number> {
+  // My most recent finished matches (participation proven by a move),
+  // newest first; count consecutive wins from the top. A draw or a loss
+  // breaks the streak.
   const { results } = await env.DB.prepare(
-    "SELECT id, winner_uid FROM rooms WHERE status = 'finished' ORDER BY updated_at DESC LIMIT ?",
-  ).bind(maxRooms).all<Record<string, unknown>>();
+    "SELECT r.winner_uid AS winner_uid FROM rooms r JOIN moves m ON m.room_id = r.id " +
+    "WHERE r.status = 'finished' AND m.uid = ? GROUP BY r.id ORDER BY r.updated_at DESC LIMIT ?",
+  ).bind(uid, maxRooms).all<{ winner_uid: string | null }>();
   let streak = 0;
   for (const r of results ?? []) {
-    const moved = await env.DB.prepare('SELECT seq FROM moves WHERE room_id = ? AND uid = ? LIMIT 1')
-      .bind(r.id as string, uid).first();
-    if (!moved) continue;
     if (r.winner_uid === uid) streak++;
     else break;
   }
   return streak;
+}
+
+// Current value of one lifetime metric, computed only when a claim for
+// that metric comes in. `cap` bounds the friend-games scan at the tier
+// target.
+async function lifetimeMetricValue(
+  env: Env,
+  me: { uid: string; games_played: number; wins: number; exp: number },
+  skins: Record<string, unknown>,
+  metric: LifetimeMetric,
+  cap: number,
+): Promise<number> {
+  switch (metric) {
+    case 'matches': return me.games_played;
+    case 'wins': return me.wins;
+    case 'level': return getPlayerLevel(me.exp).level;
+    case 'uniqueGames': {
+      const { results } = await env.DB.prepare(
+        'SELECT COUNT(DISTINCT game_type) AS n FROM rooms r JOIN moves m ON m.room_id = r.id WHERE m.uid = ?',
+      ).bind(me.uid).all<{ n: number }>();
+      return results?.[0]?.n ?? 0;
+    }
+    case 'gamesWith10Wins': {
+      const { results } = await env.DB.prepare(
+        "SELECT game_type, COUNT(*) AS n FROM rooms WHERE status = 'finished' AND winner_uid = ? GROUP BY game_type",
+      ).bind(me.uid).all<{ game_type: string; n: number }>();
+      return (results ?? []).filter((r) => r.n >= 10).length;
+    }
+    case 'friendGames': return computeLifetimeFriendGames(env, me.uid, cap);
+    case 'collection':
+      return strArr(skins.ownedDiceSkins).length + strArr(skins.ownedCoinSkins).length
+        + strArr(skins.ownedBoardSkins).length + strArr(skins.ownedBorderSkins).length
+        + strArr(skins.ownedThemeTemplates).length + strArr(skins.ownedShogiPresets).length
+        + strArr(skins.ownedChessPresets).length + strArr(skins.ownedShogiBoardPresets).length
+        + strArr(skins.ownedChessBoardPresets).length;
+    case 'winStreak': return computeWinStreak(env, me.uid);
+  }
 }
 
 export async function handleClaimAchievement(env: Env, req: Request): Promise<Response> {
@@ -902,52 +978,18 @@ export async function handleClaimAchievement(env: Env, req: Request): Promise<Re
   // Criteria, computed server-side from rooms/moves/users — never from the
   // client's `done` flag.
   const now = Date.now();
-  const stats = await computePeriodStats(env, me.uid, periodStart(reward.period, now));
-  const totalMatches = me.games_played;
-  const totalWins = me.wins;
   let ok = false;
-  if (reward.period !== 'lifetime' && reward.metric && reward.target !== undefined) {
+  if (reward.period === 'lifetime') {
+    if (reward.lifetimeMetric && reward.target !== undefined) {
+      const value = await lifetimeMetricValue(env, me, skins, reward.lifetimeMetric, reward.target);
+      ok = value >= reward.target;
+    }
+  } else if (reward.metric && reward.target !== undefined) {
+    const stats = await computePeriodStats(env, me.uid, periodStart(reward.period, now));
     const value = reward.metric === 'login' ? 1
       : reward.metric === 'games' ? stats.games.size
       : stats[reward.metric];
     ok = value >= reward.target;
-  }
-  switch (reward.period === 'lifetime' ? id : '') {
-    case 'lifetime_beginner_journey': ok = totalMatches >= 10; break;
-    case 'lifetime_game_explorer': {
-      const { results } = await env.DB.prepare(
-        'SELECT COUNT(DISTINCT game_type) AS n FROM rooms r JOIN moves m ON m.room_id = r.id WHERE m.uid = ?',
-      ).bind(me.uid).all<{ n: number }>();
-      ok = (results?.[0]?.n ?? 0) >= 5;
-      break;
-    }
-    case 'lifetime_master_player': ok = totalWins >= 100; break;
-    case 'lifetime_multi_game_champion': {
-      const { results } = await env.DB.prepare(
-        "SELECT game_type, COUNT(*) AS n FROM rooms WHERE status = 'finished' AND winner_uid = ? GROUP BY game_type",
-      ).bind(me.uid).all<{ game_type: string; n: number }>();
-      ok = (results ?? []).filter((r) => r.n >= 10).length >= 5;
-      break;
-    }
-    case 'lifetime_veteran_player': ok = totalMatches >= 1000; break;
-    case 'lifetime_perfect_streak': {
-      // Consecutive wins in my most recent finished matches (max 10).
-      ok = (await computeWinStreak(env, me.uid)) >= 10;
-      break;
-    }
-    case 'lifetime_collection_master': {
-      const total = strArr(skins.ownedDiceSkins).length + strArr(skins.ownedCoinSkins).length
-        + strArr(skins.ownedBoardSkins).length + strArr(skins.ownedBorderSkins).length
-        + strArr(skins.ownedThemeTemplates).length + strArr(skins.ownedShogiPresets).length
-        + strArr(skins.ownedChessPresets).length + strArr(skins.ownedShogiBoardPresets).length
-        + strArr(skins.ownedChessBoardPresets).length;
-      ok = total >= 20;
-      break;
-    }
-    case 'lifetime_social_legend': ok = (await computeLifetimeFriendGames(env, me.uid)) >= 500; break;
-    case 'lifetime_game_master': ok = totalWins >= 500; break;
-    case 'lifetime_ultimate_legend': ok = totalMatches >= 5000; break;
-    default: break; // period quests already judged above
   }
   if (!ok) return err('achievement not completed', 400);
   // v1.2.16: the write is conditional (see writeSkinsChecked) so a

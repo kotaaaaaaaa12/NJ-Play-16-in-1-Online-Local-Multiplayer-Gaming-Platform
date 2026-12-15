@@ -1395,6 +1395,22 @@ export interface Translations {
   quest_gameMasterDesc: string;
   quest_inProgress: string;
   quest_lifetimeHeading: string;
+  quest_lifeMatchesName: string;
+  quest_lifeMatchesDesc: string;
+  quest_lifeWinsName: string;
+  quest_lifeWinsDesc: string;
+  quest_lifeGamesName: string;
+  quest_lifeGamesDesc: string;
+  quest_lifeFriendName: string;
+  quest_lifeFriendDesc: string;
+  quest_lifeCollectionName: string;
+  quest_lifeCollectionDesc: string;
+  quest_lifeStreakName: string;
+  quest_lifeStreakDesc: string;
+  quest_lifeMultiName: string;
+  quest_lifeMultiDesc: string;
+  quest_lifeLevelName: string;
+  quest_lifeLevelDesc: string;
   quest_monthlyHeading: string;
   quest_monthlyResetNote: string;
   quest_masterPlayer: string;
@@ -3289,6 +3305,22 @@ export const translations: {
     quest_gameMasterDesc: "Win 500 matches in total.",
     quest_inProgress: "In Progress",
     quest_lifetimeHeading: "Lifetime Achievements",
+    quest_lifeMatchesName: "{count} Matches in Total",
+    quest_lifeMatchesDesc: "Play {count} matches in total.",
+    quest_lifeWinsName: "{count} Wins in Total",
+    quest_lifeWinsDesc: "Win {count} matches in total.",
+    quest_lifeGamesName: "Explore {count} Games",
+    quest_lifeGamesDesc: "Play {count} different games.",
+    quest_lifeFriendName: "{count} Matches with Friends",
+    quest_lifeFriendDesc: "Play {count} matches with friends in total.",
+    quest_lifeCollectionName: "Collection of {count}",
+    quest_lifeCollectionDesc: "Own {count} skins or custom items.",
+    quest_lifeStreakName: "{count}-Win Streak",
+    quest_lifeStreakDesc: "Win {count} matches in a row.",
+    quest_lifeMultiName: "10 Wins in {count} Games",
+    quest_lifeMultiDesc: "Win 10 matches in {count} different games.",
+    quest_lifeLevelName: "Reach Level {count}",
+    quest_lifeLevelDesc: "Reach player level {count}.",
     quest_monthlyHeading: "Monthly Quests",
     quest_monthlyResetNote: "Resets on the 1st at 00:00 JST",
     quest_masterPlayer: "Master Player",
@@ -5314,6 +5346,22 @@ export const translations: {
     quest_gameMasterDesc: "合計500勝する。",
     quest_inProgress: "進行中",
     quest_lifetimeHeading: "生涯実績",
+    quest_lifeMatchesName: "累計{count}対戦",
+    quest_lifeMatchesDesc: "合計{count}対戦する。",
+    quest_lifeWinsName: "累計{count}勝",
+    quest_lifeWinsDesc: "合計{count}勝する。",
+    quest_lifeGamesName: "{count}種類探検",
+    quest_lifeGamesDesc: "{count}種類のゲームで遊ぶ。",
+    quest_lifeFriendName: "フレンドと{count}対戦",
+    quest_lifeFriendDesc: "フレンドと合計{count}対戦する。",
+    quest_lifeCollectionName: "コレクション{count}個",
+    quest_lifeCollectionDesc: "スキンやカスタムアイテムを{count}個持つ。",
+    quest_lifeStreakName: "{count}連勝",
+    quest_lifeStreakDesc: "{count}連勝する。",
+    quest_lifeMultiName: "{count}種類で10勝",
+    quest_lifeMultiDesc: "{count}種類のゲームでそれぞれ10勝する。",
+    quest_lifeLevelName: "レベル{count}到達",
+    quest_lifeLevelDesc: "プレイヤーレベル{count}に到達する。",
     quest_monthlyHeading: "マンスリークエスト",
     quest_monthlyResetNote: "毎月1日0時にリセットされます",
     quest_masterPlayer: "マスタープレイヤー",
