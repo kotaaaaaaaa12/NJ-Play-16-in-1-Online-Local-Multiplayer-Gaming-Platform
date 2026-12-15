@@ -6,6 +6,8 @@ import type { Env } from './types';
 import { ensureSchema } from './schema';
 import { err, handleAdminResetPassword, handleChangePassword, handleChangeUsername, handleLogin, handleLogout, handleMe, handleRegister, json } from './auth';
 import { handleAvatarDelete, handleAvatarGet, handleAvatarUpload } from './avatar';
+import { handleStickerDelete, handleStickerGet, handleStickerList, handleStickerUpload } from './stickers';
+import { handleGifSearch } from './gifs';
 import {
   handleAdminDeleteAllRooms,
   handleAdminDeleteRoom,
@@ -103,6 +105,16 @@ function routeApi(req: Request, env: Env, url: URL): Promise<Response> | Respons
     return handleAvatarGet(env, decodeURIComponent(parts[2] ?? ''));
   }
 
+  // --- custom stickers (R2, public delivery; manage via /users/me/stickers) ---
+  if (parts[1] === 'stickers' && parts.length === 4 && method === 'GET') {
+    return handleStickerGet(env, decodeURIComponent(parts[2] ?? ''), decodeURIComponent(parts[3] ?? ''));
+  }
+
+  // --- GIPHY GIF search proxy (auth; key stays server-side) ---
+  if (parts[1] === 'gifs' && parts[2] === 'search' && parts.length === 3 && method === 'GET') {
+    return handleGifSearch(env, req);
+  }
+
   // --- social (v1.2): friends, notifications, gifts, profile, leaderboard ---
   if (parts[1] === 'friends') {
     if (parts.length === 2 && method === 'GET') return handleListFriends(env, req);
@@ -134,6 +146,9 @@ function routeApi(req: Request, env: Env, url: URL): Promise<Response> | Respons
     if (parts[2] === 'me' && parts[3] === 'username' && (method === 'PATCH' || method === 'POST')) return handleChangeUsername(env, req);
     if (parts[2] === 'me' && parts[3] === 'avatar' && method === 'POST') return handleAvatarUpload(env, req);
     if (parts[2] === 'me' && parts[3] === 'avatar' && method === 'DELETE') return handleAvatarDelete(env, req);
+    if (parts[2] === 'me' && parts[3] === 'stickers' && parts.length === 4 && method === 'POST') return handleStickerUpload(env, req);
+    if (parts[2] === 'me' && parts[3] === 'stickers' && parts.length === 4 && method === 'GET') return handleStickerList(env, req);
+    if (parts[2] === 'me' && parts[3] === 'stickers' && parts.length === 5 && method === 'DELETE') return handleStickerDelete(env, req, decodeURIComponent(parts[4] ?? ''));
     if (parts[2] === 'me' && parts[3] === 'presence' && method === 'POST') return handlePresence(env, req);
     if (parts.length === 4 && parts[3] === 'profile' && method === 'GET') return handleGetPublicProfile(env, req, decodeURIComponent(parts[2] ?? ''));
     return err('not found', 404);

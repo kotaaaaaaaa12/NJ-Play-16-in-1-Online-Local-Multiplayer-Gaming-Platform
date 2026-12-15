@@ -12,7 +12,6 @@ export interface Translations {
   volume: string;
   music: string;
   gameSfx: string;
-  reactions: string;
   touchUi: string;
   accept: string;
   reject: string;
@@ -653,14 +652,6 @@ export interface Translations {
   game_progressTitle: string;
   game_quickChatTitle: string;
   game_quoridorNoTrapping: string;
-  game_reactionCluck: string;
-  game_reactionCool: string;
-  game_reactionFart: string;
-  game_reactionHonk: string;
-  game_reactionLol: string;
-  game_reactionMad: string;
-  game_reactionOmg: string;
-  game_reactionSad: string;
   game_readyToLaunch: string;
   game_reasonLabel: string;
   game_reconnectPaused: string;
@@ -694,6 +685,24 @@ export interface Translations {
   game_spectateBoard: string;
   game_stakedAmount: string;
   game_stakedTitle: string;
+  game_stickerAdd: string;
+  game_stickerCustom: string;
+  game_stickerDelete: string;
+  game_stickerEmpty: string;
+  game_stickerEmptyOffline: string;
+  game_gifSearch: string;
+  game_gifSearchPlaceholder: string;
+  game_gifSearchError: string;
+  game_gifNoResults: string;
+  game_gifNotConfigured: string;
+  game_stickerErrorDelete: string;
+  game_stickerErrorLimit: string;
+  game_stickerErrorLoad: string;
+  game_stickerErrorSize: string;
+  game_stickerErrorType: string;
+  game_stickerErrorUpload: string;
+  game_stickerLoading: string;
+  game_stickerUploading: string;
   game_swapButton: string;
   game_swapRequestBody: string;
   game_swapWaiting: string;
@@ -1445,7 +1454,6 @@ export interface Translations {
   settings_perfDesc: string;
   settings_perfTitle: string;
   settings_preferences: string;
-  settings_reactionsDesc: string;
   settings_tabAccount: string;
   settings_tabGameplay: string;
   settings_tabSound: string;
@@ -1898,7 +1906,6 @@ export const translations: {
     volume: "Master Volume",
     music: "Music",
     gameSfx: "Game SFX",
-    reactions: "Reactions",
     touchUi: "Touch UI",
     accept: "Accept",
     reject: "Reject",
@@ -2473,14 +2480,6 @@ export const translations: {
     game_progressTitle: "Progress",
     game_quickChatTitle: "Quick Chat",
     game_quoridorNoTrapping: "No Trapping! A wall cannot completely block any player's path to their goal.",
-    game_reactionCluck: "CLUCK",
-    game_reactionCool: "COOL",
-    game_reactionFart: "FART",
-    game_reactionHonk: "HONK",
-    game_reactionLol: "LOL",
-    game_reactionMad: "MAD",
-    game_reactionOmg: "OMG",
-    game_reactionSad: "SAD",
     game_readyToLaunch: "Ready to Start",
     game_reasonLabel: "Reason",
     game_reconnectPaused: "Match is paused. Opponent has 60 seconds to rejoin before forfeiting.",
@@ -2514,6 +2513,24 @@ export const translations: {
     game_spectateBoard: "Spectate Board",
     game_stakedAmount: "ENTRY FEE",
     game_stakedTitle: "{name} paid {fee} NJ to enter",
+    game_stickerAdd: "Add sticker",
+    game_stickerCustom: "My stickers",
+    game_stickerDelete: "Delete sticker",
+    game_stickerEmpty: "No stickers yet. Add a GIF, PNG or WebP with the + button.",
+    game_stickerEmptyOffline: "Add your stickers in an online game.",
+    game_gifSearch: "GIF search",
+    game_gifSearchPlaceholder: "Search GIFs",
+    game_gifSearchError: "GIF search failed.",
+    game_gifNoResults: "No GIFs found.",
+    game_gifNotConfigured: "GIF search is not set up yet.",
+    game_stickerErrorDelete: "Could not delete the sticker.",
+    game_stickerErrorLimit: "You can have up to 20 stickers.",
+    game_stickerErrorLoad: "Could not load your stickers.",
+    game_stickerErrorSize: "Image must be 2MB or smaller.",
+    game_stickerErrorType: "Only GIF, PNG or WebP images can be used.",
+    game_stickerErrorUpload: "Upload failed.",
+    game_stickerLoading: "Loading...",
+    game_stickerUploading: "Uploading...",
     game_swapButton: "Swap",
     game_swapRequestBody: " (playing as {fromColor}) requests to swap colors with you (you are playing as {toColor}). Do you accept?",
     game_swapWaiting: "Waiting for {name} to accept your color swap request...",
@@ -3265,7 +3282,6 @@ export const translations: {
     settings_perfDesc: "NJ Play runs smooth animations at 60 FPS.",
     settings_perfTitle: "Performance & Animation Speed",
     settings_preferences: "PREFERENCES",
-    settings_reactionsDesc: "Voice & sticker emotes",
     settings_tabAccount: "Account & Device",
     settings_tabGameplay: "Gameplay",
     settings_tabSound: "Sound FX & Music",
@@ -3639,7 +3655,6 @@ export const translations: {
     volume: "الصوت العام",
     music: "الموسيقى",
     gameSfx: "أصوات اللعبة",
-    reactions: "التفاعلات",
     touchUi: "المؤثرات اللمسية",
     accept: "قبول",
     reject: "رفض",
@@ -3688,7 +3703,6 @@ export const translations: {
     volume: "Lakas ng Tunog",
     music: "Musika",
     gameSfx: "SFX ng Laro",
-    reactions: "Mga Reaksyon",
     touchUi: "Touch UI",
     accept: "Tanggapin",
     reject: "Tanggihan",
@@ -3737,7 +3751,6 @@ export const translations: {
     volume: "মাস্টার ভলিউম",
     music: "মিউজিক",
     gameSfx: "গেম সাউন্ড",
-    reactions: "রিঅ্যাকশন",
     touchUi: "টাচ ইউআই",
     accept: "গ্রহণ করুন",
     reject: "প্রত্যাখ্যান",
@@ -3852,7 +3865,6 @@ export const translations: {
     volume: "マスターボリューム",
     music: "音楽",
     gameSfx: "ゲーム効果音",
-    reactions: "リアクション",
     touchUi: "タッチUI",
     accept: "承認",
     reject: "拒否",
@@ -4427,14 +4439,6 @@ export const translations: {
     game_progressTitle: "進行状況",
     game_quickChatTitle: "クイックチャット",
     game_quoridorNoTrapping: "トラップ禁止！壁で誰のゴールへの道も完全にふさいではいけません。",
-    game_reactionCluck: "コケッコー",
-    game_reactionCool: "クール",
-    game_reactionFart: "おなら",
-    game_reactionHonk: "ホーン",
-    game_reactionLol: "笑",
-    game_reactionMad: "怒",
-    game_reactionOmg: "えっ",
-    game_reactionSad: "悲",
     game_readyToLaunch: "開始可能",
     game_reasonLabel: "理由",
     game_reconnectPaused: "対戦は一時停止中です。相手は不戦敗になるまで60秒以内に復帰する必要があります。",
@@ -4468,6 +4472,24 @@ export const translations: {
     game_spectateBoard: "ボードを観戦",
     game_stakedAmount: "参加費",
     game_stakedTitle: "{name}さんは参加費として{fee} NJを払っています",
+    game_stickerAdd: "ステッカーを追加",
+    game_stickerCustom: "マイステッカー",
+    game_stickerDelete: "ステッカーを削除",
+    game_stickerEmpty: "まだマイステッカーがありません。＋からGIF・PNG・WebPを追加できます。",
+    game_stickerEmptyOffline: "マイステッカーはオンライン対戦で追加できます。",
+    game_gifSearch: "GIF検索",
+    game_gifSearchPlaceholder: "GIFを検索",
+    game_gifSearchError: "GIF検索に失敗しました。",
+    game_gifNoResults: "GIFが見つかりませんでした。",
+    game_gifNotConfigured: "GIF検索はまだ設定されていません。",
+    game_stickerErrorDelete: "削除に失敗しました。",
+    game_stickerErrorLimit: "ステッカーは20枚までです。",
+    game_stickerErrorLoad: "マイステッカーを読み込めませんでした。",
+    game_stickerErrorSize: "画像は2MB以下にしてください。",
+    game_stickerErrorType: "GIF・PNG・WebP画像だけ使えます。",
+    game_stickerErrorUpload: "アップロードに失敗しました。",
+    game_stickerLoading: "読み込み中…",
+    game_stickerUploading: "アップロード中…",
     game_swapButton: "交換",
     game_swapRequestBody: "さん（{fromColor}でプレイ中）があなた（{toColor}でプレイ中）と色の交換を希望しています。承認しますか？",
     game_swapWaiting: "{name}さんが色交換リクエストを承認するのを待っています…",
@@ -5219,7 +5241,6 @@ export const translations: {
     settings_perfDesc: "NJ Playは60FPSのなめらかなアニメーションで動きます。",
     settings_perfTitle: "パフォーマンスとアニメーション速度",
     settings_preferences: "設定",
-    settings_reactionsDesc: "ボイス＆スタンプ",
     settings_tabAccount: "アカウントとデバイス",
     settings_tabGameplay: "ゲームプレイ",
     settings_tabSound: "効果音と音楽",

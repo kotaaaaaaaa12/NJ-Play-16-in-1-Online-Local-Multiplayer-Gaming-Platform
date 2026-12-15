@@ -169,7 +169,6 @@ import {
   setVolume,
   isMuted,
   setMuted,
-  playFunnySound,
   playGameStartSound,
   playMyTurnSound,
   playFireworksSound,
@@ -209,37 +208,6 @@ import {
   Info,
 } from "lucide-react";
 
-import crySticker from "../assets/sticker/cry.png";
-import laughSticker from "../assets/sticker/laugh.png";
-import coolSticker from "../assets/sticker/cool.png";
-import shockSticker from "../assets/sticker/shock.png";
-import angrySticker from "../assets/sticker/angry.png";
-import splatSticker from "../assets/sticker/splat.png";
-import chickenSticker from "../assets/sticker/chicken.png";
-import honkSticker from "../assets/sticker/honk.png";
-
-const STICKER_IMGS: Record<string, string> = {
-  cry: crySticker,
-  laugh: laughSticker,
-  cool: coolSticker,
-  shock: shockSticker,
-  angry: angrySticker,
-  splat: splatSticker,
-  chicken: chickenSticker,
-  honk: honkSticker,
-};
-
-const EMOJI_LIST = [
-  { stickerId: "laugh", emoji: "🤣", label: "LOL" },
-  { stickerId: "angry", emoji: "🤬", label: "MAD" },
-  { stickerId: "cry", emoji: "😭", label: "SAD" },
-  { stickerId: "shock", emoji: "😲", label: "OMG" },
-  { stickerId: "cool", emoji: "😎", label: "COOL" },
-  { stickerId: "honk", emoji: "🤡", label: "HONK" },
-  { stickerId: "splat", emoji: "💥", label: "FART" },
-  { stickerId: "chicken", emoji: "🐔", label: "CLUCK" },
-];
-
 const WifiSignalIcon = ({ strength }: { strength: 1 | 2 | 3 | 4 }) => {
   const colors = {
     4: '#22c55e', // green
@@ -266,6 +234,31 @@ const BADGE_CENTERS = {
   blue: { x: "90%", y: "105%" },
 };
 
+
+// How long a flying reaction sticker stays on screen, counted from
+// when this client first OBSERVES it (optimistic send, or the poll
+// that first carries it) — not from the sender's timestamp. The old
+// "timestamp + 1.2s" window was almost always already over by the
+// time the 1s poll delivered the reaction, so stickers were
+// effectively invisible to sender and receiver alike.
+export const REACTION_DISPLAY_MS = 2500;
+// On the first observation batch after entering a room, a reaction
+// whose timestamp is long past is stale state left in the room (sent
+// before we joined / reloaded), not a fresh send: mark it seen
+// without showing it. Later batches are not
+// stale-checked — a new key appearing mid-game is a fresh send by
+// definition, whatever the sender's clock says.
+const REACTION_STALE_MS = 15000;
+
+export interface VisibleReaction {
+  key: string;
+  targetColor: Color;
+  stickerId: string;
+  emoji: string;
+  senderColor?: Color;
+  imageUrl?: string;
+  timestamp: number;
+}
 
 export function useMainGameLogic() {
   const { t } = useLanguage();
@@ -326,7 +319,7 @@ export function useMainGameLogic() {
   const [muted, setLocalMuted] = useState(isMuted());
   const [soundSettings, setLocalSoundSettings] = useState(getSoundConfig());
   const updateSoundConfig = (
-    key: "music" | "game" | "sticker" | "ui",
+    key: "music" | "game" | "ui",
     val: boolean,
   ) => {
     setSoundConfig(key, val);
@@ -471,6 +464,80 @@ export function useMainGameLogic() {
     yellow: 0,
     blue: 0,
   });
+
+  // Flying stickers currently on screen, one per target color. Kept
+  // outside gameState so room polls (which may not carry our just-sent
+  // reaction yet) can never erase the optimistic display.
+  const [visibleReactions, setVisibleReactions] = useState<
+    Partial<Record<Color, VisibleReaction>>
+  >({});
+  // Dedup keys `${targetColor}:${timestamp}` already shown (or judged
+  // stale). The same reaction arriving on later polls is ignored, so
+  // it does not re-fly. The sender records
+  // its own key at send time and sends that exact timestamp to the
+  // server, so the polled echo is recognised as the same reaction.
+  const seenReactionKeysRef = useRef<Set<string>>(new Set());
+  const reactionTimersRef = useRef<Partial<Record<Color, ReturnType<typeof setTimeout>>>>({});
+
+  const showReaction = (
+    targetColor: Color,
+    reaction: { stickerId: string; emoji: string; senderColor?: Color; imageUrl?: string; timestamp: number },
+    opts: { staleCheck?: boolean } = {},
+  ) => {
+    const key = `${targetColor}:${reaction.timestamp}`;
+    if (seenReactionKeysRef.current.has(key)) return;
+    seenReactionKeysRef.current.add(key);
+    // Bound the set over a long session; oldest keys are the least
+    // likely to be re-polled.
+    if (seenReactionKeysRef.current.size > 200) {
+      const oldest = seenReactionKeysRef.current.values().next().value;
+      if (oldest !== undefined) seenReactionKeysRef.current.delete(oldest);
+    }
+    lastReactionTimesRef.current[targetColor] = Math.max(
+      lastReactionTimesRef.current[targetColor] || 0,
+      reaction.timestamp,
+    );
+    if (opts.staleCheck && Date.now() - reaction.timestamp > REACTION_STALE_MS) {
+      return; // stale room state: seen, but not shown
+    }
+    setVisibleReactions((prev) => ({
+      ...prev,
+      [targetColor]: { ...reaction, key, targetColor },
+    }));
+    const existing = reactionTimersRef.current[targetColor];
+    if (existing) clearTimeout(existing);
+    reactionTimersRef.current[targetColor] = setTimeout(() => {
+      setVisibleReactions((prev) => {
+        if (prev[targetColor]?.key !== key) return prev;
+        const next = { ...prev };
+        delete next[targetColor];
+        return next;
+      });
+    }, REACTION_DISPLAY_MS);
+  };
+
+  // Observe reactions arriving via polling / mutation responses.
+  // First sighting flies; repeats are deduped in showReaction.
+  const staleCheckedRoomsRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    const reactions = gameState?.reactions;
+    if (!reactions) return;
+    const roomKey = gameState?.roomId || "offline";
+    const firstBatchInRoom = !staleCheckedRoomsRef.current.has(roomKey);
+    staleCheckedRoomsRef.current.add(roomKey);
+    (["red", "green", "yellow", "blue"] as Color[]).forEach((col) => {
+      const r = reactions[col];
+      if (r) showReaction(col, r, { staleCheck: firstBatchInRoom });
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gameState?.reactions]);
+
+  useEffect(() => () => {
+    (Object.values(reactionTimersRef.current) as (ReturnType<typeof setTimeout> | undefined)[])
+      .forEach((timer) => {
+        if (timer) clearTimeout(timer);
+      });
+  }, []);
 
   // Real-time notifications state & listener
   const [notifications, setNotifications] = useState<GameInviteNotification[]>(
@@ -632,20 +699,8 @@ export function useMainGameLogic() {
       }
     }
 
-    // 1. Detect New Reactions / Stickers
-    if (newState.reactions) {
-      const colorsList: Color[] = ["red", "green", "yellow", "blue"];
-      colorsList.forEach((col) => {
-        const activeReaction = newState.reactions?.[col];
-        if (
-          activeReaction &&
-          activeReaction.timestamp > (lastReactionTimesRef.current[col] || 0)
-        ) {
-          lastReactionTimesRef.current[col] = activeReaction.timestamp;
-          playFunnySound(activeReaction.stickerId);
-        }
-      });
-    }
+    // Reactions / stickers are observed (shown once) by the
+    // dedicated effect next to visibleReactions above.
 
     // 1. Detect Dice Roll
     const diceChanged = newState.diceValue !== oldState.diceValue;
@@ -1891,15 +1946,27 @@ export function useMainGameLogic() {
     targetColor: Color,
     stickerId: string,
     emoji: string,
+    imageUrl?: string,
   ) => {
     const sender = myColor || gameState?.currentTurn || "green";
-    const now = Date.now();
+    // Unique per target even on a double-tap within the same ms, so
+    // the second send is not swallowed by the dedup set.
+    let now = Date.now();
+    while (seenReactionKeysRef.current.has(`${targetColor}:${now}`)) now += 1;
 
-    // Play high quality reaction MP3 sound locally instantly!
-    playFunnySound(stickerId);
-
-    // Block the real-time listener from starting a duplicate play echo on sender's browser
-    lastReactionTimesRef.current[targetColor] = now + 10000;
+    // Optimistic display on the sender's screen right away. This
+    // records the dedup key and lastReactionTimesRef[target], so
+    // when the server echo comes back on a later poll (carrying this
+    // same timestamp) it does not re-fly — and unlike the old
+    // now+10000 block, a genuine reaction to the same target from
+    // someone else still shows immediately after.
+    showReaction(targetColor, {
+      stickerId,
+      emoji,
+      senderColor: sender,
+      imageUrl,
+      timestamp: now,
+    });
 
     if (gameState?.isOffline) {
       setGameState((prev) => {
@@ -1913,12 +1980,13 @@ export function useMainGameLogic() {
               emoji,
               senderColor: sender,
               timestamp: now,
+              ...(imageUrl ? { imageUrl } : {}),
             },
           },
         };
       });
     } else if (gameState?.roomId) {
-      sendReaction(gameState.roomId, targetColor, sender, stickerId, emoji);
+      sendReaction(gameState.roomId, targetColor, sender, stickerId, emoji, imageUrl, now);
     }
   };
 
@@ -2792,7 +2860,7 @@ export function useMainGameLogic() {
   const renderAdminMemoryPeek = () => { return null; };
 
   return {
-    lastAttemptedUpdatedAtRef, isAdmin, userId, setUserId, gameState, setGameState, myColor, setMyColor, activeRoomId, setActiveRoomId, isLoading, setIsLoading, error, setError, copiedCode, setCopiedCode, copiedLink, setCopiedLink, showResultsScreen, setShowResultsScreen, timeLeft, setTimeLeft, dotsLineMode, setDotsLineMode, showLeaveWarning, setShowLeaveWarning, confirmDialog, setConfirmDialog, friends, setFriends, sentInvites, setSentInvites, volumeLevel, setLocalVolumeLevel, muted, setLocalMuted, soundSettings, setLocalSoundSettings, updateSoundConfig, showSettings, setShowSettings, showAdminControls, setShowAdminControls, showGameRules, setShowGameRules, showForceDicePanel, setShowForceDicePanel, clickedProfile, setClickedProfile, showProfileModal, setShowProfileModal, isDrawCooldown, setIsDrawCooldown, showMemoryHints, setShowMemoryHints, isOnline, setIsOnline, selectedDiceSkin, setSelectedDiceSkin, activeReactTargetColor, setActiveReactTargetColor, isDiceSpinning, setIsDiceSpinning, lastProcessedUpdatedAtRef, pageTheme, setPageTheme, activeThemeTemplate, globalSettings, setGlobalSettings, lastDiceValues, setLastDiceValues, lastReactionTimesRef, notifications, setNotifications, showNotificationsDropdown, setShowNotificationsDropdown, prevGameStateRef, handleStartOfflineGame, handleOfflineRollDice, handleOfflinePassTurn, handleOfflineRestart, handleCreateRoom, handleJoinRoom, handleStartGame, handleChangeGameType, handleToggleBusy, handleAdminTogglePause, handleTogglePause, handleRollDice, handleDrawRequest, handleAcceptDraw, handleDeclineDraw, handleMoveToken, handleRestart, handleBackToRoomLobby, handleRequestSwap, handleAcceptSwap, handleRejectSwap, handleLeaveRoom, handleLeaveClick, handleCopyCodeOnly, handleCopyLink, handlePlayReaction, getActivePlayersList, isMyTurn, isHost, activePlayers, triggerAutoRollAndMove, triggerAutoMove, triggerAutoPassNonDiceGame, handleOfflineAutoPlay, prevTurnRef, prevRolledRef, renderAdminMemoryPeek,
+    lastAttemptedUpdatedAtRef, isAdmin, userId, setUserId, gameState, setGameState, myColor, setMyColor, activeRoomId, setActiveRoomId, isLoading, setIsLoading, error, setError, copiedCode, setCopiedCode, copiedLink, setCopiedLink, showResultsScreen, setShowResultsScreen, timeLeft, setTimeLeft, dotsLineMode, setDotsLineMode, showLeaveWarning, setShowLeaveWarning, confirmDialog, setConfirmDialog, friends, setFriends, sentInvites, setSentInvites, volumeLevel, setLocalVolumeLevel, muted, setLocalMuted, soundSettings, setLocalSoundSettings, updateSoundConfig, showSettings, setShowSettings, showAdminControls, setShowAdminControls, showGameRules, setShowGameRules, showForceDicePanel, setShowForceDicePanel, clickedProfile, setClickedProfile, showProfileModal, setShowProfileModal, isDrawCooldown, setIsDrawCooldown, showMemoryHints, setShowMemoryHints, isOnline, setIsOnline, selectedDiceSkin, setSelectedDiceSkin, activeReactTargetColor, setActiveReactTargetColor, isDiceSpinning, setIsDiceSpinning, lastProcessedUpdatedAtRef, pageTheme, setPageTheme, activeThemeTemplate, globalSettings, setGlobalSettings, lastDiceValues, setLastDiceValues, lastReactionTimesRef, visibleReactions, notifications, setNotifications, showNotificationsDropdown, setShowNotificationsDropdown, prevGameStateRef, handleStartOfflineGame, handleOfflineRollDice, handleOfflinePassTurn, handleOfflineRestart, handleCreateRoom, handleJoinRoom, handleStartGame, handleChangeGameType, handleToggleBusy, handleAdminTogglePause, handleTogglePause, handleRollDice, handleDrawRequest, handleAcceptDraw, handleDeclineDraw, handleMoveToken, handleRestart, handleBackToRoomLobby, handleRequestSwap, handleAcceptSwap, handleRejectSwap, handleLeaveRoom, handleLeaveClick, handleCopyCodeOnly, handleCopyLink, handlePlayReaction, getActivePlayersList, isMyTurn, isHost, activePlayers, triggerAutoRollAndMove, triggerAutoMove, triggerAutoPassNonDiceGame, handleOfflineAutoPlay, prevTurnRef, prevRolledRef, renderAdminMemoryPeek,
     activeToasts, setActiveToasts, handleAcceptInvite, handleRejectInvite,
     handleCheckersMove, handleChessMove, handleShogiMove, handleXoxMove, handleConnect4Move, handleReversiMove, handleReversiPass, handleGomokuMove, handleMemoryMove, handleDotsMove, handleBingoMove, handleFindMove,
     handleGoMove, handleGoPass, handleWordMove, handleQuoridorMove, handleSOSMove, handleMahjongMove,

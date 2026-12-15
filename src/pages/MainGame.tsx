@@ -47,6 +47,12 @@ import {
   getFriendlyErrorMessage,
   getPlayerLevel,
   updateUserActiveStatus,
+  getMyStickers,
+  uploadMySticker,
+  deleteMySticker,
+  searchGifs,
+  type CustomSticker,
+  type GifSearchResult,
 } from "../services/d1Client";
 
 import React, { Suspense } from 'react';
@@ -92,7 +98,6 @@ import {
   setVolume,
   isMuted,
   setMuted,
-  playFunnySound,
   playGameStartSound,
   playMyTurnSound,
   playFireworksSound,
@@ -161,41 +166,278 @@ import {
   Home,
   Minus,
   Siren,
+  Plus,
+  Loader2,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-import crySticker from "../assets/sticker/cry.png";
-import laughSticker from "../assets/sticker/laugh.png";
-import coolSticker from "../assets/sticker/cool.png";
-import shockSticker from "../assets/sticker/shock.png";
-import angrySticker from "../assets/sticker/angry.png";
-import splatSticker from "../assets/sticker/splat.png";
-import chickenSticker from "../assets/sticker/chicken.png";
-import honkSticker from "../assets/sticker/honk.png";
+const CUSTOM_STICKER_MAX_COUNT = 20;
+const CUSTOM_STICKER_MAX_BYTES = 2 * 1024 * 1024;
+const CUSTOM_STICKER_TYPES = ["image/gif", "image/png", "image/webp"];
 
-const STICKER_IMGS: Record<string, string> = {
-  cry: crySticker,
-  laugh: laughSticker,
-  cool: coolSticker,
-  shock: shockSticker,
-  angry: angrySticker,
-  splat: splatSticker,
-  chicken: chickenSticker,
-  honk: honkSticker,
-};
+// Reaction sticker picker: the player's own uploaded GIF/PNG/WebP
+// stickers, plus a GIPHY GIF search tab (online only). The 8
+// built-in stickers were removed 2026-12-15 at Kotaro's request.
+// Positioning/width are the caller's job (the two call sites anchor
+// differently); this renders the panel itself. Custom stickers are
+// online-only to manage, but already-loaded ones can still be sent
+// in an offline game. GIPHY results are sent by their GIPHY CDN URL
+// unchanged and are never saved to my stickers (GIPHY terms forbid
+// caching/storing/re-hosting); the Powered By GIPHY credit below is
+// part of those terms.
+function StickerPicker({
+  t,
+  customStickers,
+  customLoading,
+  uploading,
+  deletingId,
+  error,
+  canManageCustom,
+  onPick,
+  onUpload,
+  onDelete,
+  onError,
+}: {
+  t: Translations;
+  customStickers: CustomSticker[];
+  customLoading: boolean;
+  uploading: boolean;
+  deletingId: string | null;
+  error: string | null;
+  canManageCustom: boolean;
+  onPick: (stickerId: string, emoji: string, imageUrl?: string) => void;
+  onUpload: (file: File) => void;
+  onDelete: (id: string) => void;
+  onError: (message: string) => void;
+}) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [tab, setTab] = useState<"mine" | "giphy">("mine");
+  const [gifQuery, setGifQuery] = useState("");
+  const [gifResults, setGifResults] = useState<GifSearchResult[]>([]);
+  const [gifLoading, setGifLoading] = useState(false);
+  const [gifError, setGifError] = useState<string | null>(null);
+  const [gifConfigured, setGifConfigured] = useState<boolean | null>(null);
+  const [gifSearched, setGifSearched] = useState(false);
+  const gifRequestRef = useRef(0);
 
-// Reaction sticker labels are translated, so the list is built from t
-// inside the component (a module-level constant would stay English).
-const getEmojiList = (t: Translations) => [
-  { stickerId: "laugh", emoji: "🤣", label: t.game_reactionLol },
-  { stickerId: "angry", emoji: "🤬", label: t.game_reactionMad },
-  { stickerId: "cry", emoji: "😭", label: t.game_reactionSad },
-  { stickerId: "shock", emoji: "😲", label: t.game_reactionOmg },
-  { stickerId: "cool", emoji: "😎", label: t.game_reactionCool },
-  { stickerId: "honk", emoji: "🤡", label: t.game_reactionHonk },
-  { stickerId: "splat", emoji: "💥", label: t.game_reactionFart },
-  { stickerId: "chicken", emoji: "🐔", label: t.game_reactionCluck },
-];
+  // Probe once when the GIF tab first opens so an unconfigured
+  // server (no GIPHY_API_KEY secret yet) shows the not-set-up note
+  // instead of a dead search box.
+  useEffect(() => {
+    if (tab !== "giphy" || gifConfigured !== null) return;
+    let cancelled = false;
+    searchGifs("")
+      .then((r) => { if (!cancelled) setGifConfigured(r.configured); })
+      .catch(() => { if (!cancelled) setGifConfigured(false); });
+    return () => { cancelled = true; };
+  }, [tab, gifConfigured]);
+
+  // Debounced search; the request counter drops stale responses.
+  useEffect(() => {
+    if (tab !== "giphy" || gifConfigured !== true) return;
+    const q = gifQuery.trim();
+    if (!q) {
+      setGifResults([]);
+      setGifSearched(false);
+      setGifError(null);
+      return;
+    }
+    const requestId = ++gifRequestRef.current;
+    setGifLoading(true);
+    const timer = setTimeout(() => {
+      searchGifs(q)
+        .then((r) => {
+          if (gifRequestRef.current !== requestId) return;
+          setGifConfigured(r.configured);
+          setGifResults(r.results);
+          setGifSearched(true);
+          setGifError(null);
+        })
+        .catch(() => {
+          if (gifRequestRef.current !== requestId) return;
+          setGifResults([]);
+          setGifSearched(true);
+          setGifError(t.game_gifSearchError);
+        })
+        .finally(() => {
+          if (gifRequestRef.current === requestId) setGifLoading(false);
+        });
+    }, 400);
+    return () => clearTimeout(timer);
+    // t is read for the error message only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, gifQuery, gifConfigured]);
+
+  const tabButtonClass = (active: boolean) =>
+    `flex-1 py-1.5 rounded-xl text-[11px] font-black tracking-wide cursor-pointer transition-colors ${
+      active ? "bg-indigo-600 text-white" : "bg-slate-800/70 text-slate-300 hover:bg-slate-700/80"
+    }`;
+
+  return (
+    <div
+      className="bg-slate-900/95 rounded-3xl p-3 shadow-[0_10px_40px_rgba(0,0,0,0.8)] border border-slate-700/60"
+      onClick={(e) => e.stopPropagation()}
+    >
+      {canManageCustom && (
+        <div className="flex gap-1.5 mb-2.5">
+          <button type="button" className={tabButtonClass(tab === "mine")} onClick={() => setTab("mine")}>
+            {t.game_stickerCustom}
+          </button>
+          <button type="button" className={tabButtonClass(tab === "giphy")} onClick={() => setTab("giphy")}>
+            {t.game_gifSearch}
+          </button>
+        </div>
+      )}
+
+      {tab === "mine" || !canManageCustom ? (
+        <>
+          <div className="flex items-center justify-between gap-2 mb-2 px-0.5">
+            <span className="text-[11px] font-black text-slate-300 tracking-wide">
+              {t.game_stickerCustom}
+              <span className="ml-1.5 text-slate-500 font-bold">{customStickers.length}/{CUSTOM_STICKER_MAX_COUNT}</span>
+            </span>
+            {(customLoading || uploading) && (
+              <span className="flex items-center gap-1 text-[10px] font-bold text-indigo-300">
+                <Loader2 className="w-3 h-3 animate-spin" />
+                {uploading ? t.game_stickerUploading : t.game_stickerLoading}
+              </span>
+            )}
+          </div>
+          {customStickers.length === 0 && !customLoading && (
+            <p className="px-0.5 pb-2 text-[11px] font-bold text-slate-400 leading-snug">
+              {canManageCustom ? t.game_stickerEmpty : t.game_stickerEmptyOffline}
+            </p>
+          )}
+          <div className="grid grid-cols-4 gap-2 max-h-[9.5rem] overflow-y-auto pr-0.5">
+            {customStickers.map((sticker) => (
+              <div key={sticker.id} className="relative aspect-square">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onPick("custom", "\u{1F5BC}\uFE0F", sticker.url);
+                  }}
+                  className="w-full h-full rounded-xl bg-slate-800/70 hover:bg-slate-700/80 flex items-center justify-center cursor-pointer transition-transform hover:scale-105 overflow-hidden"
+                  title={t.game_stickerCustom}
+                >
+                  <img src={sticker.url} alt={t.game_stickerCustom} className="w-full h-full object-contain" referrerPolicy="no-referrer" />
+                </button>
+                {canManageCustom && (
+                  <button
+                    type="button"
+                    disabled={deletingId === sticker.id}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDelete(sticker.id);
+                    }}
+                    className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-black/75 border border-rose-400/60 text-rose-300 flex items-center justify-center cursor-pointer hover:bg-rose-600 hover:text-white transition-colors disabled:opacity-60"
+                    title={t.game_stickerDelete}
+                    aria-label={t.game_stickerDelete}
+                  >
+                    {deletingId === sticker.id
+                      ? <Loader2 className="w-3 h-3 animate-spin" />
+                      : <X className="w-3 h-3" />}
+                  </button>
+                )}
+              </div>
+            ))}
+            {canManageCustom && (
+              <button
+                type="button"
+                disabled={uploading}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (customStickers.length >= CUSTOM_STICKER_MAX_COUNT) {
+                    onError(t.game_stickerErrorLimit);
+                    return;
+                  }
+                  fileInputRef.current?.click();
+                }}
+                className="aspect-square rounded-xl border-2 border-dashed border-slate-600 hover:border-indigo-400 text-slate-300 hover:text-indigo-300 flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors disabled:opacity-50"
+                title={t.game_stickerAdd}
+                aria-label={t.game_stickerAdd}
+              >
+                {uploading
+                  ? <Loader2 className="w-6 h-6 animate-spin" />
+                  : <Plus className="w-6 h-6" />}
+                <span className="text-[9px] font-black leading-none px-0.5 text-center">{t.game_stickerAdd}</span>
+              </button>
+            )}
+          </div>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/gif,image/png,image/webp"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) onUpload(file);
+            }}
+          />
+        </>
+      ) : (
+        <>
+          <div className="relative mb-2">
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+            <input
+              type="text"
+              value={gifQuery}
+              maxLength={50}
+              disabled={gifConfigured === false}
+              onChange={(e) => setGifQuery(e.target.value)}
+              onClick={(e) => e.stopPropagation()}
+              placeholder={t.game_gifSearchPlaceholder}
+              className="w-full rounded-xl bg-slate-800/80 border border-slate-700 focus:border-indigo-400 outline-none text-sm text-white placeholder:text-slate-500 pl-8 pr-8 py-2 disabled:opacity-50"
+            />
+            {gifLoading && (
+              <Loader2 className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 animate-spin text-indigo-300" />
+            )}
+          </div>
+          {gifConfigured === false ? (
+            <p className="px-0.5 py-2 text-[11px] font-bold text-slate-400 leading-snug">
+              {t.game_gifNotConfigured}
+            </p>
+          ) : gifError ? (
+            <p role="alert" className="px-0.5 py-2 text-[11px] font-bold text-rose-300 leading-snug">
+              {gifError}
+            </p>
+          ) : gifResults.length > 0 ? (
+            <div className="grid grid-cols-3 gap-2 max-h-[11rem] overflow-y-auto pr-0.5">
+              {gifResults.map((gif) => (
+                <button
+                  key={gif.id}
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onPick("giphy", "\u{1F5BC}\uFE0F", gif.url);
+                  }}
+                  className="aspect-[4/3] rounded-xl bg-slate-800/70 hover:bg-slate-700/80 cursor-pointer transition-transform hover:scale-105 overflow-hidden"
+                  title={gif.title || t.game_gifSearch}
+                >
+                  <img src={gif.previewUrl} alt={gif.title} className="w-full h-full object-cover" referrerPolicy="no-referrer" loading="lazy" />
+                </button>
+              ))}
+            </div>
+          ) : gifSearched && !gifLoading ? (
+            <p className="px-0.5 py-2 text-[11px] font-bold text-slate-400 leading-snug">
+              {t.game_gifNoResults}
+            </p>
+          ) : null}
+          <p className="mt-2 px-0.5 text-right text-[9px] font-black tracking-widest text-slate-500 uppercase">
+            Powered By GIPHY
+          </p>
+        </>
+      )}
+
+      {error && (
+        <p role="alert" className="mt-2 px-0.5 text-[11px] font-bold text-rose-300 leading-snug">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
 
 const WifiSignalIcon = ({ strength }: { strength: 1 | 2 | 3 | 4 }) => {
   const colors = {
@@ -223,7 +465,7 @@ const BADGE_CENTERS = {
   blue: { x: "90%", y: "105%" },
 };
 
-import { useMainGameLogic } from '../hooks/useMainGameLogic';
+import { useMainGameLogic, REACTION_DISPLAY_MS } from '../hooks/useMainGameLogic';
 import { BadgeSvg } from '../components/common/Core/BadgeSvg';
 import { getSeatingMap, getBadgeCenters } from '../utils/perspective';
 
@@ -261,7 +503,6 @@ function PingBadge({ titleTemplate }: { titleTemplate: string }) {
 
 export default function MainGame() {
   const { t } = useLanguage();
-  const EMOJI_LIST = getEmojiList(t);
   // Localized color names for UI text (slot labels, swap requests, controls).
   const colorName = (c: Color | string): string => {
     switch (c) {
@@ -446,11 +687,12 @@ export default function MainGame() {
       isThisPlayerTurn = gameState?.turn === color;
     }
     const isLeftSide = seatingMap.topLeft === color || seatingMap.bottomLeft === color;
+    const isTopSide = seatingMap.topLeft === color || seatingMap.topRight === color;
     const isOfflinePlayer = Boolean(p.isLeft && !gameState?.isOffline);
     const reconnectSec = p.leftAt ? Math.max(0, 60 - Math.floor((nowTime - p.leftAt) / 1000)) : 60;
 
     return (
-      <div className={classes + ` z-10 transition-all duration-500 ${
+      <div className={classes + ` ${activeReactTargetColor === color ? "z-40" : "z-10"} transition-all duration-500 ${
         isThisPlayerTurn 
           ? "drop-shadow-[0_0_15px_rgba(255,255,255,0.4)]" 
           : "scale-90 opacity-40 hover:opacity-100 hover:scale-95 duration-200 grayscale-[70%]"
@@ -647,21 +889,23 @@ export default function MainGame() {
 
                  {/* Emoji Popover */}
                  {activeReactTargetColor === color && (
-                   <div className={`absolute top-1/2 ${isLeftSide ? 'left-full ml-3' : 'right-full mr-3'} -translate-y-1/2 bg-slate-900/95 rounded-3xl p-4 shadow-[0_10px_40px_rgba(0,0,0,0.8)] grid grid-cols-4 gap-3 z-[60] animate-fade-in w-max`}>
-                     {EMOJI_LIST.map((em) => (
-                       <button
-                         key={em.stickerId}
-                         onClick={(e) => {
-                           e.stopPropagation();
-                           handlePlayReaction(color, em.stickerId, em.emoji);
-                           setActiveReactTargetColor(null);
-                         }}
-                         className="w-14 h-14 xs:w-16 xs:h-16 sm:w-20 sm:h-20 flex items-center justify-center transition-transform cursor-pointer hover:scale-125"
-                         title={em.label}
-                       >
-                         <img src={STICKER_IMGS[em.stickerId]} alt={em.label} className="w-full h-full object-contain" referrerPolicy="no-referrer" />
-                       </button>
-                     ))}
+                   <div className={`absolute ${isTopSide ? 'top-0' : 'bottom-0'} ${isLeftSide ? 'left-full ml-3' : 'right-full mr-3'} z-[60] animate-fade-in w-[min(340px,calc(100vw-9.5rem))]`}>
+                     <StickerPicker
+                       t={t}
+                       customStickers={customStickers}
+                       customLoading={customStickersLoading}
+                       uploading={stickerUploading}
+                       deletingId={stickerDeletingId}
+                       error={stickerError}
+                       canManageCustom={!gameState?.isOffline}
+                       onPick={(stickerId, emoji, imageUrl) => {
+                         handlePlayReaction(color, stickerId, emoji, imageUrl);
+                         setActiveReactTargetColor(null);
+                       }}
+                       onUpload={handleUploadCustomSticker}
+                       onDelete={handleDeleteCustomSticker}
+                       onError={setStickerError}
+                     />
                    </div>
                  )}
               </div>
@@ -686,7 +930,7 @@ export default function MainGame() {
     if (colors.length === 0) return null;
     return (
       <div className="lobby-scope w-full max-w-[600px] mx-auto mb-1.5 grid grid-cols-4 gap-1 select-none">
-        {colors.map((color) => {
+        {colors.map((color, seatIndex) => {
           const p = gameState.players[color]!;
           const isTurn = gameState.turn === color && !gameState.winner;
           const isMySelf = Boolean(myColor === color || (p.id && p.id === userId));
@@ -698,7 +942,7 @@ export default function MainGame() {
           return (
             <div
               key={color}
-              className={`relative flex items-center gap-1 rounded-xl border bg-slate-900/85 px-1 py-1 min-w-0 ${isTurn ? `ring-2 ${ring}` : 'border-slate-700/70 opacity-80'}`}
+              className={`relative flex items-center gap-1 rounded-xl border bg-slate-900/85 px-1 py-1 min-w-0 ${activeReactTargetColor === color ? 'z-40' : ''} ${isTurn ? `ring-2 ${ring}` : 'border-slate-700/70 opacity-80'}`}
             >
               <button
                 type="button"
@@ -752,21 +996,23 @@ export default function MainGame() {
                 )}
               </div>
               {!isMySelf && activeReactTargetColor === color && (
-                <div className="absolute top-full mt-1 right-0 bg-slate-900/95 rounded-3xl p-3 shadow-[0_10px_40px_rgba(0,0,0,0.8)] grid grid-cols-4 gap-2 z-[60] animate-fade-in w-max">
-                  {EMOJI_LIST.map((em) => (
-                    <button
-                      key={em.stickerId}
-                      type="button"
-                      onClick={() => {
-                        handlePlayReaction(color, em.stickerId, em.emoji);
-                        setActiveReactTargetColor(null);
-                      }}
-                      className="w-12 h-12 flex items-center justify-center cursor-pointer hover:scale-125 transition-transform"
-                      title={em.label}
-                    >
-                      <img src={STICKER_IMGS[em.stickerId]} alt={em.label} className="w-full h-full object-contain" referrerPolicy="no-referrer" />
-                    </button>
-                  ))}
+                <div className={`absolute top-full mt-1 ${seatIndex < 2 ? 'left-0' : 'right-0'} z-[60] animate-fade-in w-[min(300px,72vw)]`}>
+                  <StickerPicker
+                    t={t}
+                    customStickers={customStickers}
+                    customLoading={customStickersLoading}
+                    uploading={stickerUploading}
+                    deletingId={stickerDeletingId}
+                    error={stickerError}
+                    canManageCustom={!gameState?.isOffline}
+                    onPick={(stickerId, emoji, imageUrl) => {
+                      handlePlayReaction(color, stickerId, emoji, imageUrl);
+                      setActiveReactTargetColor(null);
+                    }}
+                    onUpload={handleUploadCustomSticker}
+                    onDelete={handleDeleteCustomSticker}
+                    onError={setStickerError}
+                  />
                 </div>
               )}
             </div>
@@ -849,6 +1095,7 @@ export default function MainGame() {
     lastDiceValues,
     setLastDiceValues,
     lastReactionTimesRef,
+    visibleReactions,
     notifications,
     setNotifications,
     showNotificationsDropdown,
@@ -918,6 +1165,88 @@ export default function MainGame() {
     handleChangeBotDifficulty,
     handleSendQuickChat,
   } = logic;
+
+  // Custom (uploaded) reaction stickers. Loaded lazily the first time
+  // a sticker picker opens in an online game; a failed load leaves
+  // customStickersLoaded false so the next open retries.
+  const [customStickers, setCustomStickers] = useState<CustomSticker[]>([]);
+  const [customStickersLoaded, setCustomStickersLoaded] = useState(false);
+  const [customStickersLoading, setCustomStickersLoading] = useState(false);
+  const [stickerUploading, setStickerUploading] = useState(false);
+  const [stickerDeletingId, setStickerDeletingId] = useState<string | null>(null);
+  const [stickerError, setStickerError] = useState<string | null>(null);
+  const customStickersLoadingRef = useRef(false);
+
+  useEffect(() => {
+    if (!activeReactTargetColor) return;
+    setStickerError(null);
+    if (gameState?.isOffline) return;
+    if (customStickersLoaded || customStickersLoadingRef.current) return;
+    customStickersLoadingRef.current = true;
+    setCustomStickersLoading(true);
+    let cancelled = false;
+    getMyStickers()
+      .then((list) => {
+        if (cancelled) return;
+        setCustomStickers(list);
+        setCustomStickersLoaded(true);
+        setStickerError(null);
+      })
+      .catch(() => {
+        if (!cancelled) setStickerError(t.game_stickerErrorLoad);
+      })
+      .finally(() => {
+        customStickersLoadingRef.current = false;
+        if (!cancelled) setCustomStickersLoading(false);
+      });
+    return () => { cancelled = true; };
+    // t is read for the error message only; re-running on language
+    // change would refetch needlessly.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeReactTargetColor, gameState?.isOffline, customStickersLoaded]);
+
+  const handleUploadCustomSticker = async (file: File) => {
+    if (!CUSTOM_STICKER_TYPES.includes(file.type)) {
+      setStickerError(t.game_stickerErrorType);
+      return;
+    }
+    if (file.size > CUSTOM_STICKER_MAX_BYTES) {
+      setStickerError(t.game_stickerErrorSize);
+      return;
+    }
+    if (customStickers.length >= CUSTOM_STICKER_MAX_COUNT) {
+      setStickerError(t.game_stickerErrorLimit);
+      return;
+    }
+    setStickerUploading(true);
+    setStickerError(null);
+    try {
+      const sticker = await uploadMySticker(file);
+      setCustomStickers((prev) =>
+        prev.some((s) => s.id === sticker.id) ? prev : [...prev, sticker],
+      );
+      setCustomStickersLoaded(true);
+    } catch (e: any) {
+      setStickerError(
+        e?.status === 413 ? t.game_stickerErrorSize : t.game_stickerErrorUpload,
+      );
+    } finally {
+      setStickerUploading(false);
+    }
+  };
+
+  const handleDeleteCustomSticker = async (id: string) => {
+    setStickerDeletingId(id);
+    setStickerError(null);
+    try {
+      await deleteMySticker(id);
+      setCustomStickers((prev) => prev.filter((s) => s.id !== id));
+    } catch {
+      setStickerError(t.game_stickerErrorDelete);
+    } finally {
+      setStickerDeletingId(null);
+    }
+  };
 
   // v1.2.12: presence heartbeat. updateUserActiveStatus (POST
   // /users/me/presence) was never called anywhere, so last_active stayed 0
@@ -1017,13 +1346,6 @@ export default function MainGame() {
   const targetPlayer = (gameState?.players && targetControlColor) ? gameState.players[targetControlColor] : null;
 
   useEffect(() => {
-    // Preload all reaction sticker images to prevent any rendering delays
-    Object.values(STICKER_IMGS).forEach((src) => {
-      if (src) {
-        const img = new Image();
-        img.src = src;
-      }
-    });
     // Preload all audio assets
     preloadAllSounds();
   }, []);
@@ -1936,14 +2258,22 @@ export default function MainGame() {
                   </>
                 )}
 
-                {/* Real-time Flying Emoji Overlay */}
-                {["green", "yellow", "red", "blue"].map((color) => {
-                  const activeReaction = gameState.reactions?.[color as Color];
+                {/* Real-time Flying Emoji Overlay. Driven by
+                    visibleReactions (observation-time based, deduped
+                    in useMainGameLogic), not by gameState.reactions
+                    timestamps, so a sticker flies for the full
+                    REACTION_DISPLAY_MS whenever this client first
+                    sees it — sender included, via optimistic display. */}
+                {(["green", "yellow", "red", "blue"] as Color[]).map((color) => {
+                  const activeReaction = visibleReactions[color];
                   if (!activeReaction) return null;
-                  const elapsed = Date.now() - activeReaction.timestamp;
-                  if (elapsed >= 1200) return null; // Fly for the first 1.2s
                   const senderColor = activeReaction.senderColor;
                   if (!senderColor) return null;
+                  // Only custom/GIF stickers carry an imageUrl; a
+                  // built-in stickerId from an old client has none
+                  // and is safely ignored.
+                  const imgSrc = activeReaction.imageUrl;
+                  if (!imgSrc) return null;
 
                   // Determine start coordinates (fly from sender's name/badge)
                   const startPos = badgeCenters[senderColor as Color] || { x: "50%", y: "50%" };
@@ -1951,7 +2281,7 @@ export default function MainGame() {
 
                   return (
                     <motion.div
-                      key={`flying-${color}-${activeReaction.timestamp}`}
+                      key={`flying-${activeReaction.key}`}
                       initial={{
                         left: startPos.x,
                         top: startPos.y,
@@ -1960,21 +2290,23 @@ export default function MainGame() {
                         rotate: 0,
                       }}
                       animate={{
-                        left: endPos.x,
-                        top: endPos.y,
-                        scale: [0.3, 2.5, 1.8],
-                        opacity: [0, 1, 1, 0.9],
-                        rotate: 360,
+                        // Fly to the target badge, linger there, fade out.
+                        left: [startPos.x, endPos.x, endPos.x, endPos.x, endPos.x],
+                        top: [startPos.y, endPos.y, endPos.y, endPos.y, endPos.y],
+                        scale: [0.3, 2.2, 1.8, 1.8, 1.4],
+                        opacity: [0, 1, 1, 1, 0],
+                        rotate: [0, 360, 360, 360, 360],
                       }}
                       transition={{
-                        duration: 1.2,
-                        ease: "easeInOut",
+                        duration: REACTION_DISPLAY_MS / 1000,
+                        times: [0, 0.32, 0.48, 0.85, 1],
+                        ease: "easeOut",
                       }}
                       className="absolute -translate-x-1/2 -translate-y-1/2 z-[150] pointer-events-none select-none flex items-center justify-center"
                     >
                       <img
-                        src={STICKER_IMGS[activeReaction.stickerId]}
-                        alt={EMOJI_LIST.find((e) => e.stickerId === activeReaction.stickerId)?.label ?? activeReaction.stickerId}
+                        src={imgSrc}
+                        alt={t.game_stickerCustom}
                         className="w-24 h-24 object-contain drop-shadow-[0_8px_16px_rgba(0,0,0,0.6)]"
                         referrerPolicy="no-referrer"
                       />

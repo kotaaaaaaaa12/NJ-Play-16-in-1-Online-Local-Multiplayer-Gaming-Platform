@@ -21,28 +21,11 @@ import touchMp3 from '../assets/gamesounds/touch.mp3';
 
 
 
-//stickers sounds 
-
-
-// @ts-ignore
-import angryMp3 from '../assets/gamesounds/angry.mp3';
-// @ts-ignore
-import chickenMp3 from '../assets/gamesounds/chicken.mp3';
-// @ts-ignore
-import laughMp3 from '../assets/gamesounds/laugh.mp3';
+// shock.mp3 doubles as the chess-check sound (playChessCheckSound);
+// the other built-in sticker sounds went with the built-in stickers
+// (removed 2026-12-15).
 // @ts-ignore
 import shockMp3 from '../assets/gamesounds/shock.mp3';
-// @ts-ignore
-import splatMp3 from '../assets/gamesounds/splat.mp3';
-// @ts-ignore
-import honkMp3 from '../assets/gamesounds/honk.mp3';
-// @ts-ignore
-import coolMp3 from '../assets/gamesounds/cool.mp3';
-// @ts-ignore
-import cryMp3 from '../assets/gamesounds/cry.mp3';
-
-
-
 
 // snakes & ladders sounds
 // @ts-ignore
@@ -78,7 +61,6 @@ let lobbyAudioEl: Howl | null = null;
 let soundConfig = {
   music: true,
   game: true,
-  sticker: true,
   ui: true
 };
 
@@ -348,31 +330,6 @@ export function playStepWalkingSound(stepsCount) {
 export function playHomeSound() { playMp3(homeMp3, 1.0, 'game'); }
 export function playCaptureSound() { playMp3(kickCoinMp3, 1.0, 'game'); }
 export function playStartLaunchSound() { playMp3(starMp3, 0.9, 'game'); }
-export function playFunnyLaughSound() { console.log('laughMp3 src:', laughMp3); playMp3(laughMp3, 1.0, 'sticker'); }
-export function playFunnyAngrySound() { playMp3(angryMp3, 1.0, 'sticker'); }
-export function playFunnyCryingSound() { playMp3(cryMp3, 1.0, 'sticker'); }
-export function playFunnyShockedSound() { playMp3(shockMp3, 1.0, 'sticker'); }
-export function playFunnyCoolSound() { playMp3(coolMp3, 1.0, 'sticker'); }
-export function playFunnyHonkSound() { playMp3(honkMp3, 1.0, 'sticker'); }
-export function playFunnySplatSound() { playMp3(splatMp3, 1.0, 'sticker'); }
-export function playFunnyChickenSound() { playMp3(chickenMp3, 1.0, 'sticker'); }
-
-export function playFunnySound(type) {
-  console.log('[Audio] playFunnySound called with type:', type);
-  if (!shouldPlay('sticker')) return;
-  switch (type) {
-    case 'laugh': playFunnyLaughSound(); break;
-    case 'angry': playFunnyAngrySound(); break;
-    case 'cry': playFunnyCryingSound(); break;
-    case 'shock': playFunnyShockedSound(); break;
-    case 'cool': playFunnyCoolSound(); break;
-    case 'honk': playFunnyHonkSound(); break;
-    case 'splat': playFunnySplatSound(); break;
-    case 'chicken': playFunnyChickenSound(); break;
-    default: break;
-  }
-}
-
 export function playGameStartSound() { playMp3(winnerMp3, 0.8, 'ui'); }
 export function playFireworksSound(loop = false) { return playMp3(fireworksMp3, 0.8, 'game', loop); }
 export function playDrawSound() { return playMp3(drawMp3, 0.8, 'ui'); }
@@ -571,7 +528,7 @@ if (typeof window !== 'undefined') {
 export function preloadAllSounds() {
   try {
     const soundsToPreload = [
-      angryMp3, chickenMp3, laughMp3, shockMp3, splatMp3, honkMp3, coolMp3, cryMp3,
+      shockMp3,
       winnerMp3, fireworksMp3, turnMp3, drawMp3, lobbyMp3, timingMp3, touchMp3
     ];
     soundsToPreload.forEach(src => {

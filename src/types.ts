@@ -68,7 +68,7 @@ export interface GameState {
   /** v1.4.26: entry fees collected into the current match's pool. */
   feePoolCount?: number;
   consecutiveSixes?: number;
-  reactions?: Record<Color, { stickerId: string; emoji: string; timestamp: number; senderColor?: Color } | null>;
+  reactions?: Record<Color, { stickerId: string; emoji: string; timestamp: number; senderColor?: Color; imageUrl?: string } | null>;
   quickChat?: { text: string; senderColor: Color; targetColor?: Color | null; timestamp: number } | null;
   lastAction: string | null;
   updatedAt: number;

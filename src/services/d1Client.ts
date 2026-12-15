@@ -460,6 +460,73 @@ export async function deleteAvatar(): Promise<void> {
   invalidateSessionUser();
 }
 
+// ---------------- Custom stickers ----------------
+// User-uploaded reaction stickers (GIF/PNG/WebP, <=2MB, <=20 per user;
+// limits enforced server-side too). Sending one rides the normal
+// reaction patch with stickerId 'custom' + imageUrl.
+
+export interface CustomSticker {
+  id: string;
+  url: string;
+  createdAt: number;
+}
+
+export async function getMyStickers(): Promise<CustomSticker[]> {
+  const data: any = await api("/users/me/stickers");
+  return Array.isArray(data?.stickers) ? data.stickers : [];
+}
+
+/** Upload one sticker image. Body is the raw file bytes, like the
+    avatar upload; Content-Type is the file's own type. */
+export async function uploadMySticker(file: File): Promise<CustomSticker> {
+  const res = await fetch(`/api/users/me/stickers`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": file.type },
+    body: file,
+  });
+  if (!res.ok) {
+    let message = `Request failed (${res.status})`;
+    try {
+      const data: any = await res.json();
+      if (data && typeof data.error === "string" && data.error) message = data.error;
+    } catch {
+      // keep the generic message
+    }
+    const err: any = new Error(message);
+    err.status = res.status;
+    throw err;
+  }
+  const data: any = await res.json();
+  return data.sticker as CustomSticker;
+}
+
+export async function deleteMySticker(id: string): Promise<void> {
+  await api(`/users/me/stickers/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+// ---------------- GIPHY GIF search ----------------
+// Proxied through the Worker so the API key stays server-side
+// (worker/src/gifs.ts). configured=false until Kotaro registers the
+// GIPHY_API_KEY secret; results carry GIPHY CDN URLs unchanged.
+
+export interface GifSearchResult {
+  id: string;
+  title: string;
+  previewUrl: string;
+  url: string;
+}
+
+export async function searchGifs(
+  q: string,
+): Promise<{ configured: boolean; results: GifSearchResult[] }> {
+  const data: any = await api(`/gifs/search?q=${encodeURIComponent(q)}`);
+  return {
+    configured: data?.configured !== false,
+    results: Array.isArray(data?.results) ? data.results : [],
+  };
+}
+
 export async function updateUserPassword(
   currentPassword: string,
   newPassword: string

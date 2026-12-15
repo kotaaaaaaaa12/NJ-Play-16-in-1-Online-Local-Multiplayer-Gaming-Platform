@@ -4,7 +4,6 @@ import {
   VolumeX, 
   Music, 
   Settings as SettingsIcon, 
-  MessageSquare, 
   Hand, 
   Gamepad2, 
   X, 
@@ -35,8 +34,8 @@ interface SettingsProps {
   volumeLevel: number;
   setVolume: (val: number) => void;
   setLocalVolumeLevel: (val: number) => void;
-  soundSettings: { music: boolean; game: boolean; sticker: boolean; ui: boolean };
-  updateSoundConfig: (key: 'music' | 'game' | 'sticker' | 'ui', val: boolean) => void;
+  soundSettings: { music: boolean; game: boolean; ui: boolean };
+  updateSoundConfig: (key: 'music' | 'game' | 'ui', val: boolean) => void;
   userId: string | null;
   isAdmin?: boolean;
   showForceDicePanel?: boolean;
@@ -276,25 +275,6 @@ export function Settings({
                     </div>
                   </div>
                   <div className={`w-3.5 h-3.5 rounded-full ${soundSettings.game ? 'bg-indigo-400 shadow-[0_0_10px_rgba(99,102,241,0.8)]' : 'bg-slate-700'}`} />
-                </button>
-
-                {/* Reactions */}
-                <button
-                  onClick={() => updateSoundConfig('sticker', !soundSettings.sticker)}
-                  className={`flex items-center justify-between p-4 rounded-2xl border transition-all cursor-pointer ${
-                    soundSettings.sticker 
-                      ? 'btn-accent border-white/20' 
-                      : 'bg-slate-950/60 border-slate-850 text-slate-500'
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <MessageSquare className="w-5 h-5" />
-                    <div className="text-left">
-                      <span className="text-xs font-black uppercase tracking-wider block">{t.reactions}</span>
-                      <span className="text-[10px] text-slate-400">{t.settings_reactionsDesc}</span>
-                    </div>
-                  </div>
-                  <div className={`w-3.5 h-3.5 rounded-full ${soundSettings.sticker ? 'bg-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.8)]' : 'bg-slate-700'}`} />
                 </button>
 
                 {/* UI Click FX */}

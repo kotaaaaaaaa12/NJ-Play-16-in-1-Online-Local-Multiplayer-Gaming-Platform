@@ -99,6 +99,16 @@ const SCHEMA_STATEMENTS: string[] = [
     key TEXT PRIMARY KEY,
     value_json TEXT NOT NULL DEFAULT '{}'
   )`,
+  // Custom stickers: one row per uploaded image; the bytes live in R2 at
+  // stickers/<uid>/<id>.<ext> (see stickers.ts).
+  `CREATE TABLE IF NOT EXISTS stickers (
+    id TEXT PRIMARY KEY,
+    uid TEXT NOT NULL,
+    ext TEXT NOT NULL,
+    content_type TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_stickers_uid ON stickers(uid)`,
 ];
 
 // Per-isolate flag: once this isolate has ensured the schema, skip the
@@ -143,9 +153,9 @@ export async function ensureSchema(env: Env): Promise<void> {
     // database created by an older self-init (e.g. without `settings`)
     // gains the new tables without a manual migration.
     const row = await env.DB.prepare(
-      "SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name IN ('users', 'rooms', 'moves', 'sessions', 'chats', 'friends', 'notifications', 'gifts', 'settings')",
+      "SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name IN ('users', 'rooms', 'moves', 'sessions', 'chats', 'friends', 'notifications', 'gifts', 'settings', 'stickers')",
     ).first<{ n: number }>();
-    if (row && row.n === 9) {
+    if (row && row.n === 10) {
       await ensureUserColumns(env);
       schemaEnsured = true;
       return;

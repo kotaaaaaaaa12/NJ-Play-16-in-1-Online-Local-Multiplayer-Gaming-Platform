@@ -14,11 +14,46 @@ import { buildInitialState, buildStartState, activeColors, GAME_LABELS } from '.
 import { hasValidator, TURNLESS_GAMES, validate } from './games/index';
 import { botColors, randomBotMove, rollDiceForBot } from './games/bot';
 import { finishMahjongByLeave, maskMahjongState } from './games/mahjong';
+import { GIPHY_MEDIA_URL_RE } from './gifs';
 import type { BotDifficulty, Color, Env, GameState, GameType, Player, RoomRow, UserRow } from './types';
 import { BOT_DIFFICULTIES, COLORS, GAME_TYPES } from './types';
 
 const ROOM_CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no I/L/O/0/1
 const MAX_PLAYERS = 4;
+
+// Reaction stickers (display-only, sent via /patch as reactions.<color>):
+// 'custom' for a user-uploaded sticker (stickers.ts, our own delivery
+// path) or 'giphy' for a GIPHY search result (gifs.ts, GIPHY's media
+// CDN only). Arbitrary image URLs may not be embedded in room state.
+// The 8 built-in stickers were removed 2026-12-15; old clients still
+// sending them get a 400 here and their display side ignores
+// imageUrl-less reactions, so nothing breaks visibly.
+const REACTION_STICKER_IDS = new Set(['custom', 'giphy']);
+const CUSTOM_STICKER_URL_RE =
+  /^\/api\/stickers\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\.(gif|png|webp)$/;
+
+/** Validate a reactions.<color> patch value; returns the sanitized object
+    to store (known fields only), or null when invalid. The imageUrl must
+    match the sticker kind: our own sticker path for 'custom', GIPHY's
+    media CDN for 'giphy'. */
+function sanitizeReaction(value: unknown): Record<string, unknown> | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+  const v = value as Record<string, unknown>;
+  if (typeof v.stickerId !== 'string' || !REACTION_STICKER_IDS.has(v.stickerId)) return null;
+  if (typeof v.timestamp !== 'number' || !Number.isFinite(v.timestamp)) return null;
+  if (typeof v.senderColor !== 'string' || !(COLORS as string[]).includes(v.senderColor)) return null;
+  if (typeof v.emoji !== 'string' || v.emoji.length > 32) return null;
+  const out: Record<string, unknown> = {
+    stickerId: v.stickerId,
+    emoji: v.emoji,
+    senderColor: v.senderColor,
+    timestamp: v.timestamp,
+  };
+  const urlRe = v.stickerId === 'giphy' ? GIPHY_MEDIA_URL_RE : CUSTOM_STICKER_URL_RE;
+  if (typeof v.imageUrl !== 'string' || !urlRe.test(v.imageUrl)) return null;
+  out.imageUrl = v.imageUrl;
+  return out;
+}
 
 // --- helpers ---
 
@@ -948,9 +983,10 @@ export async function handlePatchRoom(env: Env, req: Request, roomId: string): P
     // Display-only reaction sticker for a seat (no game effect).
     const reaction = key.match(/^reactions\.(red|green|yellow|blue)$/);
     if (reaction) {
-      if (typeof value !== 'object' || value === null) return err('reactions must be an object', 400);
+      const sanitized = sanitizeReaction(value);
+      if (!sanitized) return err('invalid reaction sticker', 400);
       const cur = (newState as unknown as Record<string, unknown>).reactions as Record<string, unknown> | undefined;
-      (newState as unknown as Record<string, unknown>).reactions = { ...(cur ?? {}), [reaction[1]]: value };
+      (newState as unknown as Record<string, unknown>).reactions = { ...(cur ?? {}), [reaction[1]]: sanitized };
       continue;
     }
     return err(`key "${key}" may not change via /patch`, 400);

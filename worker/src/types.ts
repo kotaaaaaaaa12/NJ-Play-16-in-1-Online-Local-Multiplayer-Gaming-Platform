@@ -260,6 +260,9 @@ export interface Env {
   PASSWORD_PEPPER?: string;
   ADMIN_USERNAME?: string;
   ADMIN_PASSWORD?: string;
+  // GIPHY search key (Worker secret, set in the Cloudflare Web UI).
+  // Unset = GIF search tab reports not-configured. See gifs.ts.
+  GIPHY_API_KEY?: string;
 }
 
 // --- Mahjong (hanchan) ---

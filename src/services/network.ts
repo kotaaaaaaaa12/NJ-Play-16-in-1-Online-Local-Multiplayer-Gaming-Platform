@@ -1233,14 +1233,17 @@ export async function acceptColorSwap(roomId: string) {
 }
 
 // Send funny reaction sticker
-export async function sendReaction(roomId: string, color: Color, senderColor: Color, stickerId: string, emoji: string) {
+export async function sendReaction(roomId: string, color: Color, senderColor: Color, stickerId: string, emoji: string, imageUrl?: string, timestamp?: number) {
   try {
     await patchRoom(roomId, {
       [`reactions.${color}`]: {
         stickerId,
         emoji,
         senderColor,
-        timestamp: Date.now()
+        // Caller-supplied so the sender's optimistic display and the
+        // polled echo carry the same timestamp (the dedup key).
+        timestamp: timestamp ?? Date.now(),
+        ...(imageUrl ? { imageUrl } : {}),
       }
     });
   } catch (error) {
