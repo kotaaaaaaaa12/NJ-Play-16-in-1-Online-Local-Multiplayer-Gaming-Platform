@@ -1157,6 +1157,7 @@ export interface Translations {
   lobby_sortWins: string;
   lobby_sortRating: string;
   rating_label: string;
+  rating_rank: string;
   rating_bronze: string;
   rating_silver: string;
   rating_gold: string;
@@ -3106,6 +3107,7 @@ export const translations: {
     lobby_sortWins: "Wins",
     lobby_sortRating: "Rating",
     rating_label: "Rating",
+    rating_rank: "Rank",
     rating_bronze: "Bronze",
     rating_silver: "Silver",
     rating_gold: "Gold",
@@ -5184,25 +5186,26 @@ export const translations: {
     lobby_wins: "勝利数",
     lobby_xpRating: "XP",
     lobby_sortWins: "勝利数",
-    lobby_sortRating: "レーティング",
-    rating_label: "レーティング",
+    lobby_sortRating: "レート",
+    rating_label: "レート",
+    rating_rank: "ランク",
     rating_bronze: "ブロンズ",
     rating_silver: "シルバー",
     rating_gold: "ゴールド",
     rating_platinum: "プラチナ",
     rating_diamond: "ダイヤ",
     rating_master: "マスター",
-    rating_byGame: "ゲーム別レーティング",
-    rating_best: "最高レーティング",
-    rating_total: "総合レーティング",
+    rating_byGame: "ゲーム別レート",
+    rating_best: "最高レート",
+    rating_total: "総合レート",
     rating_noRanked: "ランク戦はまだ未プレイ（全ゲーム0ptから）",
-    game_ratingChange: "レーティング変動",
+    game_ratingChange: "レート変動",
     matchMode_label: "対戦タイプ",
     matchMode_casual: "通常戦",
     matchMode_ranked: "ランク戦",
-    matchMode_casualDesc: "参加費あり可。レーティングは変動しません。",
-    matchMode_rankedDesc: "レーティングが変動します。参加費なし・ボット不可。",
-    rating_yourCurrent: "あなたの現在のレーティング",
+    matchMode_casualDesc: "参加費あり可。レートは変動しません。",
+    matchMode_rankedDesc: "レートが変動します。参加費なし・ボット不可。",
+    rating_yourCurrent: "あなたの現在のレート",
     rating_unplayedInitial: "未プレイ・初期値",
     notif_acceptConnection: "フレンド申請を承認",
     notif_acceptPlay: "承認してプレイ",
