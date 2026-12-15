@@ -723,7 +723,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser, userProfile?.uid]);
   useEffect(() => {
-    if (currentTab === 'quests') loadMyStats();
+    if (currentTab === 'achievements') loadMyStats();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentTab]);
 
@@ -732,6 +732,12 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     // Combine profile unlocked achievements, guest claimed, and session claimed
     const baseClaimed = !userProfile || !currentUser ? guestClaimedAchievements : (userProfile?.unlockedAchievements ?? []);
     const claimedAchievements = Array.from(new Set([...baseClaimed, ...sessionClaimedIds]));
+    // Daily quests are stored server-side as `${UTC date}:${id}` (worker
+    // dayKey = toISOString().slice(0, 10)), so check today's dated key as
+    // well as the bare id used by session/guest claims.
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const isDailyClaimed = (id: string) =>
+      claimedAchievements.includes(id) || claimedAchievements.includes(`${todayKey}:${id}`);
 
     // v1.2: daily progress comes from GET /api/stats, not the profile.
     const gamesPlayedToday = myStats?.daily?.playedToday ?? userProfile?.gamesPlayedToday ?? 0;
@@ -770,7 +776,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         total: 1,
         coins: 100,
         done: true,
-        claimed: claimedAchievements.includes("daily_quick_start")
+        claimed: isDailyClaimed("daily_quick_start")
       },
       {
         id: "daily_first_match",
@@ -781,7 +787,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         total: 1,
         coins: 200,
         done: gamesPlayedToday >= 1,
-        claimed: claimedAchievements.includes("daily_first_match")
+        claimed: isDailyClaimed("daily_first_match")
       },
       {
         id: "daily_daily_player",
@@ -792,7 +798,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         total: 3,
         coins: 500,
         done: gamesPlayedToday >= 3,
-        claimed: claimedAchievements.includes("daily_daily_player")
+        claimed: isDailyClaimed("daily_daily_player")
       },
       {
         id: "daily_game_explorer",
@@ -803,7 +809,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         total: 2,
         coins: 700,
         done: gamesPlayedTodayGames.length >= 2,
-        claimed: claimedAchievements.includes("daily_game_explorer")
+        claimed: isDailyClaimed("daily_game_explorer")
       },
       {
         id: "daily_winners_path",
@@ -814,7 +820,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         total: 2,
         coins: 800,
         done: winsToday >= 2,
-        claimed: claimedAchievements.includes("daily_winners_path")
+        claimed: isDailyClaimed("daily_winners_path")
       },
       {
         id: "daily_skill_master",
@@ -825,7 +831,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         total: 1,
         coins: 1000,
         done: !!specialActionToday,
-        claimed: claimedAchievements.includes("daily_skill_master")
+        claimed: isDailyClaimed("daily_skill_master")
       },
       {
         id: "daily_social_player",
@@ -836,7 +842,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         total: 1,
         coins: 1200,
         done: friendGamesToday >= 1,
-        claimed: claimedAchievements.includes("daily_social_player")
+        claimed: isDailyClaimed("daily_social_player")
       },
       {
         id: "daily_daily_champion",
@@ -847,7 +853,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         total: 5,
         coins: 2000,
         done: winsToday >= 5,
-        claimed: claimedAchievements.includes("daily_daily_champion")
+        claimed: isDailyClaimed("daily_daily_champion")
       },
 
       // LIFETIME ACHIEVEMENTS
@@ -1075,7 +1081,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     if (!isGuest && targetUid) {
       const currentCoins = (userProfile?.coins !== undefined) ? userProfile.coins : 500;
       const claimed = userProfile?.unlockedAchievements ?? [];
-      const updatedClaimed = claimed.includes(id) ? claimed : [...claimed, id];
+      const claimKey = id.startsWith('daily_') ? `${new Date().toISOString().slice(0, 10)}:${id}` : id;
+      const updatedClaimed = claimed.includes(claimKey) ? claimed : [...claimed, claimKey];
       const nextCoins = currentCoins + item.coins;
 
       setUserProfile((prev: any) => prev ? {
@@ -1129,7 +1136,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       const claimed = userProfile?.unlockedAchievements ?? [];
       const updatedClaimed = [...claimed];
       idsToClaim.forEach(id => {
-        if (!updatedClaimed.includes(id)) updatedClaimed.push(id);
+        const claimKey = id.startsWith('daily_') ? `${new Date().toISOString().slice(0, 10)}:${id}` : id;
+        if (!updatedClaimed.includes(claimKey)) updatedClaimed.push(claimKey);
       });
       const nextCoins = currentCoins + totalCoins;
 
@@ -1154,7 +1162,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
       const updatedClaimed = [...guestClaimedAchievements];
       idsToClaim.forEach(id => {
-        if (!updatedClaimed.includes(id)) updatedClaimed.push(id);
+        const claimKey = id.startsWith('daily_') ? `${new Date().toISOString().slice(0, 10)}:${id}` : id;
+        if (!updatedClaimed.includes(claimKey)) updatedClaimed.push(claimKey);
       });
       setGuestClaimedAchievements(updatedClaimed);
     }
@@ -2860,7 +2869,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
             { id: 'friends', label: t.friends, icon: Users },
             { id: 'store', label: t.shop, icon: ShoppingBag },
             { id: 'leaderboard', label: t.stats, icon: Trophy },
-            { id: 'achievements', label: t.tasks, icon: Award },
+            { id: 'achievements', label: t.achievementsQuests, icon: Award },
           ].map((tab) => {
             const isActive = currentTab === tab.id;
             const Icon = tab.icon;
@@ -3100,7 +3109,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                     { id: 'store', label: t.shop, icon: ShoppingBag },
                     { id: 'info', label: t.info, icon: Info },
                     { id: 'leaderboard', label: t.common_leaderboard, icon: Trophy },
-                    { id: 'achievements', label: t.tasks, icon: Award },
+                    { id: 'achievements', label: t.achievementsQuests, icon: Award },
                   ].map((tab) => {
                     const isActive = currentTab === tab.id;
                     const TabIcon = tab.icon;
@@ -3275,7 +3284,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
               }`}
             >
               {currentTab === 'achievements' && <div className="absolute inset-0 bg-white/20 blur-md rounded-2xl mix-blend-overlay" />}
-             
+              <span className="relative z-10">{t.achievementsQuests}</span>
             </button>
           </div>
         </div>
@@ -5273,7 +5282,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
               { id: 'store', label: t.shop, img: '/footerimage/shop.png' },
               { id: 'table', label: t.play, img: '/footerimage/home.png', isCenter: true },
               { id: 'friends', label: t.friends, img: '/footerimage/friends.png' },
-              { id: 'achievements', label: t.tasks, img: '/footerimage/task.png' },
+              { id: 'achievements', label: t.achievementsQuests, img: '/footerimage/task.png' },
             ].map((tab) => {
               const isActive = currentTab === tab.id || (tab.id === 'table' && currentTab === 'login' && !isGuest);
               const isCenter = tab.isCenter;

@@ -37,6 +37,7 @@ export interface Translations {
   newInvites: string;
   wallet: string;
   tasks: string;
+  achievementsQuests: string;
   gifts: string;
   info: string;
   admin: string;
@@ -1917,6 +1918,7 @@ export const translations: {
     newInvites: "Pending Game & Friend Invites",
     wallet: "Wallet",
     tasks: "Tasks",
+    achievementsQuests: "Achievements & Quests",
     gifts: "Gifts",
     info: "Info",
     admin: "Admin",
@@ -3862,6 +3864,7 @@ export const translations: {
     newInvites: "保留中のゲーム・フレンド招待",
     wallet: "ウォレット",
     tasks: "タスク",
+    achievementsQuests: "実績・クエスト",
     gifts: "ギフト",
     info: "情報",
     admin: "管理者",
