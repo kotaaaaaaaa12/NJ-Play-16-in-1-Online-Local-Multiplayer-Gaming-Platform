@@ -716,8 +716,46 @@ export function AdminConsole() {
                           <span>{room.entryFee ?? 0}</span>
                         </span>
                       </td>
-                      <td className="p-4 font-bold text-slate-300">
-                        {Object.values(room.players || {}).filter(Boolean).length} / 4
+                      <td className="p-4">
+                        <div className="flex flex-wrap items-center gap-1.5 max-w-[340px]">
+                          {(['red', 'green', 'yellow', 'blue'] as const).map(color => {
+                            const player: any = room.players?.[color];
+                            if (!player) return null;
+                            const isBot = player.isBot === true || (typeof player.id === 'string' && player.id.startsWith('bot_'));
+                            const isOffline = !isBot && !!player.disconnectedAt && (!player.reconnectedAt || player.reconnectedAt < player.disconnectedAt);
+                            const dotClass = { red: 'bg-rose-500', green: 'bg-emerald-500', yellow: 'bg-yellow-400', blue: 'bg-sky-500' }[color];
+                            return (
+                              <span
+                                key={color}
+                                className={`inline-flex items-center gap-1.5 pl-1 pr-2 py-0.5 rounded-full bg-slate-800/80 border border-slate-700 ${player.isLeft ? 'opacity-45' : ''}`}
+                                title={player.name || color}
+                              >
+                                {player.photoURL ? (
+                                  <img src={player.photoURL} alt="" className="w-5 h-5 rounded-full object-cover shrink-0" referrerPolicy="no-referrer" />
+                                ) : (
+                                  <span className="w-5 h-5 rounded-full bg-slate-700 text-slate-200 text-[9px] font-black flex items-center justify-center shrink-0">
+                                    {(player.name || '?').slice(0, 1)}
+                                  </span>
+                                )}
+                                <span className={`w-2 h-2 rounded-full shrink-0 ${dotClass}`} />
+                                <span className={`font-bold text-slate-200 whitespace-nowrap ${player.isLeft ? 'line-through' : ''}`}>
+                                  {player.name || color}
+                                </span>
+                                {isBot && (
+                                  <span className="text-[8px] font-black tracking-wider px-1 py-px rounded bg-indigo-500/25 text-indigo-300 border border-indigo-500/40">{t.game_botBadge}</span>
+                                )}
+                                {player.isLeft ? (
+                                  <span className="text-[8px] font-black tracking-wider px-1 py-px rounded bg-rose-500/20 text-rose-300 border border-rose-500/40">{t.admin_playerLeft}</span>
+                                ) : isOffline && (
+                                  <span className="text-[8px] font-black tracking-wider px-1 py-px rounded bg-yellow-500/20 text-yellow-300 border border-yellow-500/40">{t.game_offlineBadge}</span>
+                                )}
+                              </span>
+                            );
+                          })}
+                          <span className="text-[10px] font-bold text-slate-500">
+                            {Object.values(room.players || {}).filter(Boolean).length} / 4
+                          </span>
+                        </div>
                       </td>
                       <td className="p-4 text-right">
                         <button

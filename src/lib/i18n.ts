@@ -162,6 +162,7 @@ export interface Translations {
   admin_thPerformance: string;
   admin_thPlayer: string;
   admin_thPlayers: string;
+  admin_playerLeft: string;
   admin_thRole: string;
   admin_thRoomCode: string;
   admin_thStatusBet: string;
@@ -2056,6 +2057,7 @@ export const translations: {
     admin_thPerformance: "Performance (W / L / Level)",
     admin_thPlayer: "Player",
     admin_thPlayers: "Players",
+    admin_playerLeft: "LEFT",
     admin_thRole: "Role",
     admin_thRoomCode: "Room & Invite Code",
     admin_thStatusBet: "Status & Bet",
@@ -4015,6 +4017,7 @@ export const translations: {
     admin_thPerformance: "成績（勝 / 敗 / レベル）",
     admin_thPlayer: "プレイヤー名",
     admin_thPlayers: "プレイヤー",
+    admin_playerLeft: "離脱",
     admin_thRole: "役割",
     admin_thRoomCode: "ルームと招待コード",
     admin_thStatusBet: "ステータスと賭け金",
