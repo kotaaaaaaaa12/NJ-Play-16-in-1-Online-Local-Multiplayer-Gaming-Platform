@@ -40,6 +40,138 @@ interface MahjongBoardProps {
 
 const CLAIM_SECONDS = 15;
 
+// Yaku-name furigana (Kotaro: 「漢字やん？読み方わからんから
+// 読み方わかるようにして欲しい。ベストは上にルビ振れたら」).
+// Names arrive from the server in Japanese even in the English UI,
+// so the ruby is shown in both. Covers every name the hint engine
+// (worker mahjong.ts) and majiang-core can produce, plus the
+// round-result names (nagashi mangan, abortive draws); unknown
+// names render plain. Note both spellings of 么/幺 appear: the
+// hint engine writes 断么九/混全帯么九, majiang-core 断幺九 etc.
+const YAKU_READINGS: Record<string, string> = {
+  '立直': 'りーち',
+  '一発': 'いっぱつ',
+  '門前清自摸和': 'めんぜんちんつもほう',
+  '平和': 'ぴんふ',
+  '断么九': 'たんやおちゅう',
+  '断幺九': 'たんやおちゅう',
+  '一盃口': 'いーぺーこー',
+  '役牌': 'やくはい',
+  '翻牌': 'ふぁんぱい',
+  '場風': 'ばかぜ',
+  '自風': 'じかぜ',
+  '連風': 'れんぷう',
+  '三色同順': 'さんしょくどうじゅん',
+  '一気通貫': 'いっきつうかん',
+  '混全帯么九': 'ほんちゃんたいやおちゅう',
+  '混全帯幺九': 'ほんちゃんたいやおちゅう',
+  '七対子': 'ちーといつ',
+  '対々和': 'といといほう',
+  '三暗刻': 'さんあんこー',
+  '三槓子': 'さんかんつ',
+  '三色同刻': 'さんしょくどうこー',
+  '混老頭': 'ほんろうとう',
+  '小三元': 'しょうさんげん',
+  '混一色': 'ほんいつ',
+  '純全帯么九': 'じゅんちゃんたいやおちゅう',
+  '純全帯幺九': 'じゅんちゃんたいやおちゅう',
+  '二盃口': 'りゃんぺーこー',
+  '清一色': 'ちんいつ',
+  '海底摸月': 'はいていもゆえ',
+  '河底撈魚': 'ほうていらおゆい',
+  '嶺上開花': 'りんしゃんかいほう',
+  '槍槓': 'ちゃんかん',
+  '国士無双': 'こくしむそう',
+  '国士無双十三面': 'こくしむそうじゅうさんめん',
+  '四暗刻': 'すーあんこー',
+  '四暗刻単騎': 'すーあんこーたんき',
+  '大三元': 'だいさんげん',
+  '小四喜': 'しょうすーしー',
+  '大四喜': 'だいすーしー',
+  '字一色': 'つーいーそー',
+  '緑一色': 'りゅういーそー',
+  '清老頭': 'ちんろうとう',
+  '四槓子': 'すーかんつ',
+  '九蓮宝燈': 'ちゅうれんぽうとう',
+  '純正九蓮宝燈': 'じゅんせいちゅうれんぽうとう',
+  '天和': 'てんほう',
+  '地和': 'ちーほう',
+  '役満': 'やくまん',
+  '流し満貫': 'ながしまんがん',
+  '荒牌平局': 'ふぁんぱいへいきょく',
+  '三家和': 'さんちゃほう',
+  '四家立直': 'すーちゃりーち',
+  '四風連打': 'すーふぉんれんだ',
+  '九種九牌': 'きゅうしゅきゅうはい',
+  '四開槓': 'すーかいかん',
+};
+// Kana parts need no ruby of their own.
+const YAKU_SEGMENTS: Record<string, [string, string?][]> = {
+  'ダブル立直': [['ダブル'], ['立直', 'りーち']],
+  '赤ドラ': [['赤', 'あか'], ['ドラ']],
+  '裏ドラ': [['裏', 'うら'], ['ドラ']],
+};
+const TILE_READINGS: Record<string, string> = {
+  '東': 'とん', '南': 'なん', '西': 'しゃー', '北': 'ぺー',
+  '白': 'はく', '發': 'はつ', '中': 'ちゅん',
+};
+
+function yakuSegments(name: string): [string, string?][] | null {
+  if (YAKU_SEGMENTS[name]) return YAKU_SEGMENTS[name];
+  if (YAKU_READINGS[name]) return [[name, YAKU_READINGS[name]]];
+  // Hint engine: 役牌（東） etc.
+  const yakuhai = name.match(/^役牌（(.)）$/);
+  if (yakuhai) {
+    return [
+      ['役牌', YAKU_READINGS['役牌']],
+      ['（'],
+      [yakuhai[1], TILE_READINGS[yakuhai[1]]],
+      ['）'],
+    ];
+  }
+  // majiang-core: 翻牌 白 / 場風 東 / 自風 南.
+  const fanpai = name.match(/^(翻牌|場風|自風) (.)$/);
+  if (fanpai) {
+    return [
+      [fanpai[1], YAKU_READINGS[fanpai[1]]],
+      [' '],
+      [fanpai[2], TILE_READINGS[fanpai[2]]],
+    ];
+  }
+  return null;
+}
+
+/** Yaku name with furigana ruby on top (plain if unknown). */
+function YakuName({ name }: { name: string }) {
+  const segments = yakuSegments(name);
+  if (!segments) return <>{name}</>;
+  const reading = segments.map(([, r]) => r ?? '').join('');
+  return (
+    <span aria-label={reading ? `${name}（${reading}）` : name}>
+      {segments.map(([text, ruby], i) =>
+        ruby ? (
+          <ruby key={i} style={{ lineHeight: 1 }}>
+            {text}
+            <rt
+              style={{
+                fontSize: '0.62em',
+                fontWeight: 700,
+                opacity: 0.75,
+                letterSpacing: 0,
+                lineHeight: 1,
+              }}
+            >
+              {ruby}
+            </rt>
+          </ruby>
+        ) : (
+          <span key={i}>{text}</span>
+        ),
+      )}
+    </span>
+  );
+}
+
 function Tile({
   pai,
   widthCqw,
@@ -647,7 +779,7 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
                   {mj.yakuHints.dora > 0 ? ` · ${t.mj_dora}${mj.yakuHints.dora}` : ''}
                   {mj.yakuHints.furiten ? ` · ${t.mj_furiten}` : ''}
                 </span>
-                <span className="flex items-center gap-1 overflow-x-auto whitespace-nowrap py-0.5">
+                <span className="flex items-center gap-1 overflow-x-auto whitespace-nowrap">
                   {mj.yakuHints.waits?.map((w) => {
                     const selectable = (w.tileIndices?.length ?? 0) > 0
                       || (w.meldIndices?.length ?? 0) > 0;
@@ -660,14 +792,24 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
                         aria-pressed={selected}
                         disabled={!selectable}
                         onClick={() => toggleHint(`wait:${w.pai}`)}
-                        className={`inline-flex items-center gap-1 rounded-full bg-amber-400/90 text-slate-900 px-1.5 py-0.5 text-[10px] font-black shrink-0 ${selectable ? 'cursor-pointer active:scale-95 transition' : 'cursor-default'} ${selected ? 'ring-2 ring-white ring-offset-1 ring-offset-slate-900' : ''}`}
+                        className={`inline-flex items-center gap-1 rounded-full bg-amber-400/90 text-slate-900 px-1.5 py-0 text-[11px] leading-tight font-black shrink-0 ${selectable ? 'cursor-pointer active:scale-95 transition' : 'cursor-default'} ${selected ? 'ring-2 ring-white ring-offset-1 ring-offset-slate-900' : ''}`}
                       >
                         <Tile pai={w.pai} widthCqw={3.4} />
-                        {w.yakuman
-                          ? t.mj_yakuman
-                          : w.yaku.length > 0
-                            ? `${w.yaku.map((y) => y.name).join('・')} ${formatStr(t.mj_hanOnly, { n: w.han ?? 0 })}`
-                            : t.mj_yakuless}
+                        {w.yakuman ? (
+                          <YakuName name={t.mj_yakuman} />
+                        ) : w.yaku.length > 0 ? (
+                          <span>
+                            {w.yaku.map((y, yi) => (
+                              <span key={yi}>
+                                {yi > 0 ? '・' : ''}
+                                <YakuName name={y.name} />
+                              </span>
+                            ))}
+                            {` ${formatStr(t.mj_hanOnly, { n: w.han ?? 0 })}`}
+                          </span>
+                        ) : (
+                          t.mj_yakuless
+                        )}
                       </button>
                     );
                   })}
@@ -686,7 +828,7 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
                         aria-pressed={selected}
                         disabled={!selectable}
                         onClick={() => toggleHint(id)}
-                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold shrink-0 border ${selectable ? 'cursor-pointer active:scale-95 transition' : 'cursor-default'} ${selected ? 'ring-2 ring-amber-300' : ''} ${
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0 text-[11px] leading-tight font-bold shrink-0 border ${selectable ? 'cursor-pointer active:scale-95 transition' : 'cursor-default'} ${selected ? 'ring-2 ring-amber-300' : ''} ${
                           h.distance === 0
                             ? 'bg-emerald-500/85 border-emerald-300 text-white'
                             : skin
@@ -694,9 +836,11 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
                               : 'bg-slate-800/85 border-slate-600 text-slate-100'
                         }`}
                       >
-                        {h.name}
+                        <YakuName name={h.name} />
                         <span className="opacity-80">
-                          {h.han >= 13 ? t.mj_yakuman : formatStr(t.mj_hanOnly, { n: h.han })}
+                          {h.han >= 13
+                            ? <YakuName name={t.mj_yakuman} />
+                            : formatStr(t.mj_hanOnly, { n: h.han })}
                         </span>
                         <span className="opacity-80">
                           {formatStr(t.mj_yakuDistance, { n: h.distance })}
@@ -744,8 +888,8 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
             {showHints && selectedYakuHint
               && (selectedYakuHint.targetGroups?.length ?? 0) > 0 && (
               <div className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap py-0.5">
-                <span className={`shrink-0 text-[10px] font-black ${skin ? 'text-[var(--skin-text)]' : 'text-amber-200'}`}>
-                  {selectedYakuHint.name}
+                <span className={`shrink-0 text-[11px] leading-tight font-black ${skin ? 'text-[var(--skin-text)]' : 'text-amber-200'}`}>
+                  <YakuName name={selectedYakuHint.name} />
                   <span className="opacity-80">
                     {` ${t.mj_targetCombination}`}
                     {selectedYakuHint.distance > 0
@@ -836,7 +980,9 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
                 ? t.mj_tsumo
                 : result.type === 'ron'
                   ? t.mj_ron
-                  : result.name || t.mj_nextRound}
+                  : result.name
+                    ? <YakuName name={result.name} />
+                    : t.mj_nextRound}
             </h3>
             {result.winners.map((w, wi) => {
               const hand = parseHand(w.hand);
@@ -854,7 +1000,7 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
                     </span>
                     <span className="font-black text-amber-300 text-sm shrink-0">
                       {w.yakuman
-                        ? `${t.mj_yakuman}${w.yakuman > 1 ? ` ×${w.yakuman}` : ''}`
+                        ? <><YakuName name={t.mj_yakuman} />{w.yakuman > 1 ? ` ×${w.yakuman}` : ''}</>
                         : formatStr(t.mj_hanFu, { han: w.han ?? 0, fu: w.fu ?? 0 })}
                       {' · '}
                       {formatStr(t.mj_points, { n: w.points.toLocaleString() })}
@@ -866,8 +1012,8 @@ export default function MahjongBoard({ gameState, myColor, onMahjongMove, timeLe
                   </div>
                   <div className="flex flex-wrap gap-1">
                     {w.yaku.map((y, i) => (
-                      <span key={i} className="text-[11px] font-bold bg-emerald-900/80 border border-emerald-600/50 rounded-full px-2 py-0.5">
-                        {y.name} {typeof y.han === 'number' ? `${y.han}` : y.han}
+                      <span key={i} className="text-[12px] leading-tight font-bold bg-emerald-900/80 border border-emerald-600/50 rounded-full px-2 py-0.5">
+                        <YakuName name={y.name} /> {typeof y.han === 'number' ? `${y.han}` : y.han}
                       </span>
                     ))}
                   </div>
