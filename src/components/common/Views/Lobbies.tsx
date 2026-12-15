@@ -1393,6 +1393,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         return lifetimeDefs.map(d => ({
           id: d.id,
           type: "permanent",
+          metric: d.metric,
           name: d.name,
           desc: d.desc,
           curr: lifetimeCurr[d.metric],
@@ -1402,17 +1403,6 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
           claimed: claimedAchievements.includes(d.id),
         }));
       })()),
-      {
-        id: "lifetime_ultimate_legend",
-        type: "permanent",
-        name: t.quest_ultimateLegend,
-        desc: t.quest_ultimateLegendDesc,
-        curr: totalMatches,
-        total: 5000,
-        coins: 300000,
-        done: totalMatches >= 5000,
-        claimed: claimedAchievements.includes("lifetime_ultimate_legend")
-      }
     ];
     // Only this period's selected quests are shown (same selection for
     // every user; lifetime achievements are always shown).
@@ -4259,9 +4249,44 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                 const weeklyQuests = achievements.filter(a => a.type === 'weekly');
                 const monthlyQuests = achievements.filter(a => a.type === 'monthly');
                 const lifetimeQuests = achievements.filter(a => a.type === 'permanent');
+                // Lifetime achievements: one card per category showing the
+                // lowest unclaimed tier (claiming advances the same card to
+                // the next tier, e.g. 10/10 -> claim -> 10/50). All tiers
+                // still count for claim-all and the claimable badges.
+                const lifetimeCatLabels: Record<string, string> = {
+                  matches: t.quest_lifeCatMatches,
+                  wins: t.quest_lifeCatWins,
+                  uniqueGames: t.quest_lifeCatGames,
+                  friendGames: t.quest_lifeCatFriend,
+                  collection: t.quest_lifeCatCollection,
+                  winStreak: t.quest_lifeCatStreak,
+                  gamesWith10Wins: t.quest_lifeCatMulti,
+                  level: t.quest_lifeCatLevel,
+                };
+                const lifetimeCards = (() => {
+                  const byMetric = new Map<string, typeof lifetimeQuests>();
+                  for (const q of lifetimeQuests) {
+                    const metric = 'metric' in q ? q.metric : '';
+                    const tiers = byMetric.get(metric) ?? [];
+                    tiers.push(q);
+                    byMetric.set(metric, tiers);
+                  }
+                  return Array.from(byMetric.entries()).map(([metric, tiers]) => {
+                    const sorted = [...tiers].sort((a, b) => a.total - b.total);
+                    const idx = sorted.findIndex(q => !q.claimed);
+                    const tierIndex = idx >= 0 ? idx : sorted.length - 1;
+                    return {
+                      item: sorted[tierIndex],
+                      categoryLabel: lifetimeCatLabels[metric] ?? metric,
+                      tier: tierIndex + 1,
+                      tierCount: sorted.length,
+                      isMax: idx < 0,
+                    };
+                  });
+                })();
                 const claimable = achievements.filter(a => a.done && !a.claimed);
                 const claimableCoins = claimable.reduce((sum, a) => sum + a.coins, 0);
-                const questCard = (item: typeof achievements[number]) => {
+                const questCard = (item: typeof achievements[number], tierInfo?: { categoryLabel: string; tier: number; tierCount: number; isMax: boolean }) => {
                   const isClaimable = item.done && !item.claimed;
                   const progressPercent = Math.min(100, Math.round((Math.min(item.curr, item.total) / Math.max(1, item.total)) * 100));
                   return (
@@ -4299,6 +4324,17 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                             </span>
                           )}
                         </div>
+                        {tierInfo && (
+                          <div className="flex flex-wrap items-center gap-1.5 mb-2">
+                            <span className="text-indigo-300 text-[10px] font-black uppercase tracking-wider bg-indigo-500/10 px-2 py-0.5 rounded-md border border-indigo-500/20">
+                              {tierInfo.categoryLabel}
+                            </span>
+                            <span className="text-slate-400 text-[10px] font-black bg-slate-800/60 px-2 py-0.5 rounded-md border border-slate-700/50">
+                              {formatStr(t.quest_tierLabel, { current: tierInfo.tier, total: tierInfo.tierCount })}
+                              {tierInfo.isMax ? ` · ${t.quest_tierMax}` : ''}
+                            </span>
+                          </div>
+                        )}
                         <p className="text-slate-400 text-xs font-medium leading-relaxed mb-4">
                           {item.desc}
                         </p>
@@ -4336,7 +4372,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   { id: 'daily' as const, label: t.quest_catDaily, heading: t.quest_dailyHeading, note: t.quest_dailyResetNote, icon: Clock, quests: dailyQuests, headingClass: 'text-amber-300' },
                   { id: 'weekly' as const, label: t.quest_catWeekly, heading: t.quest_weeklyHeading, note: t.quest_weeklyResetNote, icon: CalendarDays, quests: weeklyQuests, headingClass: 'text-sky-300' },
                   { id: 'monthly' as const, label: t.quest_catMonthly, heading: t.quest_monthlyHeading, note: t.quest_monthlyResetNote, icon: CalendarRange, quests: monthlyQuests, headingClass: 'text-fuchsia-300' },
-                  { id: 'permanent' as const, label: t.quest_catLifetime, heading: t.quest_lifetimeHeading, note: null, icon: Trophy, quests: lifetimeQuests, headingClass: 'text-indigo-300' },
+                  { id: 'permanent' as const, label: t.quest_catLifetime, heading: t.quest_lifetimeHeading, note: null, icon: Trophy, quests: lifetimeQuests, headingClass: 'text-indigo-300', lifetimeCards },
                 ];
                 const activeCat = categories.find(c => c.id === questCat) ?? categories[0];
                 const ActiveIcon = activeCat.icon;
@@ -4400,7 +4436,9 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                         )}
                       </div>
                       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                        {activeCat.quests.map(questCard)}
+                        {'lifetimeCards' in activeCat && activeCat.lifetimeCards
+                          ? activeCat.lifetimeCards.map(card => questCard(card.item, card))
+                          : activeCat.quests.map(item => questCard(item))}
                       </div>
                     </div>
                   </div>

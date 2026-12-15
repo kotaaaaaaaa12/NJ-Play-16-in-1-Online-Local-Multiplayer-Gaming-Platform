@@ -1411,6 +1411,16 @@ export interface Translations {
   quest_lifeMultiDesc: string;
   quest_lifeLevelName: string;
   quest_lifeLevelDesc: string;
+  quest_lifeCatMatches: string;
+  quest_lifeCatWins: string;
+  quest_lifeCatGames: string;
+  quest_lifeCatFriend: string;
+  quest_lifeCatCollection: string;
+  quest_lifeCatStreak: string;
+  quest_lifeCatMulti: string;
+  quest_lifeCatLevel: string;
+  quest_tierLabel: string;
+  quest_tierMax: string;
   quest_monthlyHeading: string;
   quest_monthlyResetNote: string;
   quest_masterPlayer: string;
@@ -3321,6 +3331,16 @@ export const translations: {
     quest_lifeMultiDesc: "Win 10 matches in {count} different games.",
     quest_lifeLevelName: "Reach Level {count}",
     quest_lifeLevelDesc: "Reach player level {count}.",
+    quest_lifeCatMatches: "Total Matches",
+    quest_lifeCatWins: "Total Wins",
+    quest_lifeCatGames: "Game Variety",
+    quest_lifeCatFriend: "Friend Matches",
+    quest_lifeCatCollection: "Collection",
+    quest_lifeCatStreak: "Win Streak",
+    quest_lifeCatMulti: "Games with 10 Wins",
+    quest_lifeCatLevel: "Player Level",
+    quest_tierLabel: "Tier {current}/{total}",
+    quest_tierMax: "MAX",
     quest_monthlyHeading: "Monthly Quests",
     quest_monthlyResetNote: "Resets on the 1st at 00:00 JST",
     quest_masterPlayer: "Master Player",
@@ -5362,6 +5382,16 @@ export const translations: {
     quest_lifeMultiDesc: "{count}種類のゲームでそれぞれ10勝する。",
     quest_lifeLevelName: "レベル{count}到達",
     quest_lifeLevelDesc: "プレイヤーレベル{count}に到達する。",
+    quest_lifeCatMatches: "累計対戦",
+    quest_lifeCatWins: "累計勝利",
+    quest_lifeCatGames: "ゲーム種類",
+    quest_lifeCatFriend: "フレンド対戦",
+    quest_lifeCatCollection: "コレクション",
+    quest_lifeCatStreak: "連勝",
+    quest_lifeCatMulti: "10勝したゲーム",
+    quest_lifeCatLevel: "プレイヤーレベル",
+    quest_tierLabel: "段階 {current}/{total}",
+    quest_tierMax: "MAX",
     quest_monthlyHeading: "マンスリークエスト",
     quest_monthlyResetNote: "毎月1日0時にリセットされます",
     quest_masterPlayer: "マスタープレイヤー",
