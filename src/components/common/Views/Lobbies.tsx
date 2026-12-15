@@ -6873,7 +6873,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
 
 
-      {/* GLORIOUS REWARD CELEBRATION MODAL */}
+      {/* REWARD MODAL */}
       <AnimatePresence>
         {celebrationReward && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
@@ -6891,24 +6891,9 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
               exit={{ scale: 0.85, opacity: 0, y: 30 }}
               className="relative w-full max-w-md bg-gradient-to-b from-slate-900 via-indigo-950 to-purple-950 border-2 border-pink-500/40 rounded-[2.5rem] p-8 shadow-[0_0_50px_rgba(244,63,94,0.3)] overflow-hidden text-center text-white font-sans"
             >
-              {/* Pulsing light rings in background */}
-              <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(244,63,94,0.15),transparent_60%)] pointer-events-none" />
-              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-64 h-64 bg-pink-500/10 blur-3xl rounded-full pointer-events-none" />
-
-              {/* Sparkle icons */}
-              <Sparkles className="absolute top-6 left-12 w-6 h-6 text-yellow-300 animate-bounce" style={{ animationDelay: '0.2s' }} />
-              <Crown className="absolute top-16 right-16 w-8 h-8 text-amber-400 animate-pulse" />
-              <Coins className="absolute bottom-16 left-16 w-6 h-6 text-yellow-400 animate-bounce" />
-              <Sparkles className="absolute bottom-8 right-12 w-6 h-6 text-pink-300 animate-pulse" style={{ animationDelay: '0.4s' }} />
-
-              {/* Big Award Trophy */}
-              <motion.div 
-                animate={{ rotate: [0, -10, 10, -10, 10, 0], scale: [1, 1.1, 1.1, 1] }}
-                transition={{ duration: 1.5, repeat: Infinity, repeatDelay: 2 }}
-                className="w-24 h-24 mx-auto bg-gradient-to-tr from-yellow-400 via-amber-500 to-rose-500 rounded-full flex items-center justify-center shadow-xl shadow-yellow-500/20 mb-6 border-4 border-yellow-300"
-              >
-                <Trophy className="w-12 h-12 text-white" />
-              </motion.div>
+              <div className="w-20 h-20 mx-auto bg-gradient-to-tr from-yellow-400 via-amber-500 to-rose-500 rounded-full flex items-center justify-center shadow-xl shadow-yellow-500/20 mb-6 border-4 border-yellow-300">
+                <Trophy className="w-10 h-10 text-white" />
+              </div>
 
               <h3 className="text-3xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-slate-100 via-slate-200 to-indigo-300 uppercase">
                 {t.reward_unlocked}
@@ -6927,20 +6912,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                     <span>+{celebrationReward.coins.toLocaleString()}</span>
                   </span>
                 </div>
-
-                {/* Badge earned */}
-                <div className="bg-slate-950/60 border border-slate-800 rounded-2xl p-4 flex items-center justify-between shadow-inner">
-                  <span className="text-slate-400 font-extrabold text-xs uppercase tracking-wider">{t.reward_uniqueBadge}</span>
-                  <span className="text-sm font-black text-pink-300 tracking-wide flex items-center gap-1.5">
-                    <Coins className="w-5 h-5 text-amber-400" />
-                    {t.reward_njMoneyReward}
-                  </span>
-                </div>
               </div>
-
-              <p className="text-slate-400 text-xs font-medium leading-relaxed mb-6">
-                {t.reward_desc}
-              </p>
 
               <motion.button
                 whileTap={{ scale: 0.95 }}
