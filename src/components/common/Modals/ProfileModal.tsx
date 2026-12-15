@@ -39,6 +39,8 @@ import {
   badgeDisplayLabel,
   getRatingTier,
   ratingTierLabel,
+  getSeasonInfo,
+  SeasonInfo,
   updateUserSettings, 
   getUserProfile, 
   ALL_BADGES_LIST, 
@@ -125,6 +127,22 @@ export function ProfileModal({
   const [loadedProfile, setLoadedProfile] = useState<any>(null);
   const [copiedUsername, setCopiedUsername] = useState(false);
   const [copiedUid, setCopiedUid] = useState(false);
+  // Rating season: my last-season results (own profile only).
+  const [seasonInfo, setSeasonInfo] = useState<SeasonInfo | null>(null);
+  useEffect(() => {
+    if (!showProfileModal) return;
+    const name = clickedProfile?.username || clickedProfile?.name || '';
+    if (!currentUsername || name.toLowerCase() !== currentUsername.toLowerCase()) return;
+    let cancelled = false;
+    getSeasonInfo()
+      .then((info) => {
+        if (!cancelled) setSeasonInfo(info);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [showProfileModal, clickedProfile, currentUsername]);
 
   // Settings Editable State
   const [editUsername, setEditUsername] = useState('');
@@ -817,6 +835,46 @@ export function ProfileModal({
                       })}
                     </div>
                   )}
+                </div>
+              )}
+
+              {/* LAST SEASON RESULTS (own profile only) */}
+              {isMe && seasonInfo?.lastSeason && (
+                <div className="bg-slate-950/70 border border-amber-500/25 rounded-3xl p-6 shadow-xl space-y-3">
+                  <span className="text-xs font-black uppercase tracking-wider text-slate-300 flex items-center gap-2">
+                    <Trophy className="w-4 h-4 text-amber-400" />
+                    {formatStr(t.season_label, {
+                      year: seasonInfo.lastSeason.season.slice(0, 4),
+                      month: Number(seasonInfo.lastSeason.season.slice(5, 7)),
+                    })}{' · '}{t.season_lastResults}
+                    <span className="font-mono text-amber-300 normal-case">
+                      +{seasonInfo.lastSeason.totalReward.toLocaleString('en-US')}
+                    </span>
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {seasonInfo.lastSeason.results.map((r) => {
+                      const tier = getRatingTier(r.peak);
+                      return (
+                        <div
+                          key={r.gameType}
+                          className="flex items-center gap-2 bg-slate-900/70 border border-slate-800 rounded-xl px-3 py-2 min-w-0"
+                        >
+                          <span className="text-xs font-bold text-slate-200 truncate flex-1 min-w-0">
+                            {gameName(t, r.gameType)}
+                          </span>
+                          <span className={`inline-flex items-center px-1.5 py-0.5 rounded border text-[9px] font-black shrink-0 ${tier.chipClass}`}>
+                            {ratingTierLabel(tier, t)}
+                          </span>
+                          <span className="text-[11px] font-bold text-slate-400 shrink-0">
+                            {formatStr(t.season_peak, { peak: r.peak })}
+                          </span>
+                          <span className="font-mono font-black text-amber-300 shrink-0">
+                            +{r.reward.toLocaleString('en-US')}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
 

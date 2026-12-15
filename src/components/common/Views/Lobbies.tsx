@@ -242,6 +242,9 @@ import {
   claimAchievement,
   claimLoginBonus,
   LoginBonusState,
+  getSeasonInfo,
+  claimSeasonReward,
+  SeasonInfo,
   claimLevelUpReward,
   purchaseSkin,
   MatchHistoryRecord,
@@ -801,6 +804,51 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       cancelled = true;
     };
   }, [loginBonusUid, isGuest]);
+  // Rating season (monthly reset + peak-tier rewards): fetched on
+  // login for the leaderboard/quick-match season label and the
+  // unclaimed-reward banner. Claiming flips the server rows once.
+  const [seasonInfo, setSeasonInfo] = useState<SeasonInfo | null>(null);
+  const [seasonClaimedCoins, setSeasonClaimedCoins] = useState(0);
+  const [seasonClaiming, setSeasonClaiming] = useState(false);
+  useEffect(() => {
+    if (!loginBonusUid || isGuest) return;
+    let cancelled = false;
+    getSeasonInfo()
+      .then((info) => {
+        if (!cancelled) setSeasonInfo(info);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [loginBonusUid, isGuest]);
+  const handleClaimSeasonReward = async () => {
+    if (seasonClaiming) return;
+    setSeasonClaiming(true);
+    try {
+      const { coins } = await claimSeasonReward();
+      setSeasonClaimedCoins(coins);
+      setSeasonInfo((prev) =>
+        prev
+          ? {
+              ...prev,
+              unclaimedTotal: 0,
+              lastSeason: prev.lastSeason ? { ...prev.lastSeason, unclaimed: 0 } : prev.lastSeason,
+            }
+          : prev,
+      );
+    } catch {
+      // Best-effort: the banner stays for a retry.
+    } finally {
+      setSeasonClaiming(false);
+    }
+  };
+  const seasonLabel = seasonInfo?.season
+    ? formatStr(t.season_label, {
+        year: seasonInfo.season.slice(0, 4),
+        month: Number(seasonInfo.season.slice(5, 7)),
+      })
+    : '';
   // Admin console (v1.1): is_admin comes from the session user (/me).
   const isAdmin = userProfile?.is_admin === true;
   const [showAdminModal, setShowAdminModal] = useState(false);
@@ -4003,6 +4051,14 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                         ? t.lobby_globalLeaderboardDesc 
                         : t.lobby_friendsLeaderboardDesc}
                     </p>
+                    {leaderboardSort === 'rating' && seasonInfo && (
+                      <p className="text-amber-300 mt-0.5 sm:mt-1 font-bold text-xs sm:text-sm">
+                        {seasonLabel}
+                        <span className="text-slate-400 font-medium">
+                          {' · '}{formatStr(t.season_daysLeft, { days: seasonInfo.daysLeft })}
+                        </span>
+                      </p>
+                    )}
                   </div>
                 </div>
                 <div className="mt-3 sm:mt-0 flex flex-col gap-2 self-stretch sm:self-auto">
@@ -4065,6 +4121,58 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                 )}
                 </div>
               </div>
+
+              {/* Last season results + reward claim (rating sort only) */}
+              {leaderboardSort === 'rating' && seasonInfo?.lastSeason && (
+                <div className="mb-4 sm:mb-6 bg-slate-950/70 border border-amber-500/25 rounded-2xl p-3 sm:p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs sm:text-sm font-black text-white uppercase tracking-wider flex items-center gap-2">
+                      <Trophy className="w-4 h-4 text-amber-400" />
+                      {formatStr(t.season_label, {
+                        year: seasonInfo.lastSeason.season.slice(0, 4),
+                        month: Number(seasonInfo.lastSeason.season.slice(5, 7)),
+                      })}{' · '}{t.season_lastResults}
+                    </span>
+                    {seasonInfo.unclaimedTotal > 0 ? (
+                      <button
+                        type="button"
+                        onClick={handleClaimSeasonReward}
+                        disabled={seasonClaiming}
+                        className="px-3 py-1.5 btn-accent font-black text-[10px] uppercase tracking-wider rounded-xl shadow-md cursor-pointer active:scale-95 transition disabled:opacity-50"
+                      >
+                        {formatStr(t.season_rewardReady, { coins: seasonInfo.unclaimedTotal.toLocaleString('en-US') })}
+                        {' · '}{t.season_claim}
+                      </button>
+                    ) : seasonClaimedCoins > 0 ? (
+                      <span className="text-[11px] font-bold text-emerald-300">
+                        {formatStr(t.season_claimed, { coins: seasonClaimedCoins.toLocaleString('en-US') })}
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 mt-3">
+                    {seasonInfo.lastSeason.results.map((r) => {
+                      const tier = getRatingTier(r.peak);
+                      return (
+                        <div key={r.gameType} className="flex items-center gap-2 bg-slate-900/70 border border-slate-800 rounded-xl px-3 py-1.5 min-w-0">
+                          <span className="text-xs font-bold text-slate-200 truncate flex-1 min-w-0">
+                            {gameName(t, r.gameType)}
+                          </span>
+                          <span className={`inline-flex items-center px-1.5 py-0.5 rounded border text-[9px] font-black shrink-0 ${tier.chipClass}`}>
+                            {ratingTierLabel(tier, t)}
+                          </span>
+                          <span className="text-[11px] font-bold text-slate-400 shrink-0">
+                            {formatStr(t.season_peak, { peak: r.peak })}
+                          </span>
+                          <span className="font-mono font-black text-amber-300 shrink-0">
+                            +{r.reward.toLocaleString('en-US')}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <p className="text-[10px] text-slate-500 font-medium mt-2">{t.season_hint}</p>
+                </div>
+              )}
 
               {/* TOP 3 PODIUM CHAMPIONS SHOWCASE */}
               {leaderboardSubTab === 'global' && globalLeaderboard.length >= 3 && (
@@ -5645,6 +5753,35 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   </div>
                 )}
 
+                {/* Season reward banner: shown while last season's
+                    reward is unclaimed, then as a claimed note. */}
+                {lobbyMode === 'host' && actionType === 'menu' && !isGuest && seasonInfo && (seasonInfo.unclaimedTotal > 0 || seasonClaimedCoins > 0) && (
+                  <div className="pt-4 border-t border-slate-800/80">
+                    <div className="bg-slate-950/70 border border-amber-500/40 rounded-2xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-amber-500 to-rose-500 flex items-center justify-center shadow-md shadow-amber-500/20 shrink-0">
+                          <Trophy className="w-4 h-4 text-white" />
+                        </div>
+                        <span className="text-xs sm:text-sm font-black text-white">
+                          {seasonInfo.unclaimedTotal > 0
+                            ? formatStr(t.season_rewardReady, { coins: seasonInfo.unclaimedTotal.toLocaleString('en-US') })
+                            : formatStr(t.season_claimed, { coins: seasonClaimedCoins.toLocaleString('en-US') })}
+                        </span>
+                      </div>
+                      {seasonInfo.unclaimedTotal > 0 && (
+                        <button
+                          type="button"
+                          onClick={handleClaimSeasonReward}
+                          disabled={seasonClaiming}
+                          className="px-4 py-2 btn-accent font-black text-[11px] uppercase tracking-wider rounded-xl shadow-md cursor-pointer active:scale-95 transition disabled:opacity-50 shrink-0"
+                        >
+                          {t.season_claim}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+
                 {/* Search Bar (Only shown when browsing game grid in host mode) */}
                 {lobbyMode === 'host' && actionType === 'menu' && (
                   <div className="mt-4 pt-4 border-t border-slate-800/80 flex flex-col md:flex-row items-center justify-end gap-4">
@@ -5754,6 +5891,14 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                             </div>
                           );
                         })()}
+                        {matchMode === 'ranked' && seasonInfo && (
+                          <p className="text-[11px] text-amber-300 font-bold mt-2">
+                            {seasonLabel}
+                            <span className="text-slate-400 font-medium">
+                              {' · '}{formatStr(t.season_daysLeft, { days: seasonInfo.daysLeft })}
+                            </span>
+                          </p>
+                        )}
                         {qmError && <p className="text-[11px] text-rose-400 font-bold mt-2">{qmError}</p>}
                       </div>
                       <div className="flex-1 grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3 items-center">

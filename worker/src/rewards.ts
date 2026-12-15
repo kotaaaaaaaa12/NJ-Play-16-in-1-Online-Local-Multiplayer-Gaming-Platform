@@ -483,13 +483,14 @@ export async function collectRewardStatements(
     for (const [uid, after] of ratingAfter) {
       statements.push(
         env.DB.prepare(
-          `INSERT INTO user_ratings (user_id, game_type, rating, games, updated_at)
-           VALUES (?, ?, ?, 1, ?)
+          `INSERT INTO user_ratings (user_id, game_type, rating, peak, games, updated_at)
+           VALUES (?, ?, ?, ?, 1, ?)
            ON CONFLICT(user_id, game_type) DO UPDATE SET
              rating = excluded.rating,
+             peak = MAX(user_ratings.peak, excluded.peak),
              games = user_ratings.games + 1,
              updated_at = excluded.updated_at`,
-        ).bind(uid, gameType, after, now),
+        ).bind(uid, gameType, after, after, now),
       );
     }
   }

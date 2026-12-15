@@ -8,6 +8,7 @@ import { err, handleAdminResetPassword, handleChangePassword, handleChangeUserna
 import { handleAvatarDelete, handleAvatarGet, handleAvatarUpload } from './avatar';
 import { handleStickerDelete, handleStickerGet, handleStickerList, handleStickerUpload } from './stickers';
 import { handleGifSearch } from './gifs';
+import { ensureSeason, handleClaimSeasonReward, handleGetSeason } from './season';
 import {
   handleAdminDeleteAllRooms,
   handleAdminDeleteRoom,
@@ -169,6 +170,9 @@ function routeApi(req: Request, env: Env, url: URL): Promise<Response> | Respons
   if (parts[1] === 'store' && parts[2] === 'purchase' && method === 'POST') return handleStorePurchase(env, req);
   if (parts[1] === 'spin' && parts.length === 2 && method === 'POST') return handleDailySpin(env, req);
   if (parts[1] === 'login-bonus' && parts[2] === 'claim' && parts.length === 3 && method === 'POST') return handleClaimLoginBonus(env, req);
+  // --- rating season (monthly reset + peak-tier rewards) ---
+  if (parts[1] === 'season' && parts.length === 2 && method === 'GET') return handleGetSeason(env, req);
+  if (parts[1] === 'season' && parts[2] === 'claim' && parts.length === 3 && method === 'POST') return handleClaimSeasonReward(env, req);
 
   // --- quick match (auto matchmaking queue) ---
   if (parts[1] === 'quickmatch') {
@@ -224,6 +228,15 @@ export default {
         // GitHub-side schema fix: create tables on first API use if the
         // deploy never applied migrations/ (see worker/src/schema.ts).
         await ensureSchema(env);
+        // Lazy rating-season rollover (no cron): first API access of
+        // a new JST month archives + resets ratings (see season.ts).
+        // A failure here must not take the whole API down; the next
+        // request retries (the isolate cache is only set on success).
+        try {
+          await ensureSeason(env);
+        } catch (e) {
+          console.error('[season] ensureSeason failed:', e instanceof Error ? e.message : String(e));
+        }
         const res = routeApi(req, env, url);
         if (res === null) return err('not found', 404);
         return await res;

@@ -115,15 +115,40 @@ const SCHEMA_STATEMENTS: string[] = [
   // Per-game Elo ratings (Kotaro, 2026-12-15): one row per player per
   // game they have finished a ranked match in; a missing row reads as
   // 0pt. The legacy single users.rating column is kept, unused.
+  // peak = highest rating reached this season (season reward basis,
+  // see season.ts); rating/peak/games reset at each month turn.
   `CREATE TABLE IF NOT EXISTS user_ratings (
     user_id TEXT NOT NULL,
     game_type TEXT NOT NULL,
     rating INTEGER NOT NULL DEFAULT 0,
+    peak INTEGER NOT NULL DEFAULT 0,
     games INTEGER NOT NULL DEFAULT 0,
     updated_at INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (user_id, game_type)
   )`,
   `CREATE INDEX IF NOT EXISTS idx_user_ratings_game ON user_ratings(game_type, rating DESC)`,
+  // Rating seasons (Kotaro, 2026-12-15): archived per-game results of
+  // finished seasons + one reward claim row per player per season.
+  // Written by the lazy rollover in season.ts; claims pay out via
+  // POST /api/season/claim exactly once (claimed 0 -> 1 flip).
+  `CREATE TABLE IF NOT EXISTS season_results (
+    season TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    game_type TEXT NOT NULL,
+    rating INTEGER NOT NULL DEFAULT 0,
+    peak INTEGER NOT NULL DEFAULT 0,
+    reward INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (season, user_id, game_type)
+  )`,
+  `CREATE TABLE IF NOT EXISTS season_claims (
+    season TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    total_reward INTEGER NOT NULL DEFAULT 0,
+    claimed INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL DEFAULT 0,
+    claimed_at INTEGER,
+    PRIMARY KEY (season, user_id)
+  )`,
   // Quick match queue (Kotaro, 2026-12-15): one row per searching
   // user (uid PK = no double queueing). status 'waiting' until a
   // group forms, then 'matched' with the created room as a pickup
@@ -184,6 +209,19 @@ async function ensureUserColumns(env: Env): Promise<void> {
   }
 }
 
+// Season peak column on pre-season DBs: add it and backfill from the
+// current rating (the peak so far is at least where the player sits).
+async function ensureRatingColumns(env: Env): Promise<void> {
+  const cols = await env.DB.prepare('PRAGMA table_info(user_ratings)').all<{ name: string }>();
+  const have = new Set((cols.results ?? []).map((c) => c.name));
+  if (have.size > 0 && !have.has('peak')) {
+    await env.DB.prepare(
+      'ALTER TABLE user_ratings ADD COLUMN peak INTEGER NOT NULL DEFAULT 0',
+    ).run();
+    await env.DB.prepare('UPDATE user_ratings SET peak = rating').run();
+  }
+}
+
 // One-time migration (2026-12-15): ratings used to start at 1000,
 // now they start at 0pt. Existing rows shift down by 1000, clamped
 // at 0, exactly once (guarded by an app_meta marker).
@@ -196,7 +234,9 @@ async function ensureRatingZeroStart(env: Env): Promise<void> {
   ).first<{ value: string }>();
   if (marker) return;
   await env.DB.batch([
-    env.DB.prepare('UPDATE user_ratings SET rating = MAX(0, rating - 1000)'),
+    env.DB.prepare(
+      'UPDATE user_ratings SET rating = MAX(0, rating - 1000), peak = MAX(0, peak - 1000)',
+    ),
     env.DB.prepare(
       "INSERT OR IGNORE INTO app_meta (key, value) VALUES ('rating_zero_start', '1')",
     ),
@@ -210,16 +250,18 @@ export async function ensureSchema(env: Env): Promise<void> {
     // database created by an older self-init (e.g. without `settings`)
     // gains the new tables without a manual migration.
     const row = await env.DB.prepare(
-      "SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name IN ('users', 'rooms', 'moves', 'sessions', 'chats', 'friends', 'notifications', 'gifts', 'settings', 'stickers', 'user_ratings', 'match_queue')",
+      "SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name IN ('users', 'rooms', 'moves', 'sessions', 'chats', 'friends', 'notifications', 'gifts', 'settings', 'stickers', 'user_ratings', 'match_queue', 'season_results', 'season_claims')",
     ).first<{ n: number }>();
-    if (row && row.n === 12) {
+    if (row && row.n === 14) {
       await ensureUserColumns(env);
+      await ensureRatingColumns(env);
       await ensureRatingZeroStart(env);
       schemaEnsured = true;
       return;
     }
     await env.DB.batch(SCHEMA_STATEMENTS.map((sql) => env.DB.prepare(sql)));
     await ensureUserColumns(env);
+    await ensureRatingColumns(env);
     await ensureRatingZeroStart(env);
     schemaEnsured = true;
   } catch (e) {

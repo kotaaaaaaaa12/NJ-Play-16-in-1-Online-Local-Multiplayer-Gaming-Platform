@@ -1186,6 +1186,14 @@ export interface Translations {
   quickMatch_starting: string;
   quickMatch_casualFree: string;
   quickMatch_error: string;
+  season_label: string;
+  season_daysLeft: string;
+  season_hint: string;
+  season_rewardReady: string;
+  season_claim: string;
+  season_claimed: string;
+  season_lastResults: string;
+  season_peak: string;
   notif_acceptConnection: string;
   notif_acceptPlay: string;
   notif_accepted: string;
@@ -3146,6 +3154,14 @@ export const translations: {
     quickMatch_starting: "Starting the game…",
     quickMatch_casualFree: "Casual quick match is free. For stakes, create a room.",
     quickMatch_error: "Quick match failed. Please try again.",
+    season_label: "{year}/{month} Season",
+    season_daysLeft: "Resets in {days} days",
+    season_hint: "Ratings reset at month end. Rewards are based on the peak rank reached in each game.",
+    season_rewardReady: "Last season's reward: {coins} coins ready to claim",
+    season_claim: "Claim",
+    season_claimed: "Claimed {coins} coins of season rewards",
+    season_lastResults: "Last season results",
+    season_peak: "Peak {peak}",
     notif_acceptConnection: "Accept Friend Request",
     notif_acceptPlay: "Accept & Play",
     notif_accepted: "Accepted",
@@ -5237,6 +5253,14 @@ export const translations: {
     quickMatch_starting: "対戦を開始します…",
     quickMatch_casualFree: "通常戦のクイックマッチは参加費なし。賭けたいときは部屋作成から。",
     quickMatch_error: "クイックマッチに失敗しました。もう一度お試しください。",
+    season_label: "{year}年{month}月シーズン",
+    season_daysLeft: "リセットまであと{days}日",
+    season_hint: "月末にレートがリセットされ、ゲームごとに到達した最高ランクに応じて報酬がもらえます。",
+    season_rewardReady: "前シーズンの報酬 {coins}コインを受け取れます",
+    season_claim: "受け取る",
+    season_claimed: "シーズン報酬 {coins}コインを受け取りました",
+    season_lastResults: "前シーズンの結果",
+    season_peak: "最高 {peak}",
     notif_acceptConnection: "フレンド申請を承認",
     notif_acceptPlay: "承認してプレイ",
     notif_accepted: "承認済み",

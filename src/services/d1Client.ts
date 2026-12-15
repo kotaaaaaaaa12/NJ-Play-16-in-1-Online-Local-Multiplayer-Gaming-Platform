@@ -243,6 +243,7 @@ async function api(path: string, init?: RequestInit): Promise<any> {
       path === "/store/purchase" ||
       path === "/spin" ||
       path === "/login-bonus/claim" ||
+      path === "/season/claim" ||
       path === "/gifts" ||
       path === "/rooms" ||
       /^\/rooms\/[^/]+\/(join|start|leave)$/.test(path) ||
@@ -1275,6 +1276,54 @@ export async function claimLoginBonus(): Promise<LoginBonusState> {
     rewards: Array.isArray(data?.rewards) ? data.rewards : [100, 200, 300, 500, 700, 1000, 2000],
     balance: data?.balance ?? 0,
   };
+}
+
+export interface SeasonResultEntry {
+  gameType: string;
+  /** Final rating when the season ended. */
+  rating: number;
+  /** Highest rating reached that season (reward basis). */
+  peak: number;
+  reward: number;
+}
+
+export interface SeasonInfo {
+  /** Current season key, YYYY-MM (JST calendar month). */
+  season: string;
+  /** Whole JST days until the reset, counting today. */
+  daysLeft: number;
+  /** Coins per game by peak tier index (Bronze..Master). */
+  rewards: number[];
+  /** Unclaimed season reward coins across all finished seasons. */
+  unclaimedTotal: number;
+  lastSeason: {
+    season: string;
+    totalReward: number;
+    unclaimed: number;
+    results: SeasonResultEntry[];
+  } | null;
+}
+
+/** Rating season state: current month, days left, my last season. */
+export async function getSeasonInfo(): Promise<SeasonInfo> {
+  const data = await api("/season", { method: "GET" });
+  return {
+    season: typeof data?.season === "string" ? data.season : "",
+    daysLeft: typeof data?.daysLeft === "number" ? data.daysLeft : 0,
+    rewards: Array.isArray(data?.rewards) ? data.rewards : [0, 500, 1500, 3000, 6000, 12000],
+    unclaimedTotal: typeof data?.unclaimedTotal === "number" ? data.unclaimedTotal : 0,
+    lastSeason: data?.lastSeason ?? null,
+  };
+}
+
+/**
+ * Claim every unclaimed season reward. The server flips each claim
+ * row atomically, so this can never pay twice; coins is 0 when
+ * there was nothing to claim.
+ */
+export async function claimSeasonReward(): Promise<{ coins: number; balance: number }> {
+  const data = await api("/season/claim", { method: "POST", body: JSON.stringify({}) });
+  return { coins: data?.coins ?? 0, balance: data?.balance ?? 0 };
 }
 
 // ---------------- Admin console (v1.1) ----------------
