@@ -4874,26 +4874,26 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                   {/* Grid of Games */}
                   <div className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-3 sm:gap-4 lg:gap-5 w-full">
                     {[
-                      { id: 'ludo', label: gameName(t, 'ludo'), icon: Dices, players: '1-4P', tag: t.game_tagClassic, desc: t.game_descLudo },
-                      { id: 'snakes', label: gameName(t, 'snakes'), icon: Worm, players: '1-4P', tag: t.game_tagClassic, desc: t.game_descSnakes },
-                      { id: 'bingo', label: gameName(t, 'bingo'), icon: CircleDot, players: '1-4P', tag: t.game_tagParty, desc: t.game_descBingo },
+                      { id: 'ludo', label: gameName(t, 'ludo'), icon: Dices, players: '1-4P', desc: t.game_descLudo },
+                      { id: 'snakes', label: gameName(t, 'snakes'), icon: Worm, players: '1-4P', desc: t.game_descSnakes },
+                      { id: 'bingo', label: gameName(t, 'bingo'), icon: CircleDot, players: '1-4P', desc: t.game_descBingo },
 
-                      { id: 'chess', label: gameName(t, 'chess'), icon: Crown, players: '1-2P', tag: t.game_tagStrategy, desc: t.game_descChess },
-                      { id: 'shogi', label: gameName(t, 'shogi'), icon: ShogiPieceIcon, players: '1-2P', tag: t.game_tagStrategy, desc: t.game_descShogi },
-                      { id: 'mahjong', label: gameName(t, 'mahjong'), icon: MahjongTileIcon, players: '1-4P', tag: t.game_tagStrategy, desc: t.game_descMahjong },
-                      { id: 'checkers', label: gameName(t, 'checkers'), icon: Flag, players: '1-2P', tag: t.game_tagTactics, desc: t.game_descCheckers },
-                      { id: 'quoridor', label: gameName(t, 'quoridor'), icon: BrickWall, players: '1-2P', tag: t.game_tagMaze, desc: t.game_descQuoridor },
-                      { id: 'go', label: gameName(t, 'go'), icon: Circle, players: '1-2P', tag: t.game_tagMaster, desc: t.game_descGo },
-                      { id: 'reversi', label: gameName(t, 'reversi'), icon: Circle, players: '1-2P', tag: t.game_tagTactics, desc: t.game_descReversi },
-                      { id: 'gomoku', label: gameName(t, 'gomoku'), icon: Circle, players: '1-2P', tag: t.game_tagFive, desc: t.game_descGomoku },
-                      { id: 'connect4', label: gameName(t, 'connect4'), icon: Circle, players: '1-2P', tag: t.game_tagDrop, desc: t.game_descConnect4 },
-                      { id: 'xox', label: gameName(t, 'xox'), icon: X, players: '1-2P', tag: t.game_tagQuick, desc: t.game_descXox },
+                      { id: 'chess', label: gameName(t, 'chess'), icon: Crown, players: '1-2P', desc: t.game_descChess },
+                      { id: 'shogi', label: gameName(t, 'shogi'), icon: ShogiPieceIcon, players: '1-2P', desc: t.game_descShogi },
+                      { id: 'mahjong', label: gameName(t, 'mahjong'), icon: MahjongTileIcon, players: '1-4P', desc: t.game_descMahjong },
+                      { id: 'checkers', label: gameName(t, 'checkers'), icon: Flag, players: '1-2P', desc: t.game_descCheckers },
+                      { id: 'quoridor', label: gameName(t, 'quoridor'), icon: BrickWall, players: '1-2P', desc: t.game_descQuoridor },
+                      { id: 'go', label: gameName(t, 'go'), icon: Circle, players: '1-2P', desc: t.game_descGo },
+                      { id: 'reversi', label: gameName(t, 'reversi'), icon: Circle, players: '1-2P', desc: t.game_descReversi },
+                      { id: 'gomoku', label: gameName(t, 'gomoku'), icon: Circle, players: '1-2P', desc: t.game_descGomoku },
+                      { id: 'connect4', label: gameName(t, 'connect4'), icon: Circle, players: '1-2P', desc: t.game_descConnect4 },
+                      { id: 'xox', label: gameName(t, 'xox'), icon: X, players: '1-2P', desc: t.game_descXox },
 
-                      { id: 'find', label: gameName(t, 'find'), icon: Search, players: '1-4P', tag: t.game_tagSpeed, desc: t.game_descFind },
-                      { id: 'word', label: gameName(t, 'word'), icon: Type, players: '1-4P', tag: t.game_tagWord, desc: t.game_descWord },
-                      { id: 'memory', label: gameName(t, 'memory'), icon: Brain, players: '1-4P', tag: t.game_tagBrain, desc: t.game_descMemory },
-                      { id: 'dots', label: gameName(t, 'dots'), icon: Grid2x2, players: '1-4P', tag: t.game_tagLogic, desc: t.game_descDots },
-                      { id: 'sos', label: gameName(t, 'sos'), icon: Type, players: '1-4P', tag: t.game_tagPattern, desc: t.game_descSos },
+                      { id: 'find', label: gameName(t, 'find'), icon: Search, players: '1-4P', desc: t.game_descFind },
+                      { id: 'word', label: gameName(t, 'word'), icon: Type, players: '1-4P', desc: t.game_descWord },
+                      { id: 'memory', label: gameName(t, 'memory'), icon: Brain, players: '1-4P', desc: t.game_descMemory },
+                      { id: 'dots', label: gameName(t, 'dots'), icon: Grid2x2, players: '1-4P', desc: t.game_descDots },
+                      { id: 'sos', label: gameName(t, 'sos'), icon: Type, players: '1-4P', desc: t.game_descSos },
                     ]
                       .filter((b) => {
                         if (gameSearchQuery.trim()) {
@@ -4943,9 +4943,6 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                           <div className="w-full text-center px-0.5">
                             <span className="text-xs font-black uppercase tracking-wider text-slate-200 group-hover:text-white transition-colors block truncate drop-shadow-sm">
                               {board.label}
-                            </span>
-                            <span className="text-[9px] font-bold text-slate-500 uppercase tracking-widest block truncate">
-                              {board.tag}
                             </span>
                           </div>
                         </div>

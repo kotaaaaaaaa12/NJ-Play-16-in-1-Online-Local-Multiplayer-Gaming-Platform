@@ -708,20 +708,6 @@ export interface Translations {
   game_swapRequestBody: string;
   game_swapWaiting: string;
   game_switchGame: string;
-  game_tagBrain: string;
-  game_tagClassic: string;
-  game_tagDrop: string;
-  game_tagFive: string;
-  game_tagLogic: string;
-  game_tagMaster: string;
-  game_tagMaze: string;
-  game_tagParty: string;
-  game_tagPattern: string;
-  game_tagQuick: string;
-  game_tagSpeed: string;
-  game_tagStrategy: string;
-  game_tagTactics: string;
-  game_tagWord: string;
   game_thirdPlace: string;
   game_toastCoinsGift: string;
   game_toastFriendOnline: string;
@@ -2537,20 +2523,6 @@ export const translations: {
     game_swapRequestBody: " (playing as {fromColor}) requests to swap colors with you (you are playing as {toColor}). Do you accept?",
     game_swapWaiting: "Waiting for {name} to accept your color swap request...",
     game_switchGame: "Switch Game",
-    game_tagBrain: "Brain",
-    game_tagClassic: "Classic",
-    game_tagDrop: "Drop",
-    game_tagFive: "Five",
-    game_tagLogic: "Logic",
-    game_tagMaster: "Master",
-    game_tagMaze: "Maze",
-    game_tagParty: "Party",
-    game_tagPattern: "Pattern",
-    game_tagQuick: "Quick",
-    game_tagSpeed: "Speed",
-    game_tagStrategy: "Strategy",
-    game_tagTactics: "Tactics",
-    game_tagWord: "Word",
     game_thirdPlace: "3rd Place",
     game_toastCoinsGift: "Coins Gift",
     game_toastFriendOnline: "Friend Online",
@@ -4497,20 +4469,6 @@ export const translations: {
     game_swapRequestBody: "さん（{fromColor}でプレイ中）があなた（{toColor}でプレイ中）と色の交換を希望しています。承認しますか？",
     game_swapWaiting: "{name}さんが色交換リクエストを承認するのを待っています…",
     game_switchGame: "ゲーム切替",
-    game_tagBrain: "ブレイン",
-    game_tagClassic: "クラシック",
-    game_tagDrop: "ドロップ",
-    game_tagFive: "ファイブ",
-    game_tagLogic: "ロジック",
-    game_tagMaster: "マスター",
-    game_tagMaze: "迷路",
-    game_tagParty: "パーティー",
-    game_tagPattern: "パターン",
-    game_tagQuick: "クイック",
-    game_tagSpeed: "スピード",
-    game_tagStrategy: "戦略",
-    game_tagTactics: "戦術",
-    game_tagWord: "ワード",
     game_thirdPlace: "3位",
     game_toastCoinsGift: "コインプレゼント",
     game_toastFriendOnline: "フレンドがオンライン",

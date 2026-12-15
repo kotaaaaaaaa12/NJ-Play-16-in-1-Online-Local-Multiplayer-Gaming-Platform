@@ -756,14 +756,14 @@ export function ProfileModal({
                     <Zap className="w-4 h-4 text-yellow-400" /> {t.profile_levelProgress}
                   </span>
                   <span className="text-xs font-mono font-bold text-yellow-400">
-                    {xp} / {lvlInfo.nextLevelExp || (lvlInfo.level * 1000)} EXP
+                    {lvlInfo.currentExp} / {lvlInfo.nextLevelExp} EXP
                   </span>
                 </div>
 
                 <div className="w-full h-3 bg-slate-900 rounded-full overflow-hidden border border-slate-800">
                   <div 
                     className="h-full bg-gradient-to-r from-indigo-500 via-purple-500 to-amber-400 rounded-full transition-all duration-1000"
-                    style={{ width: `${Math.min(100, Math.max(5, (xp / (lvlInfo.nextLevelExp || (lvlInfo.level * 1000))) * 100))}%` }}
+                    style={{ width: `${Math.max(5, lvlInfo.percent)}%` }}
                   />
                 </div>
               </div>
