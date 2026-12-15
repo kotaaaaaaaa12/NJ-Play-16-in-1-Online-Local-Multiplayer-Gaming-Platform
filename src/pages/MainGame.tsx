@@ -2273,61 +2273,75 @@ export default function MainGame() {
                   </>
                 )}
 
-                {/* Real-time Flying Emoji Overlay. Driven by
-                    visibleReactions (observation-time based, deduped
-                    in useMainGameLogic), not by gameState.reactions
-                    timestamps, so a sticker flies for the full
-                    REACTION_DISPLAY_MS whenever this client first
-                    sees it — sender included, via optimistic display. */}
-                {(["green", "yellow", "red", "blue"] as Color[]).map((color) => {
-                  const activeReaction = visibleReactions[color];
-                  if (!activeReaction) return null;
-                  const senderColor = activeReaction.senderColor;
-                  if (!senderColor) return null;
-                  // Only custom/GIF stickers carry an imageUrl; a
-                  // built-in stickerId from an old client has none
-                  // and is safely ignored.
-                  const imgSrc = activeReaction.imageUrl;
-                  if (!imgSrc) return null;
-
-                  // Determine start coordinates (fly from sender's name/badge)
-                  const startPos = badgeCenters[senderColor as Color] || { x: "50%", y: "50%" };
-                  const endPos = badgeCenters[color as Color] || { x: "50%", y: "50%" };
-
-                  return (
-                    <motion.div
-                      key={`flying-${activeReaction.key}`}
-                      initial={{
-                        left: startPos.x,
-                        top: startPos.y,
-                        scale: 0.3,
-                        opacity: 0,
-                        rotate: 0,
-                      }}
-                      animate={{
-                        // Fly to the target badge, linger there, fade out.
-                        left: [startPos.x, endPos.x, endPos.x, endPos.x, endPos.x],
-                        top: [startPos.y, endPos.y, endPos.y, endPos.y, endPos.y],
-                        scale: [0.3, 2.2, 1.8, 1.8, 1.4],
-                        opacity: [0, 1, 1, 1, 0],
-                        rotate: [0, 360, 360, 360, 360],
-                      }}
-                      transition={{
-                        duration: REACTION_DISPLAY_MS / 1000,
-                        times: [0, 0.32, 0.48, 0.85, 1],
-                        ease: "easeOut",
-                      }}
-                      className="absolute -translate-x-1/2 -translate-y-1/2 z-[150] pointer-events-none select-none flex items-center justify-center"
-                    >
-                      <img
-                        src={imgSrc}
-                        alt={t.game_stickerCustom}
-                        className="w-24 h-24 object-contain drop-shadow-[0_8px_16px_rgba(0,0,0,0.6)]"
-                        referrerPolicy="no-referrer"
-                      />
-                    </motion.div>
-                  );
-                })}
+                {/* Reaction (GIF / custom sticker) overlay: shown over the
+                    center of the board, with the sender's avatar + name
+                    pinned to its top-left corner so it is clear who sent
+                    it. Driven by visibleReactions (observation-time
+                    based, deduped in useMainGameLogic), so a sticker
+                    shows for the full REACTION_DISPLAY_MS whenever this
+                    client first sees it — sender included, via
+                    optimistic display. */}
+                {(() => {
+                  const entries = (["green", "yellow", "red", "blue"] as Color[])
+                    .map((color) => ({ color, reaction: visibleReactions[color] }))
+                    .filter((e) => e.reaction?.senderColor && e.reaction?.imageUrl);
+                  return entries.map(({ reaction }, idx) => {
+                    const senderColor = reaction!.senderColor as Color;
+                    const sender = gameState.players[senderColor];
+                    const senderName = sender?.name || senderColor;
+                    // One reaction sits dead-center on the board;
+                    // simultaneous ones fan out in a small 2x2 grid
+                    // around the center so they don't fully overlap.
+                    const offsets = entries.length === 1
+                      ? [{ x: 0, y: 0 }]
+                      : [{ x: -76, y: -64 }, { x: 76, y: -64 }, { x: -76, y: 64 }, { x: 76, y: 64 }];
+                    const off = offsets[idx] || { x: 0, y: 0 };
+                    return (
+                      <motion.div
+                        key={`reaction-${reaction!.key}`}
+                        initial={{ x: "-50%", y: "-50%", scale: 0.6, opacity: 0 }}
+                        animate={{
+                          x: "-50%",
+                          y: "-50%",
+                          scale: [0.6, 1.12, 1, 1, 0.95],
+                          opacity: [0, 1, 1, 1, 0],
+                        }}
+                        transition={{
+                          duration: REACTION_DISPLAY_MS / 1000,
+                          times: [0, 0.18, 0.3, 0.85, 1],
+                          ease: "easeOut",
+                        }}
+                        style={{ left: `calc(50% + ${off.x}px)`, top: `calc(50% + ${off.y}px)` }}
+                        className="absolute z-[150] pointer-events-none select-none"
+                      >
+                        <div className="relative">
+                          <img
+                            src={reaction!.imageUrl}
+                            alt={t.game_stickerCustom}
+                            className="w-28 h-28 sm:w-36 sm:h-36 object-contain drop-shadow-[0_8px_16px_rgba(0,0,0,0.6)]"
+                            referrerPolicy="no-referrer"
+                          />
+                          {/* Sender chip on the top-left corner */}
+                          <div className="absolute -top-3 -left-3 flex items-center gap-1.5 pl-0.5 pr-2.5 py-0.5 rounded-full bg-slate-950/85 border border-white/25 shadow-lg backdrop-blur-sm">
+                            {sender?.photoURL ? (
+                              <img
+                                src={sender.photoURL}
+                                alt={senderName}
+                                className="w-6 h-6 rounded-full object-cover shrink-0"
+                                referrerPolicy="no-referrer"
+                              />
+                            ) : (
+                              <span className={`w-6 h-6 rounded-full shrink-0 flex items-center justify-center text-[11px] font-black text-white ${senderColor === 'red' ? 'bg-red-500' : senderColor === 'blue' ? 'bg-blue-500' : senderColor === 'green' ? 'bg-green-500' : 'bg-yellow-500'}`}>
+                                {senderName.slice(0, 1)}
+                              </span>
+                            )}
+                            <span className="text-[11px] sm:text-xs font-bold text-white max-w-[7rem] truncate">{senderName}</span>
+                          </div>
+                        </div>
+                      </motion.div>
+                    );
+                  });
+                })()}
 
                 {/* Real-time Flying Quick Chat Overlay */}
                 {activeFlyingChat && (() => {
