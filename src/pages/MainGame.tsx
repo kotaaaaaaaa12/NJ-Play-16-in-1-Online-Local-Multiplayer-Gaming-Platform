@@ -218,55 +218,145 @@ function StickerPicker({
   const [gifError, setGifError] = useState<string | null>(null);
   const [gifConfigured, setGifConfigured] = useState<boolean | null>(null);
   const [gifSearched, setGifSearched] = useState(false);
+  const [gifHasMore, setGifHasMore] = useState(false);
+  const [gifLoadingMore, setGifLoadingMore] = useState(false);
+  const [gifLoadMoreError, setGifLoadMoreError] = useState(false);
   const gifRequestRef = useRef(0);
+  // Infinite-scroll bookkeeping in refs so the IntersectionObserver
+  // callback never acts on stale state. The free GIPHY key allows
+  // 100 calls/hour: at most one request in flight, no auto-retry on
+  // failure (manual tap only), and no paging past hasMore=false.
+  const gifInFlightRef = useRef(false);
+  const gifHasMoreRef = useRef(false);
+  const gifNextOffsetRef = useRef(0);
+  const gifLoadMoreErrorRef = useRef(false);
+  const gifConfiguredRef = useRef<boolean | null>(null);
+  const gifFetchedQueryRef = useRef<string | null>(null);
+  const gifGridRef = useRef<HTMLDivElement>(null);
+  const gifSentinelRef = useRef<HTMLDivElement>(null);
 
-  // Probe once when the GIF tab first opens so an unconfigured
-  // server (no GIPHY_API_KEY secret yet) shows the not-set-up note
-  // instead of a dead search box.
+  // Debounced search; an empty query shows GIPHY trending. The
+  // request counter drops stale responses, and changing the query
+  // resets results/paging back to the first page.
   useEffect(() => {
-    if (tab !== "giphy" || gifConfigured !== null) return;
-    let cancelled = false;
-    searchGifs("")
-      .then((r) => { if (!cancelled) setGifConfigured(r.configured); })
-      .catch(() => { if (!cancelled) setGifConfigured(false); });
-    return () => { cancelled = true; };
-  }, [tab, gifConfigured]);
-
-  // Debounced search; the request counter drops stale responses.
-  useEffect(() => {
-    if (tab !== "giphy" || gifConfigured !== true) return;
+    if (tab !== "giphy") return;
+    if (gifConfiguredRef.current === false) return;
     const q = gifQuery.trim();
-    if (!q) {
-      setGifResults([]);
-      setGifSearched(false);
-      setGifError(null);
-      return;
-    }
+    // Reopening the tab with the same query keeps already-loaded
+    // pages instead of spending another GIPHY call.
+    if (gifFetchedQueryRef.current === q) return;
     const requestId = ++gifRequestRef.current;
+    gifFetchedQueryRef.current = q;
+    gifNextOffsetRef.current = 0;
+    gifHasMoreRef.current = false;
+    gifLoadMoreErrorRef.current = false;
+    setGifResults([]);
+    setGifHasMore(false);
+    setGifLoadMoreError(false);
+    setGifSearched(false);
+    setGifError(null);
     setGifLoading(true);
+    let started = false;
     const timer = setTimeout(() => {
-      searchGifs(q)
+      started = true;
+      gifInFlightRef.current = true;
+      searchGifs(q, 0)
         .then((r) => {
           if (gifRequestRef.current !== requestId) return;
+          gifConfiguredRef.current = r.configured;
           setGifConfigured(r.configured);
-          setGifResults(r.results);
+          const seen = new Set<string>();
+          setGifResults(r.results.filter((g) => !seen.has(g.id) && seen.add(g.id)));
+          gifNextOffsetRef.current = r.nextOffset;
+          gifHasMoreRef.current = r.hasMore;
+          setGifHasMore(r.hasMore);
           setGifSearched(true);
           setGifError(null);
         })
         .catch(() => {
           if (gifRequestRef.current !== requestId) return;
+          gifFetchedQueryRef.current = null;
           setGifResults([]);
           setGifSearched(true);
           setGifError(t.game_gifSearchError);
         })
         .finally(() => {
-          if (gifRequestRef.current === requestId) setGifLoading(false);
+          if (gifRequestRef.current === requestId) {
+            gifInFlightRef.current = false;
+            setGifLoading(false);
+          }
         });
-    }, 400);
-    return () => clearTimeout(timer);
+    }, q ? 400 : 0);
+    return () => {
+      clearTimeout(timer);
+      // Debounce never fired (tab closed / query changed again):
+      // don't mark this query as fetched, or reopening the tab
+      // would skip the search and sit on a spinner.
+      if (!started && gifFetchedQueryRef.current === q) {
+        gifFetchedQueryRef.current = null;
+        setGifLoading(false);
+      }
+    };
     // t is read for the error message only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, gifQuery, gifConfigured]);
+  }, [tab, gifQuery]);
+
+  const loadMoreGifs = () => {
+    if (
+      gifInFlightRef.current ||
+      !gifHasMoreRef.current ||
+      gifLoadMoreErrorRef.current ||
+      gifConfiguredRef.current !== true
+    ) return;
+    const q = gifQuery.trim();
+    const requestId = gifRequestRef.current;
+    gifInFlightRef.current = true;
+    setGifLoadingMore(true);
+    searchGifs(q, gifNextOffsetRef.current)
+      .then((r) => {
+        if (gifRequestRef.current !== requestId) return;
+        setGifResults((prev) => {
+          const seen = new Set(prev.map((g) => g.id));
+          return [...prev, ...r.results.filter((g) => !seen.has(g.id) && seen.add(g.id))];
+        });
+        gifNextOffsetRef.current = r.nextOffset;
+        gifHasMoreRef.current = r.hasMore;
+        setGifHasMore(r.hasMore);
+      })
+      .catch(() => {
+        if (gifRequestRef.current !== requestId) return;
+        // No auto-retry: park paging until the user taps the retry row.
+        gifLoadMoreErrorRef.current = true;
+        setGifLoadMoreError(true);
+      })
+      .finally(() => {
+        if (gifRequestRef.current === requestId) {
+          gifInFlightRef.current = false;
+          setGifLoadingMore(false);
+        }
+      });
+  };
+
+  // Load the next page when the sentinel at the grid's bottom
+  // scrolls into view (rootMargin prefetches just before the end).
+  useEffect(() => {
+    if (tab !== "giphy" || !gifHasMore || gifLoadingMore || gifLoadMoreError) return;
+    const root = gifGridRef.current;
+    const sentinel = gifSentinelRef.current;
+    if (!root || !sentinel) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) loadMoreGifs();
+      },
+      { root, rootMargin: "120px" },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+    // loadMoreGifs reads refs/state fresh each render; re-arming the
+    // observer on page/loading changes is what re-triggers it when
+    // the sentinel is still visible after a page loads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, gifHasMore, gifLoadingMore, gifLoadMoreError, gifResults.length]);
 
   const tabButtonClass = (active: boolean) =>
     `flex-1 py-1.5 rounded-xl text-[11px] font-black tracking-wide cursor-pointer transition-colors ${
@@ -403,7 +493,7 @@ function StickerPicker({
               {gifError}
             </p>
           ) : gifResults.length > 0 ? (
-            <div className="grid grid-cols-3 gap-2 max-h-[11rem] overflow-y-auto pr-0.5">
+            <div ref={gifGridRef} className="grid grid-cols-3 gap-2 max-h-[11rem] overflow-y-auto pr-0.5">
               {gifResults.map((gif) => (
                 <button
                   key={gif.id}
@@ -418,6 +508,29 @@ function StickerPicker({
                   <img src={gif.previewUrl} alt={gif.title} className="absolute inset-0 w-full h-full object-cover" referrerPolicy="no-referrer" loading="lazy" />
                 </button>
               ))}
+              {(gifHasMore || gifLoadingMore || gifLoadMoreError) && (
+                <div ref={gifSentinelRef} className="col-span-3 flex items-center justify-center py-1.5">
+                  {gifLoadMoreError ? (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        gifLoadMoreErrorRef.current = false;
+                        setGifLoadMoreError(false);
+                        loadMoreGifs();
+                      }}
+                      className="text-[11px] font-bold text-rose-300 cursor-pointer hover:text-rose-200"
+                    >
+                      {t.game_gifLoadMoreError}
+                    </button>
+                  ) : (
+                    <span className="flex items-center gap-1.5 text-[11px] font-bold text-indigo-300">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      {t.game_gifLoadingMore}
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
           ) : gifSearched && !gifLoading ? (
             <p className="px-0.5 py-2 text-[11px] font-bold text-slate-400 leading-snug">

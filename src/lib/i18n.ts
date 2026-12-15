@@ -703,6 +703,8 @@ export interface Translations {
   game_gifSearchError: string;
   game_gifNoResults: string;
   game_gifNotConfigured: string;
+  game_gifLoadingMore: string;
+  game_gifLoadMoreError: string;
   game_stickerErrorDelete: string;
   game_stickerErrorLimit: string;
   game_stickerErrorLoad: string;
@@ -2628,6 +2630,8 @@ export const translations: {
     game_gifSearchError: "GIF search failed.",
     game_gifNoResults: "No GIFs found.",
     game_gifNotConfigured: "GIF search is not set up yet.",
+    game_gifLoadingMore: "Loading more...",
+    game_gifLoadMoreError: "Could not load more. Tap to retry.",
     game_stickerErrorDelete: "Could not delete the sticker.",
     game_stickerErrorLimit: "You can have up to 20 stickers.",
     game_stickerErrorLoad: "Could not load your stickers.",
@@ -4684,6 +4688,8 @@ export const translations: {
     game_gifSearchError: "GIF検索に失敗しました。",
     game_gifNoResults: "GIFが見つかりませんでした。",
     game_gifNotConfigured: "GIF検索はまだ設定されていません。",
+    game_gifLoadingMore: "追加で読み込み中…",
+    game_gifLoadMoreError: "追加の読み込みに失敗しました。タップで再試行。",
     game_stickerErrorDelete: "削除に失敗しました。",
     game_stickerErrorLimit: "ステッカーは20枚までです。",
     game_stickerErrorLoad: "マイステッカーを読み込めませんでした。",

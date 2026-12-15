@@ -514,13 +514,27 @@ export interface GifSearchResult {
   url: string;
 }
 
-export async function searchGifs(
-  q: string,
-): Promise<{ configured: boolean; results: GifSearchResult[] }> {
-  const data: any = await api(`/gifs/search?q=${encodeURIComponent(q)}`);
+export interface GifSearchPage {
+  configured: boolean;
+  results: GifSearchResult[];
+  totalCount: number;
+  nextOffset: number;
+  hasMore: boolean;
+}
+
+// Empty q = GIPHY trending. offset pages through results for the
+// picker's infinite scroll (24 per page server-side).
+export async function searchGifs(q: string, offset = 0): Promise<GifSearchPage> {
+  const data: any = await api(
+    `/gifs/search?q=${encodeURIComponent(q)}&offset=${Math.max(0, Math.floor(offset))}`,
+  );
+  const results: GifSearchResult[] = Array.isArray(data?.results) ? data.results : [];
   return {
     configured: data?.configured !== false,
-    results: Array.isArray(data?.results) ? data.results : [],
+    results,
+    totalCount: typeof data?.totalCount === "number" ? data.totalCount : results.length,
+    nextOffset: typeof data?.nextOffset === "number" ? data.nextOffset : offset + results.length,
+    hasMore: data?.hasMore === true,
   };
 }
 

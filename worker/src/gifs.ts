@@ -19,8 +19,12 @@ import { err, getSessionUser, json } from './auth';
 import type { Env } from './types';
 
 const GIPHY_SEARCH_URL = 'https://api.giphy.com/v1/gifs/search';
+const GIPHY_TRENDING_URL = 'https://api.giphy.com/v1/gifs/trending';
 const MAX_QUERY_LENGTH = 50;
 const RESULT_LIMIT = 24;
+// GIPHY caps offset at 4999; clamp instead of erroring so a client
+// scrolling past the end just gets the last page / no more results.
+const MAX_OFFSET = 4999;
 
 // Only GIPHY's own media CDN may ride a reaction imageUrl (rooms.ts
 // applies the same rule when validating the reaction patch).
@@ -39,30 +43,41 @@ function renditionUrl(images: Record<string, unknown>, names: string[]): string 
   return null;
 }
 
-// GET /api/gifs/search?q=... — auth required. An empty q is the
-// client's configured-probe: it answers { configured, results: [] }
-// without spending a GIPHY API call.
+// GET /api/gifs/search?q=...&offset=... — auth required. An empty q
+// returns GIPHY trending GIFs (the picker's default view). offset is
+// passed through for infinite scroll; the response carries
+// totalCount / nextOffset / hasMore so the client knows when to stop
+// (the free GIPHY key allows only 100 calls/hour, so the client must
+// not keep paging past the end).
 export async function handleGifSearch(env: Env, req: Request): Promise<Response> {
   const me = await getSessionUser(env, req);
   if (!me) return err('unauthorized', 401);
   const key = env.GIPHY_API_KEY?.trim();
-  const q = (new URL(req.url).searchParams.get('q') ?? '').trim();
+  const searchParams = new URL(req.url).searchParams;
+  const q = (searchParams.get('q') ?? '').trim();
   if (q.length > MAX_QUERY_LENGTH) return err('search query too long', 400);
-  if (!key) return json({ configured: false, results: [] });
-  if (!q) return json({ configured: true, results: [] });
+  const rawOffset = Number(searchParams.get('offset') ?? '0');
+  const offset = Number.isFinite(rawOffset)
+    ? Math.min(MAX_OFFSET, Math.max(0, Math.floor(rawOffset)))
+    : 0;
+  if (!key) {
+    return json({ configured: false, results: [], totalCount: 0, nextOffset: 0, hasMore: false });
+  }
 
   const params = new URLSearchParams({
     api_key: key,
-    q,
     limit: String(RESULT_LIMIT),
-    offset: '0',
+    offset: String(offset),
     rating: 'pg-13',
-    lang: 'ja',
     bundle: 'messaging_non_clips',
   });
+  if (q) {
+    params.set('q', q);
+    params.set('lang', 'ja');
+  }
   let upstream: Response;
   try {
-    upstream = await fetch(`${GIPHY_SEARCH_URL}?${params.toString()}`, {
+    upstream = await fetch(`${q ? GIPHY_SEARCH_URL : GIPHY_TRENDING_URL}?${params.toString()}`, {
       signal: AbortSignal.timeout(8000),
     });
   } catch {
@@ -76,6 +91,16 @@ export async function handleGifSearch(env: Env, req: Request): Promise<Response>
     return err('gif search failed', 502);
   }
   const items = (data as { data?: unknown })?.data;
+  // Pagination counts raw upstream items (before rendition filtering
+  // below), so nextOffset advances by the raw page size even if a few
+  // items get dropped for missing/invalid rendition URLs.
+  const pagination = (data as { pagination?: Record<string, unknown> })?.pagination;
+  const rawCount = Array.isArray(items) ? items.length : 0;
+  const totalCount =
+    typeof pagination?.total_count === 'number' && Number.isFinite(pagination.total_count)
+      ? pagination.total_count
+      : offset + rawCount;
+  const nextOffset = offset + rawCount;
   const results: { id: string; title: string; previewUrl: string; url: string }[] = [];
   if (Array.isArray(items)) {
     for (const item of items) {
@@ -94,5 +119,11 @@ export async function handleGifSearch(env: Env, req: Request): Promise<Response>
       });
     }
   }
-  return json({ configured: true, results });
+  return json({
+    configured: true,
+    results,
+    totalCount,
+    nextOffset,
+    hasMore: rawCount > 0 && nextOffset < totalCount,
+  });
 }
