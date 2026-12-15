@@ -1481,6 +1481,7 @@ export function useMainGameLogic() {
     gameType: any = 'ludo',
     snakeRollAfterSix: boolean = false,
     goBoardSize?: 9 | 19,
+    matchMode?: import("../types").MatchMode,
   ) => {
     resumeAudioContext();
     setIsLoading(true);
@@ -1501,6 +1502,7 @@ export function useMainGameLogic() {
         snakeRollAfterSix,
         undefined,
         goBoardSize,
+        matchMode,
       );
       if (id) {
         setMyColor(color); // Host gets chosen color
@@ -2830,6 +2832,18 @@ export function useMainGameLogic() {
     }
   };
 
+  // Ranked vs casual switch in a waiting room (host-only; the Worker
+  // enforces host + waiting + free/no-bots for ranked).
+  const handleChangeMatchMode = async (mode: import("../types").MatchMode) => {
+    if (!activeRoomId) return;
+    try {
+      const { patchRoom } = await import("../services/network");
+      await patchRoom(activeRoomId, { matchMode: mode });
+    } catch (e: any) {
+      setError(getFriendlyErrorMessage(e));
+    }
+  };
+
   const handleSendQuickChat = async (text: string, targetColor?: Color | null) => {
     if (!text) return;
     resumeAudioContext();
@@ -2864,6 +2878,6 @@ export function useMainGameLogic() {
     activeToasts, setActiveToasts, handleAcceptInvite, handleRejectInvite,
     handleCheckersMove, handleChessMove, handleShogiMove, handleXoxMove, handleConnect4Move, handleReversiMove, handleReversiPass, handleGomokuMove, handleMemoryMove, handleDotsMove, handleBingoMove, handleFindMove,
     handleGoMove, handleGoPass, handleWordMove, handleQuoridorMove, handleSOSMove, handleMahjongMove,
-    handleAddBot, handleRemoveBot, handleSendQuickChat, handleChangeBotDifficulty
+    handleAddBot, handleRemoveBot, handleSendQuickChat, handleChangeBotDifficulty, handleChangeMatchMode
   };
 }

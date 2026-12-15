@@ -25,6 +25,15 @@ export const GAME_TYPES: GameType[] = [
 // Rooms without the field (pre-v1.4.5) are treated as 'easy'.
 export type BotDifficulty = 'easy' | 'normal' | 'hard';
 
+/** Match mode (Kotaro, 2026-12-15): 'ranked' moves the Elo rating,
+    has no entry fee and no bots; 'casual' is the normal room where
+    an entry fee may be set and the rating never moves. Absent on
+    pre-existing rooms = 'casual'. Server-owned: set at creation,
+    host-changeable while waiting via /patch, never via /sync. */
+export type MatchMode = 'casual' | 'ranked';
+
+export const MATCH_MODES: MatchMode[] = ['casual', 'ranked'];
+
 export const BOT_DIFFICULTIES: BotDifficulty[] = ['easy', 'normal', 'hard'];
 
 export interface Player {
@@ -109,6 +118,8 @@ export interface GameState {
   isDraw?: boolean;
   roomName?: string;
   entryFee?: number;
+  /** 'ranked' | 'casual'; absent (pre-existing rooms) = 'casual'. */
+  matchMode?: MatchMode;
   adminForcedValue?: number | null;
   requireSixToOpen?: boolean;
   doubleTokenSafeBlock?: boolean;

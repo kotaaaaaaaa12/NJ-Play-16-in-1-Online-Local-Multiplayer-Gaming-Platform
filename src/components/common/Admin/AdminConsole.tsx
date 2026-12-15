@@ -714,6 +714,11 @@ export function AdminConsole() {
                         <span className="px-2.5 py-1 bg-indigo-950/60 border border-indigo-800 text-indigo-300 font-black text-[10px] uppercase rounded-lg">
                           {room.gameType || 'ludo'}
                         </span>
+                        {room.matchMode === 'ranked' && (
+                          <span className="ml-1.5 px-2.5 py-1 bg-amber-500/15 border border-amber-500/50 text-amber-300 font-black text-[10px] uppercase rounded-lg">
+                            {t.matchMode_ranked}
+                          </span>
+                        )}
                       </td>
                       <td className="p-4">
                         <span className={`inline-block text-[9px] font-black tracking-widest uppercase px-2 py-0.5 rounded mr-2 ${

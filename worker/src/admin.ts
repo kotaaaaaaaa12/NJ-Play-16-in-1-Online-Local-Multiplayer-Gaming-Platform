@@ -236,6 +236,7 @@ export async function handleAdminListRooms(env: Env, req: Request): Promise<Resp
       status: effective,
       stale,
       entryFee: r.entry_fee,
+      matchMode: state?.matchMode === 'ranked' ? 'ranked' : 'casual',
       players,
       updated_at: r.updated_at,
     }];

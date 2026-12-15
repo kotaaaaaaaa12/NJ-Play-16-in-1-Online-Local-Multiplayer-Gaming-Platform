@@ -33,8 +33,11 @@
 // Bot rooms pay EXP only (no coins, wins or losses).
 //
 // Rating (Kotaro, 2026-12-15): one Elo rating across all games,
-// users.rating, starts at 1000, K=32. PvP only — any bot in the room
-// means no rating change at all, entry fee or not. 2 players is the
+// users.rating, starts at 1000, K=32. RANKED rooms only
+// (state.matchMode === 'ranked'; absent = casual, the normal
+// entry-fee room, which never moves the rating). Ranked rooms have
+// no entry fee and no bots; any bot in the room still means no
+// rating change at all, as defence in depth. 2 players is the
 // standard Elo update. 3-4 players: pairwise Elo averaged over the
 // opponents, delta_i = K/(n-1) * sum_j (S_ij - E_ij) with S = 1 /
 // 0.5 / 0 for placed above / tied with / below j (rankGroups decide
@@ -166,7 +169,11 @@ export interface RankedPlayer {
 
 /** Pure ranking computation (no DB) — shared by the batch builder + tests. */
 export function computeRankings(state: GameState): RankedPlayer[] {
-  const entryFee = state.entryFee !== undefined ? state.entryFee : 500;
+  // Ranked rooms never charge an entry fee (server forces 0 at
+  // creation); treat any stamped fee as 0 so no pool can form.
+  const entryFee = state.matchMode === 'ranked'
+    ? 0
+    : state.entryFee !== undefined ? state.entryFee : 500;
   const joinedColors = joinedColorsOf(state);
   const totalPlayersCount = joinedColors.length;
   const groups = rankGroupsOf(state);
@@ -321,6 +328,7 @@ export async function collectRewardStatements(
 ): Promise<D1PreparedStatement[]> {
   const rankings = computeRankings(state);
   const hasBot = roomHasBot(state);
+  const isRanked = state.matchMode === 'ranked';
   const isDraw = matchIsDraw(state);
   const statements: D1PreparedStatement[] = [];
 
@@ -358,11 +366,11 @@ export async function collectRewardStatements(
     if (row) rows.set(uid, row);
   }
 
-  // Elo rating: PvP only (any bot in the room = no change), at
-  // least two rated humans. Ranked players keep their rank-group
+  // Elo rating: ranked rooms only (casual rooms never move it; any
+  // bot in the room = no change either), at least two rated humans. Ranked players keep their rank-group
   // order; departed players slot in below, earliest leaver lowest.
   const ratingAfter = new Map<string, number>();
-  if (!hasBot) {
+  if (isRanked && !hasBot) {
     const maxRank = rankings.reduce((m, r) => Math.max(m, r.rank), -1);
     const entries: RatingEntry[] = [];
     const meta = new Map<string, { color: Color; name: string }>();
@@ -451,8 +459,8 @@ export async function collectRewardStatements(
       ),
     );
   }
-  // Departed players get no coins/EXP/games — rating only.
-  if (!hasBot) {
+  // Departed players get no coins/EXP/games — rating only (ranked).
+  if (isRanked && !hasBot) {
     for (const d of departed) {
       const after = ratingAfter.get(d.uid);
       if (after === undefined) continue;

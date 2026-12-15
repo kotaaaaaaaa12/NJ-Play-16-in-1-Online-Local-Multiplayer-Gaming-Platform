@@ -1163,6 +1163,11 @@ export interface Translations {
   rating_diamond: string;
   rating_master: string;
   game_ratingChange: string;
+  matchMode_label: string;
+  matchMode_casual: string;
+  matchMode_ranked: string;
+  matchMode_casualDesc: string;
+  matchMode_rankedDesc: string;
   notif_acceptConnection: string;
   notif_acceptPlay: string;
   notif_accepted: string;
@@ -3100,6 +3105,11 @@ export const translations: {
     rating_diamond: "Diamond",
     rating_master: "Master",
     game_ratingChange: "Rating change",
+    matchMode_label: "Match type",
+    matchMode_casual: "Casual",
+    matchMode_ranked: "Ranked",
+    matchMode_casualDesc: "Entry fee allowed. Rating does not change.",
+    matchMode_rankedDesc: "Rating changes. No entry fee, no bots.",
     notif_acceptConnection: "Accept Friend Request",
     notif_acceptPlay: "Accept & Play",
     notif_accepted: "Accepted",
@@ -5168,6 +5178,11 @@ export const translations: {
     rating_diamond: "ダイヤ",
     rating_master: "マスター",
     game_ratingChange: "レーティング変動",
+    matchMode_label: "対戦タイプ",
+    matchMode_casual: "通常戦",
+    matchMode_ranked: "ランク戦",
+    matchMode_casualDesc: "参加費あり可。レーティングは変動しません。",
+    matchMode_rankedDesc: "レーティングが変動します。参加費なし・ボット不可。",
     notif_acceptConnection: "フレンド申請を承認",
     notif_acceptPlay: "承認してプレイ",
     notif_accepted: "承認済み",

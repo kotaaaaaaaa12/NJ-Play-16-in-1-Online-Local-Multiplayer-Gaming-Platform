@@ -586,6 +586,10 @@ export interface CreateRoomOptions {
   botDifficulty?: BotDifficulty;
   /** v1.4.25: Go board size (server defaults 9). */
   goBoardSize?: 9 | 19;
+  /** Ranked (rating moves, no entry fee, no bots) vs casual
+      (entry fee allowed, rating fixed). Server defaults 'casual'
+      and forces entry_fee 0 for ranked. */
+  matchMode?: 'casual' | 'ranked';
 }
 
 export async function createRoom(

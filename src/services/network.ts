@@ -180,7 +180,9 @@ export async function createRoom(
   // existing callers are untouched; omitted means the server default.
   botDifficulty?: import('../types').BotDifficulty,
   // v1.4.25: Go board size (9 or 19); omitted means the server default (9).
-  goBoardSize?: 9 | 19
+  goBoardSize?: 9 | 19,
+  // Ranked vs casual; omitted means casual. Ranked forces fee 0.
+  matchMode?: import('../types').MatchMode
 ): Promise<string> {
   try {
     const hostId = await ensureSignedIn();
@@ -233,7 +235,7 @@ export async function createRoom(
     // The Worker creates the room (and its id), builds the initial
     // GameState server-side, and deducts the entry fee. The client never
     // builds or syncs its own initial state.
-    const created = await d1CreateRoom(gameType, entryFee, {
+    const created = await d1CreateRoom(gameType, matchMode === 'ranked' ? 0 : entryFee, {
       hostColor,
       roomName,
       diceSkin: pDiceSkin,
@@ -248,6 +250,7 @@ export async function createRoom(
       snakeRollAfterSix,
       ...(botDifficulty ? { botDifficulty } : {}),
       ...(goBoardSize ? { goBoardSize } : {}),
+      ...(matchMode ? { matchMode } : {}),
     });
     return created.id;
   } catch (error) {

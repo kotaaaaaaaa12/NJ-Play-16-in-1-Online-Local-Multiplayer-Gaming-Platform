@@ -10,7 +10,7 @@
 //   ALL 17 games (incl. chessFen, goBoard, quoridorPawns, findBoard,
 //   wordGrid/wordList, bingo cards for every player).
 
-import { COLORS, type BotDifficulty, type Color, type GameState, type GameType, type Player } from './types';
+import { COLORS, type BotDifficulty, type Color, type GameState, type GameType, type MatchMode, type Player } from './types';
 import { newMahjongHanchan } from './games/mahjong';
 
 export const SNAKES_LADDERS: Record<number, number> = {
@@ -226,6 +226,8 @@ export interface CreateRoomOptions {
   goBoardSize?: 9 | 19;
   /** Host Elo rating snapshot for the player bar (display only). */
   hostRating?: number;
+  /** Ranked vs casual; omitted = 'casual'. */
+  matchMode?: MatchMode;
 }
 
 /**
@@ -279,6 +281,7 @@ export function buildInitialState(
     updatedAt: Date.now(),
     roomName,
     entryFee,
+    matchMode: opts.matchMode ?? 'casual',
     requireSixToOpen: opts.requireSixToOpen ?? false,
     doubleTokenSafeBlock: opts.doubleTokenSafeBlock ?? false,
     requireKillToEnterHome: opts.requireKillToEnterHome ?? false,

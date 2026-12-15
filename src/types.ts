@@ -88,6 +88,7 @@ export interface GameState {
   isDraw?: boolean;
   roomName?: string;
   entryFee?: number;
+  matchMode?: MatchMode;
   adminForcedValue?: number | null;
   requireSixToOpen?: boolean;
   doubleTokenSafeBlock?: boolean;
@@ -173,6 +174,11 @@ export const GAME_COUNT = GAME_TYPES.length;
 // 'normal' / 'hard' are stronger variants (engine owns the behaviour).
 // Rooms without the field (pre-v1.4.5) are treated as 'easy'.
 export type BotDifficulty = 'easy' | 'normal' | 'hard';
+
+/** Ranked vs casual (Kotaro, 2026-12-15): ranked moves the Elo
+    rating, entry fee fixed at 0, no bots. Casual may charge an
+    entry fee and never moves the rating. Absent = casual. */
+export type MatchMode = 'casual' | 'ranked';
 
 export const BOT_DIFFICULTIES: BotDifficulty[] = ['easy', 'normal', 'hard'];
 

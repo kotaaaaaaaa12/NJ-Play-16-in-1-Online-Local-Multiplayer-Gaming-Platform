@@ -15,8 +15,8 @@ import { hasValidator, TURNLESS_GAMES, validate } from './games/index';
 import { botColors, randomBotMove, rollDiceForBot } from './games/bot';
 import { finishMahjongByLeave, maskMahjongState } from './games/mahjong';
 import { GIPHY_MEDIA_URL_RE } from './gifs';
-import type { BotDifficulty, Color, Env, GameState, GameType, Player, RoomRow, UserRow } from './types';
-import { BOT_DIFFICULTIES, COLORS, GAME_TYPES } from './types';
+import type { BotDifficulty, Color, Env, GameState, GameType, MatchMode, Player, RoomRow, UserRow } from './types';
+import { BOT_DIFFICULTIES, COLORS, GAME_TYPES, MATCH_MODES } from './types';
 
 const ROOM_CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no I/L/O/0/1
 const MAX_PLAYERS = 4;
@@ -65,6 +65,7 @@ function roomSummary(room: RoomRow, state: GameState) {
     host_uid: room.host_uid,
     turn: room.turn,
     entry_fee: room.entry_fee,
+    match_mode: state.matchMode === 'ranked' ? 'ranked' : 'casual',
     winner_uid: room.winner_uid,
     version: room.version,
     updated_at: room.updated_at,
@@ -86,6 +87,7 @@ function roomDetail(room: RoomRow, state: GameState, viewer?: Color | null) {
       status: room.status,
       turn: room.turn,
       entry_fee: room.entry_fee,
+      match_mode: state.matchMode === 'ranked' ? 'ranked' : 'casual',
       winner_uid: room.winner_uid,
       version: room.version,
       updated_at: room.updated_at,
@@ -238,10 +240,23 @@ export async function handleCreateRoom(env: Env, req: Request): Promise<Response
     return err('game_type must be one of the 18 games', 400);
   }
   const entryFeeRaw = body.entry_fee;
-  const entryFee = entryFeeRaw === undefined ? 0 : entryFeeRaw;
-  if (typeof entryFee !== 'number' || !Number.isInteger(entryFee) || entryFee < 0) {
+  const entryFeeParsed = entryFeeRaw === undefined ? 0 : entryFeeRaw;
+  if (typeof entryFeeParsed !== 'number' || !Number.isInteger(entryFeeParsed) || entryFeeParsed < 0) {
     return err('entry_fee must be a non-negative integer', 400);
   }
+  // Ranked vs casual (Kotaro, 2026-12-15): ranked moves the Elo
+  // rating and never charges an entry fee — a fee sent with a
+  // ranked room is corrected to 0 server-side, never collected.
+  // Omitted = 'casual' (the normal entry-fee room).
+  const matchModeRaw = body.matchMode ?? body.match_mode;
+  let matchMode: MatchMode = 'casual';
+  if (matchModeRaw !== undefined) {
+    if (typeof matchModeRaw !== 'string' || !(MATCH_MODES as string[]).includes(matchModeRaw)) {
+      return err("matchMode must be 'casual' or 'ranked'", 400);
+    }
+    matchMode = matchModeRaw as MatchMode;
+  }
+  const entryFee = matchMode === 'ranked' ? 0 : entryFeeParsed;
   const roomName = typeof body.room_name === 'string' ? body.room_name
     : typeof body.roomName === 'string' ? body.roomName : undefined;
   const hostColorRaw = typeof body.hostColor === 'string' ? body.hostColor : 'red';
@@ -292,6 +307,7 @@ export async function handleCreateRoom(env: Env, req: Request): Promise<Response
       botDifficulty,
       goBoardSize,
       hostRating: typeof user.rating === 'number' ? user.rating : 1000,
+      matchMode,
     },
   );
   const now = Date.now();
@@ -306,7 +322,7 @@ export async function handleCreateRoom(env: Env, req: Request): Promise<Response
     );
   }
   await env.DB.batch(stmts);
-  return json({ room: { id: roomId, game_type: gameType, status: 'waiting', turn: state.turn, entry_fee: entryFee, version: 0, updated_at: now, state: gameType === 'mahjong' ? maskMahjongState(state, state.turn) : state } }, 201);
+  return json({ room: { id: roomId, game_type: gameType, status: 'waiting', turn: state.turn, entry_fee: entryFee, match_mode: matchMode, version: 0, updated_at: now, state: gameType === 'mahjong' ? maskMahjongState(state, state.turn) : state } }, 201);
 }
 
 // --- POST /api/rooms/:id/join ---
@@ -432,6 +448,14 @@ export async function handleStartRoom(env: Env, req: Request, roomId: string): P
   const hasBot = botColors(state).length > 0;
   if ((room.entry_fee || 0) > 0 && hasBot) {
     return err('rooms with bots cannot start with an entry fee', 400);
+  }
+  // Ranked rooms are PvP-only with no entry fee (creation forces
+  // both; this is the last line of defence at start time).
+  if (state.matchMode === 'ranked' && hasBot) {
+    return err('ranked rooms cannot start with bots', 400);
+  }
+  if (state.matchMode === 'ranked' && (room.entry_fee || 0) > 0) {
+    return err('ranked rooms cannot start with an entry fee', 400);
   }
   if ((state.gameType ?? room.game_type) === 'mahjong'
     && activeColors(state).length !== 4) {
@@ -567,6 +591,7 @@ export async function handleChangeGameType(env: Env, req: Request, roomId: strin
       snakeRollAfterSix: state.snakeRollAfterSix ?? false,
       botDifficulty: state.botDifficulty,
       goBoardSize: state.goBoardSize === 19 ? 19 : 9,
+      matchMode: state.matchMode === 'ranked' ? 'ranked' : 'casual',
     },
   );
   // Preserve the whole roster exactly as it was (colours included).
@@ -780,6 +805,9 @@ export async function handleSync(env: Env, req: Request, roomId: string): Promis
   if ((newState.entryFee ?? 0) !== (room.entry_fee || 0)) {
     return err('entry_fee must not change via /sync', 400);
   }
+  // Match mode is server-owned: a client state can never flip a
+  // casual room into a ranked one (or vice versa) via /sync.
+  newState.matchMode = oldState.matchMode === 'ranked' ? 'ranked' : 'casual';
   // Turn must advance, unless the game finished.
   if (newState.turn === oldState.turn && newState.status !== 'finished') {
     return err('turn must advance (or the game must finish)', 400);
@@ -903,6 +931,10 @@ export async function handlePatchRoom(env: Env, req: Request, roomId: string): P
         if (oldId === null && newIsBot && (room.entry_fee || 0) > 0) {
           return err('bots cannot join rooms with an entry fee', 400);
         }
+        // Ranked rooms are PvP-only: no bot seats, ever.
+        if (oldId === null && newIsBot && oldState.matchMode === 'ranked') {
+          return err('bots cannot join ranked rooms', 400);
+        }
         if (oldId === null && newIsBot) continue; // bot added
         if (oldIsBot && newId === null) continue; // bot removed
         if ((oldP?.isLeft || oldP?.forfeited) && newId === null) continue; // left player removed
@@ -975,6 +1007,29 @@ export async function handlePatchRoom(env: Env, req: Request, roomId: string): P
         return err("botDifficulty must be 'easy', 'normal' or 'hard'", 400);
       }
       newState.botDifficulty = value as BotDifficulty;
+      continue;
+    }
+    if (key === 'matchMode') {
+      // Host-only, waiting rooms only (same handling as the game-type
+      // switch). Switching to ranked requires a free room with no
+      // bots seated — entry fees already collected are never
+      // silently kept, so a fee room must stay casual. Switching
+      // back to casual is always allowed (fee stays 0; there is no
+      // way to add a fee to an existing room).
+      if (!oldState.players[myColor]?.isHost) return err('only the host can change the match mode', 403);
+      if (oldState.status !== 'waiting') return err('match mode may only change before the game starts', 409);
+      if (typeof value !== 'string' || !(MATCH_MODES as string[]).includes(value)) {
+        return err("matchMode must be 'casual' or 'ranked'", 400);
+      }
+      if (value === 'ranked') {
+        if ((room.entry_fee || 0) > 0) {
+          return err('a room with an entry fee cannot become ranked', 400);
+        }
+        if (botColors(oldState).length > 0) {
+          return err('a room with bots cannot become ranked', 400);
+        }
+      }
+      newState.matchMode = value as MatchMode;
       continue;
     }
     if (key === 'inviteCode') {

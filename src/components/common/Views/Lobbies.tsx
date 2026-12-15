@@ -264,7 +264,7 @@ interface FloatingCoinAnim {
   endY: number;
 }
 interface LobbiesProps {
-  onCreateRoom: (name: string, color: Color, roomName: string, entryFee: number, requireSixToOpen: boolean, doubleTokenSafeBlock: boolean, requireKillToEnterHome: boolean, oneCoinOutside: boolean, gameType: any, snakeRollAfterSix?: boolean, goBoardSize?: 9 | 19) => Promise<string | null>;
+  onCreateRoom: (name: string, color: Color, roomName: string, entryFee: number, requireSixToOpen: boolean, doubleTokenSafeBlock: boolean, requireKillToEnterHome: boolean, oneCoinOutside: boolean, gameType: any, snakeRollAfterSix?: boolean, goBoardSize?: 9 | 19, matchMode?: 'casual' | 'ranked') => Promise<string | null>;
   onJoinRoom: (name: string, code: string, color?: Color) => void;
   onStartOfflineGame: (players: { name: string; color: Color }[], requireSixToOpen?: boolean, doubleTokenSafeBlock?: boolean, requireKillToEnterHome?: boolean, oneCoinOutside?: boolean, gameType?: any) => void;
   isLoading: boolean;
@@ -395,6 +395,9 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
   // Custom Room creation settings
   const [roomNameInput, setRoomNameInput] = useState<string>('');
+  // Ranked vs casual (default casual). Ranked: rating moves, entry
+  // fee fixed at 0, no bots — the stake selector is hidden.
+  const [matchMode, setMatchMode] = useState<'casual' | 'ranked'>('casual');
   const [entryFeeType, setEntryFeeType] = useState<'preset' | 'custom'>('preset');
   const [selectedEntryFee, setSelectedEntryFee] = useState<number>(500);
   const [customEntryFee, setCustomEntryFee] = useState<number | ''>(500);
@@ -649,6 +652,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
   const [checkingRoom, setCheckingRoom] = useState(false);
   const [roomHostName, setRoomHostName] = useState<string>('');
   const [roomEntryFee, setRoomEntryFee] = useState<number>(0);
+  const [roomMatchMode, setRoomMatchMode] = useState<'casual' | 'ranked'>('casual');
 
   // States for accepting an invitation choice (Go directly or Pick Color)
   const [showInvitePrompt, setShowInvitePrompt] = useState(false);
@@ -2534,8 +2538,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     setFriendError(null);
     setFriendSuccess(null);
     try {
-      const finalFee = entryFeeType === 'preset' ? selectedEntryFee : (customEntryFee === '' ? 500 : customEntryFee);
-      const roomId = await onCreateRoom(myUsername, 'red', formatStr(t.room_tableName, { name: myUsername }), finalFee, requireSixToOpen, doubleTokenSafeBlock, requireKillToEnterHome, oneCoinOutside, gameType, snakeRollAfterSix, goBoardSize);
+      const finalFee = matchMode === 'ranked' ? 0 : entryFeeType === 'preset' ? selectedEntryFee : (customEntryFee === '' ? 500 : customEntryFee);
+      const roomId = await onCreateRoom(myUsername, 'red', formatStr(t.room_tableName, { name: myUsername }), finalFee, requireSixToOpen, doubleTokenSafeBlock, requireKillToEnterHome, oneCoinOutside, gameType, snakeRollAfterSix, goBoardSize, matchMode);
       if (!roomId) throw new Error(t.error_createRoomFailed);
       await sendGameInvite(myUid, myUsername, friend.uid, roomId, gameType);
       setFriendSuccess(formatStr(t.toast_challengeSent, { name: friend.username }));
@@ -2822,6 +2826,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
       setRoomHostName(hostNameVal);
       setRoomEntryFee(state.entryFee || 0);
+      setRoomMatchMode(state.matchMode === 'ranked' ? 'ranked' : 'casual');
       setPendingMode('join');
       setJoiningGameType(state.gameType || null);
       setOccupiedColors(occupied);
@@ -2840,9 +2845,9 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     playLobbyJoinSound();
     const actualUserName = isGuest ? (userName || '').trim() : (userProfile?.username || userName || '').trim();
     if (pendingMode === 'create') {
-      const finalFee = entryFeeType === 'preset' ? selectedEntryFee : (customEntryFee === '' ? 500 : customEntryFee);
+      const finalFee = matchMode === 'ranked' ? 0 : entryFeeType === 'preset' ? selectedEntryFee : (customEntryFee === '' ? 500 : customEntryFee);
       const finalRoomName = formatStr(t.room_tableName, { name: actualUserName });
-      onCreateRoom(actualUserName, selectedColor, finalRoomName, finalFee, requireSixToOpen, doubleTokenSafeBlock, requireKillToEnterHome, oneCoinOutside, gameType, snakeRollAfterSix, goBoardSize);
+      onCreateRoom(actualUserName, selectedColor, finalRoomName, finalFee, requireSixToOpen, doubleTokenSafeBlock, requireKillToEnterHome, oneCoinOutside, gameType, snakeRollAfterSix, goBoardSize, matchMode);
     } else {
       onJoinRoom(actualUserName, (roomCode || '').trim().toUpperCase(), selectedColor);
     }
@@ -5700,7 +5705,34 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                           </div>
                         )}
 
-                        {/* STAKES & CHIPS SELECTOR */}
+                        {/* MATCH TYPE: casual (entry fee, rating fixed) vs ranked (rating moves, no fee, no bots) */}
+                        <div className="space-y-2.5">
+                          <label className="block text-xs font-black text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
+                            <Swords className="w-4 h-4 text-indigo-400" /> {t.matchMode_label}
+                          </label>
+                          <div className="grid grid-cols-2 gap-2 bg-slate-950/90 p-1.5 rounded-2xl border border-slate-800" role="group" aria-label={t.matchMode_label}>
+                            <button
+                              type="button"
+                              onClick={() => { playMenuClickSound(); setMatchMode('casual'); }}
+                              className={`py-2.5 rounded-xl text-xs uppercase font-black tracking-wider transition-all cursor-pointer ${matchMode === 'casual' ? 'btn-accent shadow-md font-black' : 'text-slate-400 hover:text-white hover:bg-slate-900/60'}`}
+                            >
+                              <span className="inline-flex items-center justify-center gap-1.5"><Coins className="w-4 h-4" /> {t.matchMode_casual}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => { playMenuClickSound(); setMatchMode('ranked'); }}
+                              className={`py-2.5 rounded-xl text-xs uppercase font-black tracking-wider transition-all cursor-pointer ${matchMode === 'ranked' ? 'btn-accent shadow-md font-black' : 'text-slate-400 hover:text-white hover:bg-slate-900/60'}`}
+                            >
+                              <span className="inline-flex items-center justify-center gap-1.5"><Trophy className="w-4 h-4" /> {t.matchMode_ranked}</span>
+                            </button>
+                          </div>
+                          <p className="text-[11px] text-slate-400 font-bold leading-snug">
+                            {matchMode === 'ranked' ? t.matchMode_rankedDesc : t.matchMode_casualDesc}
+                          </p>
+                        </div>
+
+                        {/* STAKES & CHIPS SELECTOR (casual only — ranked has no entry fee) */}
+                        {matchMode === 'casual' && (
                         <div className="space-y-3.5">
                           <div className="flex items-center justify-between">
                             <label className="block text-xs font-black text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
@@ -5863,6 +5895,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                             </span>
                           </div>
                         </div>
+                        )}
 
                         {/* Match Custom Rules */}
                         {gameType === 'ludo' && (
@@ -6474,7 +6507,17 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                 </p>
               </div>
 
-              {pendingMode === 'join' && roomEntryFee !== undefined && (
+              {pendingMode === 'join' && roomMatchMode === 'ranked' && (
+                <div className="mb-5 bg-slate-950/60 p-3.5 rounded-2xl border border-amber-500/40 shadow-inner text-center">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-widest text-amber-400">
+                    <Trophy className="w-4 h-4" /> {t.matchMode_ranked}
+                  </span>
+                  <p className="text-center text-[10px] text-slate-400 font-bold mt-1.5 leading-snug">
+                    {t.matchMode_rankedDesc}
+                  </p>
+                </div>
+              )}
+              {pendingMode === 'join' && roomMatchMode !== 'ranked' && roomEntryFee !== undefined && (
                 <div className="mb-5 bg-slate-950/60 p-3.5 rounded-2xl border border-yellow-500/25 shadow-inner">
                   <div className="flex items-center gap-1.5 mb-1 justify-center text-yellow-500">
                     <NjMoneyIcon className="w-4 h-4 shrink-0" />

@@ -1120,6 +1120,7 @@ export default function MainGame() {
     handleAddBot,
     handleRemoveBot,
     handleChangeBotDifficulty,
+    handleChangeMatchMode,
     handleSendQuickChat,
   } = logic;
 
@@ -1727,6 +1728,28 @@ export default function MainGame() {
                 )}
               </div>
 
+              {/* Match type: ranked badge for everyone; host may switch while waiting */}
+              <div className="flex items-center justify-between gap-2 relative z-10">
+                <span className={`inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider px-3 py-1.5 rounded-xl border ${gameState.matchMode === 'ranked' ? 'bg-amber-500/15 border-amber-500/50 text-amber-300' : 'bg-slate-900 border-slate-800 text-slate-300'}`}>
+                  <Trophy className="w-3.5 h-3.5" />
+                  {gameState.matchMode === 'ranked' ? t.matchMode_ranked : t.matchMode_casual}
+                </span>
+                {isHost && !gameState.isOffline && (
+                  <div className="flex gap-1" role="group" aria-label={t.matchMode_label}>
+                    {(['casual', 'ranked'] as const).map((mode) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => handleChangeMatchMode(mode)}
+                        className={`badge-solid px-3 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer active:scale-95 ${(gameState.matchMode ?? 'casual') === mode ? 'btn-accent shadow-md' : 'bg-slate-800 text-slate-200 hover:text-white border border-slate-600'}`}
+                      >
+                        {mode === 'ranked' ? t.matchMode_ranked : t.matchMode_casual}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               {/* Real-time Inline Game Changer Panel */}
               {isHost && showChangeGamePanel && (
                 <div className="bg-slate-900/95 border border-indigo-500/40 p-4 rounded-2xl space-y-3 animate-fade-in relative z-20 shadow-2xl">
@@ -2103,6 +2126,13 @@ export default function MainGame() {
                 
                 {/* 20 Seconds Turn Timing Header removed to be placed on player profile */}
 
+                {gameState.status !== "waiting" && gameState.matchMode === 'ranked' && (
+                  <div className="w-full flex justify-center mb-1">
+                    <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/50 text-amber-300">
+                      <Trophy className="w-3 h-3" /> {t.matchMode_ranked}
+                    </span>
+                  </div>
+                )}
                 {gameState.status !== "waiting" && renderPlayerBar()}
                 <div
                   className={`w-full ${gameState?.gameType === 'mahjong' ? '' : 'aspect-square'} flex flex-col items-center justify-center relative flex-shrink-0`}
@@ -2720,7 +2750,7 @@ export default function MainGame() {
               </p>
 
               {/* HOST ADD BOT CONTROLS — no bot opponent for shogi (v1.3.0) */}
-              {isHost && gameState.gameType !== 'shogi' && (
+              {isHost && gameState.gameType !== 'shogi' && gameState.matchMode !== 'ranked' && (
                 <div className="pt-3 border-t border-slate-700/60 flex flex-col gap-2">
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-black text-slate-200 flex items-center gap-1.5 uppercase tracking-wider">
@@ -3295,7 +3325,7 @@ export default function MainGame() {
                 );
               })()}
 
-              {Array.isArray(gameState.ratingResults) && gameState.ratingResults.length > 0 && (
+              {gameState.matchMode === 'ranked' && Array.isArray(gameState.ratingResults) && gameState.ratingResults.length > 0 && (
                 <div className="mt-4 w-full bg-slate-950/60 border border-slate-700/50 rounded-2xl p-3 text-left">
                   <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">
                     {t.game_ratingChange}
