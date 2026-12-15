@@ -1736,7 +1736,13 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       return (b.exp || 0) - (a.exp || 0);
     });
   }, [friends, currentUser, userProfile, leaderboardSort, leaderboardRatingGame]);
-  
+
+  // 総合レート表示には段位が無いので、ランク列自体を消して3列にする
+  const leaderboardHideRankCol = leaderboardSort === 'rating' && leaderboardRatingGame === 'total';
+  const leaderboardGridCols = leaderboardHideRankCol
+    ? 'grid-cols-[28px_1fr_68px] sm:grid-cols-[40px_1fr_96px]'
+    : 'grid-cols-[28px_1fr_64px_68px] sm:grid-cols-[40px_1fr_96px_96px]';
+
     // Auth form states
   const [authError, setAuthError] = useState<string | null>(null);
   const [authLoading, setAuthLoading] = useState(false);
@@ -4047,10 +4053,12 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
               )}
 
               <div className="bg-slate-800/30 border border-slate-700/50 rounded-2xl overflow-hidden">
-                <div className="grid grid-cols-[28px_1fr_64px_68px] sm:grid-cols-[40px_1fr_96px_96px] gap-1 sm:gap-4 p-2 sm:p-4 mb-2 bg-slate-800/50 text-[9px] sm:text-[10px] font-black uppercase text-slate-400 tracking-wider">
+                <div className={`grid ${leaderboardGridCols} gap-1 sm:gap-4 p-2 sm:p-4 mb-2 bg-slate-800/50 text-[9px] sm:text-[10px] font-black uppercase text-slate-400 tracking-wider`}>
                   <div className="text-center">{t.lobby_rank}</div>
                   <div>{t.common_player}</div>
-                  <div className="text-right">{leaderboardSort === 'rating' ? t.rating_rank : t.lobby_wins}</div>
+                  {!leaderboardHideRankCol && (
+                    <div className="text-right">{leaderboardSort === 'rating' ? t.rating_rank : t.lobby_wins}</div>
+                  )}
                   <div className="text-right">{leaderboardSort === 'rating' ? (leaderboardRatingGame === 'total' ? t.rating_total : t.rating_label) : t.lobby_xpRating}</div>
                 </div>
                 
@@ -4090,7 +4098,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                              countryName: player.countryName || '',
                              addedAt: null
                            })}
-                           className={`grid grid-cols-[28px_1fr_64px_68px] sm:grid-cols-[40px_1fr_96px_96px] gap-1 sm:gap-4 p-2 sm:p-3 rounded-xl items-center ${bg} border ${border} transition-transform hover:scale-[1.01] cursor-pointer`}
+                           className={`grid ${leaderboardGridCols} gap-1 sm:gap-4 p-2 sm:p-3 rounded-xl items-center ${bg} border ${border} transition-transform hover:scale-[1.01] cursor-pointer`}
                          >
                             <div className={`text-center font-black text-xs sm:text-lg ${color}`}>#{rank}</div>
                             <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 overflow-hidden">
@@ -4110,19 +4118,17 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                                  )}
                                </span>
                             </div>
-                            <div className="text-right font-mono font-bold text-xs sm:text-sm truncate">
-                              {leaderboardSort === 'rating' ? (
-                                leaderboardRatingGame === 'total' ? (
-                                  <span className="text-slate-500">—</span>
-                                ) : (
+                            {!leaderboardHideRankCol && (
+                              <div className="text-right font-mono font-bold text-xs sm:text-sm truncate">
+                                {leaderboardSort === 'rating' ? (
                                   <span className={getRatingTier(player.rating).colorClass}>
                                     {ratingTierLabel(getRatingTier(player.rating), t)}
                                   </span>
-                                )
-                              ) : (
-                                <span className="text-emerald-400">{formatStr(t.common_winsCount, { count: player.wins ?? player.gamesWon ?? 0 })}</span>
-                              )}
-                            </div>
+                                ) : (
+                                  <span className="text-emerald-400">{formatStr(t.common_winsCount, { count: player.wins ?? player.gamesWon ?? 0 })}</span>
+                                )}
+                              </div>
+                            )}
                             <div className="text-right font-black text-xs sm:text-sm truncate">
                               {leaderboardSort === 'rating' ? (
                                 <span className={leaderboardRatingGame === 'total' ? 'text-amber-300' : getRatingTier(player.rating).colorClass}>
@@ -4164,7 +4170,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                         countryName: userProfile.countryName || '',
                         addedAt: null
                       })}
-                      className={`grid grid-cols-[28px_1fr_64px_68px] sm:grid-cols-[40px_1fr_96px_96px] gap-1 sm:gap-4 p-2 sm:p-3 rounded-xl items-center bg-indigo-500/10 border border-indigo-500/40 relative overflow-hidden cursor-pointer hover:bg-indigo-500/20 transition`}
+                      className={`grid ${leaderboardGridCols} gap-1 sm:gap-4 p-2 sm:p-3 rounded-xl items-center bg-indigo-500/10 border border-indigo-500/40 relative overflow-hidden cursor-pointer hover:bg-indigo-500/20 transition`}
                     >
                        <div className="absolute top-0 bottom-0 left-0 w-1 bg-indigo-500"></div>
                        <div className={`text-center font-black text-indigo-400 text-xs sm:text-base`}>
@@ -4183,19 +4189,17 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                           </div>
                           <span className="font-bold text-white text-xs sm:text-sm capitalize truncate min-w-0">{formatStr(t.common_youSuffix, { name: userProfile.username })}</span>
                        </div>
-                       <div className="text-right font-mono font-bold text-xs sm:text-sm truncate">
-                         {leaderboardSort === 'rating' ? (
-                           leaderboardRatingGame === 'total' ? (
-                             <span className="text-slate-500">—</span>
-                           ) : (
+                       {!leaderboardHideRankCol && (
+                         <div className="text-right font-mono font-bold text-xs sm:text-sm truncate">
+                           {leaderboardSort === 'rating' ? (
                              <span className={getRatingTier(ratingForGame(userProfile.ratings, leaderboardRatingGame, userProfile.rating)).colorClass}>
                                {ratingTierLabel(getRatingTier(ratingForGame(userProfile.ratings, leaderboardRatingGame, userProfile.rating)), t)}
                              </span>
-                           )
-                         ) : (
-                           <span className="text-emerald-400">{formatStr(t.common_winsCount, { count: userProfile.wins ?? 0 })}</span>
-                         )}
-                       </div>
+                           ) : (
+                             <span className="text-emerald-400">{formatStr(t.common_winsCount, { count: userProfile.wins ?? 0 })}</span>
+                           )}
+                         </div>
+                       )}
                        <div className="text-right font-black text-xs sm:text-sm truncate">
                          {leaderboardSort === 'rating' ? (() => {
                            const ownRating = ratingForGame(userProfile.ratings, leaderboardRatingGame, userProfile.rating);
