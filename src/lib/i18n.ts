@@ -1302,6 +1302,42 @@ export interface Translations {
   profile_winRate: string;
   profile_wins: string;
   profile_zoomAria: string;
+  quest_dailyWin1: string;
+  quest_dailyWin1Desc: string;
+  quest_dailyMoves30: string;
+  quest_dailyMoves30Desc: string;
+  quest_dailyPlay5: string;
+  quest_dailyPlay5Desc: string;
+  quest_dailyExplorer3: string;
+  quest_dailyExplorer3Desc: string;
+  quest_dailyWin3: string;
+  quest_dailyWin3Desc: string;
+  quest_dailyFriend2: string;
+  quest_dailyFriend2Desc: string;
+  quest_weeklyPlay5: string;
+  quest_weeklyPlay5Desc: string;
+  quest_weeklyMoves200: string;
+  quest_weeklyMoves200Desc: string;
+  quest_weeklyPlay15: string;
+  quest_weeklyPlay15Desc: string;
+  quest_weeklyExplorer6: string;
+  quest_weeklyExplorer6Desc: string;
+  quest_weeklyWin10: string;
+  quest_weeklyWin10Desc: string;
+  quest_weeklySocial5: string;
+  quest_weeklySocial5Desc: string;
+  quest_monthlyPlay20: string;
+  quest_monthlyPlay20Desc: string;
+  quest_monthlyMoves1000: string;
+  quest_monthlyMoves1000Desc: string;
+  quest_monthlyPlay60: string;
+  quest_monthlyPlay60Desc: string;
+  quest_monthlyWin30: string;
+  quest_monthlyWin30Desc: string;
+  quest_monthlyExplorer12: string;
+  quest_monthlyExplorer12Desc: string;
+  quest_monthlySocial20: string;
+  quest_monthlySocial20Desc: string;
   quest_allCompleted: string;
   quest_beginnerJourney: string;
   quest_beginnerJourneyDesc: string;
@@ -1326,6 +1362,20 @@ export interface Translations {
   quest_gameMasterDesc: string;
   quest_inProgress: string;
   quest_lifetimeHeading: string;
+  quest_monthlyChampion: string;
+  quest_monthlyChampionDesc: string;
+  quest_monthlyExplorer: string;
+  quest_monthlyExplorerDesc: string;
+  quest_monthlyHeading: string;
+  quest_monthlyMarathon: string;
+  quest_monthlyMarathonDesc: string;
+  quest_monthlyRegular: string;
+  quest_monthlyRegularDesc: string;
+  quest_monthlyResetNote: string;
+  quest_monthlySocial: string;
+  quest_monthlySocialDesc: string;
+  quest_monthlyWinner: string;
+  quest_monthlyWinnerDesc: string;
   quest_masterPlayer: string;
   quest_masterPlayerDesc: string;
   quest_multiGameChampion: string;
@@ -1347,6 +1397,20 @@ export interface Translations {
   quest_veteranPlayerDesc: string;
   quest_winnersPath: string;
   quest_winnersPathDesc: string;
+  quest_weeklyChampion: string;
+  quest_weeklyChampionDesc: string;
+  quest_weeklyExplorer: string;
+  quest_weeklyExplorerDesc: string;
+  quest_weeklyHeading: string;
+  quest_weeklyMarathon: string;
+  quest_weeklyMarathonDesc: string;
+  quest_weeklyRegular: string;
+  quest_weeklyRegularDesc: string;
+  quest_weeklyResetNote: string;
+  quest_weeklySocial: string;
+  quest_weeklySocialDesc: string;
+  quest_weeklyWinner: string;
+  quest_weeklyWinnerDesc: string;
   quota_alertPercent: string;
   quota_clearFlag: string;
   quota_confirmReset: string;
@@ -3126,6 +3190,42 @@ export const translations: {
     profile_winRate: "Win Rate",
     profile_wins: "Total Wins",
     profile_zoomAria: "Zoom",
+    quest_dailyWin1: "First Win",
+    quest_dailyWin1Desc: "Win 1 match today.",
+    quest_dailyMoves30: "Active Player",
+    quest_dailyMoves30Desc: "Make 30 moves today.",
+    quest_dailyPlay5: "Five Matches",
+    quest_dailyPlay5Desc: "Play 5 matches today.",
+    quest_dailyExplorer3: "Triple Explorer",
+    quest_dailyExplorer3Desc: "Play 3 different games today.",
+    quest_dailyWin3: "Triple Win",
+    quest_dailyWin3Desc: "Win 3 matches today.",
+    quest_dailyFriend2: "Buddy Time",
+    quest_dailyFriend2Desc: "Play 2 matches with friends today.",
+    quest_weeklyPlay5: "Weekly Warm-Up",
+    quest_weeklyPlay5Desc: "Play 5 matches this week.",
+    quest_weeklyMoves200: "Weekly Tactician",
+    quest_weeklyMoves200Desc: "Make 200 moves this week.",
+    quest_weeklyPlay15: "Weekly Grinder",
+    quest_weeklyPlay15Desc: "Play 15 matches this week.",
+    quest_weeklyExplorer6: "Weekly Voyager",
+    quest_weeklyExplorer6Desc: "Play 6 different games this week.",
+    quest_weeklyWin10: "Weekly Victor",
+    quest_weeklyWin10Desc: "Win 10 matches this week.",
+    quest_weeklySocial5: "Weekly Party",
+    quest_weeklySocial5Desc: "Play 5 matches with friends this week.",
+    quest_monthlyPlay20: "Monthly Warm-Up",
+    quest_monthlyPlay20Desc: "Play 20 matches this month.",
+    quest_monthlyMoves1000: "Monthly Tactician",
+    quest_monthlyMoves1000Desc: "Make 1,000 moves this month.",
+    quest_monthlyPlay60: "Monthly Grinder",
+    quest_monthlyPlay60Desc: "Play 60 matches this month.",
+    quest_monthlyWin30: "Monthly Victor",
+    quest_monthlyWin30Desc: "Win 30 matches this month.",
+    quest_monthlyExplorer12: "Monthly Voyager",
+    quest_monthlyExplorer12Desc: "Play 12 different games this month.",
+    quest_monthlySocial20: "Monthly Party",
+    quest_monthlySocial20Desc: "Play 20 matches with friends this month.",
     quest_allCompleted: "All Completed ({count} tasks)",
     quest_beginnerJourney: "Beginner Journey",
     quest_beginnerJourneyDesc: "Play 10 matches.",
@@ -3140,7 +3240,7 @@ export const translations: {
     quest_dailyHeading: "Daily Quests",
     quest_dailyPlayer: "Daily Player",
     quest_dailyPlayerDesc: "Play 3 matches in any game today.",
-    quest_dailyResetNote: "Resets every day",
+    quest_dailyResetNote: "Resets every day (09:00 JST)",
     quest_firstMatch: "First Match",
     quest_firstMatchDesc: "Play 1 match in any game today.",
     quest_gameExplorer: "Game Explorer",
@@ -3150,6 +3250,20 @@ export const translations: {
     quest_gameMasterDesc: "Win 500 matches in total.",
     quest_inProgress: "In Progress",
     quest_lifetimeHeading: "Lifetime Achievements",
+    quest_monthlyChampion: "Monthly Champion",
+    quest_monthlyChampionDesc: "Win 50 matches this month.",
+    quest_monthlyExplorer: "Monthly Explorer",
+    quest_monthlyExplorerDesc: "Play 8 different games this month.",
+    quest_monthlyHeading: "Monthly Quests",
+    quest_monthlyMarathon: "Monthly Marathon",
+    quest_monthlyMarathonDesc: "Play 100 matches this month.",
+    quest_monthlyRegular: "Monthly Regular",
+    quest_monthlyRegularDesc: "Play 40 matches this month.",
+    quest_monthlyResetNote: "Resets on the 1st (09:00 JST)",
+    quest_monthlySocial: "Monthly Social",
+    quest_monthlySocialDesc: "Play 10 matches with friends this month.",
+    quest_monthlyWinner: "Monthly Winner",
+    quest_monthlyWinnerDesc: "Win 20 matches this month.",
     quest_masterPlayer: "Master Player",
     quest_masterPlayerDesc: "Win 100 matches in total.",
     quest_multiGameChampion: "Multi Game Champion",
@@ -3171,6 +3285,20 @@ export const translations: {
     quest_veteranPlayerDesc: "Complete 1,000 matches.",
     quest_winnersPath: "Winner's Path",
     quest_winnersPathDesc: "Win 2 matches today.",
+    quest_weeklyChampion: "Weekly Champion",
+    quest_weeklyChampionDesc: "Win 15 matches this week.",
+    quest_weeklyExplorer: "Weekly Explorer",
+    quest_weeklyExplorerDesc: "Play 4 different games this week.",
+    quest_weeklyHeading: "Weekly Quests",
+    quest_weeklyMarathon: "Weekly Marathon",
+    quest_weeklyMarathonDesc: "Play 25 matches this week.",
+    quest_weeklyRegular: "Weekly Regular",
+    quest_weeklyRegularDesc: "Play 10 matches this week.",
+    quest_weeklyResetNote: "Resets every Monday (09:00 JST)",
+    quest_weeklySocial: "Weekly Social",
+    quest_weeklySocialDesc: "Play 3 matches with friends this week.",
+    quest_weeklyWinner: "Weekly Winner",
+    quest_weeklyWinnerDesc: "Win 5 matches this week.",
     quota_alertPercent: "{percent}% (ALERT)",
     quota_clearFlag: "Clear Quota Flag",
     quota_confirmReset: "Reset local daily quota tracking statistics?",
@@ -5081,6 +5209,42 @@ export const translations: {
     profile_winRate: "勝率",
     profile_wins: "総勝利数",
     profile_zoomAria: "ズーム",
+    quest_dailyWin1: "初勝利",
+    quest_dailyWin1Desc: "今日1勝する。",
+    quest_dailyMoves30: "アクティブプレイヤー",
+    quest_dailyMoves30Desc: "今日30手打つ。",
+    quest_dailyPlay5: "5対戦",
+    quest_dailyPlay5Desc: "今日5対戦する。",
+    quest_dailyExplorer3: "トリプル探検家",
+    quest_dailyExplorer3Desc: "今日3種類のゲームで遊ぶ。",
+    quest_dailyWin3: "3勝",
+    quest_dailyWin3Desc: "今日3勝する。",
+    quest_dailyFriend2: "フレンドと2対戦",
+    quest_dailyFriend2Desc: "今日フレンドと2対戦する。",
+    quest_weeklyPlay5: "ウィークリーウォームアップ",
+    quest_weeklyPlay5Desc: "今週5対戦する。",
+    quest_weeklyMoves200: "ウィークリー戦術家",
+    quest_weeklyMoves200Desc: "今週200手打つ。",
+    quest_weeklyPlay15: "ウィークリー15対戦",
+    quest_weeklyPlay15Desc: "今週15対戦する。",
+    quest_weeklyExplorer6: "ウィークリー航海者",
+    quest_weeklyExplorer6Desc: "今週6種類のゲームで遊ぶ。",
+    quest_weeklyWin10: "ウィークリー10勝",
+    quest_weeklyWin10Desc: "今週10勝する。",
+    quest_weeklySocial5: "ウィークリーパーティー",
+    quest_weeklySocial5Desc: "今週フレンドと5対戦する。",
+    quest_monthlyPlay20: "マンスリーウォームアップ",
+    quest_monthlyPlay20Desc: "今月20対戦する。",
+    quest_monthlyMoves1000: "マンスリー戦術家",
+    quest_monthlyMoves1000Desc: "今月1,000手打つ。",
+    quest_monthlyPlay60: "マンスリー60対戦",
+    quest_monthlyPlay60Desc: "今月60対戦する。",
+    quest_monthlyWin30: "マンスリー30勝",
+    quest_monthlyWin30Desc: "今月30勝する。",
+    quest_monthlyExplorer12: "マンスリー航海者",
+    quest_monthlyExplorer12Desc: "今月12種類のゲームで遊ぶ。",
+    quest_monthlySocial20: "マンスリーパーティー",
+    quest_monthlySocial20Desc: "今月フレンドと20対戦する。",
     quest_allCompleted: "すべて完了（{count}件のタスク）",
     quest_beginnerJourney: "ビギナージャーニー",
     quest_beginnerJourneyDesc: "10対戦する。",
@@ -5095,7 +5259,7 @@ export const translations: {
     quest_dailyHeading: "デイリークエスト",
     quest_dailyPlayer: "デイリープレイヤー",
     quest_dailyPlayerDesc: "今日いずれかのゲームで3対戦する。",
-    quest_dailyResetNote: "毎日リセットされます",
+    quest_dailyResetNote: "毎日朝9時にリセットされます",
     quest_firstMatch: "ファーストマッチ",
     quest_firstMatchDesc: "今日いずれかのゲームで1対戦する。",
     quest_gameExplorer: "ゲーム探検家",
@@ -5105,6 +5269,20 @@ export const translations: {
     quest_gameMasterDesc: "合計500勝する。",
     quest_inProgress: "進行中",
     quest_lifetimeHeading: "生涯実績",
+    quest_monthlyChampion: "マンスリーチャンピオン",
+    quest_monthlyChampionDesc: "今月50勝する。",
+    quest_monthlyExplorer: "マンスリー探検家",
+    quest_monthlyExplorerDesc: "今月8種類のゲームで遊ぶ。",
+    quest_monthlyHeading: "マンスリークエスト",
+    quest_monthlyMarathon: "マンスリーマラソン",
+    quest_monthlyMarathonDesc: "今月100対戦する。",
+    quest_monthlyRegular: "マンスリー常連",
+    quest_monthlyRegularDesc: "今月40対戦する。",
+    quest_monthlyResetNote: "毎月1日朝9時にリセットされます",
+    quest_monthlySocial: "マンスリーソーシャル",
+    quest_monthlySocialDesc: "今月フレンドと10対戦する。",
+    quest_monthlyWinner: "マンスリーウィナー",
+    quest_monthlyWinnerDesc: "今月20勝する。",
     quest_masterPlayer: "マスタープレイヤー",
     quest_masterPlayerDesc: "100勝する。",
     quest_multiGameChampion: "マルチゲームチャンピオン",
@@ -5126,6 +5304,20 @@ export const translations: {
     quest_veteranPlayerDesc: "1,000対戦する。",
     quest_winnersPath: "勝者の道",
     quest_winnersPathDesc: "今日2勝する。",
+    quest_weeklyChampion: "ウィークリーチャンピオン",
+    quest_weeklyChampionDesc: "今週15勝する。",
+    quest_weeklyExplorer: "ウィークリー探検家",
+    quest_weeklyExplorerDesc: "今週4種類のゲームで遊ぶ。",
+    quest_weeklyHeading: "ウィークリークエスト",
+    quest_weeklyMarathon: "ウィークリーマラソン",
+    quest_weeklyMarathonDesc: "今週25対戦する。",
+    quest_weeklyRegular: "ウィークリー常連",
+    quest_weeklyRegularDesc: "今週10対戦する。",
+    quest_weeklyResetNote: "毎週月曜朝9時にリセットされます",
+    quest_weeklySocial: "ウィークリーソーシャル",
+    quest_weeklySocialDesc: "今週フレンドと3対戦する。",
+    quest_weeklyWinner: "ウィークリーウィナー",
+    quest_weeklyWinnerDesc: "今週5勝する。",
     quota_alertPercent: "{percent}%（警告）",
     quota_clearFlag: "クォータフラグをクリア",
     quota_confirmReset: "ローカルの1日あたりのクォータ計測データをリセットしますか？",

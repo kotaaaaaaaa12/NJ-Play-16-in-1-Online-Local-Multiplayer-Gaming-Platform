@@ -51,6 +51,8 @@ import {
   Star,
   Swords,
   Clock,
+  CalendarDays,
+  CalendarRange,
   Dices,
   Gem,
   Coins,
@@ -70,6 +72,86 @@ import {
   Zap
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+
+// Quest period keys, mirroring worker/src/social.ts: daily/weekly/monthly
+// claims are stored as `${periodKey}:${id}` (UTC-based periods, so resets
+// land at 09:00 JST; weeks start Monday, ISO week key).
+function questWeekKey(now: Date): string {
+  const date = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const day = date.getUTCDay() || 7;
+  date.setUTCDate(date.getUTCDate() + 4 - day);
+  const yearStart = Date.UTC(date.getUTCFullYear(), 0, 1);
+  const week = Math.ceil(((date.getTime() - yearStart) / 86400000 + 1) / 7);
+  return `${date.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;
+}
+
+function questClaimKey(id: string): string {
+  const now = new Date();
+  if (id.startsWith('daily_')) return `${now.toISOString().slice(0, 10)}:${id}`;
+  if (id.startsWith('weekly_')) return `${questWeekKey(now)}:${id}`;
+  if (id.startsWith('monthly_')) return `${now.toISOString().slice(0, 7)}:${id}`;
+  return id;
+}
+
+// Quest pools: each period shows a random subset, identical for every
+// user. Selection is seeded by the period key; this table + algorithm
+// must stay identical to worker/src/social.ts (QUEST_POOLS /
+// selectedQuestIds), which only accepts claims for selected quests.
+const QUEST_POOLS: Record<'daily' | 'weekly' | 'monthly', { show: number; ids: string[] }> = {
+  daily: {
+    show: 6,
+    ids: [
+      'daily_quick_start', 'daily_first_match', 'daily_win_1', 'daily_daily_player',
+      'daily_moves_30', 'daily_play_5', 'daily_game_explorer', 'daily_winners_path',
+      'daily_skill_master', 'daily_explorer_3', 'daily_win_3', 'daily_social_player',
+      'daily_friend_2', 'daily_daily_champion',
+    ],
+  },
+  weekly: {
+    show: 5,
+    ids: [
+      'weekly_play_5', 'weekly_regular', 'weekly_winner', 'weekly_explorer',
+      'weekly_moves_200', 'weekly_social', 'weekly_play_15', 'weekly_explorer_6',
+      'weekly_win_10', 'weekly_social_5', 'weekly_marathon', 'weekly_champion',
+    ],
+  },
+  monthly: {
+    show: 5,
+    ids: [
+      'monthly_play_20', 'monthly_regular', 'monthly_winner', 'monthly_explorer',
+      'monthly_moves_1000', 'monthly_social', 'monthly_play_60', 'monthly_win_30',
+      'monthly_explorer_12', 'monthly_social_20', 'monthly_marathon', 'monthly_champion',
+    ],
+  },
+};
+
+function selectedQuestIds(period: 'daily' | 'weekly' | 'monthly', now: Date): string[] {
+  const pool = QUEST_POOLS[period];
+  const key = period === 'daily' ? now.toISOString().slice(0, 10)
+    : period === 'weekly' ? questWeekKey(now)
+    : now.toISOString().slice(0, 7);
+  const seedStr = `${period}:${key}`;
+  let h = 0x811c9dc5;
+  for (let i = 0; i < seedStr.length; i++) {
+    h ^= seedStr.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  let a = h >>> 0;
+  const rand = () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const shuffled = [...pool.ids];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  const picked = new Set(shuffled.slice(0, pool.show));
+  return pool.ids.filter((id) => picked.has(id));
+}
 import { FlagIcon } from '../FlagIcon';
 import { ShogiPieceIcon } from '../ShogiPieceIcon';
 import { MahjongTileIcon } from '../MahjongTileIcon';
@@ -732,19 +814,29 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     // Combine profile unlocked achievements, guest claimed, and session claimed
     const baseClaimed = !userProfile || !currentUser ? guestClaimedAchievements : (userProfile?.unlockedAchievements ?? []);
     const claimedAchievements = Array.from(new Set([...baseClaimed, ...sessionClaimedIds]));
-    // Daily quests are stored server-side as `${UTC date}:${id}` (worker
-    // dayKey = toISOString().slice(0, 10)), so check today's dated key as
-    // well as the bare id used by session/guest claims.
-    const todayKey = new Date().toISOString().slice(0, 10);
-    const isDailyClaimed = (id: string) =>
-      claimedAchievements.includes(id) || claimedAchievements.includes(`${todayKey}:${id}`);
+    // Period quests are stored server-side as `${periodKey}:${id}` (UTC
+    // day / ISO week / calendar month), so check the current period key
+    // as well as the bare id used by session/guest claims.
+    const isPeriodClaimed = (id: string) =>
+      claimedAchievements.includes(id) || claimedAchievements.includes(questClaimKey(id));
 
     // v1.2: daily progress comes from GET /api/stats, not the profile.
     const gamesPlayedToday = myStats?.daily?.playedToday ?? userProfile?.gamesPlayedToday ?? 0;
     const winsToday = myStats?.daily?.winsToday ?? userProfile?.winsToday ?? 0;
     const friendGamesToday = myStats?.daily?.friendGamesToday ?? userProfile?.friendGamesToday ?? 0;
     const gamesPlayedTodayGames = myStats?.daily?.gamesToday ?? userProfile?.gamesPlayedTodayGames ?? [];
-    const specialActionToday = (myStats?.daily?.movesToday ?? 0) > 0 || (gamesPlayedToday > 0);
+    const movesToday = myStats?.daily?.movesToday ?? 0;
+    const specialActionToday = movesToday > 0 || (gamesPlayedToday > 0);
+    const weeklyPlayed = myStats?.weekly?.played ?? 0;
+    const weeklyWins = myStats?.weekly?.wins ?? 0;
+    const weeklyGames = myStats?.weekly?.games ?? [];
+    const weeklyFriendGames = myStats?.weekly?.friendGames ?? 0;
+    const weeklyMoves = myStats?.weekly?.moves ?? 0;
+    const monthlyPlayed = myStats?.monthly?.played ?? 0;
+    const monthlyWins = myStats?.monthly?.wins ?? 0;
+    const monthlyGames = myStats?.monthly?.games ?? [];
+    const monthlyFriendGames = myStats?.monthly?.friendGames ?? 0;
+    const monthlyMoves = myStats?.monthly?.moves ?? 0;
 
     const totalMatches = userProfile?.totalMatches ?? (userProfile?.gamesPlayed ?? 0);
     const totalWins = userProfile?.totalWins ?? (userProfile?.wins ?? 0);
@@ -765,7 +857,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     const ownedThemeTemplates = userProfile?.ownedThemeTemplates ?? [];
     const totalSkinsCount = (ownedDiceSkins.length || 0) + (ownedBoardSkins.length || 0) + (ownedCoinSkins.length || 0) + (ownedBorderSkins.length || 0) + (ownedThemeTemplates.length || 0) + (ownedShogiPresets.length || 0) + (ownedChessPresets.length || 0) + (ownedShogiBoardPresets.length || 0) + (ownedChessBoardPresets.length || 0);
 
-    return [
+    const allQuests = [
       // DAILY QUESTS
       {
         id: "daily_quick_start",
@@ -776,7 +868,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         total: 1,
         coins: 100,
         done: true,
-        claimed: isDailyClaimed("daily_quick_start")
+        claimed: isPeriodClaimed("daily_quick_start")
       },
       {
         id: "daily_first_match",
@@ -787,7 +879,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         total: 1,
         coins: 200,
         done: gamesPlayedToday >= 1,
-        claimed: isDailyClaimed("daily_first_match")
+        claimed: isPeriodClaimed("daily_first_match")
       },
       {
         id: "daily_daily_player",
@@ -798,7 +890,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         total: 3,
         coins: 500,
         done: gamesPlayedToday >= 3,
-        claimed: isDailyClaimed("daily_daily_player")
+        claimed: isPeriodClaimed("daily_daily_player")
       },
       {
         id: "daily_game_explorer",
@@ -809,7 +901,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         total: 2,
         coins: 700,
         done: gamesPlayedTodayGames.length >= 2,
-        claimed: isDailyClaimed("daily_game_explorer")
+        claimed: isPeriodClaimed("daily_game_explorer")
       },
       {
         id: "daily_winners_path",
@@ -820,7 +912,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         total: 2,
         coins: 800,
         done: winsToday >= 2,
-        claimed: isDailyClaimed("daily_winners_path")
+        claimed: isPeriodClaimed("daily_winners_path")
       },
       {
         id: "daily_skill_master",
@@ -831,7 +923,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         total: 1,
         coins: 1000,
         done: !!specialActionToday,
-        claimed: isDailyClaimed("daily_skill_master")
+        claimed: isPeriodClaimed("daily_skill_master")
       },
       {
         id: "daily_social_player",
@@ -842,7 +934,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         total: 1,
         coins: 1200,
         done: friendGamesToday >= 1,
-        claimed: isDailyClaimed("daily_social_player")
+        claimed: isPeriodClaimed("daily_social_player")
       },
       {
         id: "daily_daily_champion",
@@ -853,7 +945,344 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         total: 5,
         coins: 2000,
         done: winsToday >= 5,
-        claimed: isDailyClaimed("daily_daily_champion")
+        claimed: isPeriodClaimed("daily_daily_champion")
+      },
+
+      {
+        id: "daily_win_1",
+        type: "daily",
+        name: t.quest_dailyWin1,
+        desc: t.quest_dailyWin1Desc,
+        curr: winsToday,
+        total: 1,
+        coins: 400,
+        done: winsToday >= 1,
+        claimed: isPeriodClaimed("daily_win_1")
+      },
+      {
+        id: "daily_moves_30",
+        type: "daily",
+        name: t.quest_dailyMoves30,
+        desc: t.quest_dailyMoves30Desc,
+        curr: movesToday,
+        total: 30,
+        coins: 600,
+        done: movesToday >= 30,
+        claimed: isPeriodClaimed("daily_moves_30")
+      },
+      {
+        id: "daily_play_5",
+        type: "daily",
+        name: t.quest_dailyPlay5,
+        desc: t.quest_dailyPlay5Desc,
+        curr: gamesPlayedToday,
+        total: 5,
+        coins: 600,
+        done: gamesPlayedToday >= 5,
+        claimed: isPeriodClaimed("daily_play_5")
+      },
+      {
+        id: "daily_explorer_3",
+        type: "daily",
+        name: t.quest_dailyExplorer3,
+        desc: t.quest_dailyExplorer3Desc,
+        curr: gamesPlayedTodayGames.length,
+        total: 3,
+        coins: 1000,
+        done: gamesPlayedTodayGames.length >= 3,
+        claimed: isPeriodClaimed("daily_explorer_3")
+      },
+      {
+        id: "daily_win_3",
+        type: "daily",
+        name: t.quest_dailyWin3,
+        desc: t.quest_dailyWin3Desc,
+        curr: winsToday,
+        total: 3,
+        coins: 1200,
+        done: winsToday >= 3,
+        claimed: isPeriodClaimed("daily_win_3")
+      },
+      {
+        id: "daily_friend_2",
+        type: "daily",
+        name: t.quest_dailyFriend2,
+        desc: t.quest_dailyFriend2Desc,
+        curr: friendGamesToday,
+        total: 2,
+        coins: 1800,
+        done: friendGamesToday >= 2,
+        claimed: isPeriodClaimed("daily_friend_2")
+      },
+
+      // WEEKLY QUESTS
+      {
+        id: "weekly_regular",
+        type: "weekly",
+        name: t.quest_weeklyRegular,
+        desc: t.quest_weeklyRegularDesc,
+        curr: weeklyPlayed,
+        total: 10,
+        coins: 3000,
+        done: weeklyPlayed >= 10,
+        claimed: isPeriodClaimed("weekly_regular")
+      },
+      {
+        id: "weekly_winner",
+        type: "weekly",
+        name: t.quest_weeklyWinner,
+        desc: t.quest_weeklyWinnerDesc,
+        curr: weeklyWins,
+        total: 5,
+        coins: 4000,
+        done: weeklyWins >= 5,
+        claimed: isPeriodClaimed("weekly_winner")
+      },
+      {
+        id: "weekly_explorer",
+        type: "weekly",
+        name: t.quest_weeklyExplorer,
+        desc: t.quest_weeklyExplorerDesc,
+        curr: weeklyGames.length,
+        total: 4,
+        coins: 4000,
+        done: weeklyGames.length >= 4,
+        claimed: isPeriodClaimed("weekly_explorer")
+      },
+      {
+        id: "weekly_social",
+        type: "weekly",
+        name: t.quest_weeklySocial,
+        desc: t.quest_weeklySocialDesc,
+        curr: weeklyFriendGames,
+        total: 3,
+        coins: 5000,
+        done: weeklyFriendGames >= 3,
+        claimed: isPeriodClaimed("weekly_social")
+      },
+      {
+        id: "weekly_marathon",
+        type: "weekly",
+        name: t.quest_weeklyMarathon,
+        desc: t.quest_weeklyMarathonDesc,
+        curr: weeklyPlayed,
+        total: 25,
+        coins: 8000,
+        done: weeklyPlayed >= 25,
+        claimed: isPeriodClaimed("weekly_marathon")
+      },
+      {
+        id: "weekly_champion",
+        type: "weekly",
+        name: t.quest_weeklyChampion,
+        desc: t.quest_weeklyChampionDesc,
+        curr: weeklyWins,
+        total: 15,
+        coins: 10000,
+        done: weeklyWins >= 15,
+        claimed: isPeriodClaimed("weekly_champion")
+      },
+
+      {
+        id: "weekly_play_5",
+        type: "weekly",
+        name: t.quest_weeklyPlay5,
+        desc: t.quest_weeklyPlay5Desc,
+        curr: weeklyPlayed,
+        total: 5,
+        coins: 1500,
+        done: weeklyPlayed >= 5,
+        claimed: isPeriodClaimed("weekly_play_5")
+      },
+      {
+        id: "weekly_moves_200",
+        type: "weekly",
+        name: t.quest_weeklyMoves200,
+        desc: t.quest_weeklyMoves200Desc,
+        curr: weeklyMoves,
+        total: 200,
+        coins: 4000,
+        done: weeklyMoves >= 200,
+        claimed: isPeriodClaimed("weekly_moves_200")
+      },
+      {
+        id: "weekly_play_15",
+        type: "weekly",
+        name: t.quest_weeklyPlay15,
+        desc: t.quest_weeklyPlay15Desc,
+        curr: weeklyPlayed,
+        total: 15,
+        coins: 5000,
+        done: weeklyPlayed >= 15,
+        claimed: isPeriodClaimed("weekly_play_15")
+      },
+      {
+        id: "weekly_explorer_6",
+        type: "weekly",
+        name: t.quest_weeklyExplorer6,
+        desc: t.quest_weeklyExplorer6Desc,
+        curr: weeklyGames.length,
+        total: 6,
+        coins: 6000,
+        done: weeklyGames.length >= 6,
+        claimed: isPeriodClaimed("weekly_explorer_6")
+      },
+      {
+        id: "weekly_win_10",
+        type: "weekly",
+        name: t.quest_weeklyWin10,
+        desc: t.quest_weeklyWin10Desc,
+        curr: weeklyWins,
+        total: 10,
+        coins: 7000,
+        done: weeklyWins >= 10,
+        claimed: isPeriodClaimed("weekly_win_10")
+      },
+      {
+        id: "weekly_social_5",
+        type: "weekly",
+        name: t.quest_weeklySocial5,
+        desc: t.quest_weeklySocial5Desc,
+        curr: weeklyFriendGames,
+        total: 5,
+        coins: 7000,
+        done: weeklyFriendGames >= 5,
+        claimed: isPeriodClaimed("weekly_social_5")
+      },
+
+      // MONTHLY QUESTS
+      {
+        id: "monthly_regular",
+        type: "monthly",
+        name: t.quest_monthlyRegular,
+        desc: t.quest_monthlyRegularDesc,
+        curr: monthlyPlayed,
+        total: 40,
+        coins: 15000,
+        done: monthlyPlayed >= 40,
+        claimed: isPeriodClaimed("monthly_regular")
+      },
+      {
+        id: "monthly_winner",
+        type: "monthly",
+        name: t.quest_monthlyWinner,
+        desc: t.quest_monthlyWinnerDesc,
+        curr: monthlyWins,
+        total: 20,
+        coins: 20000,
+        done: monthlyWins >= 20,
+        claimed: isPeriodClaimed("monthly_winner")
+      },
+      {
+        id: "monthly_explorer",
+        type: "monthly",
+        name: t.quest_monthlyExplorer,
+        desc: t.quest_monthlyExplorerDesc,
+        curr: monthlyGames.length,
+        total: 8,
+        coins: 20000,
+        done: monthlyGames.length >= 8,
+        claimed: isPeriodClaimed("monthly_explorer")
+      },
+      {
+        id: "monthly_social",
+        type: "monthly",
+        name: t.quest_monthlySocial,
+        desc: t.quest_monthlySocialDesc,
+        curr: monthlyFriendGames,
+        total: 10,
+        coins: 25000,
+        done: monthlyFriendGames >= 10,
+        claimed: isPeriodClaimed("monthly_social")
+      },
+      {
+        id: "monthly_marathon",
+        type: "monthly",
+        name: t.quest_monthlyMarathon,
+        desc: t.quest_monthlyMarathonDesc,
+        curr: monthlyPlayed,
+        total: 100,
+        coins: 40000,
+        done: monthlyPlayed >= 100,
+        claimed: isPeriodClaimed("monthly_marathon")
+      },
+      {
+        id: "monthly_champion",
+        type: "monthly",
+        name: t.quest_monthlyChampion,
+        desc: t.quest_monthlyChampionDesc,
+        curr: monthlyWins,
+        total: 50,
+        coins: 50000,
+        done: monthlyWins >= 50,
+        claimed: isPeriodClaimed("monthly_champion")
+      },
+
+      {
+        id: "monthly_play_20",
+        type: "monthly",
+        name: t.quest_monthlyPlay20,
+        desc: t.quest_monthlyPlay20Desc,
+        curr: monthlyPlayed,
+        total: 20,
+        coins: 8000,
+        done: monthlyPlayed >= 20,
+        claimed: isPeriodClaimed("monthly_play_20")
+      },
+      {
+        id: "monthly_moves_1000",
+        type: "monthly",
+        name: t.quest_monthlyMoves1000,
+        desc: t.quest_monthlyMoves1000Desc,
+        curr: monthlyMoves,
+        total: 1000,
+        coins: 20000,
+        done: monthlyMoves >= 1000,
+        claimed: isPeriodClaimed("monthly_moves_1000")
+      },
+      {
+        id: "monthly_play_60",
+        type: "monthly",
+        name: t.quest_monthlyPlay60,
+        desc: t.quest_monthlyPlay60Desc,
+        curr: monthlyPlayed,
+        total: 60,
+        coins: 25000,
+        done: monthlyPlayed >= 60,
+        claimed: isPeriodClaimed("monthly_play_60")
+      },
+      {
+        id: "monthly_win_30",
+        type: "monthly",
+        name: t.quest_monthlyWin30,
+        desc: t.quest_monthlyWin30Desc,
+        curr: monthlyWins,
+        total: 30,
+        coins: 30000,
+        done: monthlyWins >= 30,
+        claimed: isPeriodClaimed("monthly_win_30")
+      },
+      {
+        id: "monthly_explorer_12",
+        type: "monthly",
+        name: t.quest_monthlyExplorer12,
+        desc: t.quest_monthlyExplorer12Desc,
+        curr: monthlyGames.length,
+        total: 12,
+        coins: 30000,
+        done: monthlyGames.length >= 12,
+        claimed: isPeriodClaimed("monthly_explorer_12")
+      },
+      {
+        id: "monthly_social_20",
+        type: "monthly",
+        name: t.quest_monthlySocial20,
+        desc: t.quest_monthlySocial20Desc,
+        curr: monthlyFriendGames,
+        total: 20,
+        coins: 35000,
+        done: monthlyFriendGames >= 20,
+        claimed: isPeriodClaimed("monthly_social_20")
       },
 
       // LIFETIME ACHIEVEMENTS
@@ -968,6 +1397,24 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         claimed: claimedAchievements.includes("lifetime_ultimate_legend")
       }
     ];
+    // Only this period's selected quests are shown (same selection for
+    // every user; lifetime achievements are always shown).
+    const now = new Date();
+    const selected = new Set([
+      ...selectedQuestIds('daily', now),
+      ...selectedQuestIds('weekly', now),
+      ...selectedQuestIds('monthly', now),
+    ]);
+    const poolOrder = (id: string) => {
+      for (const period of ['daily', 'weekly', 'monthly'] as const) {
+        const idx = QUEST_POOLS[period].ids.indexOf(id);
+        if (idx >= 0) return idx;
+      }
+      return 0;
+    };
+    return allQuests
+      .filter(q => q.type === 'permanent' || selected.has(q.id))
+      .sort((a, b) => (a.type === b.type ? poolOrder(a.id) - poolOrder(b.id) : 0));
   }, [userProfile, currentUser, guestClaimedAchievements, sessionClaimedIds, myStats, t]);
 
   const [celebrationReward, setCelebrationReward] = useState<{ coins: number; name: string } | null>(null);
@@ -1081,7 +1528,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     if (!isGuest && targetUid) {
       const currentCoins = (userProfile?.coins !== undefined) ? userProfile.coins : 500;
       const claimed = userProfile?.unlockedAchievements ?? [];
-      const claimKey = id.startsWith('daily_') ? `${new Date().toISOString().slice(0, 10)}:${id}` : id;
+      const claimKey = questClaimKey(id);
       const updatedClaimed = claimed.includes(claimKey) ? claimed : [...claimed, claimKey];
       const nextCoins = currentCoins + item.coins;
 
@@ -1136,7 +1583,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       const claimed = userProfile?.unlockedAchievements ?? [];
       const updatedClaimed = [...claimed];
       idsToClaim.forEach(id => {
-        const claimKey = id.startsWith('daily_') ? `${new Date().toISOString().slice(0, 10)}:${id}` : id;
+        const claimKey = questClaimKey(id);
         if (!updatedClaimed.includes(claimKey)) updatedClaimed.push(claimKey);
       });
       const nextCoins = currentCoins + totalCoins;
@@ -1162,7 +1609,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
       const updatedClaimed = [...guestClaimedAchievements];
       idsToClaim.forEach(id => {
-        const claimKey = id.startsWith('daily_') ? `${new Date().toISOString().slice(0, 10)}:${id}` : id;
+        const claimKey = questClaimKey(id);
         if (!updatedClaimed.includes(claimKey)) updatedClaimed.push(claimKey);
       });
       setGuestClaimedAchievements(updatedClaimed);
@@ -3792,7 +4239,9 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
               {achSubTab === 'quest' && (() => {
                 const dailyQuests = achievements.filter(a => a.type === 'daily');
-                const lifetimeQuests = achievements.filter(a => a.type !== 'daily');
+                const weeklyQuests = achievements.filter(a => a.type === 'weekly');
+                const monthlyQuests = achievements.filter(a => a.type === 'monthly');
+                const lifetimeQuests = achievements.filter(a => a.type === 'permanent');
                 const claimable = achievements.filter(a => a.done && !a.claimed);
                 const claimableCoins = claimable.reduce((sum, a) => sum + a.coins, 0);
                 const questCard = (item: typeof achievements[number]) => {
@@ -3812,8 +4261,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                       <div>
                         <div className="flex items-start justify-between gap-3 mb-3">
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${item.type === 'daily' ? 'bg-amber-500/15 text-amber-400' : 'bg-indigo-500/15 text-indigo-400'}`}>
-                              {item.type === 'daily' ? <Clock className="w-5 h-5" /> : <Trophy className="w-5 h-5" />}
+                            <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${item.type === 'daily' ? 'bg-amber-500/15 text-amber-400' : item.type === 'weekly' ? 'bg-sky-500/15 text-sky-400' : item.type === 'monthly' ? 'bg-fuchsia-500/15 text-fuchsia-400' : 'bg-indigo-500/15 text-indigo-400'}`}>
+                              {item.type === 'daily' ? <Clock className="w-5 h-5" /> : item.type === 'weekly' ? <CalendarDays className="w-5 h-5" /> : item.type === 'monthly' ? <CalendarRange className="w-5 h-5" /> : <Trophy className="w-5 h-5" />}
                             </div>
                             <h3 className={`font-black text-sm tracking-tight ${item.claimed ? 'text-slate-400' : 'text-slate-100'}`}>
                               {item.name}
@@ -3895,6 +4344,30 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                       </div>
                       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                         {dailyQuests.map(questCard)}
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-4">
+                        <h3 className="flex items-center gap-2 text-lg font-black text-sky-300 uppercase tracking-widest">
+                          <CalendarDays className="w-5 h-5" /> {t.quest_weeklyHeading}
+                        </h3>
+                        <span className="text-[11px] font-bold text-slate-500">{t.quest_weeklyResetNote}</span>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {weeklyQuests.map(questCard)}
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-4">
+                        <h3 className="flex items-center gap-2 text-lg font-black text-fuchsia-300 uppercase tracking-widest">
+                          <CalendarRange className="w-5 h-5" /> {t.quest_monthlyHeading}
+                        </h3>
+                        <span className="text-[11px] font-bold text-slate-500">{t.quest_monthlyResetNote}</span>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {monthlyQuests.map(questCard)}
                       </div>
                     </div>
 

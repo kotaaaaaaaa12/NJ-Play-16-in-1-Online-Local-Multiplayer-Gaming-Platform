@@ -507,7 +507,11 @@ export async function handleMyStats(env: Env, req: Request): Promise<Response> {
   const me = await requireUser(env, req);
   if (!me) return err('unauthorized', 401);
   const now = Date.now();
-  const daily = await computeDailyStats(env, me.uid, now);
+  const [daily, weekly, monthly] = await Promise.all([
+    computePeriodStats(env, me.uid, periodStart('daily', now)),
+    computePeriodStats(env, me.uid, periodStart('weekly', now)),
+    computePeriodStats(env, me.uid, periodStart('monthly', now)),
+  ]);
   const { results: uniqueGames } = await env.DB.prepare(
     'SELECT COUNT(DISTINCT game_type) AS n FROM rooms r JOIN moves m ON m.room_id = r.id WHERE m.uid = ?',
   ).bind(me.uid).all<{ n: number }>();
@@ -517,11 +521,25 @@ export async function handleMyStats(env: Env, req: Request): Promise<Response> {
   const streak = await computeWinStreak(env, me.uid);
   return json({
     daily: {
-      playedToday: daily.playedToday,
-      winsToday: daily.winsToday,
-      gamesToday: [...daily.gamesToday],
-      friendGamesToday: daily.friendGamesToday,
-      movesToday: daily.movesToday,
+      playedToday: daily.played,
+      winsToday: daily.wins,
+      gamesToday: [...daily.games],
+      friendGamesToday: daily.friendGames,
+      movesToday: daily.moves,
+    },
+    weekly: {
+      played: weekly.played,
+      wins: weekly.wins,
+      games: [...weekly.games],
+      friendGames: weekly.friendGames,
+      moves: weekly.moves,
+    },
+    monthly: {
+      played: monthly.played,
+      wins: monthly.wins,
+      games: [...monthly.games],
+      friendGames: monthly.friendGames,
+      moves: monthly.moves,
     },
     lifetime: {
       uniqueGames: uniqueGames?.[0]?.n ?? 0,
@@ -589,41 +607,185 @@ export async function handleRecentMatches(env: Env, req: Request): Promise<Respo
 
 // --- rewards: achievements + level-up (server-validated) ---
 
-const ACHIEVEMENTS: Record<string, { coins: number; daily: boolean }> = {
-  daily_quick_start: { coins: 100, daily: true },
-  daily_first_match: { coins: 200, daily: true },
-  daily_daily_player: { coins: 500, daily: true },
-  daily_game_explorer: { coins: 700, daily: true },
-  daily_winners_path: { coins: 800, daily: true },
-  daily_skill_master: { coins: 1000, daily: true },
-  daily_social_player: { coins: 1200, daily: true },
-  daily_daily_champion: { coins: 2000, daily: true },
-  lifetime_beginner_journey: { coins: 10000, daily: false },
-  lifetime_game_explorer: { coins: 25000, daily: false },
-  lifetime_master_player: { coins: 50000, daily: false },
-  lifetime_multi_game_champion: { coins: 100000, daily: false },
-  lifetime_veteran_player: { coins: 150000, daily: false },
-  lifetime_perfect_streak: { coins: 200000, daily: false },
-  lifetime_collection_master: { coins: 250000, daily: false },
-  lifetime_social_legend: { coins: 300000, daily: false },
-  lifetime_game_master: { coins: 500000, daily: false },
-  lifetime_ultimate_legend: { coins: 1000000, daily: false },
+type QuestPeriod = 'daily' | 'weekly' | 'monthly' | 'lifetime';
+type QuestMetric = 'login' | 'played' | 'wins' | 'games' | 'friendGames' | 'moves';
+
+interface QuestDef {
+  coins: number;
+  period: QuestPeriod;
+  // Period quests are judged generically: stats[metric] >= target.
+  metric?: QuestMetric;
+  target?: number;
+}
+
+const ACHIEVEMENTS: Record<string, QuestDef> = {
+  // Daily pool (14 candidates, 6 shown per day — see QUEST_POOLS)
+  daily_quick_start: { coins: 100, period: 'daily', metric: 'login', target: 1 },
+  daily_first_match: { coins: 200, period: 'daily', metric: 'played', target: 1 },
+  daily_win_1: { coins: 400, period: 'daily', metric: 'wins', target: 1 },
+  daily_daily_player: { coins: 500, period: 'daily', metric: 'played', target: 3 },
+  daily_moves_30: { coins: 600, period: 'daily', metric: 'moves', target: 30 },
+  daily_play_5: { coins: 600, period: 'daily', metric: 'played', target: 5 },
+  daily_game_explorer: { coins: 700, period: 'daily', metric: 'games', target: 2 },
+  daily_winners_path: { coins: 800, period: 'daily', metric: 'wins', target: 2 },
+  daily_skill_master: { coins: 1000, period: 'daily', metric: 'moves', target: 1 },
+  daily_explorer_3: { coins: 1000, period: 'daily', metric: 'games', target: 3 },
+  daily_win_3: { coins: 1200, period: 'daily', metric: 'wins', target: 3 },
+  daily_social_player: { coins: 1200, period: 'daily', metric: 'friendGames', target: 1 },
+  daily_friend_2: { coins: 1800, period: 'daily', metric: 'friendGames', target: 2 },
+  daily_daily_champion: { coins: 2000, period: 'daily', metric: 'wins', target: 5 },
+  // Weekly pool (12 candidates, 5 shown per week)
+  weekly_play_5: { coins: 1500, period: 'weekly', metric: 'played', target: 5 },
+  weekly_regular: { coins: 3000, period: 'weekly', metric: 'played', target: 10 },
+  weekly_winner: { coins: 4000, period: 'weekly', metric: 'wins', target: 5 },
+  weekly_explorer: { coins: 4000, period: 'weekly', metric: 'games', target: 4 },
+  weekly_moves_200: { coins: 4000, period: 'weekly', metric: 'moves', target: 200 },
+  weekly_social: { coins: 5000, period: 'weekly', metric: 'friendGames', target: 3 },
+  weekly_play_15: { coins: 5000, period: 'weekly', metric: 'played', target: 15 },
+  weekly_explorer_6: { coins: 6000, period: 'weekly', metric: 'games', target: 6 },
+  weekly_win_10: { coins: 7000, period: 'weekly', metric: 'wins', target: 10 },
+  weekly_social_5: { coins: 7000, period: 'weekly', metric: 'friendGames', target: 5 },
+  weekly_marathon: { coins: 8000, period: 'weekly', metric: 'played', target: 25 },
+  weekly_champion: { coins: 10000, period: 'weekly', metric: 'wins', target: 15 },
+  // Monthly pool (12 candidates, 5 shown per month)
+  monthly_play_20: { coins: 8000, period: 'monthly', metric: 'played', target: 20 },
+  monthly_regular: { coins: 15000, period: 'monthly', metric: 'played', target: 40 },
+  monthly_winner: { coins: 20000, period: 'monthly', metric: 'wins', target: 20 },
+  monthly_explorer: { coins: 20000, period: 'monthly', metric: 'games', target: 8 },
+  monthly_moves_1000: { coins: 20000, period: 'monthly', metric: 'moves', target: 1000 },
+  monthly_social: { coins: 25000, period: 'monthly', metric: 'friendGames', target: 10 },
+  monthly_play_60: { coins: 25000, period: 'monthly', metric: 'played', target: 60 },
+  monthly_win_30: { coins: 30000, period: 'monthly', metric: 'wins', target: 30 },
+  monthly_explorer_12: { coins: 30000, period: 'monthly', metric: 'games', target: 12 },
+  monthly_social_20: { coins: 35000, period: 'monthly', metric: 'friendGames', target: 20 },
+  monthly_marathon: { coins: 40000, period: 'monthly', metric: 'played', target: 100 },
+  monthly_champion: { coins: 50000, period: 'monthly', metric: 'wins', target: 50 },
+  // Lifetime achievements (fixed set, no rotation)
+  lifetime_beginner_journey: { coins: 10000, period: 'lifetime' },
+  lifetime_game_explorer: { coins: 25000, period: 'lifetime' },
+  lifetime_master_player: { coins: 50000, period: 'lifetime' },
+  lifetime_multi_game_champion: { coins: 100000, period: 'lifetime' },
+  lifetime_veteran_player: { coins: 150000, period: 'lifetime' },
+  lifetime_perfect_streak: { coins: 200000, period: 'lifetime' },
+  lifetime_collection_master: { coins: 250000, period: 'lifetime' },
+  lifetime_social_legend: { coins: 300000, period: 'lifetime' },
+  lifetime_game_master: { coins: 500000, period: 'lifetime' },
+  lifetime_ultimate_legend: { coins: 1000000, period: 'lifetime' },
 };
+
+// Quest pools: each period shows a random subset, identical for every
+// user. Selection is seeded by the period key, so server and client
+// (which carries an identical copy of this table + algorithm in
+// Lobbies.tsx) always agree. Keep both copies in sync.
+const QUEST_POOLS: Record<'daily' | 'weekly' | 'monthly', { show: number; ids: string[] }> = {
+  daily: {
+    show: 6,
+    ids: [
+      'daily_quick_start', 'daily_first_match', 'daily_win_1', 'daily_daily_player',
+      'daily_moves_30', 'daily_play_5', 'daily_game_explorer', 'daily_winners_path',
+      'daily_skill_master', 'daily_explorer_3', 'daily_win_3', 'daily_social_player',
+      'daily_friend_2', 'daily_daily_champion',
+    ],
+  },
+  weekly: {
+    show: 5,
+    ids: [
+      'weekly_play_5', 'weekly_regular', 'weekly_winner', 'weekly_explorer',
+      'weekly_moves_200', 'weekly_social', 'weekly_play_15', 'weekly_explorer_6',
+      'weekly_win_10', 'weekly_social_5', 'weekly_marathon', 'weekly_champion',
+    ],
+  },
+  monthly: {
+    show: 5,
+    ids: [
+      'monthly_play_20', 'monthly_regular', 'monthly_winner', 'monthly_explorer',
+      'monthly_moves_1000', 'monthly_social', 'monthly_play_60', 'monthly_win_30',
+      'monthly_explorer_12', 'monthly_social_20', 'monthly_marathon', 'monthly_champion',
+    ],
+  },
+};
+
+// Deterministic selection: FNV-1a hash of `${period}:${periodKey}` seeds
+// mulberry32, Fisher-Yates shuffle of the pool, take `show`, then restore
+// pool order for display.
+function selectedQuestIds(period: 'daily' | 'weekly' | 'monthly', now: number): string[] {
+  const pool = QUEST_POOLS[period];
+  const key = period === 'daily' ? dayKey(now) : period === 'weekly' ? weekKey(now) : monthKey(now);
+  const seedStr = `${period}:${key}`;
+  let h = 0x811c9dc5;
+  for (let i = 0; i < seedStr.length; i++) {
+    h ^= seedStr.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  let a = h >>> 0;
+  const rand = () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const shuffled = [...pool.ids];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  const picked = new Set(shuffled.slice(0, pool.show));
+  return pool.ids.filter((id) => picked.has(id));
+}
 
 function dayKey(now: number): string {
   return new Date(now).toISOString().slice(0, 10);
 }
 
-interface DailyStats {
-  playedToday: number;
-  winsToday: number;
-  gamesToday: Set<string>;
-  friendGamesToday: number;
-  movesToday: number;
+// Quest periods are UTC-based like the daily reset (so resets land at
+// 09:00 JST). Weeks start on Monday; the week key is the ISO week
+// (`2026-W51`), the month key is the calendar month (`2026-12`).
+function weekKey(now: number): string {
+  const d = new Date(now);
+  const date = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  const day = date.getUTCDay() || 7; // Mon=1 .. Sun=7
+  date.setUTCDate(date.getUTCDate() + 4 - day); // Thursday of this week
+  const yearStart = Date.UTC(date.getUTCFullYear(), 0, 1);
+  const week = Math.ceil(((date.getTime() - yearStart) / 86400000 + 1) / 7);
+  return `${date.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;
 }
 
-async function computeDailyStats(env: Env, uid: string, now: number): Promise<DailyStats> {
-  const dayStart = new Date(dayKey(now) + 'T00:00:00.000Z').getTime();
+function monthKey(now: number): string {
+  return new Date(now).toISOString().slice(0, 7);
+}
+
+function periodStart(period: QuestPeriod, now: number): number {
+  const d = new Date(now);
+  if (period === 'weekly') {
+    const date = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+    const day = date.getUTCDay() || 7;
+    date.setUTCDate(date.getUTCDate() - (day - 1)); // back to Monday
+    return date.getTime();
+  }
+  if (period === 'monthly') {
+    return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1);
+  }
+  return new Date(dayKey(now) + 'T00:00:00.000Z').getTime();
+}
+
+function questClaimKey(period: QuestPeriod, id: string, now: number): string {
+  if (period === 'daily') return `${dayKey(now)}:${id}`;
+  if (period === 'weekly') return `${weekKey(now)}:${id}`;
+  if (period === 'monthly') return `${monthKey(now)}:${id}`;
+  return id;
+}
+
+interface PeriodStats {
+  played: number;
+  wins: number;
+  games: Set<string>;
+  friendGames: number;
+  moves: number;
+}
+
+async function computePeriodStats(env: Env, uid: string, since: number): Promise<PeriodStats> {
+  const dayStart = since;
   const { results: finished } = await env.DB.prepare(
     "SELECT id, game_type, winner_uid, state_json FROM rooms WHERE status = 'finished' AND updated_at >= ?",
   ).bind(dayStart).all<Record<string, unknown>>();
@@ -657,11 +819,11 @@ async function computeDailyStats(env: Env, uid: string, now: number): Promise<Da
   }
   const moves = await env.DB.prepare('SELECT COUNT(*) AS n FROM moves WHERE uid = ? AND created_at >= ?')
     .bind(uid, dayStart).first<{ n: number }>();
-  return { playedToday: played.size, winsToday: wins, gamesToday: games, friendGamesToday: friendGames, movesToday: moves?.n ?? 0 };
+  return { played: played.size, wins, games, friendGames, moves: moves?.n ?? 0 };
 }
 
 // Lifetime friend-match count for the lifetime_social_legend quest.
-// Participation is proven by a move, same as computeDailyStats; the scan
+// Participation is proven by a move, same as computePeriodStats; the scan
 // stops at the quest target so it stays bounded.
 async function computeLifetimeFriendGames(env: Env, uid: string, cap = 500): Promise<number> {
   const { results: friends } = await env.DB.prepare(
@@ -713,30 +875,33 @@ export async function handleClaimAchievement(env: Env, req: Request): Promise<Re
   const id = typeof parsed.body.achievementId === 'string' ? parsed.body.achievementId : '';
   const reward = ACHIEVEMENTS[id];
   if (!reward) return err('unknown achievement', 400);
+  // Only this period's selected quests can be claimed (same selection
+  // every user sees).
+  if (reward.period !== 'lifetime' && !selectedQuestIds(reward.period, Date.now()).includes(id)) {
+    return err('quest not available this period', 400);
+  }
   const row = await loadUser(env, me.uid);
   if (!row) return err('unauthorized', 401);
   const skins = parseSkins(row as { skins_json?: string });
   const claimed = new Set(strArr(skins.unlockedAchievements));
-  const key = reward.daily ? `${dayKey(Date.now())}:${id}` : id;
-  if (claimed.has(key) || (!reward.daily && claimed.has(id))) {
+  const key = questClaimKey(reward.period, id, Date.now());
+  if (claimed.has(key) || (reward.period === 'lifetime' && claimed.has(id))) {
     return err('already claimed', 409);
   }
   // Criteria, computed server-side from rooms/moves/users — never from the
   // client's `done` flag.
   const now = Date.now();
-  const stats = await computeDailyStats(env, me.uid, now);
+  const stats = await computePeriodStats(env, me.uid, periodStart(reward.period, now));
   const totalMatches = me.games_played;
   const totalWins = me.wins;
   let ok = false;
-  switch (id) {
-    case 'daily_quick_start': ok = true; break;
-    case 'daily_first_match': ok = stats.playedToday >= 1; break;
-    case 'daily_daily_player': ok = stats.playedToday >= 3; break;
-    case 'daily_game_explorer': ok = stats.gamesToday.size >= 2; break;
-    case 'daily_winners_path': ok = stats.winsToday >= 2; break;
-    case 'daily_skill_master': ok = stats.movesToday >= 1; break;
-    case 'daily_social_player': ok = stats.friendGamesToday >= 1; break;
-    case 'daily_daily_champion': ok = stats.winsToday >= 5; break;
+  if (reward.period !== 'lifetime' && reward.metric && reward.target !== undefined) {
+    const value = reward.metric === 'login' ? 1
+      : reward.metric === 'games' ? stats.games.size
+      : stats[reward.metric];
+    ok = value >= reward.target;
+  }
+  switch (reward.period === 'lifetime' ? id : '') {
     case 'lifetime_beginner_journey': ok = totalMatches >= 10; break;
     case 'lifetime_game_explorer': {
       const { results } = await env.DB.prepare(
@@ -771,7 +936,7 @@ export async function handleClaimAchievement(env: Env, req: Request): Promise<Re
     case 'lifetime_social_legend': ok = (await computeLifetimeFriendGames(env, me.uid)) >= 500; break;
     case 'lifetime_game_master': ok = totalWins >= 500; break;
     case 'lifetime_ultimate_legend': ok = totalMatches >= 5000; break;
-    default: ok = false;
+    default: break; // period quests already judged above
   }
   if (!ok) return err('achievement not completed', 400);
   // v1.2.16: the write is conditional (see writeSkinsChecked) so a
@@ -781,7 +946,7 @@ export async function handleClaimAchievement(env: Env, req: Request): Promise<Re
     if (!fresh) return err('unauthorized', 401);
     const freshSkins = parseSkins(fresh as { skins_json?: string });
     const freshClaimed = new Set(strArr(freshSkins.unlockedAchievements));
-    if (freshClaimed.has(key) || (!reward.daily && freshClaimed.has(id))) {
+    if (freshClaimed.has(key) || (reward.period === 'lifetime' && freshClaimed.has(id))) {
       return err('already claimed', 409);
     }
     freshClaimed.add(key);
