@@ -178,23 +178,74 @@ export async function handleAdminListRooms(env: Env, req: Request): Promise<Resp
   // code, 0/4 players and 0 fee (v1.4.2). Finished rooms are excluded:
   // this tab is LIVE MATCH ROOMS, and finished rooms are never deleted,
   // so without the filter they piled up forever.
+  //
+  // The status column and state_json.status are written together by
+  // every transition, but rows can still disagree (legacy rooms, a
+  // transition path that only wrote one of them), and trusting the
+  // column alone made finished games show as 'playing' here. So the
+  // query takes rooms where EITHER side says live, the effective
+  // status comes from state_json (the state the players actually see),
+  // finished-effective rooms are dropped, and the column is repaired
+  // in passing (guarded on the old value so a concurrent move that
+  // already rewrote both is never clobbered).
   const { results } = await env.DB.prepare(
-    "SELECT id, game_type, status, host_uid, turn, entry_fee, version, updated_at, state_json FROM rooms WHERE status IN ('waiting', 'playing') ORDER BY updated_at DESC LIMIT 200",
+    `SELECT id, game_type, status, host_uid, turn, entry_fee, version, updated_at, state_json
+       FROM rooms
+      WHERE status IN ('waiting', 'playing')
+         OR (json_valid(state_json)
+             AND json_extract(state_json, '$.status') IN ('waiting', 'playing'))
+      ORDER BY updated_at DESC LIMIT 200`,
   ).all<Record<string, unknown>>();
-  const rooms = (results ?? []).map((r) => {
+  const now = Date.now();
+  const repairs: D1PreparedStatement[] = [];
+  const rooms = (results ?? []).flatMap((r) => {
     const state = parseAdminRoomState(r.state_json);
-    return {
+    const stateStatus = state?.status;
+    const effective =
+      stateStatus === 'waiting' || stateStatus === 'playing' || stateStatus === 'finished'
+        ? stateStatus
+        : (r.status as string);
+    if (effective !== r.status) {
+      repairs.push(
+        env.DB.prepare('UPDATE rooms SET status = ? WHERE id = ? AND status = ?')
+          .bind(effective, r.id, r.status),
+      );
+    }
+    if (effective !== 'waiting' && effective !== 'playing') return [];
+    // Abandoned rooms never expire on their own (browser closed without
+    // leaving, everyone disconnected): flag them so 'playing' here is
+    // not mistaken for a match actually in progress. Stale = no state
+    // update for an hour, or no human still seated and present.
+    const players = state?.players ?? {};
+    const hasActiveHuman = Object.values(players).some((pl) => {
+      if (!pl) return false;
+      const p = pl as unknown as Record<string, unknown>;
+      const isBot = p.isBot === true
+        || (typeof p.id === 'string' && p.id.startsWith('bot_'));
+      return !isBot && p.isLeft !== true && p.forfeited !== true;
+    });
+    const updatedAt = typeof r.updated_at === 'number' ? r.updated_at : 0;
+    const stale = !hasActiveHuman || now - updatedAt > 60 * 60 * 1000;
+    return [{
       id: r.id,
       roomId: r.id,
       name: state?.roomName ?? r.id,
       inviteCode: r.id,
       gameType: r.game_type,
-      status: r.status,
+      status: effective,
+      stale,
       entryFee: r.entry_fee,
-      players: state?.players ?? {},
+      players,
       updated_at: r.updated_at,
-    };
+    }];
   });
+  if (repairs.length > 0) {
+    try {
+      await env.DB.batch(repairs);
+    } catch {
+      // Repair is best-effort; the derived status above is already right.
+    }
+  }
   return json({ rooms });
 }
 

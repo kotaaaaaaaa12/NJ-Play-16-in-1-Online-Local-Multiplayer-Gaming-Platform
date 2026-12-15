@@ -1155,10 +1155,19 @@ export async function handleLeaveRoom(env: Env, req: Request, roomId: string): P
         : activeColors(state).length) - 1,
     );
   }
-  // Waiting + host leaves: transfer host to the first remaining player;
-  // delete the room only when nobody remains (refunding everyone else too).
-  if (state.status === 'waiting' && me?.isHost) {
-    const remaining = (Object.keys(players) as Color[]).filter((c) => c !== color && players[c]);
+  // Waiting-room leave: delete the room when no HUMAN remains — bots
+  // alone can never start a game, so transferring the host to a bot
+  // (the old behaviour) left a 'waiting' room in the admin list
+  // forever. When humans remain and the host left, transfer the host
+  // to the first remaining human.
+  const isBotSeat = (pl: Player | null | undefined) =>
+    !!pl && (pl.isBot === true || (typeof pl.id === 'string' && pl.id.startsWith('bot_')));
+  const remainingHumans = (Object.keys(players) as Color[]).filter(
+    (c) => c !== color && players[c] && !isBotSeat(players[c])
+      && !players[c]?.isLeft && !players[c]?.forfeited,
+  );
+  if (state.status === 'waiting' && (me?.isHost || remainingHumans.length === 0)) {
+    const remaining = remainingHumans;
     if (remaining.length === 0) {
       const delStmts: D1PreparedStatement[] = [
         env.DB.prepare('DELETE FROM rooms WHERE id = ?').bind(room.id),
@@ -1204,9 +1213,15 @@ export async function handleLeaveRoom(env: Env, req: Request, roomId: string): P
   state.players = players;
   state.lastAction = `${user.username} left the game.`;
   const remaining = activeColors(state);
-  if (state.status === 'playing' && remaining.length < 2) {
-    // Last player standing wins by forfeit.
-    const winnerColor = remaining[0];
+  const humansRemaining = remaining.filter(
+    (c) => !isBotSeat(state.players[c])
+      && !state.players[c]?.isLeft && !state.players[c]?.forfeited,
+  );
+  if (state.status === 'playing' && (remaining.length < 2 || humansRemaining.length === 0)) {
+    // Last player standing wins by forfeit. When only bots remain
+    // there is nobody left to play, so the match ends as a draw
+    // instead of sitting in 'playing' forever.
+    const winnerColor = humansRemaining.length === 0 ? undefined : remaining[0];
     if (winnerColor) {
       state.winner = winnerColor;
       state.winners = [winnerColor];
@@ -1214,7 +1229,10 @@ export async function handleLeaveRoom(env: Env, req: Request, roomId: string): P
       state.winReason = 'opponent left';
     } else {
       state.status = 'finished';
+      state.winner = null;
+      state.winners = [];
       state.isDraw = true;
+      state.winReason = 'all players left';
     }
     const ok = await persistMove(env, room, state, user.uid, { leave: true });
     if (!ok) return err('version conflict, retry', 409);

@@ -62,6 +62,16 @@ import { useLanguage, formatStr, type Translations } from '../../../lib/i18n';
 // honours. 'boarder' (not 'border') matches the server's STORE_PRICES keys.
 
 
+// Relative age of a room's last state update, for the LIVE MATCH
+// ROOMS table (reuses the profile "x ago" wording).
+function formatRoomAge(t: Translations, updatedAt: number): string {
+  const minutes = Math.max(1, Math.floor((Date.now() - updatedAt) / 60000));
+  if (minutes < 60) return formatStr(t.profile_minutesAgo, { n: minutes });
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return formatStr(t.profile_hoursAgo, { n: hours });
+  return formatStr(t.profile_daysAgo, { n: Math.floor(hours / 24) });
+}
+
 export function AdminConsole() {
   const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<'overview' | 'users' | 'rooms' | 'settings'>('overview');
@@ -707,14 +717,24 @@ export function AdminConsole() {
                       </td>
                       <td className="p-4">
                         <span className={`inline-block text-[9px] font-black tracking-widest uppercase px-2 py-0.5 rounded mr-2 ${
-                          room.status === 'playing' ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30'
+                          room.status === 'playing' && !room.stale ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30'
                         }`}>
-                          {room.status}
+                          {room.status === 'playing' ? t.admin_roomStatusPlaying : room.status === 'waiting' ? t.admin_roomStatusWaiting : room.status}
                         </span>
+                        {room.stale && (
+                          <span className="inline-block text-[9px] font-black tracking-widest uppercase px-2 py-0.5 rounded mr-2 bg-rose-500/20 text-rose-300 border border-rose-500/40">
+                            {t.admin_roomStale}
+                          </span>
+                        )}
                         <span className="font-mono text-yellow-400 font-bold inline-flex items-center gap-1">
                           <NjMoneyIcon className="w-3.5 h-3.5 shrink-0" />
                           <span>{room.entryFee ?? 0}</span>
                         </span>
+                        {typeof room.updated_at === 'number' && room.updated_at > 0 && (
+                          <span className="block text-[10px] text-slate-500 font-bold mt-1">
+                            {formatStr(t.admin_roomUpdated, { time: formatRoomAge(t, room.updated_at) })}
+                          </span>
+                        )}
                       </td>
                       <td className="p-4">
                         <div className="flex flex-wrap items-center gap-1.5 max-w-[340px]">

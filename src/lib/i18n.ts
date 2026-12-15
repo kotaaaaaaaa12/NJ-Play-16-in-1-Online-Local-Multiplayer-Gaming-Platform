@@ -163,6 +163,10 @@ export interface Translations {
   admin_thPlayer: string;
   admin_thPlayers: string;
   admin_playerLeft: string;
+  admin_roomStatusWaiting: string;
+  admin_roomStatusPlaying: string;
+  admin_roomStale: string;
+  admin_roomUpdated: string;
   admin_thRole: string;
   admin_thRoomCode: string;
   admin_thStatusBet: string;
@@ -1108,11 +1112,9 @@ export interface Translations {
   lobbyProfile_usernameHint: string;
   lobby_badgesDesc: string;
   lobby_badgesRanks: string;
-  lobby_dailySpin: string;
   lobby_expGrows: string;
   lobby_expPerLevel: string;
   lobby_first: string;
-  lobby_freeDailySpin: string;
   lobby_friendsLeaderboard: string;
   lobby_friendsLeaderboardDesc: string;
   lobby_global: string;
@@ -1122,9 +1124,6 @@ export interface Translations {
   lobby_heroDesc: string;
   lobby_heroTitle: string;
   lobby_hostMatch: string;
-  lobby_install: string;
-  lobby_installApp: string;
-  lobby_installWebApp: string;
   lobby_joinCode: string;
   lobby_levelHeader: string;
   lobby_levels: string;
@@ -2044,6 +2043,10 @@ export const translations: {
     admin_thPlayer: "Player",
     admin_thPlayers: "Players",
     admin_playerLeft: "LEFT",
+    admin_roomStatusWaiting: "Waiting",
+    admin_roomStatusPlaying: "Playing",
+    admin_roomStale: "STALE",
+    admin_roomUpdated: "updated {time}",
     admin_thRole: "Role",
     admin_thRoomCode: "Room & Invite Code",
     admin_thStatusBet: "Status & Bet",
@@ -2923,11 +2926,9 @@ export const translations: {
     lobbyProfile_usernameHint: "Only lowercase letters, numbers, and underscores (e.g. naufal_01, 12naufal_).",
     lobby_badgesDesc: "Play matches to unlock badges and level up!",
     lobby_badgesRanks: "Badges & Ranks",
-    lobby_dailySpin: "Daily Spin",
     lobby_expGrows: "EXP requirement grows progressively with each level",
     lobby_expPerLevel: "EXP Needed Per Level",
     lobby_first: "1st",
-    lobby_freeDailySpin: "Free Daily Spin Wheel",
     lobby_friendsLeaderboard: "Friends Leaderboard",
     lobby_friendsLeaderboardDesc: "See how you rank among your friends.",
     lobby_global: "Global",
@@ -2937,9 +2938,6 @@ export const translations: {
     lobby_heroDesc: "Create your own tables, play friends online, or play together on one device.",
     lobby_heroTitle: "Play Games",
     lobby_hostMatch: "Host Match",
-    lobby_install: "Install",
-    lobby_installApp: "Install App",
-    lobby_installWebApp: "Install Web App",
     lobby_joinCode: "Join Code",
     lobby_levelHeader: "Level",
     lobby_levels: "Levels",
@@ -3990,6 +3988,10 @@ export const translations: {
     admin_thPlayer: "プレイヤー名",
     admin_thPlayers: "プレイヤー",
     admin_playerLeft: "離脱",
+    admin_roomStatusWaiting: "待機中",
+    admin_roomStatusPlaying: "対戦中",
+    admin_roomStale: "放置",
+    admin_roomUpdated: "最終更新 {time}",
     admin_thRole: "役割",
     admin_thRoomCode: "ルームと招待コード",
     admin_thStatusBet: "ステータスと賭け金",
@@ -4869,11 +4871,9 @@ export const translations: {
     lobbyProfile_usernameHint: "小文字・数字・アンダースコアのみ（例：naufal_01、12naufal_）",
     lobby_badgesDesc: "対戦してバッジをアンロックして、レベルを上げよう！",
     lobby_badgesRanks: "バッジとランク",
-    lobby_dailySpin: "デイリースピン",
     lobby_expGrows: "レベルが上がるほど必要なEXPは増えていきます",
     lobby_expPerLevel: "レベルごとの必要経験値",
     lobby_first: "1位",
-    lobby_freeDailySpin: "無料デイリースピン",
     lobby_friendsLeaderboard: "フレンドランキング",
     lobby_friendsLeaderboardDesc: "フレンドの中での自分の順位をチェックしよう。",
     lobby_global: "全体",
@@ -4883,9 +4883,6 @@ export const translations: {
     lobby_heroDesc: "自分だけのテーブルを作って、フレンドとオンラインで対戦したり、1つのデバイスで一緒に遊んだりしよう。",
     lobby_heroTitle: "ゲームで遊ぶ",
     lobby_hostMatch: "ホストする",
-    lobby_install: "インストール",
-    lobby_installApp: "アプリをインストール",
-    lobby_installWebApp: "Webアプリをインストール",
     lobby_joinCode: "コードで参加",
     lobby_levelHeader: "レベル",
     lobby_levels: "レベル",

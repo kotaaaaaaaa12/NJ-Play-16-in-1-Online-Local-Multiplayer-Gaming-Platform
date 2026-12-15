@@ -40,8 +40,6 @@ import {
   Gamepad2,
   AlertTriangle,
   AlertCircle,
-  Download,
-  Smartphone,
   Settings as SettingsIcon,
   Menu,
   AlignLeft,
@@ -79,7 +77,6 @@ import { Color, GAME_COUNT, type BotDifficulty } from '../../../types';
 import { AnimatedBackground } from '../Layout/AnimatedBackground';
 import { LoadingScreen } from '../Layout/LoadingScreen';
 import { DailySpinModal } from '../Modals/DailySpinModal';
-import { InstallAppModal } from '../Modals/InstallAppModal';
 import { lazyWithRetry } from '../Core/lazyWithRetry';
 import { ErrorBoundary } from '../Core/ErrorBoundary';
 // v1.3.5: lazyWithRetry — a redeploy changes hashed chunk names, and a
@@ -293,87 +290,6 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
     }
   }, [actionType]);
 
-  // PWA / Install App prompt configuration
-  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
-  const [showInstallPrompt, setShowInstallPrompt] = useState(false); // Only show when beforeinstallprompt actually fires
-  const [isAlreadyStandalone, setIsAlreadyStandalone] = useState(false);
-
-  useEffect(() => {
-    const checkStandalone = () => {
-      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || 
-                            (window.navigator as any).standalone === true;
-      setIsAlreadyStandalone(isStandalone);
-      if (isStandalone) {
-        setShowInstallPrompt(false);
-      }
-    };
-
-    // Initial check on load
-    checkStandalone();
-
-    const handleBeforeInstallPrompt = (e: any) => {
-      e.preventDefault();
-      setDeferredPrompt(e);
-      
-      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || 
-                            (window.navigator as any).standalone === true;
-      if (!isStandalone) {
-        setShowInstallPrompt(true);
-      }
-    };
-
-    const handleAppInstalled = () => {
-      console.log('NJLudo app was successfully installed! Hiding prompt.');
-      setDeferredPrompt(null);
-      setShowInstallPrompt(false);
-      setIsAlreadyStandalone(true);
-    };
-
-    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-    window.addEventListener('appinstalled', handleAppInstalled);
-
-    const mediaMatcher = window.matchMedia('(display-mode: standalone)');
-    const handleMediaChange = (e: MediaQueryListEvent) => {
-      setIsAlreadyStandalone(e.matches);
-      if (e.matches) {
-        setShowInstallPrompt(false);
-      } else if (deferredPrompt) {
-        setShowInstallPrompt(true);
-      }
-    };
-
-    try {
-      mediaMatcher.addEventListener('change', handleMediaChange);
-    } catch (err) {
-      try {
-        mediaMatcher.addListener(handleMediaChange);
-      } catch (e) {}
-    }
-
-    return () => {
-      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-      window.removeEventListener('appinstalled', handleAppInstalled);
-      try {
-        mediaMatcher.removeEventListener('change', handleMediaChange);
-      } catch (err) {
-        try {
-          mediaMatcher.removeListener(handleMediaChange);
-        } catch (e) {}
-      }
-    };
-  }, [deferredPrompt]);
-
-  const handleInstallAppClick = async () => {
-    if (deferredPrompt) {
-      deferredPrompt.prompt();
-      const { outcome } = await deferredPrompt.userChoice;
-      setDeferredPrompt(null);
-      if (outcome === 'accepted') {
-        setShowInstallPrompt(false);
-      }
-    }
-  };
-  
   // Custom Room creation settings
   const [roomNameInput, setRoomNameInput] = useState<string>('');
   const [entryFeeType, setEntryFeeType] = useState<'preset' | 'custom'>('preset');
@@ -391,7 +307,41 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
   const [currentTab, setCurrentTab] = useState<'table' | 'friends' | 'store' | 'admin' | 'info' | 'leaderboard' | 'quests' | 'achievements' | 'games'>('table');
 
   const [showDailySpin, setShowDailySpin] = useState<boolean>(false);
-  const [showInstallModal, setShowInstallModal] = useState<boolean>(false);
+  // Free-spin readiness for the streak-ribbon button: mirrors the
+  // DailySpinModal cooldown (24h from the last spin, kept in
+  // localStorage). A timeout is armed for the exact moment the
+  // cooldown ends so the button lights up even while the lobby stays
+  // open; re-checked whenever the modal closes (a spin just happened)
+  // and on cross-tab storage changes. No interval — the lobby must not
+  // re-render every second (v1.4.32).
+  const [spinReady, setSpinReady] = useState<boolean>(false);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const check = () => {
+      const last = parseInt(safeStorage.getItem('nj_daily_spin_last_time') || '', 10);
+      const remaining = Number.isFinite(last)
+        ? last + 24 * 60 * 60 * 1000 - Date.now()
+        : 0;
+      if (remaining > 0) {
+        setSpinReady(false);
+        timer = setTimeout(check, remaining + 50);
+      } else {
+        setSpinReady(true);
+      }
+    };
+    check();
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'nj_daily_spin_last_time') {
+        if (timer) clearTimeout(timer);
+        check();
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => {
+      if (timer) clearTimeout(timer);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, [showDailySpin]);
   const [leaderboardTimeFilter, setLeaderboardTimeFilter] = useState<'all' | 'weekly' | 'daily'>('all');
 
   const [globalLeaderboard, setGlobalLeaderboard] = useState<any[]>([]);
@@ -2941,38 +2891,6 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
 
         {/* Right side controls: Profile, Coins, Actions */}
         <div className="flex items-center gap-2 lg:gap-3 shrink-0">
-          {/* Daily Spin Trigger Button */}
-          <button
-            onClick={() => {
-              resumeAudioContext();
-              playMenuClickSound();
-              setShowDailySpin(true);
-            }}
-            className="px-2.5 py-1.5 sm:px-3 btn-accent font-black text-[11px] uppercase tracking-wider rounded-xl shadow-lg cursor-pointer active:scale-95 transition-all flex items-center gap-1.5 border border-white/20 select-none"
-            title={t.lobby_freeDailySpin}
-          >
-            <Sparkles className="w-3.5 h-3.5 fill-current" />
-            {/* v1.2.13: icon-only below xl — the text pushed the header past
-                iPad widths and cut off the settings/bell icons. */}
-            <span className="hidden xl:inline font-mono">{t.lobby_dailySpin}</span>
-          </button>
-
-          {!isAlreadyStandalone && (
-            <button
-              onClick={() => {
-                resumeAudioContext();
-                playMenuClickSound();
-                setShowInstallModal(true);
-              }}
-              className="px-2.5 py-1.5 sm:px-3 btn-accent font-extrabold text-[11px] uppercase tracking-wider rounded-xl shadow-md cursor-pointer active:scale-95 transition-all flex items-center gap-1.5 select-none"
-              title={t.lobby_installWebApp}
-            >
-              <Download className="w-3.5 h-3.5" /> 
-              {/* v1.2.13: icon-only below xl (same header-overflow reason). */}
-              <span className="hidden xl:inline">{t.lobby_install}</span>
-            </button>
-          )}
-
           {!isGuest ? (
             <div className="flex items-center gap-2">
               {/* Profile Capsule */}
@@ -3155,19 +3073,6 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                        </button>
                     </div>
                   </div>
-                )}
-
-                {showInstallPrompt && !isAlreadyStandalone && (
-                  <button
-                    onClick={() => {
-                      handleInstallAppClick();
-                      setShowMobileMenu(false);
-                    }}
-                    className="w-full px-4 py-3 btn-accent border border-white/20 font-extrabold text-xs uppercase tracking-wider rounded-xl transition flex items-center gap-2"
-                  >
-                    <Download className="w-4 h-4" />
-                    <span>{t.lobby_installApp}</span>
-                  </button>
                 )}
 
                 {!isGuest && onOpenSettings && (
@@ -4741,9 +4646,14 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                             playMenuClickSound();
                             setShowDailySpin(true);
                           }}
-                          className="px-3 py-1.5 btn-accent font-black text-[10px] uppercase tracking-wider rounded-xl shadow-md cursor-pointer active:scale-95 transition flex items-center gap-1.5 shrink-0"
+                          className={`relative px-3 py-1.5 btn-accent font-black text-[10px] uppercase tracking-wider rounded-xl shadow-md cursor-pointer active:scale-95 transition flex items-center gap-1.5 shrink-0 ${
+                            spinReady ? 'nj-spin-ready' : 'opacity-60 saturate-50'
+                          }`}
                         >
                           <Sparkles className="w-3.5 h-3.5 fill-current" /> {t.spin_freeSpin}
+                          {spinReady && (
+                            <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-rose-500 border-2 border-slate-950" />
+                          )}
                         </button>
                       </div>
 
@@ -6559,13 +6469,6 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
             setGuestCoins(newTotal);
           }
         }}
-      />
-
-      {/* PWA INSTALL APP MODAL */}
-      <InstallAppModal
-        isOpen={showInstallModal}
-        onClose={() => setShowInstallModal(false)}
-        deferredPrompt={deferredPrompt}
       />
 
       {/* ADMIN CONSOLE MODAL (v1.1) */}
