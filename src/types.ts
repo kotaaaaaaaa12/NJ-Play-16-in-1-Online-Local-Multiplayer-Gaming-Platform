@@ -31,8 +31,9 @@ export interface Player {
   /** v1.4.26: entry fee for the current match collected (server-owned;
       false after a room reset until the rematch start charges it). */
   feePaid?: boolean;
-  /** Elo rating snapshot stamped by the server (player-bar display;
-      absent for bots / offline / pre-rating rooms). */
+  /** Per-game Elo rating snapshot for this room's game, stamped by
+      the server (player-bar display; absent for bots / offline /
+      pre-rating rooms). */
   rating?: number;
 }
 
@@ -70,9 +71,9 @@ export interface GameState {
   rankGroups?: Color[][];
   /** v1.4.26: entry fees collected into the current match's pool. */
   feePoolCount?: number;
-  /** Elo rating outcome stamped by the server at finish (PvP only);
-      absent for bot rooms / pre-rating matches. */
-  ratingResults?: { uid: string; color: Color; name: string; before: number; delta: number; after: number }[];
+  /** Per-game Elo rating outcome stamped by the server at finish
+      (ranked only); absent for casual / bot / pre-rating matches. */
+  ratingResults?: { gameType?: GameType; uid: string; color: Color; name: string; before: number; delta: number; after: number }[];
   /** Humans who left mid-match; still rated, below everyone who stayed. */
   ratingDeparted?: { uid: string; color: Color; name: string }[];
   consecutiveSixes?: number;

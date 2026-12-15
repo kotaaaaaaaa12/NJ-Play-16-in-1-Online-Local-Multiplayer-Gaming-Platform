@@ -112,6 +112,18 @@ const SCHEMA_STATEMENTS: string[] = [
     created_at INTEGER NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS idx_stickers_uid ON stickers(uid)`,
+  // Per-game Elo ratings (Kotaro, 2026-12-15): one row per player per
+  // game they have finished a ranked match in; a missing row reads as
+  // 1000. The legacy single users.rating column is kept, unused.
+  `CREATE TABLE IF NOT EXISTS user_ratings (
+    user_id TEXT NOT NULL,
+    game_type TEXT NOT NULL,
+    rating INTEGER NOT NULL DEFAULT 1000,
+    games INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (user_id, game_type)
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_user_ratings_game ON user_ratings(game_type, rating DESC)`,
 ];
 
 // Per-isolate flag: once this isolate has ensured the schema, skip the
@@ -134,8 +146,8 @@ async function ensureUserColumns(env: Env): Promise<void> {
     // Consecutive login bonus (JST calendar days, 7-day cycle).
     ['login_streak', 'INTEGER NOT NULL DEFAULT 0'],
     ['login_bonus_last_day', "TEXT NOT NULL DEFAULT ''"],
-    // Elo rating (Kotaro, 2026-12-15): one rating across all games,
-    // PvP only, starts at 1000. See rewards.ts computeRatingDeltas.
+    // Elo rating (Kotaro, 2026-12-15): legacy single rating, superseded
+    // by per-game user_ratings; kept so old DBs keep their shape.
     ['rating', 'INTEGER NOT NULL DEFAULT 1000'],
   ] as const) {
     if (!have.has(col)) {
@@ -162,9 +174,9 @@ export async function ensureSchema(env: Env): Promise<void> {
     // database created by an older self-init (e.g. without `settings`)
     // gains the new tables without a manual migration.
     const row = await env.DB.prepare(
-      "SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name IN ('users', 'rooms', 'moves', 'sessions', 'chats', 'friends', 'notifications', 'gifts', 'settings', 'stickers')",
+      "SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name IN ('users', 'rooms', 'moves', 'sessions', 'chats', 'friends', 'notifications', 'gifts', 'settings', 'stickers', 'user_ratings')",
     ).first<{ n: number }>();
-    if (row && row.n === 10) {
+    if (row && row.n === 11) {
       await ensureUserColumns(env);
       schemaEnsured = true;
       return;

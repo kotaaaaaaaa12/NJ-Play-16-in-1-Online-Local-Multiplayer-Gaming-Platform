@@ -52,7 +52,7 @@ import { playNotificationSound, playMenuClickSound } from "../../../services/aud
 import { COUNTRIES_LIST } from "../../../utils/countries";
 import { BadgeSvg } from "../Core/BadgeSvg";
 import { NjMoneyIcon } from "../Core/NjMoneyIcon";
-import { useLanguage, formatStr } from '../../../lib/i18n';
+import { useLanguage, formatStr, gameName } from '../../../lib/i18n';
 import { formatLastSeen } from '../../../lib/lastSeen';
 
 interface ProfileModalProps {
@@ -225,10 +225,22 @@ export function ProfileModal({
   const winRate = gp > 0 ? Math.round((wins / gp) * 100) : 0;
   const lvlInfo = getPlayerLevel(xp);
   const activeBadge = getActivePlayerBadge(gp, activeProfile.selectedBadgeKey || editBadgeKey);
-  // Elo rating (PvP only, starts at 1000). Bots / couch players have
-  // no rating; a human profile missing the field is a pre-rating
-  // snapshot and reads as the starting value until the fetch lands.
-  const rating = typeof activeProfile.rating === 'number' ? activeProfile.rating : 1000;
+  // Per-game Elo ratings (ranked only, each game starts at 1000).
+  // The representative number is the best across games; bots / couch
+  // players have no rating, and a snapshot missing the fields reads
+  // as the starting value until the fetch lands.
+  const ratings: Record<string, number> =
+    (activeProfile.ratings && typeof activeProfile.ratings === 'object')
+      ? activeProfile.ratings : {};
+  const ratingEntries = Object.entries(ratings)
+    .filter(([, v]) => typeof v === 'number')
+    .sort((a, b) => b[1] - a[1]);
+  const bestRating = activeProfile.bestRating
+    ?? (ratingEntries.length > 0
+      ? { gameType: ratingEntries[0][0], rating: ratingEntries[0][1] }
+      : null);
+  const rating = bestRating ? bestRating.rating
+    : (typeof activeProfile.rating === 'number' ? activeProfile.rating : 1000);
   const ratingTier = getRatingTier(rating);
   const showRating = activeProfile.gender !== 'couch'
     && !(typeof activeProfile.uid === 'string' && activeProfile.uid.startsWith('bot_'));
@@ -627,9 +639,10 @@ export function ProfileModal({
                 {showRating && (
                   <span
                     className={`border px-2.5 py-0.5 rounded-lg flex items-center gap-1.5 font-black ${ratingTier.chipClass}`}
-                    title={t.rating_label}
+                    title={bestRating ? `${t.rating_best}: ${gameName(t, bestRating.gameType)}` : t.rating_label}
                   >
                     <Trophy className="w-3.5 h-3.5" />
+                    {bestRating && <span>{gameName(t, bestRating.gameType)}</span>}
                     {ratingTierLabel(ratingTier, t)}
                     <span className="font-mono">{rating}</span>
                   </span>
@@ -734,7 +747,7 @@ export function ProfileModal({
                       {rating}
                     </div>
                     <span className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400 mt-1">
-                      {t.rating_label} · {ratingTierLabel(ratingTier, t)}
+                      {t.rating_best}{bestRating ? ` · ${gameName(t, bestRating.gameType)}` : ''} · {ratingTierLabel(ratingTier, t)}
                     </span>
                   </div>
                 )}
@@ -779,6 +792,38 @@ export function ProfileModal({
                   </span>
                 </div>
               </div>
+
+              {/* PER-GAME RATINGS */}
+              {showRating && (
+                <div className="bg-slate-950/70 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-3">
+                  <span className="text-xs font-black uppercase tracking-wider text-slate-300 flex items-center gap-2">
+                    <Trophy className="w-4 h-4 text-amber-400" /> {t.rating_byGame}
+                  </span>
+                  {ratingEntries.length === 0 ? (
+                    <p className="text-xs font-bold text-slate-400">{t.rating_noRanked}</p>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {ratingEntries.map(([gameType, value]) => {
+                        const tier = getRatingTier(value);
+                        return (
+                          <div
+                            key={gameType}
+                            className="flex items-center gap-2 bg-slate-900/70 border border-slate-800 rounded-xl px-3 py-2 min-w-0"
+                          >
+                            <span className="text-xs font-bold text-slate-200 truncate flex-1 min-w-0">
+                              {gameName(t, gameType)}
+                            </span>
+                            <span className={`inline-flex items-center px-1.5 py-0.5 rounded border text-[9px] font-black shrink-0 ${tier.chipClass}`}>
+                              {ratingTierLabel(tier, t)}
+                            </span>
+                            <span className="font-mono font-black text-slate-100 shrink-0">{value}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* LEVEL PROGRESSION BAR */}
               <div className="bg-slate-950/70 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-3">

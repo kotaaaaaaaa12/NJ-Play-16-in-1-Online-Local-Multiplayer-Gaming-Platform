@@ -10,6 +10,7 @@
 
 import { err, getSessionUser, json, parseJsonBody } from './auth';
 import { collectRewardStatements } from './rewards';
+import { getGameRating, getGameRatings, RATING_START } from './ratings';
 import { buildInitialState, buildStartState, activeColors, GAME_LABELS } from './state';
 import { hasValidator, TURNLESS_GAMES, validate } from './games/index';
 import { botColors, randomBotMove, rollDiceForBot } from './games/bot';
@@ -306,7 +307,7 @@ export async function handleCreateRoom(env: Env, req: Request): Promise<Response
       snakeRollAfterSix: body.snakeRollAfterSix === true,
       botDifficulty,
       goBoardSize,
-      hostRating: typeof user.rating === 'number' ? user.rating : 1000,
+      hostRating: await getGameRating(env, user.uid, gameType as GameType),
       matchMode,
     },
   );
@@ -389,7 +390,10 @@ export async function handleJoinRoom(env: Env, req: Request, roomId: string): Pr
     exp: user.exp,
     countryFlag: strOpt('countryFlag') ?? '',
     countryName: strOpt('countryName') ?? '',
-    rating: typeof user.rating === 'number' ? user.rating : 1000,
+    rating: await getGameRating(
+      env, user.uid,
+      ((state.gameType ?? room.game_type) as GameType),
+    ),
     // v1.4.26: join fee collected below.
     feePaid: true,
   };
@@ -512,19 +516,18 @@ export async function handleStartRoom(env: Env, req: Request, roomId: string): P
     const p = newState.players[x.color];
     if (p) p.feePaid = true;
   }
-  // Refresh the player-bar rating snapshots (display only; the
-  // rating math reads users.rating at finish). Covers rematches,
-  // where the seat snapshot predates the previous match's change.
+  // Refresh the player-bar rating snapshots for THIS game (display
+  // only; the rating math reads user_ratings at finish). Covers
+  // rematches, where the seat snapshot predates the previous
+  // match's change.
   if (seatedHumans.length > 0) {
     const uids = seatedHumans.map((x) => x.player.id || x.player.uid || '');
-    const rows = (await env.DB.prepare(
-      `SELECT uid, rating FROM users WHERE uid IN (${uids.map(() => '?').join(',')})`,
-    ).bind(...uids).all<{ uid: string; rating: number | null }>()).results ?? [];
-    const byUid = new Map(rows.map((r) => [r.uid, r.rating]));
+    const byUid = await getGameRatings(
+      env, uids, ((state.gameType ?? room.game_type) as GameType),
+    );
     for (const x of seatedHumans) {
       const p = newState.players[x.color];
-      const rating = byUid.get(x.player.id || x.player.uid || '');
-      if (p && typeof rating === 'number') p.rating = rating;
+      if (p) p.rating = byUid.get(x.player.id || x.player.uid || '') ?? RATING_START;
     }
   }
   const alreadyPaid = seatedHumans.length - chargeTargets.length;
@@ -602,6 +605,20 @@ export async function handleChangeGameType(env: Env, req: Request, roomId: strin
     }),
   ) as Record<Color, Player | null>;
   fresh.turn = color;
+  // Player-bar snapshots are per-game: re-stamp the roster with each
+  // human's rating in the NEW game (bots keep no rating).
+  {
+    const humans = COLORS
+      .map((c) => fresh.players[c])
+      .filter((p): p is Player => p !== null && !p.isBot
+        && !(p.id || '').startsWith('bot_') && !(p.uid || '').startsWith('bot_'));
+    const byUid = await getGameRatings(
+      env, humans.map((p) => p.id || p.uid || ''), newType,
+    );
+    for (const p of humans) {
+      p.rating = byUid.get(p.id || p.uid || '') ?? RATING_START;
+    }
+  }
   // v1.4.26: the roster spread above preserves each player's feePaid;
   // the pool count carries over too (buildInitialState's fresh 1 would
   // shrink a multi-player pool). Legacy rooms: seated count had paid.

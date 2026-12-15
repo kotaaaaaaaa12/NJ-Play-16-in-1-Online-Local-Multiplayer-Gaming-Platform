@@ -894,7 +894,7 @@ export default function MainGame() {
                         return (
                           <span
                             className={`inline-flex items-center gap-0.5 px-1 rounded border text-[8px] font-black shrink-0 ${tier.chipClass}`}
-                            title={`${t.rating_label}: ${ratingTierLabel(tier, t)} ${p.rating}`}
+                            title={`${gameName(t, gameState.gameType || '')} ${t.rating_label}: ${ratingTierLabel(tier, t)} ${p.rating}`}
                           >
                             {ratingTierLabel(tier, t)}<span className="font-mono">{p.rating}</span>
                           </span>
@@ -3168,6 +3168,8 @@ export default function MainGame() {
                     coins: p.coins || 500,
                     titleSelected: p.titleSelected || '',
                     rating: typeof p.rating === 'number' ? p.rating : undefined,
+                    ratings: (typeof p.rating === 'number' && gameState.gameType)
+                      ? { [gameState.gameType]: p.rating } : {},
                     selectedBadgeKey: p.selectedBadgeKey || 'rookie'
                   });
                   setShowProfileModal(true);
@@ -3328,7 +3330,7 @@ export default function MainGame() {
               {gameState.matchMode === 'ranked' && Array.isArray(gameState.ratingResults) && gameState.ratingResults.length > 0 && (
                 <div className="mt-4 w-full bg-slate-950/60 border border-slate-700/50 rounded-2xl p-3 text-left">
                   <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">
-                    {t.game_ratingChange}
+                    {gameName(t, gameState.ratingResults[0]?.gameType || gameState.gameType || '')} {t.game_ratingChange}
                   </p>
                   <div className="space-y-1">
                     {gameState.ratingResults.map((r) => {

@@ -7,6 +7,7 @@
 
 import { err, getSessionUser, json, parseJsonBody } from './auth';
 import { getPlayerLevel } from './rewards';
+import { getRatingsByUser, ratingFields } from './ratings';
 import type { Env, GameState, UserRow } from './types';
 
 const USERNAME_RE = /^[a-z0-9_]{2,15}$/;
@@ -17,7 +18,11 @@ async function requireAdmin(env: Env, req: Request): Promise<UserRow | null> {
   return user;
 }
 
-function publicAdminUser(u: Record<string, unknown>): Record<string, unknown> {
+function publicAdminUser(
+  u: Record<string, unknown>,
+  ratings: Record<string, number> = {},
+): Record<string, unknown> {
+  const rf = ratingFields(ratings);
   return {
     uid: u.uid,
     username: u.username,
@@ -27,7 +32,9 @@ function publicAdminUser(u: Record<string, unknown>): Record<string, unknown> {
     gamesPlayed: u.games_played,
     wins: u.wins,
     losses: u.losses,
-    rating: typeof u.rating === 'number' ? u.rating : 1000,
+    rating: rf.rating,
+    ratings: rf.ratings,
+    bestRating: rf.bestRating,
     is_admin: u.is_admin === 1,
     createdAt: u.created_at,
   };
@@ -42,9 +49,14 @@ export async function handleAdminListUsers(env: Env, req: Request): Promise<Resp
   const admin = await requireAdmin(env, req);
   if (!admin) return err('admin required', 403);
   const { results } = await env.DB.prepare(
-    'SELECT uid, username, coins, exp, level, games_played, wins, losses, rating, is_admin, created_at FROM users ORDER BY created_at DESC',
+    'SELECT uid, username, coins, exp, level, games_played, wins, losses, is_admin, created_at FROM users ORDER BY created_at DESC',
   ).all<Record<string, unknown>>();
-  return json({ users: (results ?? []).map(publicAdminUser) });
+  const ratingsByUser = await getRatingsByUser(
+    env, (results ?? []).map((u) => u.uid as string),
+  );
+  return json({
+    users: (results ?? []).map((u) => publicAdminUser(u, ratingsByUser.get(u.uid as string) ?? {})),
+  });
 }
 
 export async function handleAdminUpdateUser(env: Env, req: Request, uid: string): Promise<Response> {

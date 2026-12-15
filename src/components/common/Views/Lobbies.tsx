@@ -172,7 +172,7 @@ function selectedQuestIds(period: 'daily' | 'weekly' | 'monthly', now: Date): st
 import { FlagIcon } from '../FlagIcon';
 import { ShogiPieceIcon } from '../ShogiPieceIcon';
 import { MahjongTileIcon } from '../MahjongTileIcon';
-import { Color, GAME_COUNT, type BotDifficulty } from '../../../types';
+import { Color, GAME_COUNT, GAME_TYPES, type BotDifficulty } from '../../../types';
 import { AnimatedBackground } from '../Layout/AnimatedBackground';
 import { LoadingScreen } from '../Layout/LoadingScreen';
 import { DailySpinModal } from '../Modals/DailySpinModal';
@@ -230,6 +230,7 @@ import {
   badgeDisplayLabel,
   getRatingTier,
   ratingTierLabel,
+  ratingForGame,
   ALL_BADGES_LIST,
   getPlayerLevel,
   updateUserSettings,
@@ -454,6 +455,9 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
   const [leaderboardLoading, setLeaderboardLoading] = useState(false);
   const [leaderboardSubTab, setLeaderboardSubTab] = useState<'global' | 'friends'>('global');
   const [leaderboardSort, setLeaderboardSort] = useState<'wins' | 'rating'>('wins');
+  // Per-game ratings: rating sort ranks by one game's rating, or
+  // 'best' = each player's highest rating across all games.
+  const [leaderboardRatingGame, setLeaderboardRatingGame] = useState<string>('best');
   const [sentRequestUids, setSentRequestUids] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
@@ -463,7 +467,10 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         try {
           // v1.2: GET /api/leaderboard?filter=all|weekly|daily.
           // Rating sort asks the server for rating order (filter=rating).
-          const users = (await getLeaderboard(leaderboardSort === 'rating' ? 'rating' : leaderboardTimeFilter)).map((u: any) => {
+          const users = (await getLeaderboard(
+            leaderboardSort === 'rating' ? 'rating' : leaderboardTimeFilter,
+            leaderboardRatingGame,
+          )).map((u: any) => {
             const played = u.gamesPlayed || 0;
             const won = u.wins !== undefined ? u.wins : (u.gamesWon !== undefined ? u.gamesWon : 0);
             const winRate = played > 0 ? Math.round((won / played) * 100) : 0;
@@ -477,6 +484,9 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
               gamesWon: won,
               winRate: `${winRate}%`,
               rating: typeof u.rating === 'number' ? u.rating : 1000,
+              ratings: (u.ratings && typeof u.ratings === 'object') ? u.ratings : {},
+              bestRating: u.bestRating ?? null,
+              ratingGameType: u.ratingGameType ?? null,
               photoURL: u.photoURL || '',
               selectedBadgeKey: u.selectedBadgeKey || '',
               bio: u.bio || '',
@@ -511,7 +521,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       };
       fetchLeaderboard();
     }
-  }, [currentTab, leaderboardTimeFilter, leaderboardSort]);
+  }, [currentTab, leaderboardTimeFilter, leaderboardSort, leaderboardRatingGame]);
   
   const [ownedDiceSkins, setOwnedDiceSkins] = useState<string[]>(() => {
     try {
@@ -1683,7 +1693,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
         ...f,
         gamesWon: won,
         winRate: `${winRate}%`,
-        rating: typeof f.rating === 'number' ? f.rating : 1000
+        rating: ratingForGame(f.ratings, leaderboardRatingGame, f.rating)
       };
     });
 
@@ -1700,7 +1710,9 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
           wins: won,
           gamesWon: won,
           winRate: `${winRate}%`,
-          rating: typeof userProfile.rating === 'number' ? userProfile.rating : 1000,
+          rating: ratingForGame(userProfile.ratings, leaderboardRatingGame, userProfile.rating),
+          ratings: userProfile.ratings || {},
+          bestRating: userProfile.bestRating ?? null,
           exp: userProfile.exp || 0,
           coins: userProfile.coins || 500,
           photoURL: userProfile.photoURL || '',
@@ -1723,7 +1735,7 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
       }
       return (b.exp || 0) - (a.exp || 0);
     });
-  }, [friends, currentUser, userProfile, leaderboardSort]);
+  }, [friends, currentUser, userProfile, leaderboardSort, leaderboardRatingGame]);
   
     // Auth form states
   const [authError, setAuthError] = useState<string | null>(null);
@@ -2087,6 +2099,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
             coins: me.coins,
             exp: me.exp ?? 0,
             rating: typeof me.rating === 'number' ? me.rating : 1000,
+            ratings: me.ratings || {},
+            bestRating: me.bestRating ?? null,
             level: me.level ?? 1,
             gamesPlayed: me.gamesPlayed ?? 0,
             wins: me.wins ?? 0,
@@ -3930,6 +3944,19 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                      {t.lobby_sortRating}
                    </button>
                 </div>
+                {leaderboardSort === 'rating' && (
+                  <select
+                    value={leaderboardRatingGame}
+                    onChange={(e) => setLeaderboardRatingGame(e.target.value)}
+                    className="bg-slate-800 text-white text-xs font-bold rounded-lg px-3 py-2 cursor-pointer outline-none"
+                    aria-label={t.rating_byGame}
+                  >
+                    <option value="best">{t.rating_best}</option>
+                    {GAME_TYPES.map((g) => (
+                      <option key={g} value={g}>{gameName(t, g)}</option>
+                    ))}
+                  </select>
+                )}
                 </div>
               </div>
 
@@ -4053,6 +4080,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                              coins: player.coins || 500,
                              exp: player.exp || 0,
                              rating: typeof player.rating === 'number' ? player.rating : 1000,
+                             ratings: player.ratings || {},
+                             bestRating: player.bestRating ?? null,
                              gender: player.gender || '',
                              bio: player.bio || '',
                              photoURL: player.photoURL || '',
@@ -4113,6 +4142,8 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                         coins: userProfile.coins || 500,
                         exp: userProfile.exp || 0,
                         rating: typeof userProfile.rating === 'number' ? userProfile.rating : 1000,
+                        ratings: userProfile.ratings || {},
+                        bestRating: userProfile.bestRating ?? null,
                         gender: userProfile.gender || '',
                         bio: userProfile.bio || '',
                         photoURL: userProfile.photoURL || '',
@@ -4144,11 +4175,14 @@ export function Lobbies({ onCreateRoom, onJoinRoom, onStartOfflineGame, isLoadin
                          {userProfile.gamesPlayed ? Math.round(((userProfile.wins ?? 0) / userProfile.gamesPlayed) * 100) : 0}%
                        </div>
                        <div className="text-right font-black text-xs sm:text-sm truncate">
-                         {leaderboardSort === 'rating' ? (
-                           <span className={getRatingTier(userProfile.rating ?? 1000).colorClass}>
-                             {ratingTierLabel(getRatingTier(userProfile.rating ?? 1000), t)} {userProfile.rating ?? 1000}
-                           </span>
-                         ) : (
+                         {leaderboardSort === 'rating' ? (() => {
+                           const ownRating = ratingForGame(userProfile.ratings, leaderboardRatingGame, userProfile.rating);
+                           return (
+                             <span className={getRatingTier(ownRating).colorClass}>
+                               {ratingTierLabel(getRatingTier(ownRating), t)} {ownRating}
+                             </span>
+                           );
+                         })() : (
                            <span className="text-indigo-400">{userProfile.exp ?? 0} XP</span>
                          )}
                        </div>

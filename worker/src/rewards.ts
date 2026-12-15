@@ -32,8 +32,9 @@
 //   - level comes from getPlayerLevel (sqrt formula).
 // Bot rooms pay EXP only (no coins, wins or losses).
 //
-// Rating (Kotaro, 2026-12-15): one Elo rating across all games,
-// users.rating, starts at 1000, K=32. RANKED rooms only
+// Rating (Kotaro, 2026-12-15): PER-GAME Elo ratings in user_ratings
+// (one row per player per game, missing row = 1000), K=32. A ranked
+// match moves only its own game's rating. RANKED rooms only
 // (state.matchMode === 'ranked'; absent = casual, the normal
 // entry-fee room, which never moves the rating). Ranked rooms have
 // no entry fee and no bots; any bot in the room still means no
@@ -49,7 +50,11 @@
 // screen; persistMove collects these statements BEFORE stringifying
 // the state so the stamp is persisted in the same batch.
 
-import type { Color, Env, GameState, Player, RatingResult } from './types';
+import type { Color, Env, GameState, GameType, Player, RatingResult } from './types';
+import { GAME_TYPES } from './types';
+import { getGameRatings, RATING_START } from './ratings';
+
+export { RATING_START };
 
 /** EXP for a rank index under the rank table (coins are pool-based). */
 export function expForRank(totalPlayersCount: number, rankIndex: number): number {
@@ -240,7 +245,6 @@ export function roomHasBot(state: GameState): boolean {
 }
 
 
-export const RATING_START = 1000;
 export const RATING_K = 32;
 
 export interface RatingEntry {
@@ -353,24 +357,38 @@ export async function collectRewardStatements(
     games_played: number;
     wins: number;
     losses: number;
-    rating: number | null;
   }
   const rows = new Map<string, UserRewardRow>();
   for (const uid of [...rankings.map((r) => r.uid), ...departed.map((d) => d.uid)]) {
     if (rows.has(uid)) continue;
     const row = await env.DB.prepare(
-      'SELECT coins, exp, games_played, wins, losses, rating FROM users WHERE uid = ?',
+      'SELECT coins, exp, games_played, wins, losses FROM users WHERE uid = ?',
     )
       .bind(uid)
       .first<UserRewardRow>();
     if (row) rows.set(uid, row);
   }
 
+  // Per-game rating: only this room's game moves. An unknown/absent
+  // gameType (corrupt legacy state) means no rating change at all.
+  const gameType: GameType | null =
+    state.gameType && (GAME_TYPES as string[]).includes(state.gameType)
+      ? state.gameType
+      : null;
+  const gameRatings = gameType
+    ? await getGameRatings(
+        env,
+        [...rankings.map((r) => r.uid), ...departed.map((d) => d.uid)],
+        gameType,
+      )
+    : new Map<string, number>();
+  const ratingOf = (uid: string) => gameRatings.get(uid) ?? RATING_START;
+
   // Elo rating: ranked rooms only (casual rooms never move it; any
   // bot in the room = no change either), at least two rated humans. Ranked players keep their rank-group
   // order; departed players slot in below, earliest leaver lowest.
   const ratingAfter = new Map<string, number>();
-  if (isRanked && !hasBot) {
+  if (isRanked && !hasBot && gameType) {
     const maxRank = rankings.reduce((m, r) => Math.max(m, r.rank), -1);
     const entries: RatingEntry[] = [];
     const meta = new Map<string, { color: Color; name: string }>();
@@ -379,7 +397,7 @@ export async function collectRewardStatements(
       if (!row) continue;
       entries.push({
         uid: r.uid,
-        rating: typeof row.rating === 'number' ? row.rating : RATING_START,
+        rating: ratingOf(r.uid),
         // A draw without rankGroups (chess/shogi) still ranks the
         // players 0,1,... in computeRankings — for rating everyone
         // who stayed is tied. Departed players stay below the draw.
@@ -395,7 +413,7 @@ export async function collectRewardStatements(
       if (!row) return;
       entries.push({
         uid: d.uid,
-        rating: typeof row.rating === 'number' ? row.rating : RATING_START,
+        rating: ratingOf(d.uid),
         group: maxRank + 1 + i,
       });
       meta.set(d.uid, { color: d.color, name: d.name ?? '' });
@@ -407,6 +425,7 @@ export async function collectRewardStatements(
         ratingAfter.set(e.uid, after);
         const m = meta.get(e.uid);
         return {
+          gameType,
           uid: e.uid,
           color: m?.color ?? 'red',
           name: m?.name ?? '',
@@ -445,7 +464,7 @@ export async function collectRewardStatements(
     const newLevel = getPlayerLevel(newExp).level;
     statements.push(
       env.DB.prepare(
-        'UPDATE users SET coins = ?, exp = ?, level = ?, games_played = ?, wins = ?, losses = ?, rating = ? WHERE uid = ?',
+        'UPDATE users SET coins = ?, exp = ?, level = ?, games_played = ?, wins = ?, losses = ? WHERE uid = ?',
       ).bind(
         newCoins,
         newExp,
@@ -453,19 +472,24 @@ export async function collectRewardStatements(
         (row.games_played ?? 0) + 1,
         (row.wins ?? 0) + (r.isWinner ? 1 : 0),
         (row.losses ?? 0) + (!r.isWinner && !isDraw ? 1 : 0),
-        ratingAfter.get(r.uid) ??
-          (typeof row.rating === 'number' ? row.rating : RATING_START),
         r.uid,
       ),
     );
   }
-  // Departed players get no coins/EXP/games — rating only (ranked).
-  if (isRanked && !hasBot) {
-    for (const d of departed) {
-      const after = ratingAfter.get(d.uid);
-      if (after === undefined) continue;
+  // Per-game rating writes ride the same batch (ranked only).
+  // Departed players get no coins/EXP/games — rating only.
+  if (isRanked && !hasBot && gameType) {
+    const now = Date.now();
+    for (const [uid, after] of ratingAfter) {
       statements.push(
-        env.DB.prepare('UPDATE users SET rating = ? WHERE uid = ?').bind(after, d.uid),
+        env.DB.prepare(
+          `INSERT INTO user_ratings (user_id, game_type, rating, games, updated_at)
+           VALUES (?, ?, ?, 1, ?)
+           ON CONFLICT(user_id, game_type) DO UPDATE SET
+             rating = excluded.rating,
+             games = user_ratings.games + 1,
+             updated_at = excluded.updated_at`,
+        ).bind(uid, gameType, after, now),
       );
     }
   }

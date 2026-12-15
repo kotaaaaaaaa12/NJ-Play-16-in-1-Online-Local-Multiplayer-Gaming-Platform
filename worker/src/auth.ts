@@ -11,6 +11,13 @@
 
 import type { Env, PublicUser, UserRow } from './types';
 import { toPublicUser } from './types';
+import { getRatingsByUser, ratingFields } from './ratings';
+
+/** toPublicUser + per-game ratings (rating = best across games). */
+async function publicUserWithRatings(env: Env, user: UserRow): Promise<PublicUser> {
+  const byUser = await getRatingsByUser(env, [user.uid]);
+  return { ...toPublicUser(user), ...ratingFields(byUser.get(user.uid) ?? {}) };
+}
 
 export const SESSION_MAX_AGE_SECONDS = 30 * 24 * 60 * 60; // 30 days
 const PBKDF2_ITERATIONS = 100000;
@@ -297,7 +304,7 @@ export async function handleRegister(env: Env, req: Request): Promise<Response> 
   const user: PublicUser = {
     uid, username, coins: startingCoins, exp: 0, level: 1,
     games_played: 0, wins: 0, losses: 0, skins_json: '{}',
-    is_admin: isAdmin === 1, created_at: now, photoURL: '', rating: 1000, lastSeenAt: now,
+    is_admin: isAdmin === 1, created_at: now, photoURL: '', rating: 1000, ratings: {}, bestRating: null, lastSeenAt: now,
   };
   return json({ user }, 201, { 'Set-Cookie': sessionCookie(session.cookieValue) });
 }
@@ -328,13 +335,13 @@ export async function handleLogin(env: Env, req: Request): Promise<Response> {
   } catch {
     // best-effort only
   }
-  return json({ user: toPublicUser(user) }, 200, { 'Set-Cookie': sessionCookie(session.cookieValue) });
+  return json({ user: await publicUserWithRatings(env, user) }, 200, { 'Set-Cookie': sessionCookie(session.cookieValue) });
 }
 
 export async function handleMe(env: Env, req: Request): Promise<Response> {
   const user = await getSessionUser(env, req);
   if (!user) return err('unauthorized', 401);
-  return json({ user: toPublicUser(user) });
+  return json({ user: await publicUserWithRatings(env, user) });
 }
 
 export async function handleLogout(env: Env, req: Request): Promise<Response> {
@@ -376,7 +383,7 @@ export async function handleChangeUsername(env: Env, req: Request): Promise<Resp
   if (!username || !USERNAME_RE.test(username)) {
     return err('username must be 2-15 chars of lowercase letters, digits, or _', 400);
   }
-  if (username === user.username) return json({ user: toPublicUser(user) });
+  if (username === user.username) return json({ user: await publicUserWithRatings(env, user) });
   const existing = await env.DB.prepare('SELECT uid FROM users WHERE username = ?')
     .bind(username)
     .first<{ uid: string }>();
@@ -387,7 +394,7 @@ export async function handleChangeUsername(env: Env, req: Request): Promise<Resp
   const updated = await env.DB.prepare('SELECT * FROM users WHERE uid = ?')
     .bind(user.uid)
     .first<UserRow>();
-  return json({ user: updated ? toPublicUser(updated) : null });
+  return json({ user: updated ? await publicUserWithRatings(env, updated) : null });
 }
 
 export async function handleAdminResetPassword(env: Env, req: Request): Promise<Response> {

@@ -12,7 +12,9 @@
 //   never trusted from the client.
 
 import { err, getSessionUser, json, parseJsonBody } from './auth';
-import { avatarUrlFor } from './types';
+import { avatarUrlFor, GAME_TYPES } from './types';
+import type { GameType } from './types';
+import { getRatingsByUser, ratingFields, RATING_START } from './ratings';
 import { getPlayerLevel } from './rewards';
 import { computeLoginBonus, jstDayString, LOGIN_BONUS_COINS } from './loginBonus';
 import type { Env, UserRow } from './types';
@@ -35,7 +37,12 @@ async function requireUser(env: Env, req: Request): Promise<UserRow | null> {
   return getSessionUser(env, req);
 }
 
-function publicProfile(u: Record<string, unknown>): Record<string, unknown> {
+function publicProfile(
+  u: Record<string, unknown>,
+  ratings: Record<string, number> = {},
+  ratingOverride?: { rating: number; gameType: GameType },
+): Record<string, unknown> {
+  const rf = ratingFields(ratings);
   const skins = parseSkins(u as { skins_json?: string });
   // In Game only while the presence heartbeat is fresh (same 120s
   // online window the client uses): a browser closed mid-game left
@@ -51,7 +58,12 @@ function publicProfile(u: Record<string, unknown>): Record<string, unknown> {
     gamesPlayed: u.games_played,
     wins: u.wins,
     losses: u.losses,
-    rating: typeof u.rating === 'number' ? u.rating : 1000,
+    // Representative rating = best per-game rating; a leaderboard
+    // game filter overrides it with that game's rating.
+    rating: ratingOverride ? ratingOverride.rating : rf.rating,
+    ratings: rf.ratings,
+    bestRating: rf.bestRating,
+    ...(ratingOverride ? { ratingGameType: ratingOverride.gameType } : {}),
     is_admin: u.is_admin === 1,
     createdAt: u.created_at,
     photoURL: avatarUrlFor(u as { uid: string; avatar_updated_at?: number }),
@@ -94,6 +106,15 @@ function publicProfile(u: Record<string, unknown>): Record<string, unknown> {
 async function loadUser(env: Env, uid: string): Promise<Record<string, unknown> | null> {
   const u = await env.DB.prepare('SELECT * FROM users WHERE uid = ?').bind(uid).first<Record<string, unknown>>();
   return u ?? null;
+}
+
+/** publicProfile with the player's per-game ratings filled in. */
+async function profileWithRatings(
+  env: Env,
+  u: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  const byUser = await getRatingsByUser(env, [u.uid as string]);
+  return publicProfile(u, byUser.get(u.uid as string) ?? {});
 }
 
 // v1.2.16: skins_json is a shared blob written by five handlers
@@ -143,7 +164,7 @@ export async function handleSearchUser(env: Env, req: Request): Promise<Response
   if (!name) return err('username required', 400);
   const u = await env.DB.prepare('SELECT * FROM users WHERE username = ?').bind(name).first<Record<string, unknown>>();
   if (!u) return err('user not found', 404);
-  return json({ user: publicProfile(u) });
+  return json({ user: await profileWithRatings(env, u) });
 }
 
 export async function handleGetPublicProfile(env: Env, req: Request, uid: string): Promise<Response> {
@@ -151,7 +172,7 @@ export async function handleGetPublicProfile(env: Env, req: Request, uid: string
   if (!me) return err('unauthorized', 401);
   const u = await loadUser(env, uid);
   if (!u) return err('user not found', 404);
-  return json({ user: publicProfile(u) });
+  return json({ user: await profileWithRatings(env, u) });
 }
 
 // --- friends ---
@@ -162,8 +183,11 @@ export async function handleListFriends(env: Env, req: Request): Promise<Respons
   const { results } = await env.DB.prepare(
     'SELECT u.* FROM friends f JOIN users u ON u.uid = CASE WHEN f.uid1 = ? THEN f.uid2 ELSE f.uid1 END WHERE f.uid1 = ? OR f.uid2 = ?',
   ).bind(me.uid, me.uid, me.uid).all<Record<string, unknown>>();
+  const ratingsByUser = await getRatingsByUser(
+    env, (results ?? []).map((u) => u.uid as string),
+  );
   const friends = (results ?? []).map((u) => {
-    const p = publicProfile(u);
+    const p = publicProfile(u, ratingsByUser.get(u.uid as string) ?? {});
     return {
       uid: p.uid, username: p.username, gamesPlayed: p.gamesPlayed, wins: p.wins,
       lastActive: p.lastActive, isPlaying: p.isPlaying, playingGame: p.playingGame,
@@ -171,6 +195,8 @@ export async function handleListFriends(env: Env, req: Request): Promise<Respons
       titleSelected: p.titleSelected, diceSkin: p.diceSkin,
       unlockedAchievements: p.unlockedAchievements, coins: p.coins, photoURL: p.photoURL ?? '',
       rating: p.rating,
+      ratings: p.ratings,
+      bestRating: p.bestRating,
       countryFlag: '', countryName: '',
     };
   });
@@ -478,7 +504,7 @@ export async function handleUpdateMyProfile(env: Env, req: Request): Promise<Res
     }
     if (await writeSkinsChecked(env, me.uid, (row.skins_json as string) ?? '{}', skins, 0)) {
       const updated = await loadUser(env, me.uid);
-      return json({ user: updated ? publicProfile(updated) : null });
+      return json({ user: updated ? await profileWithRatings(env, updated) : null });
     }
   }
   return err('profile save failed, please retry', 500);
@@ -558,22 +584,69 @@ export async function handleLeaderboard(env: Env, req: Request): Promise<Respons
     const { results } = await env.DB.prepare(
       "SELECT winner_uid AS uid, COUNT(*) AS wins FROM rooms WHERE status = 'finished' AND winner_uid IS NOT NULL AND updated_at >= ? GROUP BY winner_uid ORDER BY wins DESC LIMIT 50",
     ).bind(since).all<{ uid: string; wins: number }>();
-    const users = await Promise.all((results ?? []).map(async (r) => {
+    const rows = await Promise.all((results ?? []).map(async (r) => {
       const u = await loadUser(env, r.uid);
-      return u ? { ...publicProfile(u), wins: r.wins } : null;
+      return u ? { u, wins: r.wins } : null;
     }));
-    return json({ users: users.filter(Boolean) });
+    const present = rows.filter((r): r is { u: Record<string, unknown>; wins: number } => r !== null);
+    const ratingsByUser = await getRatingsByUser(env, present.map((r) => r.u.uid as string));
+    return json({
+      users: present.map((r) => ({
+        ...publicProfile(r.u, ratingsByUser.get(r.u.uid as string) ?? {}),
+        wins: r.wins,
+      })),
+    });
   }
   if (filter === 'rating') {
-    const { results } = await env.DB.prepare(
-      'SELECT * FROM users ORDER BY rating DESC, wins DESC, exp DESC LIMIT 50',
-    ).all<Record<string, unknown>>();
-    return json({ users: (results ?? []).map(publicProfile) });
+    // Per-game ratings: ?game=<gameType> ranks by that game's rating
+    // (unrated players count as 1000); no game = best rating across
+    // all games. Either way each row carries the full ratings map.
+    const gameRaw = url.searchParams.get('game');
+    let game: GameType | null = null;
+    if (gameRaw !== null && gameRaw !== '' && gameRaw !== 'best') {
+      if (!(GAME_TYPES as string[]).includes(gameRaw)) {
+        return err('game must be one of the 18 games', 400);
+      }
+      game = gameRaw as GameType;
+    }
+    const { results } = game
+      ? await env.DB.prepare(
+          `SELECT u.*, ur.rating AS game_rating FROM users u
+           LEFT JOIN user_ratings ur ON ur.user_id = u.uid AND ur.game_type = ?
+           ORDER BY COALESCE(ur.rating, ${RATING_START}) DESC, u.wins DESC, u.exp DESC LIMIT 50`,
+        ).bind(game).all<Record<string, unknown>>()
+      : await env.DB.prepare(
+          `SELECT u.*,
+             (SELECT MAX(rating) FROM user_ratings WHERE user_id = u.uid) AS best_rating
+           FROM users u
+           ORDER BY COALESCE(best_rating, ${RATING_START}) DESC, u.wins DESC, u.exp DESC LIMIT 50`,
+        ).all<Record<string, unknown>>();
+    const ratingsByUser = await getRatingsByUser(
+      env, (results ?? []).map((u) => u.uid as string),
+    );
+    return json({
+      ratingGame: game ?? 'best',
+      users: (results ?? []).map((u) => publicProfile(
+        u,
+        ratingsByUser.get(u.uid as string) ?? {},
+        game
+          ? {
+              rating: typeof u.game_rating === 'number' ? u.game_rating : RATING_START,
+              gameType: game,
+            }
+          : undefined,
+      )),
+    });
   }
   const { results } = await env.DB.prepare(
     'SELECT * FROM users ORDER BY wins DESC, exp DESC LIMIT 50',
   ).all<Record<string, unknown>>();
-  return json({ users: (results ?? []).map(publicProfile) });
+  const ratingsByUser = await getRatingsByUser(
+    env, (results ?? []).map((u) => u.uid as string),
+  );
+  return json({
+    users: (results ?? []).map((u) => publicProfile(u, ratingsByUser.get(u.uid as string) ?? {})),
+  });
 }
 
 // --- match history (from finished rooms; no separate table) ---

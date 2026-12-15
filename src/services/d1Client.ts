@@ -14,7 +14,11 @@ export interface SessionUser {
   username: string;
   coins: number;
   exp?: number;
+  /** Best per-game Elo rating (representative). */
   rating?: number;
+  /** Per-game ratings for games played ranked at least once. */
+  ratings?: Record<string, number>;
+  bestRating?: { gameType: string; rating: number } | null;
   level?: number;
   gamesPlayed?: number;
   wins?: number;
@@ -41,7 +45,10 @@ export interface UserProfile {
   gender?: string;
   bio?: string;
   exp?: number;
+  /** Best per-game Elo rating (representative). */
   rating?: number;
+  ratings?: Record<string, number>;
+  bestRating?: { gameType: string; rating: number } | null;
   level?: number;
   lastClaimedLevel?: number;
   titleSelected?: string;
@@ -106,7 +113,10 @@ export interface FriendItem {
   selectedBadgeKey?: string;
   bio?: string;
   exp?: number;
+  /** Best per-game Elo rating (representative). */
   rating?: number;
+  ratings?: Record<string, number>;
+  bestRating?: { gameType: string; rating: number } | null;
   gender?: string;
   titleSelected?: string;
   diceSkin?: string;
@@ -256,6 +266,9 @@ function toSessionUser(data: any): SessionUser {
     username: u.username,
     coins: u.coins ?? 5000,
     exp: u.exp ?? 0,
+    rating: typeof u.rating === 'number' ? u.rating : 1000,
+    ratings: (u.ratings && typeof u.ratings === 'object') ? u.ratings : {},
+    bestRating: u.bestRating ?? null,
     level: u.level ?? 1,
     gamesPlayed: u.gamesPlayed ?? 0,
     wins: u.wins ?? 0,
@@ -368,6 +381,8 @@ export async function getUserProfile(uid: string): Promise<UserProfile | null> {
   return {
     uid: u.uid, username: u.username, coins: u.coins ?? 5000, exp: u.exp ?? 0,
     rating: typeof u.rating === 'number' ? u.rating : 1000,
+    ratings: (u.ratings && typeof u.ratings === 'object') ? u.ratings : {},
+    bestRating: u.bestRating ?? null,
     level: u.level ?? 1, gamesPlayed: u.gamesPlayed ?? 0, wins: u.wins ?? 0,
     losses: u.losses ?? 0, is_admin: u.is_admin === true,
     photoURL: u.photoURL ?? '',
@@ -867,10 +882,10 @@ export function badgeDisplayLabel(label: string, t: Translations): string {
   return key ? t[key] : label;
 }
 
-// Elo rating tiers (Kotaro, 2026-12-15). One rating across all
-// games, starts at 1000 = Silver; 200 points per tier. The server
-// only stores the number (worker/src/rewards.ts) — tiers are a
-// display concept and live here.
+// Elo rating tiers (Kotaro, 2026-12-15). Ratings are PER GAME
+// (user_ratings on the server), each starting at 1000 = Silver;
+// 200 points per tier. The server only stores the numbers
+// (worker/src/rewards.ts) — tiers are a display concept and live here.
 export type RatingTierKey = 'bronze' | 'silver' | 'gold' | 'platinum' | 'diamond' | 'master';
 export interface RatingTier {
   key: RatingTierKey;
@@ -905,6 +920,23 @@ const RATING_TIER_LABEL_KEYS: Record<RatingTierKey, keyof Translations> = {
 };
 export function ratingTierLabel(tier: RatingTier, t: Translations): string {
   return t[RATING_TIER_LABEL_KEYS[tier.key]];
+}
+
+/** A player's rating in one game from their ratings map; unrated
+    games (no ranked match yet) read as the 1000 starting value.
+    `game === 'best'` (or absent) gives the best across games. */
+export function ratingForGame(
+  ratings: Record<string, number> | undefined,
+  game: string | null | undefined,
+  fallbackBest?: number,
+): number {
+  if (game && game !== 'best') {
+    const r = ratings?.[game];
+    return typeof r === 'number' ? r : 1000;
+  }
+  const values = ratings ? Object.values(ratings).filter((v) => typeof v === 'number') : [];
+  if (values.length > 0) return Math.max(...values);
+  return typeof fallbackBest === 'number' ? fallbackBest : 1000;
 }
 
 export function getPlayerLevel(exp: number): { level: number; currentExp: number; nextLevelExp: number; percent: number; levelTotalExp: number } {
@@ -1110,8 +1142,16 @@ export async function deleteFriend(_currentUid: string, targetUid: string): Prom
   await api(`/friends/${encodeURIComponent(targetUid)}`, { method: "DELETE" });
 }
 
-export async function getLeaderboard(filter: "all" | "weekly" | "daily" | "rating" = "all"): Promise<any[]> {
-  const data = await api(`/leaderboard?filter=${filter}`, { method: "GET" });
+export async function getLeaderboard(
+  filter: "all" | "weekly" | "daily" | "rating" = "all",
+  ratingGame?: string,
+): Promise<any[]> {
+  // Rating sort is per game: ratingGame is a game type, or 'best' /
+  // omitted for the best rating across all games.
+  const gameParam = filter === "rating" && ratingGame
+    ? `&game=${encodeURIComponent(ratingGame)}`
+    : "";
+  const data = await api(`/leaderboard?filter=${filter}${gameParam}`, { method: "GET" });
   return data?.users ?? [];
 }
 

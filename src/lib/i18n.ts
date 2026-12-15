@@ -1162,6 +1162,9 @@ export interface Translations {
   rating_platinum: string;
   rating_diamond: string;
   rating_master: string;
+  rating_byGame: string;
+  rating_best: string;
+  rating_noRanked: string;
   game_ratingChange: string;
   matchMode_label: string;
   matchMode_casual: string;
@@ -3104,6 +3107,9 @@ export const translations: {
     rating_platinum: "Platinum",
     rating_diamond: "Diamond",
     rating_master: "Master",
+    rating_byGame: "Ratings by game",
+    rating_best: "Best rating",
+    rating_noRanked: "No ranked matches yet — every game starts at 1000.",
     game_ratingChange: "Rating change",
     matchMode_label: "Match type",
     matchMode_casual: "Casual",
@@ -5177,6 +5183,9 @@ export const translations: {
     rating_platinum: "プラチナ",
     rating_diamond: "ダイヤ",
     rating_master: "マスター",
+    rating_byGame: "ゲーム別レーティング",
+    rating_best: "最高レーティング",
+    rating_noRanked: "ランク戦はまだ未プレイ（全ゲーム1000から）",
     game_ratingChange: "レーティング変動",
     matchMode_label: "対戦タイプ",
     matchMode_casual: "通常戦",
